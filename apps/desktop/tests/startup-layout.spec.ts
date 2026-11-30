@@ -23,6 +23,7 @@ test("启动页浅暗中性表面、紧凑页头及无障碍实色降级", async
     page.on("pageerror", error => errors.push(error.message));
     await expect(page.getByRole("button", { name: "刷新创作库", exact: true })).toBeEnabled({ timeout: 30000 });
     const settings = await openSettings(application, page);
+    await settings.getByRole("tab", { name: "外观", exact: true }).click();
     await settings.getByRole("radio", { name: "跟随系统", exact: true }).click();
     await expect(page.locator("html")).toHaveAttribute("data-appearance", "system");
     await closeSettings(settings);
@@ -136,6 +137,7 @@ test("启动页浅暗中性表面、紧凑页头及无障碍实色降级", async
     for (const appearance of ["dark", "light"] as const) {
       await cdp.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: appearance === "dark" ? "light" : "dark" }] });
       const settings = await openSettings(application, page);
+      await settings.getByRole("tab", { name: "外观", exact: true }).click();
       await settings.getByRole("radio", { name: {system: "跟随系统", light: "浅色", dark: "深色"}[appearance], exact: true }).click();
       await expect(page.locator("html")).toHaveAttribute("data-appearance", appearance);
       await closeSettings(settings);

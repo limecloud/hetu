@@ -166,20 +166,28 @@ export async function closeSettings(page: Page) {
 
 /** 窄窗口会自动收起目录，沿作者可见的入口重新打开。 */
 export async function openDirectory(page: Page) {
-  const current=page.getByRole("button",{name:"显示当前作品",exact:true}).filter({visible:true});
-  if(await current.count()&&await page.getByRole("main",{name:"AI 工作区",exact:true}).isVisible()){
-    await current.click();await expect(page.getByRole("complementary",{name:"作品目录",exact:true})).toBeVisible();return;
-  }
+  const workspace=page.getByRole("main",{name:"AI 工作区",exact:true});
+  const navigation=page.getByRole("complementary",{name:"项目导航",exact:true});
+  let toggle=page.getByRole("button",{name:/^(卷章目录|分集目录)$/});
+  // 打开作品的回包先于工作面装配，等待所属导航，避免点到创作库的类型筛选。
+  await expect.poll(async()=>await workspace.isVisible()||await navigation.isVisible()||await toggle.isVisible(),{timeout:30000}).toBe(true);
+  const openExecutionDirectory=async()=>{
+    if(!await workspace.isVisible())return false;
+    const current=page.getByRole("button",{name:"显示当前作品",exact:true}).filter({visible:true});
+    await expect(current).toBeVisible();await current.click();
+    await expect(page.getByRole("complementary",{name:"作品目录",exact:true})).toBeVisible();return true;
+  };
+  if(await openExecutionDirectory())return;
   await expect(page.locator("main:not([hidden])")).not.toHaveAttribute("aria-busy", "true");
-  let toggle = page.getByRole("button", { name: /^(卷章目录|分集目录)$/ });
   // 作品入口固定先到资料页；正文目录必须由项目导航明确进入对应工作面。
   if (!(await toggle.isVisible())) {
-    const navigation = page.getByRole("complementary", { name: "项目导航", exact: true });
     const projectLayer = navigation.getByRole("button", { name: "显示项目导航", exact: true });
     if (await projectLayer.isVisible()) await projectLayer.click();
-    const reader = page.getByRole("button", { name: /^(小说|剧本|视频)$/ }).first();
-    if (await reader.isVisible()) await reader.click();
+    const reader = navigation.locator('button[data-work-surface="novel.reader"],button[data-work-surface="drama.reader"]').first();
+    await expect(reader).toBeVisible();await reader.click();
     toggle = page.getByRole("button", { name: /^(卷章目录|分集目录)$/ });
+    await expect.poll(async()=>await workspace.isVisible()||await toggle.isVisible()).toBe(true);
+    if(await openExecutionDirectory())return;
   }
   await expect(toggle).toBeVisible();
   if (await toggle.getAttribute("aria-pressed") !== "true") await toggle.click();

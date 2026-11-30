@@ -61,7 +61,9 @@ jobs:
       - name: Test Rust workspace
         run: cargo test --locked --workspace --jobs 2 -- --test-threads=2
       - name: Build headless session workspace host
-        run: cargo build --locked -p hetu-app-server -p hetu-cli --bins --example external_execution_fixture --jobs 2
+        run: |
+          npm run build:desktop
+          cargo build --locked -p hetu-app-server -p hetu-cli -p hetu-mcp --bins --example external_execution_fixture --jobs 2
       - name: Test CLI launcher, plugins and Electron workbench
         run: |
           npm run test:cli

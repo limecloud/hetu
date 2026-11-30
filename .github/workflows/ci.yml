@@ -112,7 +112,9 @@ jobs:
       - name: Build website
         run: npm run build
       - name: Build headless session workspace host
-        run: cargo build --locked -p hetu-app-server -p hetu-cli --bins --example external_execution_fixture --jobs 2
+        run: |
+          npm run build:desktop
+          cargo build --locked -p hetu-app-server -p hetu-cli -p hetu-mcp --bins --example external_execution_fixture --jobs 2
       - name: Test website and task view
         run: |
           npm run test:cli
