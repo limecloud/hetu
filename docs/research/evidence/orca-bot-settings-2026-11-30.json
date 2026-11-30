@@ -1,0 +1,1074 @@
+{
+  "schema_version": 1,
+  "date": "2026-11-30",
+  "status": "installed_background_verified_native_pending",
+  "scope": "继续完整Orca对齐：Bot设置根页、智能体内页、原主聊天工具/技能目录、长目录导航与TUI明确拒绝尺寸后的重开。",
+  "reference": {
+    "source_root": "/Users/coso/Documents/dev/js/orca",
+    "source_version": "1.4.214",
+    "installed_asar_sha256": "d31765857e93329a0d23fa63d0bced93ed1f94f3283a2e1f19fe5cf8e8102d5c",
+    "craft_project": "/Users/coso/.codex/verification/hetu-orca-bot-settings-2026-11-30/craft.cany",
+    "evidence_ids": [
+      "ev_d9b5ce995c59dd7e2b67756309d9c503d28f9429e3ac74b573b6de8c124ca868",
+      "ev_72b6f072f8ba3ee053c872bcdf05752cbc432b32bfa87791aeb893ed2513f8ef",
+      "ev_2362efac90ff84b07a051ae831a7460686c8732324390e7edba4a0bac85ae3d1",
+      "ev_2143a72b4ff71c7bfa1719f1cdec3b6f5aa7fbd6e339d33303ecb84567bd24d0",
+      "ev_ec57c5415ebab4b88908c49364655528ebfba04e675097eab02ce4f44cefcaa8"
+    ],
+    "static_evidence_not_runtime_parity": true
+  },
+  "changes": [
+    "侧栏与全局设置共享Bot根页及智能体、权限、工具、技能内页；路径支持逐级返回和300px窄窗。",
+    "进入内页归顶、退出恢复根页滚动和原入口焦点；长目录滚动保持路径可见。",
+    "Core复用原客户端、原主聊天和Bot快照，已有宿主只读；原配置更新不替换目录来源。",
+    "工具仅返回身份、来源、状态与数量；技能固定session/generation/catalog_revision分页，不复制配置或正文。",
+    "TUI复用原受管App Server技能目录；新宿主声明skills_tui，旧宿主不重启替换。",
+    "资源读取不占配置写入队列，旧Bot慢请求不阻塞新Bot读取；页面按Bot、配置修订、种类及读取代次拒绝迟到结果。",
+    "明确未派发的尺寸拒绝不冻结导航，未知尺寸与输入失败仍保持原键围栏。",
+    "慢原生目录通过固定原环境的短期只读Core隔离，原设置stdio仍可处理新Bot读取和配置保存；完成及退出均回收实际Core进程。"
+  ],
+  "validation": {
+    "agent_unit": {
+      "passed": 196,
+      "failed": 0
+    },
+    "external_unit": {
+      "passed": 43,
+      "failed": 0
+    },
+    "core_external": {
+      "passed": 35,
+      "failed": 0
+    },
+    "resources_source": {
+      "passed": 4,
+      "failed": 0
+    },
+    "real_codex_source": {
+      "stage": "source",
+      "real_codex": "codex-cli 0.172.0",
+      "surfaces": [
+        {
+          "permission_mode": "ask",
+          "surface": "gui",
+          "session_id": "terminal-0383de4f-57b8-4bc1-98e0-9a356066bb5c",
+          "thread_id": "01a22c74-ad73-71a2-b8c9-cfac1ccacca8",
+          "model": "gpt-6.1-sol",
+          "reasoning_effort": "xhigh",
+          "original_draft_and_thread_restored": true,
+          "changed_default_permission": "full-access",
+          "default_config_changed": true,
+          "new_model_turns": 0,
+          "resource_tool_registrations": 1,
+          "resource_skills": 13,
+          "resource_pages_fixed": true,
+          "resource_pages": 4,
+          "stopped_tools_read_without_thread_resume": true
+        },
+        {
+          "permission_mode": "ask",
+          "surface": "tui",
+          "session_id": "terminal-b43ed188-5856-4f61-8529-4a139c28e71c",
+          "thread_id": "01a22c74-b93d-7491-8b0a-a5477fb6d4bd",
+          "model": "gpt-6.1-sol",
+          "reasoning_effort": "xhigh",
+          "original_draft_and_thread_restored": true,
+          "changed_default_permission": "full-access",
+          "default_config_changed": true,
+          "new_model_turns": 0,
+          "resource_tool_registrations": 1,
+          "resource_skills": 13,
+          "resource_pages_fixed": true,
+          "resource_pages": 4,
+          "stopped_tools_read_without_thread_resume": true
+        },
+        {
+          "permission_mode": "auto",
+          "surface": "gui",
+          "session_id": "terminal-7fe4fdee-1efa-41c9-95c8-67362dba7bc1",
+          "thread_id": "01a22c74-c89a-7330-b5f5-293ddbb046df",
+          "model": "gpt-6.1-sol",
+          "reasoning_effort": "xhigh",
+          "original_draft_and_thread_restored": true,
+          "changed_default_permission": "full-access",
+          "default_config_changed": true,
+          "new_model_turns": 0,
+          "resource_tool_registrations": 1,
+          "resource_skills": 13,
+          "resource_pages_fixed": true,
+          "resource_pages": 4,
+          "stopped_tools_read_without_thread_resume": true
+        },
+        {
+          "permission_mode": "auto",
+          "surface": "tui",
+          "session_id": "terminal-338f206c-0296-4dd2-a3c8-4bd4d9fca492",
+          "thread_id": "01a22c74-d4f2-7873-9453-d5b5381c155e",
+          "model": "gpt-6.1-sol",
+          "reasoning_effort": "xhigh",
+          "original_draft_and_thread_restored": true,
+          "changed_default_permission": "full-access",
+          "default_config_changed": true,
+          "new_model_turns": 0,
+          "resource_tool_registrations": 1,
+          "resource_skills": 13,
+          "resource_pages_fixed": true,
+          "resource_pages": 4,
+          "stopped_tools_read_without_thread_resume": true
+        },
+        {
+          "permission_mode": "full-access",
+          "surface": "gui",
+          "session_id": "terminal-539d7476-f16d-4c16-998d-3bf2dd79baab",
+          "thread_id": "01a22c74-e47d-7023-9e8e-7aca17d66d9e",
+          "model": "gpt-6.1-sol",
+          "reasoning_effort": "xhigh",
+          "original_draft_and_thread_restored": true,
+          "changed_default_permission": "ask",
+          "default_config_changed": true,
+          "new_model_turns": 0,
+          "resource_tool_registrations": 1,
+          "resource_skills": 13,
+          "resource_pages_fixed": true,
+          "resource_pages": 4,
+          "stopped_tools_read_without_thread_resume": true
+        },
+        {
+          "permission_mode": "full-access",
+          "surface": "tui",
+          "session_id": "terminal-61c85bc1-1446-4779-9b02-a78df972d199",
+          "thread_id": "01a22c74-f0ff-7350-a683-6dfc67c689c9",
+          "model": "gpt-6.1-sol",
+          "reasoning_effort": "xhigh",
+          "original_draft_and_thread_restored": true,
+          "changed_default_permission": "ask",
+          "default_config_changed": true,
+          "new_model_turns": 0,
+          "resource_tool_registrations": 1,
+          "resource_skills": 13,
+          "resource_pages_fixed": true,
+          "resource_pages": 4,
+          "stopped_tools_read_without_thread_resume": true
+        }
+      ],
+      "new_model_turns": 0,
+      "no_send_action_issued": true,
+      "native_desktop": false,
+      "collaboration": "/Users/coso/.codex/verification/hetu-orca-bot-settings-2026-11-30/real-bot-resources-pages-source-source-n",
+      "source_build_id": "source-node25"
+    },
+    "native_desktop": {
+      "run": false,
+      "reason": "新的桌面时段询问尚待用户回复；未启动Electron或系统输入。",
+      "collected": 4,
+      "executed": 0
+    },
+    "headless_complete": {
+      "startTime": "2026-11-30T13:07:15.703Z",
+      "duration": 395401.315,
+      "expected": 62,
+      "skipped": 0,
+      "unexpected": 0,
+      "flaky": 0
+    },
+    "machine_source": {
+      "report": "/Users/coso/.codex/verification/hetu-orca-bot-settings-2026-11-30/machine-source/machine-acceptance.json",
+      "checks_passed": 10,
+      "paid_model_calls": 0,
+      "native_computer_run": false
+    },
+    "slow_catalog_real_core": {
+      "startTime": "2026-11-30T13:04:24.143Z",
+      "duration": 68523.948,
+      "expected": 5,
+      "skipped": 0,
+      "unexpected": 0,
+      "flaky": 0
+    },
+    "mcp_candidate": {
+      "startTime": "2026-11-30T12:53:11.836Z",
+      "duration": 732221.208,
+      "expected": 4,
+      "skipped": 0,
+      "unexpected": 0,
+      "flaky": 0
+    },
+    "package_integrity": {
+      "source_sha256": "21989bb23dca36b754d8f20c8dee557aed73c1ff84b0ed66dbf948619ea53109",
+      "source_inputs": 3254,
+      "app_artifacts": 3159,
+      "all_files_match": true,
+      "signature_verified": true,
+      "source_mismatches": [],
+      "app": "/Users/coso/.codex/verification/hetu-orca-bot-settings-2026-11-30/package-delivery/hetu-dev-r4pJDw/package/Hetu-darwin-arm64/Hetu.app"
+    },
+    "mcp_final": {
+      "startTime": "2026-11-30T13:11:04.381Z",
+      "duration": 834987.382,
+      "expected": 4,
+      "skipped": 0,
+      "unexpected": 0,
+      "flaky": 0
+    },
+    "machine_package": {
+      "report": "/Users/coso/.codex/verification/hetu-orca-bot-settings-2026-11-30/machine-final-package/machine-acceptance.json",
+      "checks_passed": 10,
+      "paid_model_calls": 0,
+      "native_computer_run": false
+    },
+    "real_codex_package": {
+      "stage": "package",
+      "real_codex": "codex-cli 0.172.0",
+      "source_sha256": "21989bb23dca36b754d8f20c8dee557aed73c1ff84b0ed66dbf948619ea53109",
+      "surfaces": [
+        {
+          "permission_mode": "ask",
+          "surface": "gui",
+          "session_id": "terminal-915109fa-2ef7-4da6-b34e-d80b0f4de29c",
+          "thread_id": "01a22c94-2236-7b91-ae0d-2308254e50cd",
+          "model": "gpt-6.1-sol",
+          "reasoning_effort": "xhigh",
+          "original_draft_and_thread_restored": true,
+          "changed_default_permission": "full-access",
+          "default_config_changed": true,
+          "new_model_turns": 0,
+          "resource_tool_registrations": 1,
+          "resource_skills": 13,
+          "resource_pages_fixed": true,
+          "resource_pages": 4,
+          "stopped_tools_read_without_thread_resume": true
+        },
+        {
+          "permission_mode": "ask",
+          "surface": "tui",
+          "session_id": "terminal-c01f4174-c282-4119-8f41-9fbaa9909765",
+          "thread_id": "01a22c94-33ab-7dc3-ad6a-420bf655b09c",
+          "model": "gpt-6.1-sol",
+          "reasoning_effort": "xhigh",
+          "original_draft_and_thread_restored": true,
+          "changed_default_permission": "full-access",
+          "default_config_changed": true,
+          "new_model_turns": 0,
+          "resource_tool_registrations": 1,
+          "resource_skills": 13,
+          "resource_pages_fixed": true,
+          "resource_pages": 4,
+          "stopped_tools_read_without_thread_resume": true
+        },
+        {
+          "permission_mode": "auto",
+          "surface": "gui",
+          "session_id": "terminal-73cd14ab-3869-4e91-9f93-01a5b0fcb03b",
+          "thread_id": "01a22c94-45c6-75a3-ac29-91091595f3c2",
+          "model": "gpt-6.1-sol",
+          "reasoning_effort": "xhigh",
+          "original_draft_and_thread_restored": true,
+          "changed_default_permission": "full-access",
+          "default_config_changed": true,
+          "new_model_turns": 0,
+          "resource_tool_registrations": 1,
+          "resource_skills": 13,
+          "resource_pages_fixed": true,
+          "resource_pages": 4,
+          "stopped_tools_read_without_thread_resume": true
+        },
+        {
+          "permission_mode": "auto",
+          "surface": "tui",
+          "session_id": "terminal-6c844d2a-5b49-4c50-a965-4b4194557bbd",
+          "thread_id": "01a22c94-5097-71a3-b5aa-8a008a2018b1",
+          "model": "gpt-6.1-sol",
+          "reasoning_effort": "xhigh",
+          "original_draft_and_thread_restored": true,
+          "changed_default_permission": "full-access",
+          "default_config_changed": true,
+          "new_model_turns": 0,
+          "resource_tool_registrations": 1,
+          "resource_skills": 13,
+          "resource_pages_fixed": true,
+          "resource_pages": 4,
+          "stopped_tools_read_without_thread_resume": true
+        },
+        {
+          "permission_mode": "full-access",
+          "surface": "gui",
+          "session_id": "terminal-7d3a652e-6210-4c46-be48-35347d31523c",
+          "thread_id": "01a22c94-602f-73c1-9c3d-de3fe8379278",
+          "model": "gpt-6.1-sol",
+          "reasoning_effort": "xhigh",
+          "original_draft_and_thread_restored": true,
+          "changed_default_permission": "ask",
+          "default_config_changed": true,
+          "new_model_turns": 0,
+          "resource_tool_registrations": 1,
+          "resource_skills": 13,
+          "resource_pages_fixed": true,
+          "resource_pages": 4,
+          "stopped_tools_read_without_thread_resume": true
+        },
+        {
+          "permission_mode": "full-access",
+          "surface": "tui",
+          "session_id": "terminal-39ed2a67-838e-4442-9ce9-8d3f10cb9765",
+          "thread_id": "01a22c94-6971-7453-9770-9d55a2e1bd08",
+          "model": "gpt-6.1-sol",
+          "reasoning_effort": "xhigh",
+          "original_draft_and_thread_restored": true,
+          "changed_default_permission": "ask",
+          "default_config_changed": true,
+          "new_model_turns": 0,
+          "resource_tool_registrations": 1,
+          "resource_skills": 13,
+          "resource_pages_fixed": true,
+          "resource_pages": 4,
+          "stopped_tools_read_without_thread_resume": true
+        }
+      ],
+      "new_model_turns": 0,
+      "no_send_action_issued": true,
+      "native_desktop": false,
+      "collaboration": "/Users/coso/.codex/verification/hetu-orca-bot-settings-2026-11-30/real-bot-resources-pages-package-21989bb2"
+    },
+    "headless_package_node25": {
+      "source_sha256": "21989bb23dca36b754d8f20c8dee557aed73c1ff84b0ed66dbf948619ea53109",
+      "stats": {
+        "startTime": "2026-11-30T13:25:00.726Z",
+        "duration": 122205.35800000001,
+        "expected": 13,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      },
+      "node_version": "v25.0.0",
+      "concurrent_playwright_suites": 1
+    },
+    "source_runtime_note": "源码62条和196/43项单测的测试进程使用Node23；实际包以Node25构建，随包13条与最终MCP四条使用Node25。真实Codex目录与恢复由受管Node25执行。",
+    "installed_integrity": {
+      "source_sha256": "21989bb23dca36b754d8f20c8dee557aed73c1ff84b0ed66dbf948619ea53109",
+      "source_inputs": 3254,
+      "app_artifacts": 3159,
+      "all_files_match": true,
+      "signature_verified": true,
+      "source_mismatches": [],
+      "app": "/Applications/Hetu.app"
+    },
+    "machine_installed": {
+      "report": "/Users/coso/.codex/verification/hetu-orca-bot-settings-2026-11-30/machine-final-installed/machine-acceptance.json",
+      "checks_passed": 10,
+      "paid_model_calls": 0,
+      "native_computer_run": false
+    },
+    "real_codex_installed": {
+      "stage": "installed",
+      "real_codex": "codex-cli 0.172.0",
+      "source_sha256": "21989bb23dca36b754d8f20c8dee557aed73c1ff84b0ed66dbf948619ea53109",
+      "surfaces": [
+        {
+          "permission_mode": "ask",
+          "surface": "gui",
+          "session_id": "terminal-728d57e9-337b-4611-a527-b1744cb9b5a5",
+          "thread_id": "01a22ca4-83cf-77e3-931c-5c7a28dbeb49",
+          "model": "gpt-6.1-sol",
+          "reasoning_effort": "xhigh",
+          "original_draft_and_thread_restored": true,
+          "changed_default_permission": "full-access",
+          "default_config_changed": true,
+          "new_model_turns": 0,
+          "resource_tool_registrations": 1,
+          "resource_skills": 13,
+          "resource_pages_fixed": true,
+          "resource_pages": 4,
+          "stopped_tools_read_without_thread_resume": true
+        },
+        {
+          "permission_mode": "ask",
+          "surface": "tui",
+          "session_id": "terminal-4ed9a5c1-f341-4ff6-beba-d70fb0c6acde",
+          "thread_id": "01a22ca4-8e2a-7071-bb1a-5c242682390d",
+          "model": "gpt-6.1-sol",
+          "reasoning_effort": "xhigh",
+          "original_draft_and_thread_restored": true,
+          "changed_default_permission": "full-access",
+          "default_config_changed": true,
+          "new_model_turns": 0,
+          "resource_tool_registrations": 1,
+          "resource_skills": 13,
+          "resource_pages_fixed": true,
+          "resource_pages": 4,
+          "stopped_tools_read_without_thread_resume": true
+        },
+        {
+          "permission_mode": "auto",
+          "surface": "gui",
+          "session_id": "terminal-559cacbc-ee3b-4204-88eb-65884960440f",
+          "thread_id": "01a22ca4-9af9-7cb1-a9df-1ce449864a5b",
+          "model": "gpt-6.1-sol",
+          "reasoning_effort": "xhigh",
+          "original_draft_and_thread_restored": true,
+          "changed_default_permission": "full-access",
+          "default_config_changed": true,
+          "new_model_turns": 0,
+          "resource_tool_registrations": 1,
+          "resource_skills": 13,
+          "resource_pages_fixed": true,
+          "resource_pages": 4,
+          "stopped_tools_read_without_thread_resume": true
+        },
+        {
+          "permission_mode": "auto",
+          "surface": "tui",
+          "session_id": "terminal-5754819a-24b2-4aba-833a-45169e6f00e9",
+          "thread_id": "01a22ca4-a3b2-7860-82c0-69c7fef83c99",
+          "model": "gpt-6.1-sol",
+          "reasoning_effort": "xhigh",
+          "original_draft_and_thread_restored": true,
+          "changed_default_permission": "full-access",
+          "default_config_changed": true,
+          "new_model_turns": 0,
+          "resource_tool_registrations": 1,
+          "resource_skills": 13,
+          "resource_pages_fixed": true,
+          "resource_pages": 4,
+          "stopped_tools_read_without_thread_resume": true
+        },
+        {
+          "permission_mode": "full-access",
+          "surface": "gui",
+          "session_id": "terminal-04b86afc-2123-4100-86ea-7e851f198b68",
+          "thread_id": "01a22ca4-aefa-7182-8b5c-61e395f0a0bf",
+          "model": "gpt-6.1-sol",
+          "reasoning_effort": "xhigh",
+          "original_draft_and_thread_restored": true,
+          "changed_default_permission": "ask",
+          "default_config_changed": true,
+          "new_model_turns": 0,
+          "resource_tool_registrations": 1,
+          "resource_skills": 13,
+          "resource_pages_fixed": true,
+          "resource_pages": 4,
+          "stopped_tools_read_without_thread_resume": true
+        },
+        {
+          "permission_mode": "full-access",
+          "surface": "tui",
+          "session_id": "terminal-a8234fbc-768d-4b38-8224-d1894756fc66",
+          "thread_id": "01a22ca4-b704-7451-8fca-0aeaf49fe375",
+          "model": "gpt-6.1-sol",
+          "reasoning_effort": "xhigh",
+          "original_draft_and_thread_restored": true,
+          "changed_default_permission": "ask",
+          "default_config_changed": true,
+          "new_model_turns": 0,
+          "resource_tool_registrations": 1,
+          "resource_skills": 13,
+          "resource_pages_fixed": true,
+          "resource_pages": 4,
+          "stopped_tools_read_without_thread_resume": true
+        }
+      ],
+      "new_model_turns": 0,
+      "no_send_action_issued": true,
+      "native_desktop": false,
+      "collaboration": "/Users/coso/.codex/verification/hetu-orca-bot-settings-2026-11-30/real-bot-resources-pages-installed-21989bb2"
+    },
+    "documents": {
+      "report": "/Users/coso/.codex/verification/hetu-orca-bot-settings-2026-11-30/docs-verification-final.log",
+      "errors": [],
+      "capability_map_check": true
+    }
+  },
+  "negative_evidence": [
+    {
+      "file": "/Users/coso/.codex/verification/hetu-orca-bot-settings-2026-11-30/headless-settings-initial.json",
+      "description": "三个夹具断言错误：路径空格和重复status定位，修正测试后通过。"
+    },
+    {
+      "file": "/Users/coso/.codex/verification/hetu-orca-bot-settings-2026-11-30/headless-final.json",
+      "description": "首次完整组59通过1失败，TUI尺寸被明确锁拒绝后队列冻结；固定注入条件并修复后最终61条完整组零失败。"
+    },
+    {
+      "file": "/Users/coso/.codex/verification/hetu-orca-bot-settings-2026-11-30/headless-final-artifacts/bot-resources-gui-侧栏及全局设置读取原工具与技能分页，默认引擎变化不替换来源/resources-dark.png",
+      "description": "长技能目录滚动后路径消失；固定路径、内页归顶与根页滚动恢复已通过实际Core和组件验证。"
+    },
+    {
+      "file": "/Users/coso/.codex/verification/hetu-orca-bot-settings-2026-11-30/package-final.log",
+      "description": "装配入口拒绝旧MCP App生成物；按当前源码重建共享业务资源后再装配，未绕过检查。"
+    },
+    {
+      "file": "/Users/coso/.codex/verification/hetu-orca-bot-settings-2026-11-30/headless-targeted.json",
+      "description": "定向组27通过1失败：滚动夹具错误查询不可滚动的document。明确使用240px真实滚动容器后，专项和最终完整组均通过。"
+    },
+    {
+      "description": "源码复核发现共享Rust设置stdio仍会串行阻塞；已新增独立只读Core连接和真实5000ms技能延迟用例，读取期间新Bot目录与配置保存通过。",
+      "test": "apps/desktop/tests/headless/bot-resources.spec.ts"
+    },
+    {
+      "file": "/Users/coso/.codex/verification/hetu-orca-bot-settings-2026-11-30/mcp-final-resource-equivalence.json",
+      "description": "候选与最终包的mcp-workbench.mjs不相同，拒绝复用四条业务结果，最终包完整回归单独运行。"
+    },
+    {
+      "file": "/Users/coso/.codex/verification/hetu-orca-bot-settings-2026-11-30/headless-package.log",
+      "description": "随包首组10通过3超时，启动器为项目范围外Node23并与两套完整旅程并行。固定Node25并等待MCP结束后，13条完整组零失败或重跑；此差异不单独证明两个条件中哪一个导致首组超时。"
+    }
+  ],
+  "remaining": [
+    "当前制品的原生Electron窗口、Orca同视口、系统输入法与读屏待本次桌面时段。",
+    "完整Orca GUI清单继续开放，Tools/Skills、Soul/Memory、Schedule及其余接入分别实施。",
+    "原生MCP App宿主及Windows/Linux安装矩阵未由本轮后台验证代替。",
+    "Bot专属工具增删与技能来源安装仍未由只读目录覆盖。",
+    "Soul/Memory、Schedule、连接器及其他Orca GUI持续按完整范围逐项实施。"
+  ],
+  "all_orca_gui_complete": false,
+  "evidence_directory": "/Users/coso/.codex/verification/hetu-orca-bot-settings-2026-11-30",
+  "installation": {
+    "state": "installed",
+    "source_sha256": "21989bb23dca36b754d8f20c8dee557aed73c1ff84b0ed66dbf948619ea53109",
+    "target": "/Applications/Hetu.app",
+    "previous_application": "/Applications/.Hetu.previous-9d3f69313c774f3faabba19a3b2bd8cc.app",
+    "observed_author_pids": [
+      57063
+    ],
+    "atomic_swap": true,
+    "previous_retained": true,
+    "artifacts": 3159,
+    "protected_json": 10206,
+    "user_json_unchanged_during_swap": true,
+    "observed_author_window_retained": true,
+    "author_window_restarted": false
+  },
+  "next_reference": {
+    "evidence_ids": [
+      "ev_b0bf61f6bc635d80c631f16b5a904df7e0bb93dfe6f6269bbcfce934ff1a292b",
+      "ev_8d799febc872f02cd54efef84f8645d7a26c0a98addc6c3977a587256df9cfcd"
+    ],
+    "remaining_root_sections": [
+      "Computer详情",
+      "Schedule",
+      "Soul与Memory",
+      "Items",
+      "Connectors",
+      "Who can ask",
+      "Sharing",
+      "Notifications",
+      "头像与分享"
+    ]
+  },
+  "cleanup": {
+    "applied": true,
+    "roots": 84,
+    "services": [
+      {
+        "root": "/var/folders/87/s6cpr7hd1_v43cs833x4s_900000gn/T/hetu-session-workspace-unXUHk/collaboration",
+        "pid": 34993,
+        "port": 62459,
+        "state": "already_exited"
+      },
+      {
+        "root": "/var/folders/87/s6cpr7hd1_v43cs833x4s_900000gn/T/hetu-session-workspace-TI4E7n/collaboration",
+        "pid": 25259,
+        "port": 60048,
+        "state": "already_exited"
+      },
+      {
+        "root": "/var/folders/87/s6cpr7hd1_v43cs833x4s_900000gn/T/hetu-session-workspace-mu1dj9/collaboration",
+        "pid": 93349,
+        "port": 54802,
+        "state": "already_exited"
+      },
+      {
+        "root": "/Users/coso/.codex/verification/hetu-orca-bot-settings-2026-11-30/real-bot-resources-pages-package-21989bb2",
+        "pid": 80359,
+        "port": 50395,
+        "state": "already_exited"
+      },
+      {
+        "root": "/var/folders/87/s6cpr7hd1_v43cs833x4s_900000gn/T/hetu-external-accept-fiwy61gr/collaboration",
+        "pid": 23226,
+        "port": 59565,
+        "state": "already_exited"
+      },
+      {
+        "root": "/var/folders/87/s6cpr7hd1_v43cs833x4s_900000gn/T/hetu-session-workspace-Zj5kiC/collaboration",
+        "pid": 29850,
+        "port": 61065,
+        "state": "already_exited"
+      },
+      {
+        "root": "/var/folders/87/s6cpr7hd1_v43cs833x4s_900000gn/T/hetu-session-workspace-Ko0uzi/collaboration",
+        "pid": 84611,
+        "port": 51771,
+        "state": "already_exited"
+      },
+      {
+        "root": "/var/folders/87/s6cpr7hd1_v43cs833x4s_900000gn/T/hetu-session-workspace-oTnoFf/collaboration",
+        "pid": 85870,
+        "port": 52432,
+        "state": "already_exited"
+      },
+      {
+        "root": "/var/folders/87/s6cpr7hd1_v43cs833x4s_900000gn/T/hetu-session-workspace-iLosHv/collaboration",
+        "pid": 30524,
+        "port": 61281,
+        "state": "already_exited"
+      },
+      {
+        "root": "/var/folders/87/s6cpr7hd1_v43cs833x4s_900000gn/T/hetu-session-workspace-lnWElx/collaboration",
+        "pid": 66713,
+        "port": 49551,
+        "state": "already_exited"
+      },
+      {
+        "root": "/var/folders/87/s6cpr7hd1_v43cs833x4s_900000gn/T/hetu-session-workspace-KoEve6/collaboration",
+        "pid": 85037,
+        "port": 52038,
+        "state": "already_exited"
+      },
+      {
+        "root": "/var/folders/87/s6cpr7hd1_v43cs833x4s_900000gn/T/hetu-session-workspace-oKk8iP/collaboration",
+        "pid": 87190,
+        "port": 52919,
+        "state": "already_exited"
+      },
+      {
+        "root": "/var/folders/87/s6cpr7hd1_v43cs833x4s_900000gn/T/hetu-session-workspace-WxKmMs/collaboration",
+        "pid": 22863,
+        "port": 59449,
+        "state": "already_exited"
+      },
+      {
+        "root": "/var/folders/87/s6cpr7hd1_v43cs833x4s_900000gn/T/hetu-session-workspace-vPstpM/collaboration",
+        "pid": 80140,
+        "port": 50289,
+        "state": "already_exited"
+      },
+      {
+        "root": "/var/folders/87/s6cpr7hd1_v43cs833x4s_900000gn/T/hetu-session-workspace-aNCA4c/collaboration",
+        "pid": 76693,
+        "port": 49789,
+        "state": "already_exited"
+      },
+      {
+        "root": "/var/folders/87/s6cpr7hd1_v43cs833x4s_900000gn/T/hetu-session-workspace-XDCYmC/collaboration",
+        "pid": 22274,
+        "port": 59277,
+        "state": "already_exited"
+      },
+      {
+        "root": "/var/folders/87/s6cpr7hd1_v43cs833x4s_900000gn/T/hetu-session-workspace-QaipnR/collaboration",
+        "pid": 93805,
+        "port": 54938,
+        "state": "normal_exit"
+      },
+      {
+        "root": "/var/folders/87/s6cpr7hd1_v43cs833x4s_900000gn/T/hetu-session-workspace-KmvgsQ/collaboration",
+        "pid": 86617,
+        "port": 52732,
+        "state": "already_exited"
+      },
+      {
+        "root": "/var/folders/87/s6cpr7hd1_v43cs833x4s_900000gn/T/hetu-session-workspace-uyO64v/collaboration",
+        "pid": 25063,
+        "port": 60002,
+        "state": "already_exited"
+      },
+      {
+        "root": "/var/folders/87/s6cpr7hd1_v43cs833x4s_900000gn/T/hetu-session-workspace-2qED56/collaboration",
+        "pid": 29468,
+        "port": 60974,
+        "state": "already_exited"
+      },
+      {
+        "root": "/var/folders/87/s6cpr7hd1_v43cs833x4s_900000gn/T/hetu-session-workspace-pV1WMh/collaboration",
+        "pid": 81920,
+        "port": 50824,
+        "state": "already_exited"
+      },
+      {
+        "root": "/var/folders/87/s6cpr7hd1_v43cs833x4s_900000gn/T/hetu-session-workspace-0K6enw/collaboration",
+        "pid": 20825,
+        "port": 59123,
+        "state": "already_exited"
+      },
+      {
+        "root": "/var/folders/87/s6cpr7hd1_v43cs833x4s_900000gn/T/hetu-session-workspace-huHRal/collaboration",
+        "pid": 21681,
+        "port": 59204,
+        "state": "already_exited"
+      },
+      {
+        "root": "/var/folders/87/s6cpr7hd1_v43cs833x4s_900000gn/T/hetu-session-workspace-TD1fCX/collaboration",
+        "pid": 94290,
+        "port": 55158,
+        "state": "already_exited"
+      },
+      {
+        "root": "/var/folders/87/s6cpr7hd1_v43cs833x4s_900000gn/T/hetu-session-workspace-GXGGMi/collaboration",
+        "pid": 22500,
+        "port": 59317,
+        "state": "already_exited"
+      },
+      {
+        "root": "/var/folders/87/s6cpr7hd1_v43cs833x4s_900000gn/T/hetu-session-workspace-BB51xi/collaboration",
+        "pid": 34246,
+        "port": 62252,
+        "state": "already_exited"
+      },
+      {
+        "root": "/Users/coso/.codex/verification/hetu-orca-bot-settings-2026-11-30/real-bot-resources-pages-package-657faf02",
+        "pid": 51750,
+        "port": 63239,
+        "state": "already_exited"
+      },
+      {
+        "root": "/var/folders/87/s6cpr7hd1_v43cs833x4s_900000gn/T/hetu-session-workspace-QS9Uup/collaboration",
+        "pid": 31470,
+        "port": 61523,
+        "state": "already_exited"
+      },
+      {
+        "root": "/var/folders/87/s6cpr7hd1_v43cs833x4s_900000gn/T/hetu-session-workspace-hWTXgm/collaboration",
+        "pid": 86819,
+        "port": 52791,
+        "state": "already_exited"
+      },
+      {
+        "root": "/var/folders/87/s6cpr7hd1_v43cs833x4s_900000gn/T/hetu-session-workspace-8qAiAb/collaboration",
+        "pid": 21147,
+        "port": 59146,
+        "state": "already_exited"
+      },
+      {
+        "root": "/var/folders/87/s6cpr7hd1_v43cs833x4s_900000gn/T/hetu-session-workspace-LWBg1X/collaboration",
+        "pid": 69179,
+        "port": 49603,
+        "state": "already_exited"
+      },
+      {
+        "root": "/var/folders/87/s6cpr7hd1_v43cs833x4s_900000gn/T/hetu-session-workspace-z3XdFe/collaboration",
+        "pid": 29716,
+        "port": 61038,
+        "state": "already_exited"
+      },
+      {
+        "root": "/var/folders/87/s6cpr7hd1_v43cs833x4s_900000gn/T/hetu-session-workspace-W07PGn/collaboration",
+        "pid": 33031,
+        "port": 61921,
+        "state": "already_exited"
+      },
+      {
+        "root": "/var/folders/87/s6cpr7hd1_v43cs833x4s_900000gn/T/hetu-session-workspace-J1cJN1/collaboration",
+        "pid": 86331,
+        "port": 52661,
+        "state": "already_exited"
+      },
+      {
+        "root": "/var/folders/87/s6cpr7hd1_v43cs833x4s_900000gn/T/hetu-external-accept-5pm9mizr/collaboration",
+        "pid": 80361,
+        "port": 50400,
+        "state": "already_exited"
+      },
+      {
+        "root": "/var/folders/87/s6cpr7hd1_v43cs833x4s_900000gn/T/hetu-session-workspace-PqHnr3/collaboration",
+        "pid": 34703,
+        "port": 62394,
+        "state": "already_exited"
+      },
+      {
+        "root": "/var/folders/87/s6cpr7hd1_v43cs833x4s_900000gn/T/hetu-session-workspace-PYL4Nm/collaboration",
+        "pid": 23096,
+        "port": 59548,
+        "state": "already_exited"
+      },
+      {
+        "root": "/var/folders/87/s6cpr7hd1_v43cs833x4s_900000gn/T/hetu-session-workspace-BdaGxX/collaboration",
+        "pid": 64351,
+        "port": 49351,
+        "state": "already_exited"
+      },
+      {
+        "root": "/var/folders/87/s6cpr7hd1_v43cs833x4s_900000gn/T/hetu-session-workspace-MOL6If/collaboration",
+        "pid": 35161,
+        "port": 62516,
+        "state": "already_exited"
+      },
+      {
+        "root": "/var/folders/87/s6cpr7hd1_v43cs833x4s_900000gn/T/hetu-session-workspace-RVVp7L/collaboration",
+        "pid": 31104,
+        "port": 61490,
+        "state": "already_exited"
+      },
+      {
+        "root": "/var/folders/87/s6cpr7hd1_v43cs833x4s_900000gn/T/hetu-external-accept-m1uf2hhw/collaboration",
+        "pid": 95768,
+        "port": 55841,
+        "state": "normal_exit"
+      },
+      {
+        "root": "/var/folders/87/s6cpr7hd1_v43cs833x4s_900000gn/T/hetu-session-workspace-ni5Bao/collaboration",
+        "pid": 79475,
+        "port": 50101,
+        "state": "already_exited"
+      },
+      {
+        "root": "/var/folders/87/s6cpr7hd1_v43cs833x4s_900000gn/T/hetu-session-workspace-Yi2Hr4/collaboration",
+        "pid": 64422,
+        "port": 49355,
+        "state": "already_exited"
+      },
+      {
+        "root": "/var/folders/87/s6cpr7hd1_v43cs833x4s_900000gn/T/hetu-session-workspace-5TXLMR/collaboration",
+        "pid": 30908,
+        "port": 61446,
+        "state": "already_exited"
+      },
+      {
+        "root": "/var/folders/87/s6cpr7hd1_v43cs833x4s_900000gn/T/hetu-session-workspace-gYb7mF/collaboration",
+        "pid": 94009,
+        "port": 55025,
+        "state": "normal_exit"
+      },
+      {
+        "root": "/var/folders/87/s6cpr7hd1_v43cs833x4s_900000gn/T/hetu-session-workspace-of9IIH/collaboration",
+        "pid": 94453,
+        "port": 55192,
+        "state": "already_exited"
+      },
+      {
+        "root": "/var/folders/87/s6cpr7hd1_v43cs833x4s_900000gn/T/hetu-session-workspace-jJmz1a/collaboration",
+        "pid": 85208,
+        "port": 52090,
+        "state": "already_exited"
+      },
+      {
+        "root": "/var/folders/87/s6cpr7hd1_v43cs833x4s_900000gn/T/hetu-session-workspace-h6eQ4R/collaboration",
+        "pid": 83557,
+        "port": 51309,
+        "state": "already_exited"
+      },
+      {
+        "root": "/var/folders/87/s6cpr7hd1_v43cs833x4s_900000gn/T/hetu-session-workspace-wxbHPh/collaboration",
+        "pid": 34643,
+        "port": 62387,
+        "state": "already_exited"
+      },
+      {
+        "root": "/var/folders/87/s6cpr7hd1_v43cs833x4s_900000gn/T/hetu-session-workspace-iQINyB/collaboration",
+        "pid": 32809,
+        "port": 61874,
+        "state": "already_exited"
+      },
+      {
+        "root": "/var/folders/87/s6cpr7hd1_v43cs833x4s_900000gn/T/hetu-session-workspace-Mvv1oj/collaboration",
+        "pid": 94876,
+        "port": 55287,
+        "state": "already_exited"
+      },
+      {
+        "root": "/var/folders/87/s6cpr7hd1_v43cs833x4s_900000gn/T/hetu-session-workspace-L1wULh/collaboration",
+        "pid": 33423,
+        "port": 62014,
+        "state": "already_exited"
+      },
+      {
+        "root": "/var/folders/87/s6cpr7hd1_v43cs833x4s_900000gn/T/hetu-session-workspace-2DRsXh/collaboration",
+        "pid": 29250,
+        "port": 60920,
+        "state": "already_exited"
+      },
+      {
+        "root": "/var/folders/87/s6cpr7hd1_v43cs833x4s_900000gn/T/hetu-session-workspace-yAzgS1/collaboration",
+        "pid": 33310,
+        "port": 61988,
+        "state": "already_exited"
+      },
+      {
+        "root": "/Users/coso/.codex/verification/hetu-orca-bot-settings-2026-11-30/real-bot-resources-source-source-n",
+        "pid": 23156,
+        "port": 59553,
+        "state": "already_exited"
+      },
+      {
+        "root": "/var/folders/87/s6cpr7hd1_v43cs833x4s_900000gn/T/hetu-session-workspace-plQmDb/collaboration",
+        "pid": 83584,
+        "port": 51336,
+        "state": "already_exited"
+      },
+      {
+        "root": "/Users/coso/.codex/verification/hetu-orca-bot-settings-2026-11-30/real-bot-resources-pages-source-source-n",
+        "pid": 25490,
+        "port": 60116,
+        "state": "already_exited"
+      },
+      {
+        "root": "/var/folders/87/s6cpr7hd1_v43cs833x4s_900000gn/T/hetu-session-workspace-OpGYDG/collaboration",
+        "pid": 24901,
+        "port": 59942,
+        "state": "already_exited"
+      },
+      {
+        "root": "/var/folders/87/s6cpr7hd1_v43cs833x4s_900000gn/T/hetu-session-workspace-mWwqID/collaboration",
+        "pid": 79900,
+        "port": 50239,
+        "state": "already_exited"
+      },
+      {
+        "root": "/var/folders/87/s6cpr7hd1_v43cs833x4s_900000gn/T/hetu-session-workspace-2zn2md/collaboration",
+        "pid": 29231,
+        "port": 60916,
+        "state": "already_exited"
+      },
+      {
+        "root": "/var/folders/87/s6cpr7hd1_v43cs833x4s_900000gn/T/hetu-session-workspace-NRUJYl/collaboration",
+        "pid": 83922,
+        "port": 51540,
+        "state": "already_exited"
+      },
+      {
+        "root": "/var/folders/87/s6cpr7hd1_v43cs833x4s_900000gn/T/hetu-session-workspace-FBsJcY/collaboration",
+        "pid": 92919,
+        "port": 54702,
+        "state": "already_exited"
+      },
+      {
+        "root": "/var/folders/87/s6cpr7hd1_v43cs833x4s_900000gn/T/hetu-session-workspace-lRv4YX/collaboration",
+        "pid": 32793,
+        "port": 61863,
+        "state": "already_exited"
+      },
+      {
+        "root": "/var/folders/87/s6cpr7hd1_v43cs833x4s_900000gn/T/hetu-session-workspace-F2PMuw/collaboration",
+        "pid": 94268,
+        "port": 55142,
+        "state": "normal_exit"
+      },
+      {
+        "root": "/var/folders/87/s6cpr7hd1_v43cs833x4s_900000gn/T/hetu-session-workspace-ByYDZ4/collaboration",
+        "pid": 30243,
+        "port": 61183,
+        "state": "already_exited"
+      },
+      {
+        "root": "/Users/coso/.codex/verification/hetu-orca-bot-settings-2026-11-30/real-bot-resources-pages-installed-21989bb2",
+        "pid": 95766,
+        "port": 55838,
+        "state": "normal_exit"
+      },
+      {
+        "root": "/var/folders/87/s6cpr7hd1_v43cs833x4s_900000gn/T/hetu-session-workspace-OpAR2h/collaboration",
+        "pid": 34854,
+        "port": 62436,
+        "state": "already_exited"
+      },
+      {
+        "root": "/var/folders/87/s6cpr7hd1_v43cs833x4s_900000gn/T/hetu-session-workspace-ULKGsf/collaboration",
+        "pid": 79116,
+        "port": 49941,
+        "state": "already_exited"
+      },
+      {
+        "root": "/var/folders/87/s6cpr7hd1_v43cs833x4s_900000gn/T/hetu-session-workspace-ikGUpa/collaboration",
+        "pid": 30886,
+        "port": 61438,
+        "state": "already_exited"
+      },
+      {
+        "root": "/var/folders/87/s6cpr7hd1_v43cs833x4s_900000gn/T/hetu-session-workspace-uV4A46/collaboration",
+        "pid": 31689,
+        "port": 61577,
+        "state": "already_exited"
+      },
+      {
+        "root": "/var/folders/87/s6cpr7hd1_v43cs833x4s_900000gn/T/hetu-session-workspace-7P1VWo/collaboration",
+        "pid": 33989,
+        "port": 62139,
+        "state": "already_exited"
+      },
+      {
+        "root": "/var/folders/87/s6cpr7hd1_v43cs833x4s_900000gn/T/hetu-session-workspace-aSeq8V/collaboration",
+        "pid": 80438,
+        "port": 50428,
+        "state": "already_exited"
+      },
+      {
+        "root": "/var/folders/87/s6cpr7hd1_v43cs833x4s_900000gn/T/hetu-external-accept-sb91ik5u/collaboration",
+        "pid": 51752,
+        "port": 63245,
+        "state": "already_exited"
+      },
+      {
+        "root": "/var/folders/87/s6cpr7hd1_v43cs833x4s_900000gn/T/hetu-session-workspace-GTFcMV/collaboration",
+        "pid": 25419,
+        "port": 60101,
+        "state": "already_exited"
+      },
+      {
+        "root": "/var/folders/87/s6cpr7hd1_v43cs833x4s_900000gn/T/hetu-session-workspace-N3NFtp/collaboration",
+        "pid": 86999,
+        "port": 52843,
+        "state": "already_exited"
+      },
+      {
+        "root": "/var/folders/87/s6cpr7hd1_v43cs833x4s_900000gn/T/hetu-session-workspace-3be7Fl/collaboration",
+        "pid": 86287,
+        "port": 52652,
+        "state": "already_exited"
+      },
+      {
+        "root": "/var/folders/87/s6cpr7hd1_v43cs833x4s_900000gn/T/hetu-session-workspace-YiALhL/collaboration",
+        "pid": 94592,
+        "port": 55212,
+        "state": "already_exited"
+      },
+      {
+        "root": "/var/folders/87/s6cpr7hd1_v43cs833x4s_900000gn/T/hetu-session-workspace-H25DPw/collaboration",
+        "pid": 64803,
+        "port": 49436,
+        "state": "already_exited"
+      },
+      {
+        "root": "/var/folders/87/s6cpr7hd1_v43cs833x4s_900000gn/T/hetu-session-workspace-Hj8VgA/collaboration",
+        "pid": 93087,
+        "port": 54743,
+        "state": "already_exited"
+      },
+      {
+        "root": "/var/folders/87/s6cpr7hd1_v43cs833x4s_900000gn/T/hetu-session-workspace-bBxVe3/collaboration",
+        "pid": 93455,
+        "port": 54827,
+        "state": "already_exited"
+      },
+      {
+        "root": "/var/folders/87/s6cpr7hd1_v43cs833x4s_900000gn/T/hetu-session-workspace-T7GkZL/collaboration",
+        "pid": 79595,
+        "port": 50164,
+        "state": "already_exited"
+      },
+      {
+        "root": "/var/folders/87/s6cpr7hd1_v43cs833x4s_900000gn/T/hetu-session-workspace-XR9qD8/collaboration",
+        "pid": 92704,
+        "port": 54652,
+        "state": "already_exited"
+      },
+      {
+        "root": "/var/folders/87/s6cpr7hd1_v43cs833x4s_900000gn/T/hetu-session-workspace-YXvcmH/collaboration",
+        "pid": 94715,
+        "port": 55236,
+        "state": "already_exited"
+      },
+      {
+        "root": "/var/folders/87/s6cpr7hd1_v43cs833x4s_900000gn/T/hetu-session-workspace-hl0caI/collaboration",
+        "pid": 23220,
+        "port": 59562,
+        "state": "already_exited"
+      }
+    ],
+    "normal_exits": 5,
+    "pending": []
+  },
+  "native_desktop": {
+    "collected": 4,
+    "executed": 0,
+    "authorization": "新的桌面时段询问仍待回复；未启动Electron或系统输入。",
+    "current_author_window_restarted": false
+  }
+}

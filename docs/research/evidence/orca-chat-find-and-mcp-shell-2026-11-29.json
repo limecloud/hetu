@@ -1,0 +1,249 @@
+{
+  "schema_version": "1.0.0",
+  "status": "verified_and_installed_increment",
+  "scope": [
+    "MCP App独立根与前后端依赖装配",
+    "Orca GUI聊天查找与Bot共用"
+  ],
+  "reference": {
+    "source": "/Users/coso/Documents/dev/js/orca",
+    "source_version": "1.4.214",
+    "installed_version": "1.4.280",
+    "craft_project": "output/verification/homepage-navigation-2026-11-28/craft/homepage-parity.cany",
+    "craft_findings": [
+      "fnd_7",
+      "fnd_8",
+      "fnd_9",
+      "fnd_10"
+    ],
+    "chat_find_bar_evidence": "ev_cb2e91b14546dfc74232ce6e902da0918ce32150fedd8e912398eba018f35f68",
+    "chat_find_focus_evidence": "ev_0c20f9f22f61af9bd12b02277231eb1d115188b7359bcdf7ae5b7f4f68559c79"
+  },
+  "implemented": {
+    "mcp_root": "apps/task-view/src/mcp-workbench.tsx",
+    "shared_state": "apps/desktop/src/renderer/authoring-state.ts",
+    "host_settings": [
+      "apps/task-view/src/mcp-settings.tsx",
+      "apps/desktop/src/renderer/desktop-settings.tsx"
+    ],
+    "baseline_host_scope": "contracts/baseline.json",
+    "local_and_backend_boundary": "apps/desktop/src/shared/mcp-app-methods.ts",
+    "ui_build_gate": "apps/task-view/scripts/build.mjs",
+    "backend_build_gate": "apps/desktop/scripts/build-workbench.mjs",
+    "chat_find": "apps/desktop/src/renderer/agent-chat-find.tsx"
+  },
+  "source_validation": [
+    {
+      "report": "output/verification/mcp-independent-shell-2026-11-29/desktop-first/results.json",
+      "stats": {
+        "startTime": "2026-11-28T16:22:23.881Z",
+        "duration": 64225.483,
+        "expected": 7,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      }
+    },
+    {
+      "report": "output/verification/mcp-independent-shell-2026-11-29/reflow-second/results.json",
+      "stats": {
+        "startTime": "2026-11-28T16:24:36.834Z",
+        "duration": 120503.121,
+        "expected": 2,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      }
+    },
+    {
+      "report": "output/verification/orca-chat-find-2026-11-29/complete-fifth/results.json",
+      "stats": {
+        "startTime": "2026-11-28T16:33:11.120Z",
+        "duration": 62695.942,
+        "expected": 3,
+        "skipped": 0,
+        "unexpected": 1,
+        "flaky": 0
+      }
+    },
+    {
+      "report": "output/verification/orca-chat-find-2026-11-29/find-sixth/results.json",
+      "stats": {
+        "startTime": "2026-11-28T16:34:15.307Z",
+        "duration": 6139.153,
+        "expected": 1,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      }
+    },
+    {
+      "report": "output/verification/orca-chat-find-2026-11-29/source-final/results.json",
+      "stats": {
+        "startTime": "2026-11-28T16:43:09.072Z",
+        "duration": 153167.057,
+        "expected": 12,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      }
+    },
+    {
+      "report": "output/verification/orca-chat-find-2026-11-29/find-open-state/results.json",
+      "stats": {
+        "startTime": "2026-11-28T16:45:14.282Z",
+        "duration": 8946.739,
+        "expected": 1,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      }
+    },
+    {
+      "report": "output/verification/mcp-independent-shell-2026-11-29/source-final/results.json",
+      "stats": {
+        "startTime": "2026-11-28T16:43:09.072Z",
+        "duration": 491328.035,
+        "expected": 3,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      }
+    }
+  ],
+  "mcp_dependency_audit": "output/verification/mcp-independent-shell-2026-11-29/dependency-summary-final.json",
+  "mcp_private_inputs": [],
+  "packaged_validation": {
+    "state": "passed",
+    "manifest": "output/verification/mcp-independent-shell-2026-11-29/package-reviewed/hetu-dev-QRQVbE/manifest.json",
+    "integrity": "output/verification/mcp-independent-shell-2026-11-29/package-integrity.json",
+    "desktop": {
+      "report": "output/verification/mcp-independent-shell-2026-11-29/packaged-desktop/results.json",
+      "stats": {
+        "startTime": "2026-11-28T16:55:11.228Z",
+        "duration": 101869.957,
+        "expected": 12,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      }
+    },
+    "actual_codex": {
+      "real_codex": true,
+      "model": "gpt-6.1-sol",
+      "reasoning_effort": "xhigh",
+      "thread_preserved": true,
+      "session_preserved": true,
+      "gui_draft_preserved": true,
+      "live_pty": true,
+      "focus_preserved": true,
+      "stopped_switch_no_restart": true,
+      "chat_find_no_dispatch": true,
+      "model_turns": 0,
+      "normal_exit_code": 0
+    },
+    "mcp_without_desktop": "output/verification/mcp-independent-shell-2026-11-29/no-desktop-before-mcp.json",
+    "mcp": {
+      "report": "output/verification/mcp-independent-shell-2026-11-29/packaged-mcp/results.json",
+      "stats": {
+        "startTime": "2026-11-28T16:57:38.164Z",
+        "duration": 443004.70399999997,
+        "expected": 3,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      }
+    }
+  },
+  "installation": {
+    "state": "installed",
+    "target": "/Applications/Hetu.app",
+    "source_sha256": "04385eeca522c2f8b8b9bceb34c2eb3c0b6ff8aa70fd49c0d64e84cd42cc558e",
+    "atomic_swap": true,
+    "previous_application_retained": true,
+    "protected_json_files": 10191,
+    "user_profile_unchanged": true,
+    "app_artifacts": 3159,
+    "all_files_and_symlinks_match": true,
+    "signature_verified": true,
+    "journal": "output/verification/mcp-independent-shell-2026-11-29/installation.json",
+    "regression": {
+      "report": "output/verification/mcp-independent-shell-2026-11-29/installed/results.json",
+      "stats": {
+        "startTime": "2026-11-28T17:06:25.866Z",
+        "duration": 18823.900999999998,
+        "expected": 3,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      }
+    },
+    "author_home": {
+      "version": "0.16.0",
+      "registered_work_cards": 20,
+      "library_visible": true,
+      "ai_workspace_navigation_visible": true,
+      "author_messages_sent": 0,
+      "normal_exit_code": 0
+    },
+    "author_app_open": true,
+    "user_profile_unchanged_after_open": true,
+    "after_open_evidence": "output/verification/mcp-independent-shell-2026-11-29/author-window-opened.json",
+    "normal_quit_before_install": {
+      "released_runtime_lock_and_saved_existing_session": true,
+      "changed_json_files": 2,
+      "new_author_messages": 0
+    }
+  },
+  "failures_retained": [
+    {
+      "report": "output/verification/mcp-independent-shell-2026-11-29/reflow-first/results.json",
+      "reason": "MCP空作品引用崩溃，已修复选择作品前的标题查找。"
+    },
+    {
+      "report": "output/verification/mcp-independent-shell-2026-11-29/full-stdio-second/results.json",
+      "reason": "MCP更多菜单遗漏宿主缩放提示，已复用InterfaceScale补回。"
+    },
+    {
+      "reports": [
+        "desktop-first",
+        "find-second",
+        "find-third",
+        "find-fourth",
+        "complete-fifth"
+      ],
+      "base": "output/verification/orca-chat-find-2026-11-29",
+      "reason": "查找夹具依次修正草稿回包替换注入快照、未加载的新消息、Markdown把星号解释为格式、已在底部时没有回到最新按钮、切换原会话尚未完成。保留全部失败；find-sixth完整通过。"
+    },
+    {
+      "report": "output/verification/mcp-independent-shell-2026-11-29/complete-third/results.json",
+      "reason": "固定44px断言误将MCP工具栏min-height作为固定高度，改为核对44..52px内容密度。源码浅暗窄窗仍通过。"
+    },
+    {
+      "report": "output/verification/mcp-independent-shell-2026-11-29/full-fourth/results.json",
+      "reason": "完整业务旅程捕获独立文稿栏缺少卷章/分集目录按钮；已补回目录展开与焦点语义，保留全部业务断言。"
+    },
+    {
+      "stage": "包体图标检查前置脚本",
+      "reason": "首次检查假定图标名为Hetu.icns；改为读取Info.plist实际CFBundleIconFile=electron.icns后，原品牌字节摘要一致。包体与签名本身保持。"
+    },
+    {
+      "receipt": "output/verification/mcp-independent-shell-2026-11-29/author-home-first-receipt.json",
+      "reason": "首次只读首页检查的退出状态读取发生在Playwright关闭后；提前保存子进程句柄后复验通过，正常退出0。"
+    }
+  ],
+  "limits": [
+    "源代码证据不等于安装版像素复刻。",
+    "本次不产生真实模型轮次；上轮真实61/XHigh业务证据保持原范围。",
+    "指定Codex Desktop原生宿主、跨平台及全部Orca GUI继续分别验收。"
+  ],
+  "all_gui_complete": false,
+  "source_freeze": {
+    "apps/task-view/src/mcp-workbench.tsx": "2057642c7c527201f14fcd2192ca247aa0a9cce1d05b19a746bd439a45121728",
+    "apps/desktop/src/renderer/agent-chat-find.tsx": "da25167f3ebb6eaecdfa575370ed92404b2e56854da0669a9f9c8c3f2da618f9",
+    "apps/desktop/src/renderer/agent-chat.css": "f1e05e6a466ef6728a904e22bbd42a751b2ebf834e09d4808d99c29ecb8cf29d",
+    "apps/desktop/src/renderer/authoring-state.ts": "b66c349f5f7b075fc84a3a83ed572578370ac9f6579ee82bc05e8c0fd1c2cd48",
+    "apps/desktop/src/main/mcp-workbench.ts": "705ec1a3bc1c3ab81afd72408386cd7efda2c34047ba7064ccdb38b901970b18"
+  },
+  "craft_final_evidence": "ev_67616cc74bb7977d234b5c76da0cb89f18d9d0acc3f2df971e0f4b01b075a472"
+}

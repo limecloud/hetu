@@ -1,0 +1,394 @@
+{
+  "date": "2026-11-29",
+  "status": "verified_and_installed_incremental_scope",
+  "overall_goal": "active",
+  "reference": {
+    "source": "/Users/coso/Documents/dev/js/orca",
+    "evidence": [
+      "ev_099e9c3ffb21f23b1f9f6727b40d0755c7091a956fb641a02b378b4b8f2356cd",
+      "ev_e29c1b4ef3789c4f7d8079e2d98c4e01d39d31e20ff182b4b71fd9ead669a2d7"
+    ],
+    "scope": "Explicit creation obtains host tab identity before publication; static source does not prove complete runtime UI parity."
+  },
+  "negative_evidence": {
+    "scope_read_and_stop": "output/verification/orca-session-placeholder-2026-11-29/baseline-placeholder.json",
+    "old_installed_ui": "output/verification/orca-session-placeholder-2026-11-29/baseline-installed-ui.json",
+    "test_runner_missing_import": "output/verification/orca-session-placeholder-2026-11-29/unit-placeholder.log",
+    "package_focus": "output/verification/orca-session-placeholder-2026-11-29/candidate-487e05f4/package-ui.json",
+    "focus_call_stack": "output/verification/orca-session-placeholder-2026-11-29/focus-diagnostics.json",
+    "intermediate_separator_focus": "output/verification/orca-session-placeholder-2026-11-29/source-focus.json",
+    "premature_test_cleanup": "output/verification/orca-session-placeholder-2026-11-29/source-final.json",
+    "installation_evidence_filename": "output/verification/orca-session-placeholder-2026-11-29/first-gate-atomic-installation.log"
+  },
+  "source_ui": {
+    "startTime": "2026-11-29T11:28:16.872Z",
+    "duration": 105845.622,
+    "expected": 18,
+    "skipped": 0,
+    "unexpected": 0,
+    "flaky": 0
+  },
+  "agent_unit_passed": 155,
+  "implementation": [
+    "implicit untouched placeholder excluded from directory and tab restoration",
+    "exact known session binding retained even before persistence",
+    "empty explicit creations, real default drafts and existing empty history remain intact",
+    "stop invalidates unused placeholder input in memory; actual start persists new generation first"
+  ],
+  "candidate_package": {
+    "manifest": "output/verification/orca-session-placeholder-2026-11-29/package-corrected/hetu-dev-STyR5F/manifest.json",
+    "source_sha256": "3ca06a0cc7f6345c7a236c4e9490d7d7f8a17c4ecafa1e203f7a4ef7193aded6",
+    "source_inputs": 3220,
+    "source_mismatches": [],
+    "app_artifacts": 3159,
+    "all_files_and_symlinks_match": true,
+    "signature_verified": true,
+    "icon_matches": true,
+    "icon_file": "electron.icns",
+    "app": "/Users/coso/Documents/dev/ai/limecloud/hetu/output/verification/orca-session-placeholder-2026-11-29/package-corrected/hetu-dev-STyR5F/package/Hetu-darwin-arm64/Hetu.app"
+  },
+  "mcp_exact_byte_reuse": {
+    "previous_source_sha256": "e5e693d54095d4eed7dfbb3ea1ac3faabe1f922b6260ba3c2da217f526bc5fff",
+    "source_sha256": "3ca06a0cc7f6345c7a236c4e9490d7d7f8a17c4ecafa1e203f7a4ef7193aded6",
+    "source_changed": [
+      "apps/desktop/src/agent-session-contract.ts",
+      "apps/desktop/src/main/agent/codex-session.ts",
+      "apps/desktop/src/main/agent/session-manager.ts",
+      "apps/desktop/src/main/main.ts",
+      "apps/desktop/src/renderer/agent-composer-focus.ts",
+      "apps/desktop/src/renderer/agent-session.tsx"
+    ],
+    "artifacts_changed": [
+      "Hetu.app/Contents/_CodeSignature/CodeResources",
+      "Hetu.app/Contents/MacOS/Hetu",
+      "Hetu.app/Contents/Resources/app/dist/agent-machine-service.mjs",
+      "Hetu.app/Contents/Resources/app/dist/main.cjs",
+      "Hetu.app/Contents/Resources/app/dist/main.cjs.map",
+      "Hetu.app/Contents/Resources/app/dist/renderer/app.js",
+      "Hetu.app/Contents/Resources/app/dist/renderer/app.js.map"
+    ],
+    "mcp_binary_and_resources_identical": true,
+    "business_cases": 3,
+    "original_test": "../orca-thread-goal-2026-11-29/candidate-9d7fee7e/final-packaged-mcp.json",
+    "immediate_baseline_reuse": "../orca-thread-goal-2026-11-29/mcp-idempotent-reuse.json",
+    "rerun": false,
+    "artifact_key_sets_identical": true,
+    "unchanged_artifact_entries": 3740,
+    "added_or_removed_entries": 0
+  },
+  "installation": {
+    "state": "installed",
+    "source_sha256": "3ca06a0cc7f6345c7a236c4e9490d7d7f8a17c4ecafa1e203f7a4ef7193aded6",
+    "atomic_swap": true,
+    "previous_application_retained": true,
+    "readable_protected_json": 10201,
+    "readable_user_json_unchanged": true,
+    "signature_verified": true
+  },
+  "next": "Implement native /mcp tray with actual Codex protocol and Bot/public entry points; also correct untouched-placeholder record removal menu state. Preserve current 3ca06a0c installed baseline and original evidence; no new model goal/compact requests for prior completed tests.",
+  "remaining": [
+    "untouched placeholder record-removal menu state",
+    "native /mcp tray, resume and fork",
+    "all-GUI same viewport review",
+    "native MCP App host",
+    "Windows/Linux"
+  ],
+  "focus_fix": "Shared reveal focus preserves actual visible keyboard owners, including tab and separator; original explicit session input focus retained.",
+  "expected_cases": {
+    "package": 35,
+    "installed": 19,
+    "source": 18,
+    "mcp_reused": 3,
+    "package_native": 5,
+    "installed_native": 5
+  },
+  "packaged_desktop": {
+    "startTime": "2026-11-29T11:32:56.129Z",
+    "duration": 208711.997,
+    "expected": 35,
+    "skipped": 0,
+    "unexpected": 0,
+    "flaky": 0
+  },
+  "installed_desktop": {
+    "startTime": "2026-11-29T11:39:31.905Z",
+    "duration": 117710.683,
+    "expected": 19,
+    "skipped": 0,
+    "unexpected": 0,
+    "flaky": 0
+  },
+  "native": {
+    "package": {
+      "computer": {
+        "startTime": "2026-11-29T11:36:36.267Z",
+        "duration": 15246.229,
+        "expected": 2,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      },
+      "input": {
+        "startTime": "2026-11-29T11:36:52.155Z",
+        "duration": 45041.234000000004,
+        "expected": 2,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      },
+      "accessibility": {
+        "startTime": "2026-11-29T11:37:37.749Z",
+        "duration": 13631.114,
+        "expected": 1,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      }
+    },
+    "installed": {
+      "computer": {
+        "startTime": "2026-11-29T11:41:30.194Z",
+        "duration": 14610.154999999999,
+        "expected": 2,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      },
+      "input": {
+        "startTime": "2026-11-29T11:41:45.329Z",
+        "duration": 39265.457,
+        "expected": 2,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      },
+      "accessibility": {
+        "startTime": "2026-11-29T11:42:25.313Z",
+        "duration": 15515.371000000001,
+        "expected": 1,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      }
+    }
+  },
+  "real_codex": {
+    "package": {
+      "navigation": {
+        "real_codex": true,
+        "host_model_commands_verified": true,
+        "model": "gpt-6.1-sol",
+        "reasoning_effort": "xhigh",
+        "thread_preserved": true,
+        "session_preserved": true,
+        "gui_draft_preserved": true,
+        "live_pty": true,
+        "focus_preserved": true,
+        "stopped_switch_no_restart": true,
+        "chat_find_no_dispatch": true,
+        "tui_move_preserves_generation": true,
+        "custom_title_restored": true,
+        "recent_switch_releases_to_original_codex": true,
+        "closed_shell_reopens_same_process": true,
+        "menu_reopen_focus": true,
+        "number_and_terminal_cycles": true,
+        "model_turns": 0,
+        "profile": "/var/folders/87/s6cpr7hd1_v43cs833x4s_900000gn/T/hetu-codex-orca-surface-pwACtX",
+        "executable": "/Users/coso/Documents/dev/ai/limecloud/hetu/output/verification/orca-session-placeholder-2026-11-29/package-corrected/hetu-dev-STyR5F/package/Hetu-darwin-arm64/Hetu.app/Contents/MacOS/Hetu",
+        "normal_exit_code": 0
+      },
+      "bots": {
+        "real_codex": true,
+        "model": "gpt-6.1-sol",
+        "model_turns": 0,
+        "mode": "package",
+        "source_sha256": "3ca06a0cc7f6345c7a236c4e9490d7d7f8a17c4ecafa1e203f7a4ef7193aded6",
+        "reasoning_effort": "xhigh",
+        "fixed_model_options_verified": true,
+        "native_speed_supported": true,
+        "native_service_tiers": [
+          {
+            "id": "priority",
+            "name": "Fast",
+            "description": "2x speed, increased usage"
+          }
+        ],
+        "fast_native_id": "priority",
+        "gui_service_tier": "priority",
+        "tui_native_service_tier": "default",
+        "fast_tui_native_service_tier": "priority",
+        "updated_home_native_service_tier": "default",
+        "updated_home_effort": "high",
+        "real_tui_idle_and_paste_verified": true,
+        "fast_tui_fixed_options_verified": true,
+        "unsupported_speed_choices_rejected": false,
+        "unsupported_speeds_create_no_thread": false,
+        "speed_capability_verified": true,
+        "independent_native_threads": true,
+        "native_thread_count": 4,
+        "home_replaced_after_original_stopped": true,
+        "original_thread_and_draft_preserved": true,
+        "side_thread_generation_and_draft_preserved": true,
+        "replayed_original_operation": true,
+        "chat_count": 4,
+        "requests": 43,
+        "all_fixture_sessions_stopped": true
+      },
+      "skills": {
+        "stage": "package",
+        "real_codex": true,
+        "model": "gpt-6.1-sol",
+        "reasoning_effort": "xhigh",
+        "skill_count": 91,
+        "menu_discovery": true,
+        "exact_skill_ref": true,
+        "inline_skill_node": true,
+        "native_input_ax": {
+          "trusted": true,
+          "source": "macOS AXUIElement",
+          "role": "AXTextArea",
+          "name": "发送给 Agent",
+          "truncated": false
+        },
+        "native_tui": true,
+        "same_prompt_editor": true,
+        "hidden_workspace_unmounted": true,
+        "reveal_focus": true,
+        "hidden_undo_redo": true,
+        "native_clear": true,
+        "clear_keeps_session_and_model": true,
+        "clear_catalog_no_thread": true,
+        "selection_preserved": {
+          "type": "text",
+          "anchor": 19,
+          "head": 2
+        },
+        "undo_redo_preserved": true,
+        "thread_preserved": true,
+        "draft_preserved": true,
+        "stopped_read_no_restart": true,
+        "model_turns": 0,
+        "normal_exit_code": 0,
+        "clear_reopen_no_auto_thread": true,
+        "explicit_start_new_native_thread": true,
+        "clear_prior_context_preserved": true,
+        "reopen_normal_exit_code": 0
+      }
+    },
+    "installed": {
+      "navigation": {
+        "real_codex": true,
+        "host_model_commands_verified": true,
+        "model": "gpt-6.1-sol",
+        "reasoning_effort": "xhigh",
+        "thread_preserved": true,
+        "session_preserved": true,
+        "gui_draft_preserved": true,
+        "live_pty": true,
+        "focus_preserved": true,
+        "stopped_switch_no_restart": true,
+        "chat_find_no_dispatch": true,
+        "tui_move_preserves_generation": true,
+        "custom_title_restored": true,
+        "recent_switch_releases_to_original_codex": true,
+        "closed_shell_reopens_same_process": true,
+        "menu_reopen_focus": true,
+        "number_and_terminal_cycles": true,
+        "model_turns": 0,
+        "profile": "/var/folders/87/s6cpr7hd1_v43cs833x4s_900000gn/T/hetu-codex-orca-surface-Jv78OK",
+        "executable": "/Applications/Hetu.app/Contents/MacOS/Hetu",
+        "normal_exit_code": 0
+      },
+      "bots": {
+        "real_codex": true,
+        "model": "gpt-6.1-sol",
+        "model_turns": 0,
+        "mode": "installed",
+        "source_sha256": "3ca06a0cc7f6345c7a236c4e9490d7d7f8a17c4ecafa1e203f7a4ef7193aded6",
+        "reasoning_effort": "xhigh",
+        "fixed_model_options_verified": true,
+        "native_speed_supported": true,
+        "native_service_tiers": [
+          {
+            "id": "priority",
+            "name": "Fast",
+            "description": "2x speed, increased usage"
+          }
+        ],
+        "fast_native_id": "priority",
+        "gui_service_tier": "priority",
+        "tui_native_service_tier": "default",
+        "fast_tui_native_service_tier": "priority",
+        "updated_home_native_service_tier": "default",
+        "updated_home_effort": "high",
+        "real_tui_idle_and_paste_verified": true,
+        "fast_tui_fixed_options_verified": true,
+        "unsupported_speed_choices_rejected": false,
+        "unsupported_speeds_create_no_thread": false,
+        "speed_capability_verified": true,
+        "independent_native_threads": true,
+        "native_thread_count": 4,
+        "home_replaced_after_original_stopped": true,
+        "original_thread_and_draft_preserved": true,
+        "side_thread_generation_and_draft_preserved": true,
+        "replayed_original_operation": true,
+        "chat_count": 4,
+        "requests": 42,
+        "all_fixture_sessions_stopped": true
+      },
+      "skills": {
+        "stage": "installed",
+        "real_codex": true,
+        "model": "gpt-6.1-sol",
+        "reasoning_effort": "xhigh",
+        "skill_count": 91,
+        "menu_discovery": true,
+        "exact_skill_ref": true,
+        "inline_skill_node": true,
+        "native_input_ax": {
+          "trusted": true,
+          "source": "macOS AXUIElement",
+          "role": "AXTextArea",
+          "name": "发送给 Agent",
+          "truncated": false
+        },
+        "native_tui": true,
+        "same_prompt_editor": true,
+        "hidden_workspace_unmounted": true,
+        "reveal_focus": true,
+        "hidden_undo_redo": true,
+        "native_clear": true,
+        "clear_keeps_session_and_model": true,
+        "clear_catalog_no_thread": true,
+        "selection_preserved": {
+          "type": "text",
+          "anchor": 19,
+          "head": 2
+        },
+        "undo_redo_preserved": true,
+        "thread_preserved": true,
+        "draft_preserved": true,
+        "stopped_read_no_restart": true,
+        "model_turns": 0,
+        "normal_exit_code": 0,
+        "clear_reopen_no_auto_thread": true,
+        "explicit_start_new_native_thread": true,
+        "clear_prior_context_preserved": true,
+        "reopen_normal_exit_code": 0
+      }
+    }
+  },
+  "author_home": {
+    "profile": "/Users/coso/Library/Application Support/Hetu",
+    "version": "0.16.0",
+    "registered_work_cards": 20,
+    "library_visible": true,
+    "ai_workspace_navigation_visible": true,
+    "author_messages_sent": 0,
+    "normal_exit_code": 0
+  },
+  "protected_json": 10201,
+  "user_json_unchanged": true,
+  "isolated_services_stopped": 17,
+  "proof": "output/verification/orca-session-placeholder-2026-11-29/final-proof.json"
+}

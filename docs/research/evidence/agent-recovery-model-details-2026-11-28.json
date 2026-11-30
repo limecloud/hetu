@@ -1,0 +1,841 @@
+{
+  "schema_version": 1,
+  "date": "2026-11-28",
+  "status": "requested_model_business_and_installed_regression_passed",
+  "scope": "按Orca对齐模型/Bot细节，定位原502并显示早期连接状态；作者指定GPT-6.1-Sol/XHigh的真实回复、MCP业务、恢复和安装版定向验证",
+  "reference": {
+    "installed_version": "1.4.280",
+    "asar_sha256": "d31765857e93329a0d23fa63d0bced93ed1f94f3283a2e1f19fe5cf8e8102d5c",
+    "author_images": [
+      {
+        "path": "output/verification/agent-hang-2026-11-28/reference-model-picker.png",
+        "width": 1113,
+        "height": 547,
+        "sha256": "b4354fa286fda4fdec0cfcc81d8657c9e74c07edf2dfb2b5f13e251baf6c6413",
+        "source": "Author-provided Orca screenshot 2026-11-28"
+      },
+      {
+        "path": "output/verification/agent-hang-2026-11-28/reference-bot-home.png",
+        "width": 429,
+        "height": 616,
+        "sha256": "d767f8bf186399450353e4d7b9dbd6fe0c5277ce4e09516a732106ced2d9b0d6",
+        "source": "Author-provided Orca screenshot 2026-11-28"
+      }
+    ],
+    "previous_version_evidence": "docs/research/evidence/orca-global-settings-2026-11-28.json",
+    "source_comparison": {
+      "report": "output/verification/agent-hang-2026-11-28/model-connection/orca-source-comparison.json",
+      "source_version": "1.4.214",
+      "installed_reference_version": "1.4.280",
+      "scope": "五个源码合同只读；Orca协议对照为相同Codex/渠道的隔离调用，不代表Orca窗口实机答复。"
+    }
+  },
+  "craft": {
+    "version": "0.6.1",
+    "mode": "single_run_deep_static_and_result_readback",
+    "project": "output/verification/agent-hang-2026-11-28/craft/session-and-details.cany",
+    "mcp_config_changed": false,
+    "evidence_ids": [
+      "ev_79c88ef2a66b10c3ee8557f6afba6041391972fdc3999001d28f3b59b32162c0",
+      "ev_3a0b380a4b57b84cad16e4c0207bf189e2e2764d83933eb3b707183b28cc5bcf",
+      "ev_c3e7e06527ab01878c2701ec1e9a9564fd615435d779c662b90fac0d90c09218",
+      "ev_03f6f977eab6a25c6e207438a927b3ffedb96953f0c214620841b334af8f7d5e",
+      "ev_4bbf0890e85e9a43a6aed5210a7348eb97606130a4fe65159719d852d28b3c06",
+      "ev_3f9ba05d0ed3379b804beef332bd8b108296a8b90687ec03837cee3a2f28f3ca",
+      "ev_f41273424ede94cf227c0b669e4c39f078c661cda60a963fc1823a388213094a",
+      "ev_f901326db708e9cc316fe7e0522edf424ff624c57f8e61948f3fefdb6faeb84c",
+      "ev_71deed7237ce4a49a346fda83f42e6fbf072c665b37067f631a29898b87f3524",
+      "ev_0489ff847f15ef747041026af25eb4dcfdd85b7c1a149a509b99426878bdcccf",
+      "ev_086c6e0f7ac1c492396203c6262a0530c8100a3a30c5b50a1f3a0e67233cc84d",
+      "ev_2f6537df40bafbb16d31a1303eddb86b401a39a399aa4b50547ba4e621209d99",
+      "ev_70a3b20c639c0f65b3eb58f0e8568ead999a2838f35c728a2b52c032fc140caa",
+      "ev_fd87392ab1fa3848e07a1d30279b68e98392ebf86c12b481b7099d4a642e4d14",
+      "ev_f9007162c48054a29556e35b461e96ac08869961070e2846553d17f2a6102fdb",
+      "ev_15060b14e090f7ce9175f6dcb332fb9e275ae19d58be3c7dee347ea885a2a2bb",
+      "ev_2c9b1fb6436d6a3e9e69e6206d1a6f68f906c8279e2c099a6a557f7bc8a5ca23",
+      "ev_fe62055d0ee2b25219b28077513afa440cd04083d853e862439b0124b293131a",
+      "ev_9351fa2568d1f528826e06c35941491a182007104349fb13a2e1af59d0610f8c",
+      "ev_f2f706f1e122a7fa8f5b9250bd0e1a7d529b92d683848fe89737e09eecc5dd53",
+      "ev_ebefbb0eebea4333014c4f527e30150401d6d86139b0a60fc0778c739756b4df",
+      "ev_761413e68f48c7268e644eda14afadcde0ba12e5925e1c29e4a5753a6ff61e47",
+      "ev_8db503b28596bc8c52342dadd7dfa26d08716a74dab877d72b1fb834079d13e8",
+      "ev_817f6895a14342bfc5896698811aed3509b881cc5072afd59581883d276dce1a",
+      "ev_26ad6a4f8e97218f5670897628ca31025bb941fdc7d7e22e88dc331b9b3e865d",
+      "ev_9156a7abe3239dcf7099e9c3bc9103c39f77491954307751527ed877fe9964c4",
+      "ev_2b82bfc3d99c6c9059ebd010c1e442746f9b4862c9240f3e4ca1a0e4087555d4",
+      "ev_4880a93c67c69b78cbe2f1f2a7d812ac40c313bf1a5d1c6fbd06eca26284d4a0",
+      "ev_1c8f100960216a8279aa69838ab679debba7c92bd203dbb839b0779270ee98df",
+      "ev_88af2e113a8ba71ba6adda709c0026ef5e18c50ec70dac454074565091fabb60",
+      "ev_c78f6ccd95d3f216d8030fff43b375c875636461e07d83626dee88dc8bcbb778",
+      "ev_d0ffad3f492a0eebff46820654a4752af7a2c0a7f7ccecc6776a0a3df20fc269",
+      "ev_b784b4c1748e90908d54048fd63512704442e8f9a83a7b799fa9694fdaca7c4c",
+      "ev_2abbe6e517bb910983674c4b73970598979471f9e5510cd18486bf1a25ef2c08",
+      "ev_6dcd3f072fb71cbc857b568f56008a55d8bd3e9f37b8657395a340c6519d591e",
+      "ev_7acbbf64cbb0f320cd722caef1452625f5499ec0da05d47f60eda7e3044102eb",
+      "ev_e20444ecc189fe35749ec92f8385a4307a6596e7182233744b16b8b396eb5ffb",
+      "ev_849147c0c638d07e7d4388350daa01deb5bc00bc9c4a71f24778a12d264cd4cc",
+      "ev_010419ebf3a011e1802222d996d298d3e6ede1cb32513d14ede9e5b020b874c8",
+      "ev_fd719a40b065ada17a878bbe3ff464b019433ce307e4e0300edaca459997a313"
+    ],
+    "archive_files": 7243,
+    "restored_modules": 3,
+    "limits": [
+      "Static extraction does not prove whole-application runtime parity.",
+      "The reference installation changed since the earlier 1.4.278 capture."
+    ]
+  },
+  "adopted": {
+    "model_popover_width": 384,
+    "model_list_max_height": 233,
+    "popover_alignment": "input trigger right edge, above when space allows",
+    "model_descriptions": "native catalog only",
+    "reasoning_and_speed": "native advertised options only",
+    "bot_avatar": 36,
+    "bot_avatar_radius": 9,
+    "bot_name_font": 14,
+    "bot_name_line_height": 20,
+    "bot_detail_tabs": [
+      "home",
+      "history"
+    ],
+    "unimplemented_connectors_automation": "not shown",
+    "effort_labels": [
+      "Low",
+      "Med",
+      "High",
+      "XHigh",
+      "Max",
+      "极致"
+    ],
+    "single_engine_model_trigger": "model and effort only",
+    "model_description_text_wrap": "balance",
+    "model_hover_and_selected_effort": "shared Radix Gray 5"
+  },
+  "verification": {
+    "agent_node": {
+      "passed": 117,
+      "failed": 0,
+      "skipped": 0,
+      "runtime": "Node v25.0.0",
+      "report": "output/verification/agent-hang-2026-11-28/model-connection/node-agent-node25.tap"
+    },
+    "external_node": {
+      "passed": 38,
+      "failed": 0,
+      "skipped": 0,
+      "report": "output/verification/agent-hang-2026-11-28/model-connection/node-external.tap"
+    },
+    "typecheck": {
+      "status": "passed",
+      "report": "output/verification/agent-hang-2026-11-28/model-connection/typecheck-round2.log"
+    },
+    "native_http_early_status": {
+      "actual_codex": true,
+      "loopback_only": true,
+      "external_model_calls": 0,
+      "http_requests": 2,
+      "notice_before_structured_error": true,
+      "notice_cleared_at_terminal": true,
+      "http_status": 502,
+      "retry_after_seconds": 1,
+      "state": "ready",
+      "original_thread": true,
+      "draft_preserved": true,
+      "user_messages": 1,
+      "automatic_resend": false,
+      "report": "output/verification/agent-hang-2026-11-28/model-connection/native-http-status.json"
+    },
+    "source_error_ui": {
+      "passed": 1,
+      "failed": 0,
+      "skipped": 0,
+      "report": "output/verification/agent-hang-2026-11-28/model-connection/source-error-round2/results.json"
+    },
+    "source_live_business": {
+      "packaged": false,
+      "actual_engine": true,
+      "model": "gpt-6.1-sol",
+      "reasoning_effort": "xhigh",
+      "reply_verified": true,
+      "model_rounds": 2,
+      "real_mcp_tool": true,
+      "independent_cli_readback": true,
+      "exact_content_sha256": "9056699638900ec451dcea10f36262bd016b54f12f93d499067545cadde04d7b",
+      "one_created_document": true,
+      "original_thread_retained": true,
+      "gui_draft_retained": true,
+      "close_reopen": true,
+      "normal_exit_codes": [
+        0,
+        0
+      ],
+      "automatic_resend": false,
+      "report": "output/verification/agent-hang-2026-11-28/model-connection/source-live-business.json",
+      "screenshot": "output/verification/agent-hang-2026-11-28/model-connection/source-live-business.png",
+      "journal_reused_without_new_rounds": true
+    },
+    "installed_live_business": {
+      "packaged": true,
+      "actual_engine": true,
+      "model": "gpt-6.1-sol",
+      "reasoning_effort": "xhigh",
+      "reply_verified": true,
+      "model_rounds": 2,
+      "real_mcp_tool": true,
+      "independent_cli_readback": true,
+      "exact_content_sha256": "9056699638900ec451dcea10f36262bd016b54f12f93d499067545cadde04d7b",
+      "one_created_document": true,
+      "original_thread_retained": true,
+      "gui_draft_retained": true,
+      "close_reopen": true,
+      "normal_exit_codes": [
+        0,
+        0
+      ],
+      "automatic_resend": false,
+      "report": "output/verification/agent-hang-2026-11-28/model-connection/packaged-live-business.json",
+      "screenshot": "output/verification/agent-hang-2026-11-28/model-connection/packaged-live-business.png",
+      "same_installed_mcp_cli_app_server": true
+    },
+    "desktop_installed": {
+      "passed": 4,
+      "failed": 0,
+      "skipped": 0,
+      "flaky": 0,
+      "duration_seconds": 60.69,
+      "report": "output/verification/agent-hang-2026-11-28/model-connection/installed-regression/results.json",
+      "scope": "身份恢复、模型选择器键盘/浅暗窄窗、HTTP等待/502终态/停止、原生登录接续；协议夹具，不替代真实模型业务。"
+    },
+    "original_author_session": {
+      "original_thread_retained": true,
+      "original_session_retained": true,
+      "original_messages_retained": true,
+      "gui_draft_retained": true,
+      "tui_draft_retained": true,
+      "automatic_resend": false,
+      "model_turns": 0,
+      "model": "gpt-6.1-sol",
+      "reasoning_effort": "xhigh",
+      "previous_model": "gpt-6.2-sol",
+      "state": "ready",
+      "failure_feedback": "模型服务暂时不可用（HTTP 502）。",
+      "new_user_messages": 0,
+      "report": "output/verification/agent-hang-2026-11-28/model-connection/original-session-restored.json",
+      "adapter": "same-source CodexSession and actual native engine",
+      "model_changed_without_resend": true
+    },
+    "shutdown": {
+      "normal_exit_codes": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "forced_termination": false,
+      "timeout_seconds": 30,
+      "lifecycle_logs": [
+        "output/verification/agent-hang-2026-11-28/model-connection/packaged-live-shutdown-1795861395620-1.jsonl",
+        "output/verification/agent-hang-2026-11-28/model-connection/packaged-live-shutdown-1795861459491-1.jsonl",
+        "output/verification/agent-hang-2026-11-28/model-connection/packaged-live-shutdown-1795861591404-2.jsonl",
+        "output/verification/agent-hang-2026-11-28/model-connection/source-live-shutdown-1795861261032-1.jsonl",
+        "output/verification/agent-hang-2026-11-28/model-connection/source-live-shutdown-1795861291874-2.jsonl",
+        "output/verification/agent-hang-2026-11-28/model-connection/source-live-shutdown-1795861338453-1.jsonl",
+        "output/verification/agent-hang-2026-11-28/model-connection/source-live-shutdown-1795861379215-1.jsonl",
+        "output/verification/agent-hang-2026-11-28/model-connection/source-live-shutdown-1795861387739-2.jsonl"
+      ],
+      "scope": "source原journal接续及安装版完整业务的正常退出通过；早期调试退出超时保留，未确认其唯一根因。"
+    },
+    "documentation": {
+      "documents": 92,
+      "local_links": 1754,
+      "fragment_links": 442,
+      "traceability": {
+        "FR": 44,
+        "US": 65,
+        "UC": 58,
+        "E2E": 34,
+        "AC": 74
+      },
+      "id_references": 1391,
+      "json_examples": 11,
+      "schemas": 2,
+      "mermaid": 123,
+      "errors": [],
+      "report": "output/verification/agent-hang-2026-11-28/model-connection/docs-final.log"
+    },
+    "capability_map": {
+      "status": "passed",
+      "report": "output/verification/agent-hang-2026-11-28/model-connection/capability-map-final.log"
+    },
+    "diff_check": {
+      "status": "passed",
+      "report": "output/verification/agent-hang-2026-11-28/model-connection/diff-check-final.log"
+    }
+  },
+  "earlier_failures": [
+    {
+      "report": "output/verification/agent-hang-2026-11-28/node-codex-details.tap",
+      "reason": "Initial service fixture always returned low on resume instead of echoing the requested effort; fixture corrected and 114-agent suite passed."
+    },
+    {
+      "reports": [
+        "output/verification/agent-hang-2026-11-28/native-502-details.log",
+        "output/verification/agent-hang-2026-11-28/native-502-diagnostic.log",
+        "output/verification/agent-hang-2026-11-28/native-502-upgrade.log"
+      ],
+      "reason": "The gateway did not receive requests because proxy settings applied to loopback; direct loopback child environment passed. Product failure feedback was already visible in these runs."
+    },
+    {
+      "report": "output/verification/agent-hang-2026-11-28/native-model-selection.log",
+      "reason": "Native standard null request canonicalizes to default on resume; raw native value retained and the assertion corrected."
+    },
+    {
+      "report": "output/verification/agent-hang-2026-11-28/source-service/results.json",
+      "reason": "Speed write disabled the focused button, leaving focus outside the open picker so Escape did not reach it. Shared model/effort/speed choices now return focus to search before dispatch."
+    },
+    {
+      "report": "output/verification/agent-hang-2026-11-28/package-final.log",
+      "reason": "Initial package preparation stopped while waiting for the shared Cargo artifact lock because the UI focus fix changed a source input after its snapshot. No installation occurred; a fresh frozen-source package is required."
+    },
+    {
+      "report": "output/verification/agent-hang-2026-11-28/source-details-round2/results.json",
+      "reason": "Picker focus and error/long-request paths progressed; clipboard test intercepted writeText while production uses clipboard.write for text/HTML. Corrected the interceptor without changing production clipboard behavior."
+    },
+    {
+      "report": "output/verification/agent-hang-2026-11-28/package-focus-final.log",
+      "reason": "Stopped preparation after screenshot comparison identified the final native effort labels and redundant model trigger icon/search provider label; final package uses the corrected fixed inputs."
+    },
+    {
+      "report": "output/verification/agent-hang-2026-11-28/package-current.log",
+      "reason": "Stopped before assembly when source research of text-balance and the selected palette clarified the final description wrapping and hover contrast."
+    },
+    {
+      "report": "output/verification/agent-hang-2026-11-28/installed-mcp-reviewed.log",
+      "reason": "Invocation selected no tests because the anchored grep did not match Playwright's file-qualified title. Corrected only the selector; subsequent stdio complete journey passed."
+    },
+    {
+      "report": "output/verification/agent-hang-2026-11-28/installed-bots-reviewed/results.json",
+      "reason": "The first case retained the old 416px assertion after the adopted picker changed to 384px. Both normal shutdown checks timed out after debugger disconnection; the second case completed all GUI/TUI real MCP business assertions before shutdown failed. Updated the contract assertion and deferred quit until the debug evaluation returned; both complete cases and actual exit code 0 then passed with the same installed product bytes and unchanged timeout.",
+      "business_before_shutdown": "output/verification/agent-hang-2026-11-28/installed-bots-reviewed/artifacts/external-runtime-Bot-GUI与TUI真实MCP保存后打开固定历史并返回原Bot，停用仍可回读/result.json"
+    },
+    {
+      "report": "output/verification/agent-hang-2026-11-28/installed-bots-reviewed/shutdown-sample.log",
+      "reason": "Read-only stack sampling found the failed isolated process had already exited, so it supplies no root-cause stack evidence."
+    },
+    {
+      "reports": [
+        "output/verification/agent-hang-2026-11-28/model-connection/source-live-business-round5.log",
+        "output/verification/agent-hang-2026-11-28/model-connection/source-live-business-recovery.log"
+      ],
+      "reason": "真实MCP业务及重开结果已完成，最后正常退出在调试器断连后超时；后续沿原journal零新轮次记录完整生命周期并真实退出0，保留旧失败，不声称已获其唯一根因。"
+    },
+    {
+      "report": "output/verification/agent-hang-2026-11-28/model-connection/source-live-business-final.log",
+      "reason": "测试在应用已退出后再次调用Playwright application.process，dispatcher已释放；测试保存原ChildProcess并避免重复close，产品源码未因该错误改变。"
+    },
+    {
+      "report": "output/verification/agent-hang-2026-11-28/model-connection/packaged-live-business.log",
+      "reason": "测试点击XHigh后立即读取旧max快照，持久回读已是xhigh；未发模型轮次。修正为等待模型和强度实际保存，同一安装journal继续。"
+    },
+    {
+      "report": "output/verification/agent-hang-2026-11-28/model-connection/source-error/results.json",
+      "reason": "首轮界面断言完成后自动化正常退出超时，后续定向完整旅程通过；旧失败保留。"
+    }
+  ],
+  "limits": [
+    "本轮安装为ad-hoc开发签名，未正式发行，未提交/推送或升级版本。",
+    "真实模型业务覆盖GPT-6.1-Sol/XHigh的两轮固定隔离任务，不代表所有模型、账号或模型创作质量均通过。",
+    "GPT-6.2-Sol原502失败及未知请求均保留，没有用用户后选61的成功改写其结果。",
+    "本轮新包未重跑上轮10项桌面和完整stdio MCP App旅程；旧SHA下的结果单独保存在previous_package_validation。",
+    "完整AX动作、连接器账号、当前VoiceOver、Windows/Linux未验证；Computer Use权限未修改。",
+    "截图对照仅覆盖指定区域，不代表全应用像素一致或9/10评分。",
+    "正常应用已无调试器重开；本轮CUA初始化失败，未以该工具取得原作者窗口的新视觉验收。"
+  ],
+  "verified_at": "2026-11-28T10:30:13.424884+00:00",
+  "artifact": {
+    "manifest": "output/verification/agent-hang-2026-11-28/model-connection/package/hetu-dev-cEeIrd/manifest.json",
+    "app": "/Applications/Hetu.app",
+    "kind": "electron-local-install-package",
+    "version": "0.16.0",
+    "source_sha256": "313925c437e9657a2223d72662d2fe0e505a89ab57e85f8ba06f8b169edac0f3",
+    "source_files": 3175,
+    "source_errors": [],
+    "unlisted_source_files": [],
+    "app_artifacts": 3158,
+    "artifact_errors": [],
+    "icon_matches_original": true,
+    "bundle_id": "run.limeai.hetu",
+    "signature_valid": true,
+    "signing": "ad-hoc-development",
+    "integrity_before_install": "output/verification/agent-hang-2026-11-28/model-connection/package-integrity.json",
+    "integrity_installed_before_tests": "output/verification/agent-hang-2026-11-28/model-connection/installed-integrity.json",
+    "integrity_installed_final": "output/verification/agent-hang-2026-11-28/model-connection/installed-integrity-final.json"
+  },
+  "installation": {
+    "state": "installed",
+    "target": "/Applications/Hetu.app",
+    "staging": "/Applications/.Hetu.previous-66a0a9cd5ef541e0a51ab8fc4288195a.app",
+    "old_renderer_sha256": "1747d5c5e00bc318f70789e861dd9b76b250bc62b089709acd285dc3b5012b63",
+    "new_renderer_sha256": "6554912bd2384e1966c9ce3483ab0ad218594b50e8521f033257da0415102317",
+    "atomic_swap": true,
+    "previous_application_retained": true,
+    "user_indexes_unchanged": true,
+    "receipt": "output/verification/agent-hang-2026-11-28/model-connection/installation.json",
+    "normal_application_reopened": true,
+    "executable": "/Applications/Hetu.app/Contents/MacOS/Hetu",
+    "pid": 67761,
+    "parent_pid": 1,
+    "debugger": false,
+    "at": "2026-11-28T10:27:29.822762+00:00",
+    "reopened_report": "output/verification/agent-hang-2026-11-28/model-connection/application-reopened.json",
+    "user_indexes_after_recovery": "output/verification/agent-hang-2026-11-28/model-connection/user-indexes-after-original-recovery.json",
+    "user_indexes_after_reopen": "output/verification/agent-hang-2026-11-28/model-connection/user-indexes-after-reopen.json"
+  },
+  "previous_package_validation": [
+    {
+      "artifact": {
+        "manifest": "output/verification/agent-hang-2026-11-28/package-reviewed/hetu-dev-cjbFiq/manifest.json",
+        "app": "/Applications/Hetu.app",
+        "kind": "electron-local-install-package",
+        "version": "0.16.0",
+        "source_sha256": "8f60390c36e75c99534c24f9fa90a2391b48ae2f4d4e5d51783424c8c6e9b1b5",
+        "source_files": 3174,
+        "source_errors": [],
+        "unlisted_source_files": [],
+        "app_artifacts": 3158,
+        "artifact_errors": [],
+        "icon_matches_original": true,
+        "bundle_id": "run.limeai.hetu",
+        "signature_valid": true,
+        "signing": "ad-hoc-development",
+        "integrity_before_install": "output/verification/agent-hang-2026-11-28/package-integrity-before.json",
+        "integrity_installed_before_tests": "output/verification/agent-hang-2026-11-28/package-integrity-installed-before.json",
+        "integrity_installed_final": "output/verification/agent-hang-2026-11-28/package-integrity-installed-final.json",
+        "product_inputs_unchanged_by_test_harness_fix": true
+      },
+      "installation": {
+        "state": "installed",
+        "target": "/Applications/Hetu.app",
+        "staging": "/Applications/.Hetu.previous-e8eb1a39330e4479844b2dcdba6e8030.app",
+        "old_renderer_sha256": "ac0dcb26324c081a71a1c96831f573382d8f25b0a4426248e10130f1c416e827",
+        "new_renderer_sha256": "1747d5c5e00bc318f70789e861dd9b76b250bc62b089709acd285dc3b5012b63",
+        "atomic_swap": true,
+        "previous_application_retained": true,
+        "user_indexes_unchanged": true,
+        "receipt": "output/verification/agent-hang-2026-11-28/installation.json",
+        "normal_application_reopened": true,
+        "reopened_report": "output/verification/agent-hang-2026-11-28/application-reopened.json",
+        "user_indexes_after_recovery": "output/verification/agent-hang-2026-11-28/user-indexes-after-original-recovery.json",
+        "user_indexes_after_reopen": "output/verification/agent-hang-2026-11-28/user-indexes-after-reopen.json"
+      },
+      "verification": {
+        "agent_node": {
+          "passed": 114,
+          "failed": 0,
+          "skipped": 0,
+          "report": "output/verification/agent-hang-2026-11-28/node-agent-details-round2.tap"
+        },
+        "external_node": {
+          "passed": 38,
+          "failed": 0,
+          "skipped": 0,
+          "report": "output/verification/agent-hang-2026-11-28/node-external-details.tap"
+        },
+        "native_502": {
+          "actual_codex_engine": true,
+          "version": "0.172.0",
+          "loopback_gateway": true,
+          "external_model_calls": 0,
+          "requests": 2,
+          "retry_notification_observed": true,
+          "failure_visible": true,
+          "final_state": "ready",
+          "original_messages": 1,
+          "model": "qa-model",
+          "report": "output/verification/agent-hang-2026-11-28/native-502-result.json"
+        },
+        "desktop_build": "passed",
+        "documentation": {
+          "documents": 92,
+          "local_links": 1753,
+          "fragment_links": 442,
+          "traceability": {
+            "FR": 44,
+            "US": 65,
+            "UC": 58,
+            "E2E": 34,
+            "AC": 74
+          },
+          "id_references": 1391,
+          "json_examples": 11,
+          "schemas": 2,
+          "mermaid": 123,
+          "errors": [],
+          "report": "output/verification/agent-hang-2026-11-28/docs-final.log"
+        },
+        "native_model_selection": {
+          "actual_engine": true,
+          "model": "gpt-6.1-sol",
+          "service_tier": "priority",
+          "description_present": true,
+          "original_thread_retained": true,
+          "draft_retained": true,
+          "gui_tui_roundtrip": true,
+          "standard_null_roundtrip": true,
+          "native_standard_echo": "default",
+          "model_calls": 0
+        },
+        "source_desktop": {
+          "passed_unique": 3,
+          "workspace_report": "output/verification/agent-hang-2026-11-28/source-details-round2/results.json",
+          "service_report": "output/verification/agent-hang-2026-11-28/source-service-round3/results.json",
+          "earlier_failures_retained": true
+        },
+        "visual_comparison_source": {
+          "bot-craft": {
+            "path": "output/verification/agent-hang-2026-11-28/comparison/bot-craft.json",
+            "evidence_id": "ev_ffbb57ee2daa5e8bda1cd64f6b0a9b4dda4c01b7230d8b196a91657d8dcbabac",
+            "result": {
+              "changed_bounding_box": {
+                "height": 434,
+                "width": 334,
+                "x": 16,
+                "y": 0
+              },
+              "comparable": true,
+              "difference_fraction": 0.05692047377326565,
+              "differing_pixels": 11774,
+              "height": 591,
+              "identical": false,
+              "layout_similarity": 0.9680589680589681,
+              "max_channel_delta": 249,
+              "perceptual_similarity": 0.8093283446339441,
+              "sizes": {
+                "after": {
+                  "height": 591,
+                  "width": 350
+                },
+                "before": {
+                  "height": 591,
+                  "width": 350
+                }
+              },
+              "tolerance": 24,
+              "total_pixels": 206850,
+              "width": 350
+            },
+            "scope": "crop only; text, capability rows and model catalogs differ"
+          },
+          "model-craft": {
+            "path": "output/verification/agent-hang-2026-11-28/comparison/model-craft.json",
+            "evidence_id": "ev_ac4cccc38637a2a2a1f65abf37bb10ce432c9925bf1b8a45b488bbb605dbcde0",
+            "result": {
+              "changed_bounding_box": {
+                "height": 341,
+                "width": 383,
+                "x": 1,
+                "y": 0
+              },
+              "comparable": true,
+              "difference_fraction": 0.2831515762463343,
+              "differing_pixels": 37077,
+              "height": 341,
+              "identical": false,
+              "layout_similarity": 0.7878787878787878,
+              "max_channel_delta": 245,
+              "perceptual_similarity": 0.5300268852500343,
+              "sizes": {
+                "after": {
+                  "height": 341,
+                  "width": 384
+                },
+                "before": {
+                  "height": 342,
+                  "width": 384
+                }
+              },
+              "tolerance": 24,
+              "total_pixels": 130944,
+              "width": 384
+            },
+            "scope": "crop only; text, capability rows and model catalogs differ"
+          },
+          "native_catalog_final": {
+            "path": "output/verification/agent-hang-2026-11-28/comparison/final-model-craft.json",
+            "evidence_id": "ev_086c6e0f7ac1c492396203c6262a0530c8100a3a30c5b50a1f3a0e67233cc84d",
+            "result": {
+              "changed_bounding_box": {
+                "height": 334,
+                "width": 384,
+                "x": 0,
+                "y": 0
+              },
+              "comparable": true,
+              "difference_fraction": 0.1232638888888889,
+              "differing_pixels": 16188,
+              "height": 342,
+              "identical": false,
+              "layout_similarity": 0.9943181818181818,
+              "max_channel_delta": 245,
+              "perceptual_similarity": 0.627320718469593,
+              "sizes": {
+                "after": {
+                  "height": 342,
+                  "width": 384
+                },
+                "before": {
+                  "height": 342,
+                  "width": 384
+                }
+              },
+              "tolerance": 24,
+              "total_pixels": 131328,
+              "width": 384
+            },
+            "scope": "384x342 crop from actual Codex native model catalog; glyph rasterization and one-pixel alignment affect detail; not whole-application certification"
+          }
+        },
+        "native_picker_source": {
+          "actual_engine": true,
+          "packaged": false,
+          "model": "gpt-6.2-sol",
+          "reasoning_effort": "xhigh",
+          "model_turns": 0,
+          "original_thread_retained": true,
+          "geometry": {
+            "x": 492,
+            "y": 129.5,
+            "width": 384,
+            "height": 341,
+            "list_height": 233,
+            "effort_labels": [
+              "Low",
+              "Med",
+              "High",
+              "XHigh",
+              "Max",
+              "极致"
+            ]
+          }
+        },
+        "live_current_model": {
+          "actual_engine": true,
+          "model": "gpt-6.2-sol",
+          "reply_verified": false,
+          "original_thread": true,
+          "state": "running",
+          "failure_feedback": null,
+          "tool_calls": 0,
+          "user_requests": 1,
+          "automatic_resend": false
+        },
+        "live_current_model_recovery": {
+          "original_thread": true,
+          "state": "ready",
+          "reply_verified": false,
+          "user_requests": 1,
+          "model": "gpt-6.2-sol",
+          "failure_feedback": null,
+          "automatic_resend": false
+        },
+        "source_reviewed": {
+          "passed": 2,
+          "failed": 0,
+          "skipped": 0,
+          "report": "output/verification/agent-hang-2026-11-28/source-reviewed/results.json"
+        },
+        "desktop_installed": {
+          "passed_unique": 10,
+          "main": {
+            "passed": 8,
+            "failed": 0,
+            "skipped": 0,
+            "flaky": 0,
+            "duration_seconds": 317.456,
+            "report": "output/verification/agent-hang-2026-11-28/installed-reviewed/results.json"
+          },
+          "bots": {
+            "passed": 2,
+            "failed": 0,
+            "skipped": 0,
+            "flaky": 0,
+            "duration_seconds": 161.575,
+            "report": "output/verification/agent-hang-2026-11-28/installed-bots-round2/results.json"
+          },
+          "scope": "8项桌面定向回归及2项多引擎/Bot真实MCP业务旅程；不是全软件矩阵。"
+        },
+        "mcp_app_stdio": {
+          "passed": 1,
+          "failed": 0,
+          "skipped": 0,
+          "flaky": 0,
+          "duration_seconds": 803.896,
+          "report": "output/verification/agent-hang-2026-11-28/installed-mcp-reviewed-round2/results.json",
+          "transport": "stdio",
+          "native_external_host": false,
+          "same_installed_mcp_cli_app_server": true,
+          "scope": "独立stdio MCP App共享工作台完整业务；不代替原生外部宿主。"
+        },
+        "machine_model_selection": {
+          "same_package_cli_and_host": true,
+          "public_schema_accepts_tier": true,
+          "public_schema_accepts_null": true,
+          "original_operation_replayed": true,
+          "original_receipt_readback": true,
+          "invalid_tier_rejected": true,
+          "original_thread_retained": true,
+          "model_turns": 0,
+          "report": "output/verification/agent-hang-2026-11-28/machine-model-selection.json"
+        },
+        "original_author_session": {
+          "original_thread_retained": true,
+          "original_session_retained": true,
+          "original_messages_retained": true,
+          "gui_draft_retained": true,
+          "tui_draft_retained": true,
+          "automatic_resend": false,
+          "model_turns": 0,
+          "model": "gpt-6.2-sol",
+          "state": "ready",
+          "failure_feedback": "模型服务暂时不可用（HTTP 502）。",
+          "new_user_messages": 0,
+          "report": "output/verification/agent-hang-2026-11-28/original-session-restored.json",
+          "adapter": "same-source CodexSession and actual native engine",
+          "installed_gui_validated_separately": true
+        },
+        "native_picker_installed": {
+          "actual_engine": true,
+          "packaged": true,
+          "model": "gpt-6.2-sol",
+          "reasoning_effort": "xhigh",
+          "model_turns": 0,
+          "original_thread_retained": true,
+          "geometry": {
+            "x": 492,
+            "y": 129.5,
+            "width": 384,
+            "height": 341,
+            "list_height": 233,
+            "effort_labels": [
+              "Low",
+              "Med",
+              "High",
+              "XHigh",
+              "Max",
+              "极致"
+            ]
+          },
+          "report": "output/verification/agent-hang-2026-11-28/installed-native/native-picker-ui.json",
+          "screenshot": "output/verification/agent-hang-2026-11-28/installed-native/native-picker-light.png"
+        },
+        "visual_comparison_installed": {
+          "path": "output/verification/agent-hang-2026-11-28/installed-native/comparison/craft.json",
+          "evidence_id": "ev_fe62055d0ee2b25219b28077513afa440cd04083d853e862439b0124b293131a",
+          "result": {
+            "changed_bounding_box": {
+              "height": 334,
+              "width": 384,
+              "x": 0,
+              "y": 0
+            },
+            "comparable": true,
+            "difference_fraction": 0.12328673245614036,
+            "differing_pixels": 16191,
+            "height": 342,
+            "identical": false,
+            "layout_similarity": 0.9943181818181818,
+            "max_channel_delta": 245,
+            "perceptual_similarity": 0.6273785976195057,
+            "sizes": {
+              "after": {
+                "height": 342,
+                "width": 384
+              },
+              "before": {
+                "height": 342,
+                "width": 384
+              }
+            },
+            "tolerance": 24,
+            "total_pixels": 131328,
+            "width": 384
+          },
+          "scope": "参考与安装版原始PNG裁剪均384x342；DOM实测384x341 CSS px，半像素裁剪边缘取整，未缩放补齐。只比较弹层区域，不是全应用像素认证。"
+        },
+        "shutdown_harness": {
+          "deferred_quit_after_debug_response": true,
+          "timeout_unchanged_seconds": 30,
+          "actual_exit_code": 0,
+          "forced_termination": false,
+          "lifecycle_logs": [
+            "output/verification/agent-hang-2026-11-28/installed-bots-round2/gui-shutdown.jsonl",
+            "output/verification/agent-hang-2026-11-28/installed-bots-round2/artifacts/external-runtime-Bot-GUI与TUI真实MCP保存后打开固定历史并返回原Bot，停用仍可回读/shutdown.jsonl"
+          ],
+          "first_failure_preserved": "output/verification/agent-hang-2026-11-28/installed-bots-reviewed/results.json"
+        },
+        "capability_map": {
+          "status": "passed",
+          "command": "python3 tools/sync-capability-map.py --check",
+          "result": "能力地图一致"
+        }
+      },
+      "scope": "上一轮开发包证据，保留原SHA与测试范围，不替代本轮新包验证。"
+    }
+  ],
+  "requested_model": {
+    "model": "gpt-6.1-sol",
+    "reasoning_effort": "xhigh",
+    "source": "作者2026-11-28最新明确选择",
+    "previous_6_2_failure_retained": true
+  },
+  "connection_diagnostics": {
+    "same_endpoint_fingerprint": true,
+    "endpoint_report": "output/verification/agent-hang-2026-11-28/model-connection/request-endpoint-comparison.json",
+    "previous_6_2_requests": {
+      "status": 502,
+      "retry_after_seconds": 60,
+      "reports": [
+        "output/verification/agent-hang-2026-11-28/model-connection/hetu-result.json",
+        "output/verification/agent-hang-2026-11-28/model-connection/orca_protocol-result.json",
+        "output/verification/agent-hang-2026-11-28/model-connection/direct-result.json",
+        "output/verification/agent-hang-2026-11-28/model-connection/direct-priority-result.json",
+        "output/verification/agent-hang-2026-11-28/model-connection/direct-high-result.json"
+      ]
+    },
+    "6_1_control": {
+      "model": "gpt-6.1-sol",
+      "reasoning_effort": "low",
+      "actual_provider_request": true,
+      "request_id": "4ce9914d-aaeb-4fd4-9f14-99ec5dda68a6",
+      "model_requests": 1,
+      "automatic_resend": false,
+      "http_status": 200,
+      "content_type": "text/event-stream",
+      "retry_after_seconds": null,
+      "response_id_present": true,
+      "reply_verified": true,
+      "response_completed": true,
+      "event_types": {
+        "response.created": 1,
+        "response.in_progress": 1,
+        "response.output_item.added": 1,
+        "response.content_part.added": 1,
+        "response.output_text.delta": 8,
+        "response.output_text.done": 1,
+        "response.content_part.done": 1,
+        "response.output_item.done": 1,
+        "response.completed": 1
+      },
+      "elapsed_ms": 4597,
+      "report": "output/verification/agent-hang-2026-11-28/model-connection/direct-control-result.json"
+    },
+    "implementation": {
+      "parent_agent_identity_removed_from_child_environment": true,
+      "user_configuration_and_credentials_retained": true,
+      "bounded_http_status_only": true,
+      "notice_persisted": false,
+      "automatic_resend": false
+    },
+    "limits": "同端点结果定位到模型/渠道可用性差异，不能推断提供方内部502根因，也未证明GPT-6.2-Sol恢复可用。"
+  }
+}

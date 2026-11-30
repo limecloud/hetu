@@ -5,17 +5,22 @@ import path from "node:path";
 import net from "node:net";
 import { randomBytes } from "node:crypto";
 import WebSocket from "ws";
+import {StringDecoder} from "node:string_decoder";
+import {codexHttpStatus,type CodexHttpStatus} from "./codex-http-status.ts";
 
 export class CodexRpcError extends Error {
   delivery: "not_sent" | "rejected" | "unknown";
-  constructor(message: string, delivery: "not_sent" | "rejected" | "unknown") { super(message); this.delivery = delivery; }
+  code?:number;
+  constructor(message: string, delivery: "not_sent" | "rejected" | "unknown",code?:number) { super(message); this.delivery = delivery;this.code=code; }
 }
-export type CodexWireMessage = { id?: string | number; method?: string; params?: any; result?: any; error?: { message?: string } };
+export type CodexWireMessage = { id?: string | number; method?: string; params?: any; result?: any; error?: { message?: string;code?:number } };
 export type CodexRpcOptions = {
   binary: string; args: string[]; cwd: string; env: NodeJS.ProcessEnv;
   transport?: "socket" | "stdio"; timeout?: number;
   message: (value: CodexWireMessage) => void; disconnected: (reason: string) => void;
   guardian?: {node:string;script:string}; spawned?: (pid:number)=>Promise<void>;
+  httpStatus?:(status:CodexHttpStatus)=>void;
+  outgoing?:(value:CodexWireMessage)=>CodexWireMessage;
 };
 const MAX_MESSAGE_BYTES = 8 * 1024 * 1024;
 
@@ -64,12 +69,24 @@ export class CodexRpc {
       args.push("--listen", this.#endpoint);
     }
     const guardian=this.options.guardian;
-    const child = (guardian?fork(guardian.script,[this.options.binary,...args],{execPath:guardian.node,execArgv:[],cwd:this.options.cwd,env:this.options.env,stdio:["pipe","pipe","pipe","ipc"],windowsHide:true,detached:process.platform!=="win32"}):spawn(this.options.binary, args, { cwd: this.options.cwd, env: this.options.env, stdio: "pipe", windowsHide: true, shell: false, detached: process.platform !== "win32" })) as ChildProcessWithoutNullStreams;
+    const env=this.options.httpStatus?{...this.options.env,RUST_LOG:[this.options.env.RUST_LOG??"warn","codex_http_client::client=debug"].filter(Boolean).join(",")}:this.options.env;
+    const child = (guardian?fork(guardian.script,[this.options.binary,...args],{execPath:guardian.node,execArgv:[],cwd:this.options.cwd,env,stdio:["pipe","pipe","pipe","ipc"],windowsHide:true,detached:process.platform!=="win32"}):spawn(this.options.binary, args, { cwd: this.options.cwd, env, stdio: "pipe", windowsHide: true, shell: false, detached: process.platform !== "win32" })) as ChildProcessWithoutNullStreams;
     this.#child = child;
     this.#exit = new Promise(resolve => child.once("exit", () => resolve()));
     child.once("error", error => this.#disconnect(error.message));
     child.once("exit", (code, signal) => this.#disconnect(`Codex进程已退出（${code ?? signal ?? "未知"}）。`));
-    child.stderr.on("data", () => { /* 诊断不携带创作输入进入普通日志。 */ });
+    const decoder=new StringDecoder("utf8");let diagnostic="",cut=false;
+    child.stderr.on("data",(chunk:Buffer)=>{
+      if(!this.options.httpStatus||this.#closed)return;
+      for(const segment of decoder.write(chunk).split(/(?<=\n)/)){
+        diagnostic+=segment;
+        if(diagnostic.length>8192){diagnostic=diagnostic.slice(0,8192);cut=true;}
+        if(segment.endsWith("\n")){
+          const status=cut?undefined:codexHttpStatus(diagnostic);
+          diagnostic="";cut=false;if(status)this.options.httpStatus(status);
+        }
+      }
+    });
     child.stdin.on("error", error => this.#disconnect(error.message));
     child.stdout.on("data", (chunk: Buffer) => {
       if (this.options.transport !== "stdio" || this.#closed) return;
@@ -125,7 +142,8 @@ export class CodexRpc {
 
   write(value: unknown, onWritten?: () => void): void {
     if (!this.connected) throw new CodexRpcError("Codex连接已关闭。", "not_sent");
-    const bytes = JSON.stringify(value);
+    const outgoing=this.options.outgoing&&value&&typeof value==="object"&&!Array.isArray(value)?this.options.outgoing(value as CodexWireMessage):value;
+    const bytes = JSON.stringify(outgoing);
     if (Buffer.byteLength(bytes) > MAX_MESSAGE_BYTES) throw new CodexRpcError("消息超过传输预算。", "not_sent");
     const written = (error?: Error | null) => { if (error) this.#disconnect(error.message); else onWritten?.(); };
     if (this.options.transport === "stdio") this.#child!.stdin.write(bytes + "\n", written);
@@ -140,7 +158,7 @@ export class CodexRpc {
         const pending = this.#pending.get(value.id as number);
         if (!pending) return;
         clearTimeout(pending.timer); this.#pending.delete(value.id as number);
-        if (value.error) pending.reject(new CodexRpcError(value.error.message || "Codex拒绝了请求。", "rejected"));
+        if (value.error) pending.reject(new CodexRpcError(value.error.message || "Codex拒绝了请求。", "rejected",value.error.code));
         else pending.resolve(value.result);
       } else this.options.message(value);
     } catch { this.#disconnect("Codex返回了无效的协议消息，已保留原会话。"); }
@@ -154,7 +172,15 @@ export class CodexRpc {
   async close(): Promise<void> {
     const child = this.#child;
     this.#disconnect("Codex受管服务已关闭，未完成的请求保留待核对。");
-    this.#socket?.terminate();
+    const socket=this.#socket;
+    // 先完成关闭握手，让已发送的拒绝答复先于进程终止送达；超时仍回收原执行端。
+    if(socket&&(socket.readyState===WebSocket.OPEN||socket.readyState===WebSocket.CLOSING)){
+      await new Promise<void>(resolve=>{
+        const timer=setTimeout(()=>{socket.terminate();finish();},1000);
+        const finish=()=>{clearTimeout(timer);socket.removeListener("close",finish);resolve();};
+        socket.once("close",finish);socket.close();
+      });
+    }else socket?.terminate();
     if (child?.pid) {
       if (process.platform === "win32") {
         if (child.exitCode === null && child.signalCode === null) {

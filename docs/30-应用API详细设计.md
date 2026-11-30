@@ -2,19 +2,61 @@
 
 ## 外部执行应用入口
 
+Bot资料复用`hetu.bots.request`和可信作者设置的`home_list/home_get/home_write/home_archive/home_history/memory_facts/memory_edit/memory_forget/memory_undo`。读取核验原Bot与WorkRef；`home_get`接受固定`file_ref`及`offset/limit`，不传引用时读取当前文件。写入固定`expected_ref`、`expected_file_ref`和`operation_key`，`home_write`另提供`content`；主题归档不删除历史。memory_facts按固定MEMORY.md引用及事实偏移分页，返回有界正文、原fact_ref、来源、行数和省略状态；home_history可用path筛选，并以expected_home_revision核对后续页。事实编辑使用原`fact_ref:{line,sha256}`及确切原文件，添加省略fact_ref，忘记须指定；撤销固定`history_id`和当前MEMORY.md引用。内容冲突保留输入，不换键重发。所有写入仅更新Bot资料，不派发模型、不修改作品。
+
+`memory_apply`固定`expected_ref/expected_home_revision/changes/operation_key`，`changes`的每项包含确切`expected_file_ref`与结果`content`；必须含MEMORY.md，禁止SOUL或任意文件，最多16份、每份64KiB、总正文512KiB。先核对全部CAS、事实保全、已有非事实结构及预算，再一次提交正文、版本、分组历史与原回执；返回MEMORY的`file_ref`及整组`file_refs`。无变化不新增历史。`home_history`沿原MEMORY锚点及`documents`投影各文稿变更，按主题筛选也可定位原组；`memory_undo`仍传当前MEMORY引用和原`history_id`，全部文稿可核对才整组撤销，原键可重放。此操作不创建聊天、不取得作者决定或费用权限。
+
+Core交付后台会话时携带固定`background_run`身份，普通`sessions.create`与Bot聊天创建Schema不开放该字段。私密宿主核验原Bot上下文及运行身份，首个后台适配只接受Codex GUI的单轮仅回复，恢复保留原失败及输入代次；不能通过普通会话、模型、命令或TUI入口解除限制。
+
+记忆计划通过`memory_upkeep_read`读取原状态，`memory_upkeep_prepare`固定当前Bot、当前客户端的新聊天、资料目录和本地夜间时段，随后沿`memory_run_advance/read/stop`执行。准备与时段占用同一事务；无新作者输入只记录已检查时段，零执行端和模型请求。显式`manual:true`由立即整理入口发起；自动运行只接受已启用的`memory_upkeep`，起点由Core保存。设置宿主只读取状态、请求立即整理或停止；具体运行仍使用原generic客户端及作品范围，不赋予作者通用派发身份。
+
+记忆运行以`memory_run_prepare`固定Bot、`expected_home_revision`及明确的已登记聊天；Core从原宿主读取完整、空闲的原聊天，不接受调用者提供聊天正文、任意Prompt或后台权限。准备只保存固定资料、单轮输入、`run_ref`、原会话身份及各阶段操作键，不启动模型。`memory_run_advance`核验原`run_ref`，依次沿原会话宿主创建、启动和投递一次固定输入；派发前保存原请求，丢回执只查原键。`memory_run_read`仅读原运行与已有执行端，不能因查询重新创建、启动或发送；`memory_run_stop`沿原会话停止，保留输入、输出与原失败。运行上限两分钟，原聊天忙碌、执行限制、模型错误、工具、第二轮或不完整输出均阻断资料应用。当前公开方法以实际Schema为准。
+
+仅回复结果采用`{"changes":[{"path":"MEMORY.md","content":"完整正文"}]}`，至少包含MEMORY.md；Core将路径映射回准备时的固定原引用，并复用`memory_apply`的原子保全、CAS、分组历史和撤销。应用操作键随运行固定，应用完成后丢回执仍回读同一资料操作；运行查询与模型完成不等同于资料保存。公开回包不包含冻结Prompt或未请求的聊天正文。运行的手动接入和自动时段分别验收；没有完整调度适配时，不显示可启用的计划开关。
+
+Bot专属工具复用`hetu.bots.request`的`tools_list/tools_get/tools_put/tools_remove`，以及可信作者`local_settings/host`的同形设置方法。读取核验确切Bot和原WorkRef；写入固定`expected_ref`、`expected_tools_ref`、工具名及`operation_key`。`tools_put`编辑已有项时提供`previous_name`，可将`name`改为未占用名称；原项缺失、目标占用及目录过期分别失败，不拆成移除和新增，也不静默覆盖另一工具。`tools_put.server`分别声明HTTP(S) URL或stdio命令／精确参数数组，环境与请求头逐项提供`value`或`keep:true`；keep只读取原项同名私密值，单独重命名可保留，变更URL、命令或参数时须重新提供。名称与宿主工具冲突、越界、超预算和旧修订拒绝。公开读取仅返回名称、传输与已配置私密字段的掩码；URL、命令及参数只由可信作者设置回读用于编辑，避免地址或参数中的私密内容进入Agent目录。工具修改不授予作品、系统或费用权限。
+
+Bot专属技能复用`hetu.bots.request`的`skills_list/skills_put/skills_remove`。写入固定`expected_ref,expected_skills_ref,source_id,operation_key`；安装包另固定`label,package_sha256,files:[{path,sha256,base64}]`，最多64个文件、单文件512KB、总解码2MB，至少一个UTF-8 SKILL.md。目录CAS、包摘要、路径预算及原键重放在Core核验，未知结果只查询或继续原输入。可信作者设置另提供`skills_project_put`，由主进程将已登记项目标识解析为固定来源，不允许页面或公共动作任意指定路径；选择技能来源不取得该项目的作品读写权限。来源目录、实际扫描和引擎已加载通过各自回执核对。
+
 下列稳定动作由独立应用服务装配，精确Schema位于 `contracts/schemas/external-execution.schema.json`，提供方目录位于 `contracts/external-ai/providers.json`。它们不进入作品聚合，不使用作者句柄；作品绑定通过原Core资格核验。此处定义接入合同，源码与运行证据分别归38与20。
 
 | 动作 | 发现与读取 | 固定写入与恢复 |
 | --- | --- | --- |
-| `hetu.sessions.request` | capabilities、providers、list、read、models、interaction、history、commands及原operation | create/start/restore、draft/send、PTY input/paste/resize、原请求答复、interrupt/stop；固定session_id、generation、operation_key |
+| `hetu.sessions.request` | capabilities、providers、list、read、models、interaction、history、native_history、commands及原operation | create/start/restore、native_import、fork、draft/send、PTY input/paste/resize、原请求答复、interrupt/stop；固定session_id、generation、operation_key |
 | `hetu.bots.request` | capabilities、providers、templates、list/get、sessions及原operation | create/update、pause/resume/archive/restore、session_create/start/send/read/stop；配置固定bot_ref，会话固定原配置与WorkRef |
 | `hetu.computer.request` | capabilities、permissions、apps/windows、snapshot/query/wait及原operation | act/launch、takeover/resume；固定客户端、电脑会话、原快照摘要、窗口身份与operation_key |
 
 会话输入原键绑定完整请求摘要，派发前落盘，结果未知只查询原账本和提供方身份；停止不证明原输入没有执行。读取超时返回 `session_read_timeout`，可重试原读取；写入回执超时、破损或超预算仍返回 `hetu.outcome_unknown` 并查询原键，不把读取失败包装成空操作键恢复。私密宿主仅监听本机，连接Secret不进入Prompt、日志或renderer。CLI/MCP退出保留仍运行的PTY，显式停止仅控制已核验的原执行端。读结果有界分页，不复制提供方凭据。
 
-Bot配置固定名称、角色、WorkRef与 `execution:{provider_id,surface,model_id}`，不接受任意argv、环境或权限字段。更新使用完整 `bot_ref:{bot_id,revision,sha256}`，原键、配置与目录同事务保存。归档恢复到paused，明确resume才启用；配置变动限制新派发，原会话仍可读取与停止。创建会话固定原Bot修订，不自动启动或发送，不使用提供方默认模型替代明确选择。
+`hetu.sessions.request`的`model`用例固定`model_id`、可选`effort_id`及`service_tier`，继续核验原`session_id`、`generation`与`operation_key`。速度仅接受原生模型目录声明的档位，标准请求使用`null`，原生恢复回包可返回规范值`default`并按原值保留；未接入速度的执行端拒绝该参数。配置在空闲GUI会话保存，下一轮才提交，读取及原操作回执返回原线程的`service_tier`，切换线程与重开不复用其他线程的选择。
+
+`fork`固定源`session_id`、`generation`、`through_message_id`及`operation_key`，仅接受原Codex普通GUI的已完成回复；复用源WorkRef与原生模型配置，回执分别为accepted／rejected／unknown。accepted的`session_id`是已登记的新会话，尚未发送模型轮次；机器用原`read`、`start`、`restore`及`operation`继续。未知结果不换键分叉；Bot通过普通会话入口调用仍拒绝，不以分叉绕过固定Bot目录或作品授权。
+
+`native_history`固定普通Codex来源`session_id`与`generation`，按`query`和`cursor`读取当前账号／渠道可见的原生目录，返回有界`entries`、`native_ref`和`next_cursor`；不创建线程、读取任意路径或取得其他作品权限。`native_import`固定来源、`native_ref`及`operation_key`，重新核验原目录引用与空闲线程，将其登记在来源会话明确的WorkRef／筹备范围；回执给出可沿`read/start/restore`继续的`session_id`。同线程已属其他范围、账号变更、附属线程、活动目标或运行中线程均拒绝，不换线程补建；机器原键恢复复用既有操作账本。Bot与MCP App不开放此宿主历史工作面。
+
+会话快照的临时`service_notice`只包含当前执行端观察到的`http_status`、可选`retry_after_seconds`和宿主生成的`message`，不携带诊断原文；它表示连接事实，不是轮次终态、投递回执或作品成功。终态和模型输出清除该字段，持久记录不恢复旧连接提示。
+
+`hetu.collaboration.created_works`在仅有Bots／会话／电脑目录而尚无当前客户端管理目录时返回空作品和空游标，不为目录读取初始化作品事务。实际管理目录存在后继续核验原事务读锁、恢复状态及固定客户端，不把损坏连接或未完成事务返回为空库；普通问答及会话压缩完成后的目录刷新遵守同一读取用例。
+
+Bot配置固定名称、角色、WorkRef与 `execution:{provider_id,surface,model_id,reasoning_effort?,service_tier?}`，可选`permission_mode:ask|accept-edits|auto|full-access`只选择原生引擎已有的审批与沙箱合同，不接受任意argv、环境、权限对象或提供方凭据。强度仅接受有界原生标识，速度为原生档位或明确标准`null`；缺省字段不写入旧配置，保持原序列化和引用摘要。权限`null`清除固定选择并沿新聊天启动合同。更新使用完整 `bot_ref:{bot_id,revision,sha256}`，原键、配置与目录同事务保存。归档恢复到paused，明确resume才启用。创建会话固定原Bot修订及本次执行选择，不自动启动或发送，不使用提供方默认模型或强度替代明确选择。
+
+既有聊天的恢复、发送、命令及原请求答复使用会话中保存的原Bot快照和`bot_ref`。派发前核验快照摘要、原客户端、原WorkRef资格与发布状态；当前Bot须为同一身份、同一WorkRef、active且修订不早于原快照。当前默认配置不同不阻断原聊天，也不替换其原生模型、角色或权限；停用、归档、撤权及回退配置失败关闭。`session_get/session_read`返回原快照生成的`bot_context:{bot_ref,name,purpose,permission_mode?,home_snapshot?}`，工作面据此显示该聊天身份及实际模型，不把当前默认配置显示为旧聊天配置。新聊天创建及尚未派发的新建阶段仍要求当前确切配置修订，设置更新仍执行原CAS；未知操作仍沿原键，不因配置或生命周期变化重发。
+
+权限支持及原生参数归`contracts/agent-permissions.json`，Core与TS读取同一目录。不支持的引擎或模式在新派发前拒绝，不静默降级。Codex的ask固定`on-request/read-only/user`，auto固定`on-request/workspace-write/auto_review`，full-access固定`never/danger-full-access/user`；线程创建与恢复核对原生有效策略，后续轮次和TUI桥接保留同一实际沙箱及审批者。Claude沿原生`--permission-mode`启动；普通执行策略、作品授权、系统权限、费用及作者决定分别核验。固定权限进入原`bot_context`并按原Bot修订逐次比对，旧聊天不随配置更新扩权，停止、读取与原键恢复保持。
+
+Bot主聊天和旁支启动沿原宿主传递固定`reasoning_effort/service_tier`；宿主在原生线程创建前核对实际模型目录，结构化外部引擎按其协议核对强度，缺少对应适配的PTY或速度字段明确拒绝。未知创建与启动继续查询原操作，不因配置更新更换选项或操作键。普通会话的`launch`接受同一可选速度字段，标准值与省略保持不同语义。
+
+`hetu.bots.request`的`resources`读取当前客户端原主聊天的工具或技能目录，参数为`bot_id,kind:tools|skills,work_ref?`及有界`offset/limit/catalog_revision/expected_session_id/expected_generation`。后续技能页须固定原session、连接代次与原生目录修订；工具一次返回最多256个注册，不接受后续页。没有主聊天、执行端未连接及引擎不支持分别返回`no-chat/not-connected/unsupported`，可用目录返回`ready`。不启动缺失的宿主，不创建、恢复、发送、改配置或登记作品授权；工具配置查询可沿原适配器建立只读原生配置连接，该连接不加载线程或激活目标。原Bot快照、WorkRef、客户端及发布状态继续核验。工具仅返回注册身份、来源、状态和工具数量，不回传连接命令、环境、凭据或Schema正文；技能返回原生目录的有界名称、说明与原引用，不让Core代读任意文件。整体回包限制64KB。
+
+独立桌面`local_settings/host`的Bot作者设置提供同形只读`resources`，仅读取当前桌面客户端的既有主聊天；配置管理与执行仍分开。默认配置及目录来源分别显示，设置不获得通用会话派发能力。专属配置使用本节独立工具动作；原生已加载目录不代替专属配置或技能安装。TUI技能目录按现有宿主声明的能力发现，旧宿主没有该声明时准确返回不支持，保留原聊天与执行端。
+
+GUI宿主的`/model`、`/effort`仅打开当前模型选择器，不属于提供方`commands`目录，也不生成`command`派发记录。实际模型选择继续调用已有会话`model`用例，Bot配置继续调用原`update`用例；不另增模型状态或绕过固定Bot配置核验。
 
 Bot会话写入返回原操作的 `state` 与 `result`，`result`包含实际会话身份和代次；`session_read`返回会话本身的状态及原 `bot_ref`。两种状态不能混用。所有Bot派发，包括停止和原请求答复，均能通过 `operation`查询原键；配置变化不使旧回执失效。只有PTY启动合同提供固定模型参数的引擎才能创建TUI Bot。
+
+`session_create`使用`chat_kind:side|home`区分旁支和新的主聊天；未指定时创建旁支，首个聊天自动成为主聊天。替换主聊天须提供确切`expected_home_session_id`，旁支可固定本次`execution`，不修改Bot默认配置。Core在原Bot目录保存客户端所属的主聊天引用、聊天序号、标题和标题修订；`sessions`返回`home_session_id`、`chat_catalog_revision`及各会话真实`is_home/title/chat_revision`，分页可固定`expected_chat_catalog_revision`。`session_rename`用`expected_chat_revision`执行CAS；主聊天固定名称，旁支的原标题不随列表位置改变。标题元数据不获得作品权限或原生输入权。
+
+主聊天替换保存确切旧引用、停止／创建阶段与各自固定宿主操作键；旧停止核验成功后才派发新建，创建受理后才发布新引用。`operation`沿原阶段核对回执并继续尚未派发的后续步骤，不重发未知阶段；配置、生命周期、执行策略及作品范围变化时保留原回执并阻止新建。既有记录的展示序号在原事务中补齐，不推测创建时间、不改变线程或原角色快照。
 
 `sessions.read`与 `bots.session_read`的 `format`默认为 `text`，按原输出分页；`conversation`返回有界消息与工具投影，保留原身份、角色、状态和显示文字，并回读原草稿。`complete`、总消息/工具数与原文本读取入口明确省略范围。BotGUI复用普通聊天组件，只通过Bot动作发送及答复；投影不复制原生存储、授权或作品事实。
 
@@ -22,9 +64,23 @@ Bot会话写入返回原操作的 `state` 与 `result`，`result`包含实际会
 
 Bot的 `session_draft`沿原会话、代次和operation_key保存草稿，停用或配置变化仍允许本客户端保留草稿，原工作区范围及执行策略继续核验。草稿保存不发送、不启动引擎，关闭及切换会话先核对本次保存；读取原草稿不变成新投递。
 
+Codex的`commands`／`session_commands`读取当前连接的技能目录，GUI与受管TUI共用原App Server适配，首项刷新、后续页固定`catalog_revision`，每页最多64项并受返回字节预算约束；不支持、空目录与读取失败分别表达。`draft`／`session_draft`及`send`／`session_send`可携带`skill_refs`固定原名称和路径，保存不读取文件或启动模型；发送前由原Codex连接重新核对已加载技能并生成结构化`skill`输入。非Codex或TUI请求携带技能选择时拒绝，错误路径与已移除技能在投递前拒绝；拒绝不制造结果未知，已写入引擎但回执未知仍沿原键查询。
+
+`bots.session_command`固定`command_name`、`command_arguments`、`command_revision`及原`session_id/generation/operation_key`，复用Bot派发账本、固定角色配置和执行策略锁。宿主验证原生协议实际报告的目录及修订，命令不经普通请求角色前缀拼接；普通`sessions.command`仍拒绝写入Bot会话。GUI历史回忆只投影当前原消息，文字键入及候选补全只更新原草稿，不创建领域动作或新线程。
+
+Codex的`command`／`session_command`对clear与compact核验适配器宿主目录，继续使用相同原会话和操作字段；不是外部引擎的slash文字透传。`read`／`session_read`的`command_catalog`给出宿主目录修订及实际可用命令，技能分页目录仍独立固定。clear固定原上下文并提交边界，compact的受理回执不等于完成，参数和附加来源在派发前核验。桌面`command_operation`查询同一会话的原记录，CLI／MCP及Bot通过既有`operation`核对原派发；恢复不得再次调用压缩。普通发送、草稿、模型选择、表面切换及Bot固定配置分别遵守现有围栏，clear不取得新的作品权限。
+
+已握手支持目标时，同一命令入口接收`goal`的明确目标或`pause|resume|clear`参数，分别映射原生目标设置与清除；裸命令只由GUI进入输入模式，不执行空目标。机器`command_catalog`仅发布可调用动作，GUI的model／effort弹层动作不混入机器执行目录。goal的暂停与清除可在原轮次运行时执行，激活／恢复／替换仍核对原输入、待答、设置和原Bot配置；查询原操作不重发任何未知目标阶段。目标状态随原`read`／`session_read`返回，不将目标完成标成作品保存或作者采纳。
+
+MCP会话管理通过只读`mcp`／`session_mcp`、写入`mcp_action`／`session_mcp_action`与确切登录读取`mcp_login`／`session_mcp_login`接通。读写均固定原会话、代次及Bot角色，列表按`name/environment_id`区分注册，只返回状态、工具数、来源及实际可操作能力。写入固定原操作键，启停另固定`expected_config_version`；未知通过既有`operation`或桌面`command_operation`查询，不重发。登录URL仅由明确登录的原键临时读取，不进入普通列表、会话投影或持久回执；停用／配置变化的Bot仍可读取原状态，不能派发新的MCP变更。普通会话入口继续拒绝借用Bot身份。
+
 较长草稿通过 `draft_read`／`session_draft_read`按原版本和代次分页读取，默认每页4000个UTF-16单位，最多16000；跨页版本变化拒绝拼接。`conversation`的 `draft_read`入口标明完整读取方法，不把截断或省略的文字当完整恢复。
 
 电脑观察固定PID、进程启动身份和系统window_id；树与OCR有界，安全输入不回读值，截图通过MCP image块返回。快照引用固定客户端、session_id、摘要和TTL，冻结查询不能证明当前窗口。动作前重新读取目标，变化时拒绝。派发前记录意图，原生接受、输入事件投递和观察匹配分开；未知目标围栏跨客户端生效，接管只冻结新动作，不把未知改为成功。恢复重新观察并保留原操作，不能自动重放。
+
+`permissions`同时返回`session_locked`，读取不申请系统权限。原生适配器在窗口读取、截图及启动／动作前检查当前Mac会话；锁屏返回`screen_locked`和解锁说明，尚未派发时`dispatch_started:false`，已有副作用时继续保留未知结果及原键。锁屏不阻断权限状态、应用目录、原操作或冻结快照的读取；解锁后的动作须沿原规则重新观察，不自动重发。
+
+三个外部执行动作的`capabilities`均为只读能力发现，复用共享只读排队和结果投影。MCP完整Schema超过返回预算时先返回能力摘要与固定摘要的后续读取，按原JSON pointer读取所需字段；总动作的写入声明不妨碍该只读分支。此例外只覆盖确切`capabilities`方法，配置、启动、派发和其他方法不能借结果投影重做写入。
 
 本机auto/confirm复用设置Owner的策略锁；引擎审批、系统权限、费用和作者决定保持独立。准确动作及参数以当前安装版发现为准，未接通的能力明确失败关闭。MCP工具为 `hetu_sessions`、`hetu_bots`、`hetu_computer`；CLI的session/bot/computer request只是同一动作的简写。
 
@@ -966,6 +1022,14 @@ Git 读取动作 references、read_version、merge_preview 提供版本线、固
 阅读设置第二版在同一动作中增加`reading_profiles`字段级更新、文稿纸色和独立写作开关，完整存储与旧字段投影由29拥有。固定方案使用迁移后的完整基线，嵌套补丁只修改指定字段，禁止用省略字段清空另一个档案。旧操作回执原样恢复，不因升级重发；旧基线的未执行方案显示冲突。GUI排版沿可信`update`即时保存，普通Agent仍准备确切方案，不获得作者通道。
 
 桌面机器连接安装通过同一本机App Server的私有`local_settings/request`传递`{client_adapter, request}`；request仍是公开动作、合同修订及输入信封，经Core按Agent身份核验。它与`local_settings/host`共享顺序队列，避免本机设置回读与另起CLI竞争锁；不把安装执行变成作者身份，也不提供作品或通用Shell入口。设置窗口仅开放专用安装IPC，作品授权仍走原工作台通道。
+
+共享会话偏好包含 `agent_session.bots_enabled` 与 `agent_session.confirm_new_bot_chat`，参数Owner为 `contracts/actions.json` 的本机偏好补丁；默认值归 `contracts/agent-session-defaults.json`。v6本机设置对旧版保存原字节并原子迁移。Bots总开关由Core在实际派发的共享策略锁内核验，不改变原会话读取、草稿保存、停止、中断和原键查询；新聊天询问仅为桌面偏好，不增设机器审批。
+
+快捷键使用可选 `preferences.shortcuts`，通过既有 `hetu.local_settings.prepare/execute/get_operation` 与可信设置保存；配置包含 `bindings` 和 `terminal_policy`，默认目录归 `contracts/shortcut-defaults.json`。缺省配置不触发旧文件改写。动作ID、按键代码、修饰组合、数量与重复必须核验；录制或机器写入不运行绑定动作。UI冲突检查与实际派发复用同一目录和上下文，旧修订及同键异输入沿原设置事务拒绝，结果未知只查原操作。原生菜单与Web派发消费同一有效配置，MCP App不装配独立桌面按键Owner。
+
+可信作者的 `local_settings/host` 使用 `method:bots` 读取全局配置并修改已有Bot，输入复用 `contracts/schemas/external-execution.schema.json` 的私有 `bot_settings` 子合同。它不接收WorkRef重绑定、创建或会话派发，不登记机器权限；普通 `hetu.bots.request` 仍按原客户端与确切作品核验。电脑设置的权限打开和重置沿专用作者适配执行，普通电脑Schema不接受权限申请。独立电脑技能包含在 `agent_connection` 固定包中，安装、指纹核对和原键恢复保持，题材套件关联不变。
+
+独立桌面的 `ExecutionSettings` 先保存Bot配置原键和输入，并提供私有 `pending` 与 `acknowledge` 用例；它们不转发为Core的新动作，也不向普通CLI/MCP开放作者身份。页面按原键查询或继续后核对固定回执，再清除同一恢复记录；Core成功与IPC回执到达分别处理。MCP App不初始化此执行设置服务；App桥接及服务端拒绝会话、Bots、电脑控制和引擎发现等桌面私有请求，确定性作品执行与共享偏好仍使用原合同。外部宿主Agent继续以独立机器身份调用已发现的CLI／MCP动作，不继承App作者通道。
 
 方案绑定 Owner、客户端、完整原值、套件指纹与安装目标、可选工作区身份和24小时期限。执行使用跨进程锁、CAS及可恢复事务；偏好和方案结果原子提交，executing 只接续原键与固定包。设置变化导致冲突，不能强行覆盖。套件选择可独立保存，受管安装按实际客户端能力执行；Codex 安装未知先只读核实官方登记及全部缓存字节，不自动重复安装。MCP Apps 的 `ui://hetu/operation-view/1` 只读方案及状态；批准来自可信作者工作面，任务面板的偏好和意见不构成批准。详细私有边界见插件20第21节。
 

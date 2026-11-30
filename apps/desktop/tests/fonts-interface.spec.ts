@@ -57,13 +57,13 @@ test("真实字体目录、即时正文选用与独立窗口界面缩放保持�
       await page.screenshot({path:info.outputPath("font-alias-rendered.png")});
     }
     await page.locator('summary[aria-label="阅读排版"]').click();
-    await page.getByLabel("更多操作", {exact: true}).click();
+    await page.getByLabel("工作区布局", {exact: true}).click();
     await page.getByRole("combobox", {name: "界面大小", exact: true}).selectOption("125");
     await expect.poll(() => app.evaluate(({BrowserWindow}) => BrowserWindow.getAllWindows()[0]!.webContents.getZoomFactor())).toBe(1.25);
     await expect(editor).toHaveAttribute("data-same-editor", "preserved"); await expect(editor).toContainText("未保存的作者结尾。");
     expect(await page.locator(".author-editor").evaluate(node => getComputedStyle(node).fontSize)).toBe("16px");
-    await page.getByLabel("更多操作", {exact: true}).click();
-    const settings = await openSettings(app, page); await settings.getByRole("tab", {name: "通用", exact: true}).click();
+    await page.getByLabel("工作区布局", {exact: true}).click();
+    const settings = await openSettings(app, page); await settings.getByRole("tab", {name: "外观", exact: true}).click();
     expect(await settings.getByRole("combobox", {name: "界面大小", exact: true}).inputValue()).toBe("100");
     await settings.getByRole("combobox", {name: "界面大小", exact: true}).selectOption("110");
     await expect.poll(() => app.evaluate(({BrowserWindow}) => BrowserWindow.getAllWindows().find(win => win.webContents.getURL().includes("?view=settings"))!.webContents.getZoomFactor())).toBe(1.1);
@@ -79,9 +79,9 @@ test("真实字体目录、即时正文选用与独立窗口界面缩放保持�
       await expect(about).toBeInViewport(); await expect(about).toHaveAttribute("aria-selected", "true");
       await expect(settings.getByRole("tabpanel", {name: "关于", exact: true})).toBeVisible();
       await about.press("Home");
-      const general = settings.getByRole("tab", {name: "通用", exact: true});
-      await expect(general).toBeFocused(); await expect(general).toBeInViewport();
-      await general.press("End");
+      const first = settings.getByRole("tab", {name: "智能体", exact: true});
+      await expect(first).toBeFocused(); await expect(first).toBeInViewport();
+      await first.press("End");
       await expect(about).toBeFocused(); await expect(about).toBeInViewport();
       await info.attach(`settings-interface-200-${width}x${height}`, {contentType: "application/json", body: JSON.stringify(await settings.evaluate(() => ({width: innerWidth, height: innerHeight, orientation: document.querySelector('[role="tablist"]')?.getAttribute("aria-orientation"), tabs: [...document.querySelectorAll('[role="tab"]')].map(node => ({title: node.textContent, width: node.getBoundingClientRect().width, x: node.getBoundingClientRect().x, y: node.getBoundingClientRect().y}))}))) });
     }
@@ -91,13 +91,13 @@ test("真实字体目录、即时正文选用与独立窗口界面缩放保持�
     await info.attach("settings-interface-200-metrics", {contentType: "application/json", body: JSON.stringify(await settings.evaluate(() => ({width: innerWidth, height: innerHeight, ratio: devicePixelRatio, visualWidth: visualViewport?.width, tabs: [...document.querySelectorAll('[role="tab"]')].map(node => ({title: node.textContent, width: node.getBoundingClientRect().width, x: node.getBoundingClientRect().x}))}))) });
     const nativeSettings = await app.evaluate(async ({BrowserWindow}) => (await BrowserWindow.getAllWindows().find(win => win.webContents.getURL().includes("?view=settings"))!.capturePage()).toPNG().toString("base64"));
     await writeFile(info.outputPath("settings-interface-200-native.png"), Buffer.from(nativeSettings, "base64"));
-    await settings.getByRole("tab", {name: "通用", exact: true}).click();
+    await settings.getByRole("tab", {name: "外观", exact: true}).click();
     await settings.getByRole("combobox", {name: "界面大小", exact: true}).selectOption("100");
     await closeSettings(settings);
     await editor.press("ControlOrMeta+z"); await expect(editor).not.toContainText("未保存的作者结尾。");
-    await page.getByLabel("更多操作", {exact: true}).click();
+    await page.getByLabel("工作区布局", {exact: true}).click();
     await page.getByRole("combobox", {name: "界面大小", exact: true}).selectOption("200");
-    await page.getByLabel("更多操作", {exact: true}).click();
+    await page.getByLabel("工作区布局", {exact: true}).click();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
     await page.screenshot({path: info.outputPath("interface-200.png")});
     const nativeWorkbench = await app.evaluate(async ({BrowserWindow}) => (await BrowserWindow.getAllWindows().find(win => !win.webContents.getURL().includes("?view=settings"))!.capturePage()).toPNG().toString("base64"));

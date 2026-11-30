@@ -5,6 +5,10 @@ export function setReaderHighlights(owner: object, ranges?: Range[], current: Ra
   if (typeof CSS === "undefined" || !CSS.highlights) return;
   const values = [...readers.values()];
   for (const [name, items] of [["hetu-search", values.flatMap(value => value.ranges)], ["hetu-search-current", values.flatMap(value => value.current)]] as const) {
-    if (items.length) CSS.highlights.set(name, new Highlight(...items)); else CSS.highlights.delete(name);
+    if (items.length) {
+      const highlight = new Highlight();
+      for (const range of items) highlight.add(range);
+      CSS.highlights.set(name, highlight);
+    } else CSS.highlights.delete(name);
   }
 }

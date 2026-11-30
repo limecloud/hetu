@@ -41,12 +41,17 @@ pub(super) fn connection_package() -> Result<Value> {
     let binary = binary.canonicalize()?;
     let files = connection_files(&binary)?;
     Ok(json!({"suite_id":"machine-connection","name":"hetu-workbench","version":env!("CARGO_PKG_VERSION"),"file_count":files.len(),
-        "package_sha256":fingerprint(&files)?,"mcp_binary":binary,"mcp_binary_sha256":domain::digest(std::fs::read(&binary)?)}))
+        "package_sha256":fingerprint(&files)?,"mcp_binary":binary,"mcp_binary_sha256":domain::digest(std::fs::read(&binary)?),
+        "computer_use_skill":{"name":"hetu-computer-use","sha256":domain::digest(computer_skill())}}))
+}
+
+fn computer_skill() -> &'static [u8] {
+    include_bytes!("../../../integrations/computer-use/hetu-computer-use/SKILL.md")
 }
 
 fn connection_files(binary: &Path) -> Result<BTreeMap<String, Vec<u8>>> {
     let manifest = json!({"name":"hetu-workbench","version":env!("CARGO_PKG_VERSION"),
-        "description":"河图洛书工作台：小说、剧本、视频、固定成果与意见","mcpServers":"./.mcp.json",
+        "description":"河图洛书工作台：小说、剧本、视频、固定成果与意见","mcpServers":"./.mcp.json","skills":"./skills",
         "interface":{"displayName":"河图洛书工作台","shortDescription":"接续作品，阅读、比较和修改创作成果",
             "developerName":"LimeCloud","category":"Productivity","websiteURL":"https://hetu.limeai.run/",
             "composerIcon":"./assets/icon.png","logo":"./assets/logo.png"}});
@@ -56,19 +61,24 @@ fn connection_files(binary: &Path) -> Result<BTreeMap<String, Vec<u8>>> {
         (".codex-plugin/plugin.json".into(),serde_json::to_vec(&manifest)?),
         ("mcp.json".into(),serde_json::to_vec(&mcp)?),
         (".mcp.json".into(),serde_json::to_vec(&mcp)?),
+        ("skills/hetu-computer-use/SKILL.md".into(),computer_skill().to_vec()),
         ("assets/icon.png".into(),include_bytes!("../../../assets/brand/icons/macos/icon-64.png").to_vec()),
         ("assets/logo.png".into(),include_bytes!("../../../assets/brand/icons/macos/icon-256.png").to_vec()),
     ]))
 }
 
 pub(super) fn inspect_connection(installation: &Value) -> Result<Value> {
-    if !installation["version"].is_string() { return Ok(json!({"client":"codex","state":"not_installed","registered":false,"session_loaded":false})); }
+    let bundled = connection_package()?;
+    if !installation["version"].is_string() { return Ok(json!({"client":"codex","state":"not_installed","registered":false,"session_loaded":false,"bundled":bundled,
+        "computer_use_skill":{"name":"hetu-computer-use","installed":false}})); }
     let mut fixed = installation.clone();
     fixed["name"] = json!("hetu-workbench");
     fixed["suite_id"] = json!("machine-connection");
     let mut result = installed_codex(&fixed)?;
     result["registered"] = json!(true);
-    let bundled = connection_package()?;
+    let installed = Store::open(Path::new(text(&result, "directory")?))?.read("skills/hetu-computer-use/SKILL.md")
+        .is_ok_and(|bytes| bytes == computer_skill());
+    result["computer_use_skill"] = json!({"name":"hetu-computer-use","installed":installed,"sha256":if installed{json!(domain::digest(computer_skill()))}else{Value::Null}});
     result["version_differs"] = json!(fixed["version"] != bundled["version"] || fixed["package_sha256"] != bundled["package_sha256"]);
     result["bundled"] = bundled;
     Ok(result)

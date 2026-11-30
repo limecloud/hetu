@@ -1,10 +1,13 @@
+import {matchesShortcut} from "./workbench-shortcuts.ts";
 import React, {createContext, useContext, useEffect, useRef, useState} from "react";
 import {sameWork, type WorkRef} from "@hetu/plugin-sdk";
-import {Icon, IconButton, NavigationResize} from "@hetu/workbench-ui";
+import {Icon, IconButton, NavigationResize, WorkspaceNavigation} from "@hetu/workbench-ui";
 import type {AgentWorkChoice} from "./agent-business.tsx";
 import {workChoiceKey} from "./agent-business.tsx";
 import {viewStorage} from "./view-storage.ts";
 import {desktop} from "./bridge.ts";
+import {ExecutionJumpPalette} from "./execution-jump-palette.tsx";
+import {AgentProviderIcon} from "./agent-provider-icons.tsx";
 import "./execution-workspace.css";
 
 export type ExecutionLayout = {
@@ -19,7 +22,7 @@ export type ExecutionLayout = {
   works: AgentWorkChoice[];
   work?: WorkRef;
 };
-export type ExecutionSessionItem = {session_id: string; title: string};
+export type ExecutionSessionItem = {session_id: string; title: string; client?: string;surface?:string;thread_id?:string;original_title?:string};
 export type BotNavigationItem = {id: string; name: string; purpose: string; status: string};
 export type ExecutionNavigationProps = {
   layout: ExecutionLayout;
@@ -27,6 +30,7 @@ export type ExecutionNavigationProps = {
   sessions: ExecutionSessionItem[];
   sessionId?: string;
   bots: BotNavigationItem[];
+  botsEnabled?:boolean;
   botId?: string;
   botSessions?: ExecutionSessionItem[];
   botSessionId?: string;
@@ -42,13 +46,15 @@ export type ExecutionNavigationProps = {
   onRefresh(): void;
   notify(message: string): void;
 };
-type NavigationState={query:string;setQuery(value:string):void;botsOpen:boolean;setBotsOpen(value:boolean):void;worksOpen:boolean;setWorksOpen(value:boolean):void};
+type NavigationState={query:string;setQuery(value:string):void;botsOpen:boolean;setBotsOpen(value:boolean):void;worksOpen:boolean;setWorksOpen(value:boolean):void;layer:"project"|"document";setLayer(value:"project"|"document"):void;directoryTarget:HTMLDivElement|null;setDirectoryTarget(value:HTMLDivElement|null):void;revealDirectory:React.MutableRefObject<(()=>void)|undefined>};
 const NavigationContext=createContext<NavigationState|undefined>(undefined);
+export const useExecutionDirectory=()=>useContext(NavigationContext);
 export function ExecutionNavigationProvider({children}:{children:React.ReactNode}) {
   const [query,setQuery]=useState(""),[botsOpen,setBotsOpen]=useState(()=>viewStorage.getItem("hetu-execution-bots-open")!=="false"),[worksOpen,setWorksOpen]=useState(()=>viewStorage.getItem("hetu-execution-works-open")!=="false");
   useEffect(()=>viewStorage.setItem("hetu-execution-bots-open",String(botsOpen)),[botsOpen]);
   useEffect(()=>viewStorage.setItem("hetu-execution-works-open",String(worksOpen)),[worksOpen]);
-  return <NavigationContext.Provider value={{query,setQuery,botsOpen,setBotsOpen,worksOpen,setWorksOpen}}>{children}</NavigationContext.Provider>;
+  const [layer,setLayer]=useState<"project"|"document">("project"),[directoryTarget,setDirectoryTarget]=useState<HTMLDivElement|null>(null),revealDirectory=useRef<()=>void>();
+  return <NavigationContext.Provider value={{query,setQuery,botsOpen,setBotsOpen,worksOpen,setWorksOpen,layer,setLayer,directoryTarget,setDirectoryTarget,revealDirectory}}>{children}</NavigationContext.Provider>;
 }
 
 /** 普通会话和Bots使用同一导航结构；列表只定位原记录，不持有执行事实。 */
@@ -56,17 +62,18 @@ export function ExecutionNavigation(props: ExecutionNavigationProps) {
   const {layout, active, sessions, sessionId, bots, botId, botSessions = [], botSessionId, busy, error, notify} = props;
   const context=useContext(NavigationContext);
   if(!context)throw Error("会话导航缺少所属工作面。");
-  const {query,setQuery,botsOpen,setBotsOpen,worksOpen,setWorksOpen}=context;
+  const {query,setQuery,botsOpen,setBotsOpen,worksOpen,setWorksOpen,layer,setLayer,setDirectoryTarget,revealDirectory}=context;
+  if(active==="sessions")revealDirectory.current=()=>layout.onNavigation(true);
   const input = useRef<HTMLInputElement>(null);
+  const [jumpOpen,setJumpOpen]=useState(false);
   const matches = (title: string) => title.toLocaleLowerCase().includes(query.toLocaleLowerCase());
   const invoke = (action: () => Promise<void>) => { void action().catch(error => notify(error.message)); };
   useEffect(() => {
     if (!layout.full) return;
     const find = (event: KeyboardEvent) => {
-      if (event.defaultPrevented || input.current?.closest('[inert],[aria-hidden="true"]') || !(event.metaKey || event.ctrlKey) || event.key.toLowerCase() !== "k" || document.querySelector("dialog[open]")) return;
+      if (event.defaultPrevented || event.isComposing||event.keyCode===229||input.current?.closest('[inert],[aria-hidden="true"]') || !matchesShortcut("workspace.jump",event) || document.querySelector("dialog[open]")) return;
       event.preventDefault();
-      if (!layout.navigationVisible) layout.onNavigation(true);
-      requestAnimationFrame(() => input.current?.focus());
+      setJumpOpen(true);
     };
     window.addEventListener("keydown", find);
     return () => window.removeEventListener("keydown", find);
@@ -75,34 +82,38 @@ export function ExecutionNavigation(props: ExecutionNavigationProps) {
   const currentSessions = sessions.filter(item => matches(item.title));
   const works = layout.works.filter(item => !item.archived && (matches(item.title) || !!layout.work && sameWork(layout.work,item.work_ref) && currentSessions.length>0));
   return <>
+    {jumpOpen&&<ExecutionJumpPalette navigation={props} onClose={()=>setJumpOpen(false)}/>}
     {layout.navigationVisible && <button className="execution-navigation-backdrop" aria-label="关闭会话导航" onClick={()=>layout.onNavigation(false)}/>}
     <aside className="execution-navigation" aria-label="会话导航" hidden={!layout.navigationVisible} style={{"--execution-navigation-width": `${layout.navigationWidth}px`} as React.CSSProperties} onKeyDown={event=>{if(event.key==="Escape"&&!event.defaultPrevented&&!event.nativeEvent.isComposing&&innerWidth<760){event.preventDefault();event.stopPropagation();layout.onNavigation(false);}}}>
       <header className="execution-navigation-header"><strong>河图洛书</strong><IconButton icon="sidebar" label="折叠左侧栏" onClick={()=>layout.onNavigation(false)}/></header>
-      <div className="execution-search"><Icon name="search" size={14}/><input ref={input} type="search" aria-label="搜索 bots、作品和会话" placeholder="搜索" value={query} onChange={event => setQuery(event.target.value)} onKeyDown={event => { if(event.key === "Escape" && query) {event.preventDefault(); event.stopPropagation(); setQuery("");} }}/><kbd aria-hidden>{navigator.platform.includes("Mac") ? "⌘" : "Ctrl"} K</kbd></div>
-      <nav className="execution-navigation-scroll" aria-label="会话与作品">
-        <button className="execution-nav-entry" disabled={busy} onClick={layout.onLibrary}><Icon name="book"/>创作库</button>
+      {layer==="project"&&<div className="execution-search"><Icon name="search" size={14}/><input ref={input} type="search" aria-label="搜索 bots、作品和会话" placeholder="搜索" value={query} onChange={event => setQuery(event.target.value)} onKeyDown={event => { if(event.key === "Escape" && query) {event.preventDefault(); event.stopPropagation(); setQuery("");} }}/><button type="button" className="execution-jump-trigger" aria-label="快速跳转" title="快速跳转" onClick={()=>setJumpOpen(true)}><kbd aria-hidden>{navigator.platform.includes("Mac") ? "⌘" : "Ctrl"} K</kbd></button></div>}
+      <nav className="execution-navigation-scroll" aria-label="会话与作品" hidden={layer!=="project"}>
+        <WorkspaceNavigation active="ai" busy={busy} onLibrary={layout.onLibrary} onAIWorkspace={props.onSessions} aiChildren={<>
         <button className="execution-nav-entry" aria-current={active === "sessions" ? "page" : undefined} disabled={busy} onClick={props.onSessions}><Icon name="comment"/>会话</button>
-        <section className="execution-nav-group">
+        {props.botsEnabled!==false&&<section className="execution-nav-group">
           <header><button className="execution-group-toggle" aria-label="Bots" aria-expanded={botsOpen || !!query} onClick={() => {if(active !== "bots") props.onBots(); else setBotsOpen(!botsOpen);}}><Icon name="chevron" size={12}/><span>Bots</span></button><IconButton icon="plus" label="新建 bot" disabled={busy} onClick={props.onNewBot}/></header>
           {(botsOpen || query) && <div>{bots.filter(item => matches(item.name + " " + item.purpose)).map(bot => <div key={bot.id}>
             <button className="external-bot-row" aria-current={botId === bot.id ? "true" : undefined} disabled={busy} onClick={() => invoke(() => props.onBot(bot.id))}><span className="bot-avatar" aria-hidden>{Array.from(bot.name)[0]}</span><span><strong>{bot.name}</strong><small>{bot.status === "active" ? bot.purpose : bot.status === "paused" ? "已停用" : "已归档"}</small></span><span className="execution-status-dot" data-state={bot.status} aria-label={bot.status === "active" ? "已启用" : bot.status === "paused" ? "已停用" : "已归档"}/></button>
             {botId === bot.id && botSessions.map(item => <button className="execution-nav-session bot-sidebar-chat" key={item.session_id} aria-current={botSessionId === item.session_id ? "true" : undefined} disabled={busy} onClick={() => invoke(() => props.onBotSession!(item.session_id))}><Icon name="comment" size={12}/><span>{item.title}</span></button>)}
-          </div>)}{!bots.length && !error && <p className="execution-nav-empty">还没有 bots</p>}</div>}
-        </section>
+          </div>)}{!bots.length && !error && !query && <div className="execution-bots-empty"><div><span className="bot-avatar" aria-hidden><Icon name="bot" size={14}/></span><strong>你的 AI 队友</strong></div><button type="button" disabled={busy} onClick={props.onNewBot}><Icon name="plus" size={12}/>新建 Bot</button></div>}{query&&!bots.some(item=>matches(item.name+" "+item.purpose))&&!error&&<p className="execution-nav-empty">没有匹配的 Bot</p>}</div>}
+        </section>}
         <section className="execution-nav-group execution-work-group">
           <header><button className="execution-group-toggle" aria-label="作品" aria-expanded={worksOpen || !!query} onClick={() => setWorksOpen(!worksOpen)}><Icon name="chevron" size={12}/><span>作品</span></button></header>
           {(worksOpen || query) && <div>
             {matches("创作库筹备") && <button className="execution-nav-entry" aria-current={!layout.work && active === "sessions" ? "true" : undefined} disabled={busy} onClick={() => invoke(() => layout.onScope?.() ?? Promise.resolve())}><Icon name="folder" size={14}/><span>创作库筹备</span></button>}
-            {!layout.work && currentSessions.map(item => <button key={item.session_id} className="execution-nav-session" disabled={busy} aria-current={active === "sessions" && item.session_id === sessionId ? "true" : undefined} onClick={() => invoke(() => props.onSession(item.session_id))}><Icon name="terminal" size={12}/><span>{item.title}</span></button>)}
+            {!layout.work && currentSessions.map(item => <button key={item.session_id} className="execution-nav-session" data-session-client={item.client} data-session-id={item.session_id} disabled={busy} aria-current={active === "sessions" && item.session_id === sessionId ? "true" : undefined} onClick={() => invoke(() => props.onSession(item.session_id))}>{item.client?<AgentProviderIcon client={item.client} size={12}/>:<Icon name="comment" size={12}/>}<span>{item.title}</span></button>)}
             {works.map(item => <div key={workChoiceKey(item.work_ref)}><button className="execution-nav-entry" aria-current={active==="sessions" && layout.work && sameWork(layout.work, item.work_ref) ? "true" : undefined} disabled={busy || item.unavailable} onClick={() => invoke(() => layout.onScope?.(item.work_ref) ?? Promise.resolve())}><Icon name={item.work_ref.kind === "novel" ? "book" : item.work_ref.kind === "video" ? "film" : "file"} size={14}/><span>{item.title}</span></button>
               {layout.work&&sameWork(layout.work,item.work_ref)&&layout.onWorkSurface&&<><button className="execution-nav-session" disabled={busy} onClick={()=>invoke(()=>layout.onWorkSurface!("work.profile"))}><Icon name="file" size={12}/><span>作品资料</span></button><button className="execution-nav-session" disabled={busy} onClick={()=>invoke(()=>layout.onWorkSurface!(item.work_ref.kind==="novel"?"novel.reader":item.work_ref.kind==="drama"?"drama.reader":"video.review"))}><Icon name={item.work_ref.kind==="video"?"film":"book"} size={12}/><span>{item.work_ref.kind==="novel"?"小说":item.work_ref.kind==="drama"?"剧本":"视频"}</span></button></>}
-              {layout.work && sameWork(layout.work, item.work_ref) && currentSessions.map(session => <button key={session.session_id} className="execution-nav-session" disabled={busy} aria-current={active === "sessions" && session.session_id === sessionId ? "true" : undefined} onClick={() => invoke(() => props.onSession(session.session_id))}><Icon name="terminal" size={12}/><span>{session.title}</span></button>)}
+              {layout.work && sameWork(layout.work, item.work_ref) && currentSessions.map(session => <button key={session.session_id} className="execution-nav-session" data-session-client={session.client} data-session-id={session.session_id} disabled={busy} aria-current={active === "sessions" && session.session_id === sessionId ? "true" : undefined} onClick={() => invoke(() => props.onSession(session.session_id))}>{session.client?<AgentProviderIcon client={session.client} size={12}/>:<Icon name="comment" size={12}/>}<span>{session.title}</span></button>)}
             </div>)}
           </div>}
         </section>
         {error && <div className="execution-nav-error" role="alert"><p>{error}</p><button onClick={props.onRefresh}>重新读取</button></div>}
+        </>}/>
       </nav>
-      <footer><IconButton icon="settings" label="本机设置" onClick={() => void desktop.settingsWindow("open").catch(error => notify(error.message))}/><IconButton icon="shield" label="计算机控制" aria-pressed={active === "computer"} onClick={props.onComputer}/><span/><IconButton icon="refresh" label="刷新会话导航" disabled={busy} onClick={props.onRefresh}/></footer>
+      {active==="sessions"&&<div ref={setDirectoryTarget} className="execution-directory-target" hidden={layer!=="document"}/>}
+      <footer><IconButton icon="settings" label="本机设置" onClick={() => void desktop.settingsWindow("open").catch(error => notify(error.message))}/><span/><IconButton icon="refresh" label="刷新会话导航" disabled={busy} onClick={props.onRefresh}/></footer>
+      <div className="sidebar-levels" role="group" aria-label="侧栏层级">{(["project","document"] as const).map((id,index)=><button key={id} type="button" title={id==="project"?"项目导航":"当前作品"} aria-label={id==="project"?"显示项目导航":"显示当前作品"} aria-pressed={layer===id} disabled={id==="document"&&!layout.work} onClick={()=>{if(active!=="sessions")props.onSessions();setLayer(id);}} onKeyDown={event=>{if(!["ArrowLeft","ArrowRight","Home","End"].includes(event.key))return;const next=event.key==="Home"?0:event.key==="End"?1:1-index;if(next===1&&!layout.work)return;event.preventDefault();setLayer(next===0?"project":"document");(event.currentTarget.parentElement?.children[next] as HTMLElement)?.focus();}}><span/></button>)}</div>
       <NavigationResize width={layout.navigationWidth} onWidth={layout.onNavigationWidth} onCollapse={()=>layout.onNavigation(false)}/>
     </aside>
   </>;

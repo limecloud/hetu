@@ -1,0 +1,270 @@
+{
+  "schema_version": 1,
+  "date": "2026-11-30",
+  "status": "verified_and_installed_incremental_scope",
+  "scope": "Codex提供方原生全局历史、原线程登记及GUI/TUI恢复",
+  "reference": {
+    "repository": "/Users/coso/Documents/dev/js/orca",
+    "craft_project": "/Users/coso/.codex/projects/hetu-orca-parity-2026-11-29.cany",
+    "source_evidence_ids": [
+      "ev_ff0d02b39fd80bf552fd92f8602f60a5bfe69111e69b021c4dae83b1957d72c6",
+      "ev_cb84bd9e73a91e788763eccb78f95fa4d5576f805c7b4bdbce2a1f674e6d0042",
+      "ev_92179d0047d4d095dcc51fd9042d4ba7a4dbf9ef24b61c8e2ea54ca842c42438"
+    ],
+    "codex_protocol": "0.172.0 experimental generated schema; isolated home"
+  },
+  "implementation": [
+    "当前范围和本机Codex来源复用同一历史弹窗；原生标题搜索和有界游标分页只在选择后读取。",
+    "目录固定当前配置、渠道与账号可见范围；选择重新核验引用、元数据、空闲状态及原生目标。",
+    "原线程以确定的会话身份登记在明确WorkRef或筹备范围，使用河图沙箱cwd；不推导原目录权限。",
+    "普通CLI/MCP与桌面共用native_history/native_import；Bot目录与MCP App外壳保持各自边界。",
+    "native_origin随线程投影、clear旧边界和重开验证，未知登记通过原操作核对目标，不补建线程。"
+  ],
+  "validation": {
+    "agent_unit": {
+      "passed": 187,
+      "failed": 0,
+      "skipped": 0,
+      "log": "/Users/coso/.codex/verification/hetu-orca-native-history-2026-11-30/session-unit-final.log"
+    },
+    "native_unit": {
+      "passed": 8,
+      "failed": 0,
+      "skipped": 0
+    },
+    "core_session_unit": {
+      "passed": 6,
+      "failed": 0,
+      "skipped": 0
+    },
+    "desktop_policy": {
+      "passed": 3,
+      "failed": 0,
+      "skipped": 0
+    },
+    "source_history_six": {
+      "startTime": "2026-11-30T02:06:12.814Z",
+      "duration": 70978.289,
+      "expected": 6,
+      "skipped": 0,
+      "unexpected": 0,
+      "flaky": 0
+    },
+    "real_native_protocol": {
+      "real_codex": true,
+      "cli_version": "0.172.0",
+      "isolated_native_home": "/Users/coso/.codex/verification/hetu-orca-native-history-2026-11-30/real-codex-home",
+      "original_thread": "01a22966-2e92-75d3-bdf5-ee54c657f03b",
+      "registered_session": "codex-ef1b5bf141ed3159f98e5be7855f858d0f6c54ed",
+      "model": "gpt-6.1-sol",
+      "reasoning_effort": "xhigh",
+      "native_discovery_search": true,
+      "same_thread_resume_reopen": true,
+      "source_and_target_drafts": true,
+      "sandbox_cwd": true,
+      "new_model_turns": 0,
+      "global_author_history_read": false
+    },
+    "public_cli_mcp": {
+      "public_cli": true,
+      "public_mcp": true,
+      "native_history_search": true,
+      "same_reference_import_and_operation": true,
+      "original_thread_restore": true,
+      "new_model_turns": 0,
+      "author_global_history_listed": false,
+      "session_id": "codex-ef1b5bf141ed3159f98e5be7855f858d0f6c54ed",
+      "thread_id": "01a22966-2e92-75d3-bdf5-ee54c657f03b"
+    },
+    "real_native_gui": {
+      "stage": "source-renderer-ready",
+      "real_codex": "0.172.0",
+      "model": "gpt-6.1-sol",
+      "reasoning_effort": "xhigh",
+      "source_thread": "01a22a3b-a492-7903-b63b-e46d97434df2",
+      "native_thread": "01a22966-2e92-75d3-bdf5-ee54c657f03b",
+      "native_discovery_and_import": true,
+      "gui_tui_same_thread": true,
+      "draft_focus_preserved": true,
+      "light_dark_widths": [
+        1440,
+        360
+      ],
+      "new_model_turns": 0,
+      "global_author_history_listed": false,
+      "profile": "/var/folders/87/s6cpr7hd1_v43cs833x4s_900000gn/T/hetu-real-native-ui-GDFKw1",
+      "normal_exit_code": 0
+    },
+    "package_history_shutdown_nine": {
+      "startTime": "2026-11-30T02:26:37.591Z",
+      "duration": 65658.821,
+      "expected": 9,
+      "skipped": 0,
+      "unexpected": 0,
+      "flaky": 0
+    },
+    "real_native_package_gui": {
+      "stage": "package",
+      "real_codex": "0.172.0",
+      "model": "gpt-6.1-sol",
+      "reasoning_effort": "xhigh",
+      "source_thread": "01a22a47-f516-7443-ac76-1007fce4406f",
+      "native_thread": "01a22966-2e92-75d3-bdf5-ee54c657f03b",
+      "native_discovery_and_import": true,
+      "gui_tui_same_thread": true,
+      "draft_focus_preserved": true,
+      "light_dark_widths": [
+        1440,
+        360
+      ],
+      "new_model_turns": 0,
+      "global_author_history_listed": false,
+      "profile": "/var/folders/87/s6cpr7hd1_v43cs833x4s_900000gn/T/hetu-real-native-ui-FcyEcf",
+      "normal_exit_code": 0
+    },
+    "public_cli_mcp_package": {
+      "public_cli": true,
+      "public_mcp": true,
+      "native_history_search": true,
+      "same_reference_import_and_operation": true,
+      "original_thread_restore": true,
+      "new_model_turns": 0,
+      "author_global_history_listed": false,
+      "session_id": "codex-ef1b5bf141ed3159f98e5be7855f858d0f6c54ed",
+      "thread_id": "01a22966-2e92-75d3-bdf5-ee54c657f03b"
+    },
+    "installed_history_shutdown_nine": {
+      "startTime": "2026-11-30T02:44:18.943Z",
+      "duration": 51477.935999999994,
+      "expected": 9,
+      "skipped": 0,
+      "unexpected": 0,
+      "flaky": 0
+    },
+    "real_native_installed_gui": {
+      "stage": "installed",
+      "real_codex": "0.172.0",
+      "model": "gpt-6.1-sol",
+      "reasoning_effort": "xhigh",
+      "source_thread": "01a22a58-816b-7c70-8100-e284772518ea",
+      "native_thread": "01a22966-2e92-75d3-bdf5-ee54c657f03b",
+      "native_discovery_and_import": true,
+      "gui_tui_same_thread": true,
+      "draft_focus_preserved": true,
+      "light_dark_widths": [
+        1440,
+        360
+      ],
+      "new_model_turns": 0,
+      "global_author_history_listed": false,
+      "profile": "/var/folders/87/s6cpr7hd1_v43cs833x4s_900000gn/T/hetu-real-native-ui-SDwIlI",
+      "normal_exit_code": 0
+    },
+    "public_cli_mcp_installed": {
+      "public_cli": true,
+      "public_mcp": true,
+      "native_history_search": true,
+      "same_reference_import_and_operation": true,
+      "original_thread_restore": true,
+      "new_model_turns": 0,
+      "author_global_history_listed": false,
+      "session_id": "codex-ef1b5bf141ed3159f98e5be7855f858d0f6c54ed",
+      "thread_id": "01a22966-2e92-75d3-bdf5-ee54c657f03b"
+    },
+    "standalone_mcp_app": {
+      "startTime": "2026-11-30T02:25:02.695Z",
+      "duration": 779630.3019999999,
+      "expected": 4,
+      "skipped": 0,
+      "unexpected": 0,
+      "flaky": 0
+    }
+  },
+  "retained_failures": [
+    {
+      "artifact": "/Users/coso/.codex/verification/hetu-orca-native-history-2026-11-30/empty-thread-not-listed.json",
+      "meaning": "实际Codex不列只有标题且没有轮次的线程；改复用确切QA原生文件，没有补发模型请求。"
+    },
+    {
+      "artifact": "/Users/coso/.codex/verification/hetu-orca-native-history-2026-11-30/source-native-debug.stderr",
+      "meaning": "临时测试入口漏传缓存运行时位置，夹具启动了旧target/debug Core；补齐准确入口后源码6项通过。"
+    },
+    {
+      "artifact": "/Users/coso/.codex/verification/hetu-orca-native-history-2026-11-30/source-native-fixed-runtime.json",
+      "meaning": "原生一项误将来源及引擎select的option计入历史行；选择器限定listbox。"
+    },
+    {
+      "artifact": "/Users/coso/.codex/verification/hetu-orca-native-history-2026-11-30/source-final-native-ui-exit-failure.json",
+      "meaning": "真实GUI功能完成但正常退出门槛失败；后续恢复QA socket观察钩子并等待可编辑及发送状态，正常退出0。此单次复验不关闭所有环境退出。"
+    },
+    {
+      "artifact": "/Users/coso/.codex/verification/hetu-orca-native-history-2026-11-30/source-transport-restored-native-ui-failure.json",
+      "meaning": "Core ready不等于新线程renderer输入已就绪；等待真实可编辑/发送状态再执行命令。"
+    },
+    {
+      "artifact": "/Users/coso/.codex/verification/hetu-orca-native-history-2026-11-30/package-build.log",
+      "meaning": "资源摘要门禁拒绝旧共享工作台产物；通过task-view正式构建入口重建。"
+    },
+    {
+      "artifact": "/Users/coso/.codex/verification/hetu-orca-native-history-2026-11-30/package-history-matrix.json",
+      "meaning": "验证入口误将隔离夹具程序位置改为包内不存在的examples目录；9项都在窗口启动前被正确拒绝。已固定缓存夹具路径，同包复验另记。"
+    }
+  ],
+  "new_model_turns": 0,
+  "global_author_history_listed": false,
+  "author_window_preserved": {
+    "pid": 38623
+  },
+  "limits": [
+    "原生提供方全局目录覆盖Codex；其他引擎原生目录仍按各自协议接入。",
+    "保留正在运行的原作者窗口，其进程继续使用启动时的代码；安装位置验证均使用独立QA profile。",
+    "完整Orca GUI、更多Bots工作面、系统输入/读屏、原生MCP宿主和跨平台仍分别实施与验收。"
+  ],
+  "all_orca_gui_complete": false,
+  "production_release": false,
+  "source_sha256": "3f57a0340e8090a272d0a607c4c692749a5c697f6d6b48cf39610ee09474348a",
+  "package_integrity": {
+    "source_sha256": "3f57a0340e8090a272d0a607c4c692749a5c697f6d6b48cf39610ee09474348a",
+    "source_inputs": 3236,
+    "app_artifacts": 3159,
+    "all_files_match": true,
+    "signature_verified": true,
+    "source_mismatches": [],
+    "app": "/Users/coso/.codex/verification/hetu-orca-native-history-2026-11-30/package/hetu-dev-sW5w5w/package/Hetu-darwin-arm64/Hetu.app"
+  },
+  "installation": {
+    "state": "installed",
+    "source_sha256": "3f57a0340e8090a272d0a607c4c692749a5c697f6d6b48cf39610ee09474348a",
+    "target": "/Applications/Hetu.app",
+    "previous_application": "/Applications/.Hetu.previous-755c6cc013d14a50afa4f96a598e2240.app",
+    "author_pid": 38623,
+    "atomic_swap": true,
+    "previous_retained": true,
+    "artifacts": 3159,
+    "protected_json": 10203,
+    "user_json_unchanged": true,
+    "author_window_retained": true,
+    "author_restart_requested": false
+  },
+  "installed_integrity": {
+    "source_sha256": "3f57a0340e8090a272d0a607c4c692749a5c697f6d6b48cf39610ee09474348a",
+    "source_inputs": 3236,
+    "app_artifacts": 3159,
+    "all_files_match": true,
+    "signature_verified": true,
+    "source_mismatches": [],
+    "app": "/Applications/Hetu.app"
+  },
+  "author_data": {
+    "protected_json": 10203,
+    "changed_json": 0,
+    "new_json": 0,
+    "registered_work_cards": 20,
+    "author_pid_preserved": 38623
+  },
+  "test_service_cleanup": {
+    "roots": 46,
+    "normal_exits": 4,
+    "pending": []
+  }
+}

@@ -1,5 +1,6 @@
+import {expect} from "./fixtures/prompt.ts";
 import {createTerminal,switchAgentSurface, workspaceAction,terminalHeightUsage} from "./navigation.ts";
-import { test, expect, _electron as electron } from "@playwright/test";
+import { test, _electron as electron } from "@playwright/test";
 import { mkdtemp, mkdir, writeFile } from "node:fs/promises";
 import { spawnSync } from "node:child_process";
 import path from "node:path";
@@ -116,7 +117,7 @@ test("真实Codex TUI在Electron中保持连接、调整尺寸及恢复确切线
     await page.getByRole("button",{name:"关闭查找",exact:true}).click();
 
     await page.getByLabel("会话操作",{exact:true}).click();
-    await page.getByRole("button",{name:"关闭终端",exact:true}).click();
+    await page.getByRole("menuitem",{name:"关闭终端",exact:true}).click();
     await expect(page.getByRole("status").filter({hasText:"已关闭"})).toBeVisible();
     await page.getByRole("button",{name:"重新连接",exact:true}).click();
     await expect.poll(async()=>page.evaluate(async()=>{const s=await (window as any).hetuDesktop.agentSession("get");return s.terminal_connected;}),{timeout:45000}).toBe(true);
@@ -141,7 +142,7 @@ test("真实Codex TUI在Electron中保持连接、调整尺寸及恢复确切线
     await expect.poll(async()=>page.evaluate(async()=>(await (window as any).hetuDesktop.agentSession("get")).thread_id),{timeout:30000}).toBe(before.thread_id);
     // 真实设置窗口即时改变终端，不重建线程。
     const settings=await openSettings(app,page);
-    await settings.getByRole("tab",{name:"AI 协作",exact:true}).click();
+    await settings.getByRole("tab",{name:"终端",exact:true}).click();
     await settings.getByRole("spinbutton",{name:"终端字号",exact:true}).fill("16");
     await expect.poll(async()=>page.locator(".codex-terminal").evaluate(e=>JSON.parse((e as HTMLElement).dataset.terminalMetrics??"{}").fontSize)).toBe(16);
     await settings.screenshot({path:path.join(root,"output/codex-tui-validation/desktop-tui-settings.png")});
@@ -164,12 +165,12 @@ test("真实Codex TUI在Electron中保持连接、调整尺寸及恢复确切线
     const nativeClients=clients();expect(nativeClients.length).toBeGreaterThan(0);
     await page.evaluate(async()=>{const s=await window.hetuDesktop.agentSession("get");await window.hetuDesktop.agentSession("terminal_input",{session_id:s.session_id,generation:s.generation,data:"\u001b[200~TUI未发送尾注\u001b[201~"});});
     await switchAgentSurface(page,"gui");
-    const gui=page.getByRole("textbox",{name:"发送给 Agent",exact:true});await expect(gui).toHaveValue("");
+    const gui=page.getByRole("textbox",{name:"发送给 Agent",exact:true});await expect(gui).toHavePromptText("");
     await gui.fill("GUI独立未发送草稿");
     await switchAgentSurface(page,"tui");
     expect(clients()).toEqual(nativeClients);
     await expect(page.locator(".xterm-accessibility-tree")).toContainText("TUI未发送尾注");
-    await switchAgentSurface(page,"gui");await expect(gui).toHaveValue("GUI独立未发送草稿");
+    await switchAgentSurface(page,"gui");await expect(gui).toHavePromptText("GUI独立未发送草稿");
     expect(await page.evaluate(async()=>(await window.hetuDesktop.agentSession("get")).thread_id)).toBe(before.thread_id);
     expect(clients()).toEqual(nativeClients);
     // 目录、固定修订预览、保留标签及返回编辑均复用原线程。

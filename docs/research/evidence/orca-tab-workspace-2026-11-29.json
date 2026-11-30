@@ -1,0 +1,434 @@
+{
+  "schema_version": "1.0.0",
+  "status": "verified_and_installed_increment",
+  "scope": [
+    "TUI/GUI标签与会话菜单",
+    "固定/颜色/排序/批量关闭及重载",
+    "跨窗格移动与绑定/选择失败恢复",
+    "单窗格展开/还原与未保存文稿关闭保护",
+    "Bot共享标签"
+  ],
+  "reference": {
+    "source": "/Users/coso/Documents/dev/js/orca",
+    "source_version": "1.4.214",
+    "commit": "34e4ec6f5a723c1998f98a897880b90a86369954",
+    "craft_project": "output/verification/homepage-navigation-2026-11-28/craft/homepage-parity.cany",
+    "craft_finding": "fnd_14",
+    "source_evidence": [
+      {
+        "evidence_id": "ev_a7f97209c6e59150eccdd03b21a79d87bd6cf61dac5182800a23959f87cdfbe9",
+        "receipt": "output/verification/orca-tab-workspace-2026-11-29/layout-menu.json",
+        "coverage": {
+          "examined": 95,
+          "status": "complete",
+          "total": 95
+        },
+        "path": "/Users/coso/Documents/dev/js/orca/src/renderer/src/components/tab-bar/pane-actions/TabWorkspaceLayoutMenuSection.tsx"
+      },
+      {
+        "evidence_id": "ev_6856700b42945befc8df42011c6fae19389a08d39bbebac7cfb40c8b9ad38788",
+        "receipt": "output/verification/orca-tab-workspace-2026-11-29/tab-menu.json",
+        "coverage": {
+          "examined": 270,
+          "status": "complete",
+          "total": 270
+        },
+        "path": "/Users/coso/Documents/dev/js/orca/src/renderer/src/components/tab-bar/terminal-tabs/SortableTabContextMenu.tsx"
+      },
+      {
+        "evidence_id": "ev_5c3db20df8bd063c3d321b6debf966df13927f71824e55db9bfd1eb452367016",
+        "receipt": "output/verification/orca-tab-workspace-2026-11-29/tab-width.json",
+        "coverage": {
+          "examined": 8,
+          "status": "complete",
+          "total": 8
+        },
+        "path": "/Users/coso/Documents/dev/js/orca/src/renderer/src/components/tab-bar/strip/tab-width-rules.ts"
+      },
+      {
+        "evidence_id": "ev_f07dc2db1b987260946fc0acf833adf2599c233f004814d16ac8dbbcf7acae04",
+        "receipt": "output/verification/orca-tab-workspace-2026-11-29/tab-visual.json",
+        "coverage": {
+          "examined": 37,
+          "status": "complete",
+          "total": 37
+        },
+        "path": "/Users/coso/Documents/dev/js/orca/src/renderer/src/components/tab-bar/strip/drop-indicator.ts"
+      },
+      {
+        "evidence_id": "ev_ef89145fa9c484ed958c66d56cde32336e077227d948b23e7a9852afbabab4e3",
+        "receipt": "output/verification/orca-tab-workspace-2026-11-29/rename-interaction.json",
+        "coverage": {
+          "examined": 150,
+          "next_offset": 345,
+          "status": "partial",
+          "total": 421
+        },
+        "path": "/Users/coso/Documents/dev/js/orca/src/renderer/src/components/tab-bar/terminal-tabs/SortableTab.tsx"
+      },
+      {
+        "evidence_id": "ev_89b3ed8b9cde922e658db3c15e22156b6760bb05566525d776b5a77fb0363121",
+        "receipt": "output/verification/orca-tab-workspace-2026-11-29/rename-key.json",
+        "coverage": {
+          "examined": 22,
+          "next_offset": 172,
+          "status": "partial",
+          "total": 302
+        },
+        "path": "/Users/coso/Documents/dev/js/orca/src/shared/keybindings/definitions-core-2.ts"
+      }
+    ]
+  },
+  "failures_retained": [
+    {
+      "report": "output/verification/orca-tab-workspace-2026-11-29/source-first.json",
+      "reason": "改名提交后焦点过早恢复已修正；Shell分类测试名称误用已纠正。"
+    },
+    {
+      "report": "output/verification/orca-tab-workspace-2026-11-29/source-second.json",
+      "reason": "选择阶段失败时目标未交回绑定、原标签恢复失败已修正；重载先回创作库的测试前置已补。"
+    },
+    {
+      "report": "output/verification/orca-tab-workspace-2026-11-29/source-third.json",
+      "reason": "8项通过；设置测试助手仍按旧按钮角色定位，已更新为菜单项。"
+    },
+    {
+      "report": "output/verification/orca-tab-workspace-2026-11-29/source-final.json",
+      "reason": "新增双击改名测试复现点击禁用与迟到聚焦抢走输入；Bot关闭键的保存等待期间取消固定也复现迟到关闭，已修正。"
+    },
+    {
+      "report": "output/verification/orca-tab-workspace-2026-11-29/source-fifth.json",
+      "reason": "Bot异步固定保护与其余5条通过；双击改名仍被文稿返回会话的延迟聚焦打断，已增加改名输入保护。"
+    },
+    {
+      "report": "output/verification/orca-tab-workspace-2026-11-29/packaged-mcp.json",
+      "reason": "Headless Shell在sandbox iframe不产生rAF，首次卡片标准点击超时；最小独立按钮复现rAF=0，同版本完整Chrome可正常点击；原进程已SIGINT正常中止，更换浏览器后独立复验。",
+      "diagnostic": "output/verification/orca-tab-workspace-2026-11-29/browser-diagnostic.json",
+      "interruption": "output/verification/orca-tab-workspace-2026-11-29/headless-shell-run-interruption.json"
+    },
+    {
+      "report": "output/verification/orca-tab-workspace-2026-11-29/packaged-mcp-full-chrome.json",
+      "reason": "Chrome156完整浏览器标准点击在sandbox iframe底部静默不送达；无产品代码的双按钮页面同样失败，Chrome151及其Headless Shell实际送达。保留所有3项失败，改用已验证的Chrome151继续相同业务断言。",
+      "diagnostic": "output/verification/orca-tab-workspace-2026-11-29/browser-pointer-versions.json"
+    },
+    {
+      "report": "output/verification/orca-tab-workspace-2026-11-29/packaged-mcp-compatible.json",
+      "reason": "Chrome151完整浏览器浅暗重排两项通过，完整业务在打开/关闭宿主页签后侧栏底部点击未送达；Headless Shell151独立重排通过，继续完整业务并保留当前回执。",
+      "browser_pointer_diagnostics": "output/verification/orca-tab-workspace-2026-11-29/browser-pointer-versions.json"
+    },
+    {
+      "report": "output/verification/orca-tab-workspace-2026-11-29/installed.json",
+      "reason": "3条安装旅程通过，关闭其他标签切到相邻会话时焦点在busy结束前提前消费，安装路径复现；补等待实际标签启用及确定性延迟start回归，重新装配验收。"
+    },
+    {
+      "report": "output/verification/orca-tab-workspace-2026-11-29/source-focus-final.json",
+      "reason": "中间焦点修复后增加事务完成时机控制，主动SIGINT中断源码中间验收，保留回执；最终冻结源码重新验收。"
+    },
+    {
+      "report": "output/verification/orca-tab-workspace-2026-11-29/packaged-focus-final.json",
+      "reason": "源码UI仍运行时刚启动包体UI，已立即SIGINT中断避免系统焦点争用；最终包独立串行重验。"
+    }
+  ],
+  "model_turns": 0,
+  "all_gui_complete": false,
+  "limits": [
+    "静态源码证据不等于安装版视觉对齐。",
+    "协议夹具与真实Shell PTY分开，不证明真实模型质量。",
+    "MCP App独立根与零私有执行另验；原生宿主、完整AX和其他平台继续独立验收。"
+  ],
+  "initial_package_integrity": {
+    "manifest": "output/verification/orca-tab-workspace-2026-11-29/package-final/hetu-dev-ip4ymP/manifest.json",
+    "source_sha256": "1a3d81d0100adb46101ecdd7122e5d5f9e6f6b230dd9cc4ba33d2dd3acfeadcc",
+    "source_inputs": 3199,
+    "source_mismatches": [],
+    "app_artifacts": 3159,
+    "all_files_and_symlinks_match": true,
+    "signature_verified": true,
+    "icon_matches": true,
+    "icon_file": "electron.icns",
+    "app": "/Users/coso/Documents/dev/ai/limecloud/hetu/output/verification/orca-tab-workspace-2026-11-29/package-final/hetu-dev-ip4ymP/package/Hetu-darwin-arm64/Hetu.app"
+  },
+  "initial_installation": {
+    "state": "installed",
+    "target": "/Applications/Hetu.app",
+    "source_sha256": "1a3d81d0100adb46101ecdd7122e5d5f9e6f6b230dd9cc4ba33d2dd3acfeadcc",
+    "atomic_swap": true,
+    "previous_application_retained": true,
+    "protected_json_files": 10191,
+    "user_profile_unchanged": true,
+    "app_artifacts": 3159,
+    "all_files_and_symlinks_match": true,
+    "signature_verified": true,
+    "journal": "output/verification/orca-tab-workspace-2026-11-29/installation.json"
+  },
+  "initial_validation": {
+    "source_third": {
+      "report": "output/verification/orca-tab-workspace-2026-11-29/source-third.json",
+      "stats": {
+        "startTime": "2026-11-28T18:42:38.651Z",
+        "duration": 89710.65699999999,
+        "expected": 8,
+        "skipped": 0,
+        "unexpected": 1,
+        "flaky": 0
+      }
+    },
+    "focus-sixth": {
+      "report": "output/verification/orca-tab-workspace-2026-11-29/focus-sixth.json",
+      "stats": {
+        "startTime": "2026-11-28T18:55:58.456Z",
+        "duration": 7093.471,
+        "expected": 1,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      }
+    },
+    "source-reviewed": {
+      "report": "output/verification/orca-tab-workspace-2026-11-29/source-reviewed.json",
+      "stats": {
+        "startTime": "2026-11-28T18:57:01.785Z",
+        "duration": 105463.41500000001,
+        "expected": 15,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      }
+    },
+    "agent_unit": {
+      "passed": 120,
+      "failed": 0,
+      "skipped": 0,
+      "log": "output/verification/orca-tab-workspace-2026-11-29/agent-unit.log"
+    },
+    "typecheck": true,
+    "rendered_screenshots": [
+      "output/verification/orca-tab-workspace-2026-11-29/focus-sixth/execution-tabs-标签固定、颜色、改名和批量关闭保留原会话与草稿，重载后恢复视图/tab-menu-light-1200.png",
+      "output/verification/orca-tab-workspace-2026-11-29/focus-sixth/execution-tabs-标签固定、颜色、改名和批量关闭保留原会话与草稿，重载后恢复视图/tab-menu-dark-1200.png",
+      "output/verification/orca-tab-workspace-2026-11-29/focus-sixth/execution-tabs-标签固定、颜色、改名和批量关闭保留原会话与草稿，重载后恢复视图/tab-menu-dark-360.png",
+      "output/verification/orca-tab-workspace-2026-11-29/focus-sixth/execution-tabs-标签固定、颜色、改名和批量关闭保留原会话与草稿，重载后恢复视图/tab-menu-light-360.png"
+    ],
+    "packaged_desktop": {
+      "report": "output/verification/orca-tab-workspace-2026-11-29/packaged-desktop.json",
+      "stats": {
+        "startTime": "2026-11-28T19:06:10.453Z",
+        "duration": 99921.91799999999,
+        "expected": 15,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      }
+    },
+    "mcp_inputs": {
+      "input_count": 388,
+      "private_execution_inputs": []
+    },
+    "documentation": "output/verification/orca-tab-workspace-2026-11-29/docs-final.log",
+    "diff_check": true,
+    "mcp_browser": {
+      "version": "151.0.7922.34",
+      "playwright": "1.64.1",
+      "reason": "Chromium156 sandbox iframe的rAF与底部指针存在独立复现，151标准点击回归通过，未放宽业务断言。"
+    },
+    "mcp_shell151_reflow": {
+      "report": "output/verification/orca-tab-workspace-2026-11-29/mcp-shell151-reflow.json",
+      "stats": {
+        "startTime": "2026-11-28T19:24:26.393Z",
+        "duration": 62737.01,
+        "expected": 1,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      }
+    },
+    "packaged_mcp": {
+      "report": "output/verification/orca-tab-workspace-2026-11-29/packaged-mcp-shell151.json",
+      "stats": {
+        "startTime": "2026-11-28T19:25:48.333Z",
+        "duration": 443039.121,
+        "expected": 3,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      },
+      "no_desktop_process": true,
+      "private_execution_calls": 0,
+      "browser": "Headless Shell151.0.7922.34"
+    },
+    "actual_codex": {
+      "real_codex": true,
+      "model": "gpt-6.1-sol",
+      "reasoning_effort": "xhigh",
+      "thread_preserved": true,
+      "session_preserved": true,
+      "gui_draft_preserved": true,
+      "live_pty": true,
+      "focus_preserved": true,
+      "stopped_switch_no_restart": true,
+      "chat_find_no_dispatch": true,
+      "tui_move_preserves_generation": true,
+      "custom_title_restored": true,
+      "model_turns": 0,
+      "profile": "/var/folders/87/s6cpr7hd1_v43cs833x4s_900000gn/T/hetu-codex-orca-surface-AkSggS",
+      "executable": "/Users/coso/Documents/dev/ai/limecloud/hetu/output/verification/orca-tab-workspace-2026-11-29/package-final/hetu-dev-ip4ymP/package/Hetu-darwin-arm64/Hetu.app/Contents/MacOS/Hetu",
+      "normal_exit_code": 0
+    },
+    "native_ax": {
+      "verified": false,
+      "receipt": "output/verification/orca-tab-workspace-2026-11-29/actual-codex-craft-runtime.json",
+      "error": "consent_required",
+      "note": "未绕过Craft运行权限，不计本轮AX完成；同包Electron渲染、键盘与原生Codex回归分别通过。"
+    }
+  },
+  "validation": {
+    "source_final": {
+      "report": "output/verification/orca-tab-workspace-2026-11-29/source-frozen-final.json",
+      "stats": {
+        "startTime": "2026-11-28T19:39:49.481Z",
+        "duration": 109337.528,
+        "expected": 15,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      }
+    },
+    "mcp_reused_exact_bytes": {
+      "source_report": "packaged-mcp-shell151.json",
+      "source_sha256": "1a3d81d0100adb46101ecdd7122e5d5f9e6f6b230dd9cc4ba33d2dd3acfeadcc",
+      "final_source_sha256": "e1a554e7a7f088863eee467766638188e2047028ec6906c2205a526c4f6bbd58",
+      "compared_execution_artifacts": 2561,
+      "identical": 2559,
+      "changed": [
+        "Hetu.app/Contents/Resources/app/dist/renderer/app.js",
+        "Hetu.app/Contents/Resources/app/dist/renderer/app.js.map"
+      ],
+      "mcp_executables_and_resources_identical": true,
+      "rationale": "最终修复只改变私有执行标签的异步关闭焦点；MCP App独立根未依赖该模块，Core/CLI/MCP/App Server、共享资源与插件逐字节相同。",
+      "final_mcp_rerun": false
+    },
+    "packaged_desktop_final": {
+      "report": "output/verification/orca-tab-workspace-2026-11-29/packaged-frozen-final.json",
+      "stats": {
+        "startTime": "2026-11-28T19:41:59.248Z",
+        "duration": 96639.79400000001,
+        "expected": 15,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      }
+    },
+    "agent_unit": {
+      "passed": 120,
+      "failed": 0,
+      "skipped": 0,
+      "log": "output/verification/orca-tab-workspace-2026-11-29/agent-unit.log"
+    },
+    "typecheck": true,
+    "documentation": "output/verification/orca-tab-workspace-2026-11-29/docs-delivery-final.log",
+    "actual_codex_final": {
+      "real_codex": true,
+      "model": "gpt-6.1-sol",
+      "reasoning_effort": "xhigh",
+      "thread_preserved": true,
+      "session_preserved": true,
+      "gui_draft_preserved": true,
+      "live_pty": true,
+      "focus_preserved": true,
+      "stopped_switch_no_restart": true,
+      "chat_find_no_dispatch": true,
+      "tui_move_preserves_generation": true,
+      "custom_title_restored": true,
+      "model_turns": 0,
+      "profile": "/var/folders/87/s6cpr7hd1_v43cs833x4s_900000gn/T/hetu-codex-orca-surface-eoTzw2",
+      "executable": "/Users/coso/Documents/dev/ai/limecloud/hetu/output/verification/orca-tab-workspace-2026-11-29/package-focus-final/hetu-dev-J03o2B/package/Hetu-darwin-arm64/Hetu.app/Contents/MacOS/Hetu",
+      "normal_exit_code": 0
+    },
+    "installed_final": {
+      "report": "output/verification/orca-tab-workspace-2026-11-29/installed-final.json",
+      "stats": {
+        "startTime": "2026-11-28T19:44:49.054Z",
+        "duration": 20077.376,
+        "expected": 4,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      }
+    },
+    "author_home": {
+      "profile": "/Users/coso/Library/Application Support/Hetu",
+      "version": "0.16.0",
+      "registered_work_cards": 20,
+      "library_visible": true,
+      "ai_workspace_navigation_visible": true,
+      "author_messages_sent": 0,
+      "normal_exit_code": 0
+    },
+    "profile_after_final_home": {
+      "count": 10191,
+      "all_user_json_unchanged": true
+    },
+    "native_ax": {
+      "verified": false,
+      "receipt": "output/verification/orca-tab-workspace-2026-11-29/actual-codex-craft-runtime.json",
+      "error": "consent_required",
+      "note": "未绕过Craft运行权限，不计本轮AX完成；同包Electron渲染、键盘与原生Codex回归分别通过。"
+    },
+    "mcp": {
+      "report": "output/verification/orca-tab-workspace-2026-11-29/packaged-mcp-shell151.json",
+      "stats": {
+        "startTime": "2026-11-28T19:25:48.333Z",
+        "duration": 443039.121,
+        "expected": 3,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      },
+      "no_desktop_process": true,
+      "private_execution_calls": 0,
+      "browser": "Headless Shell151.0.7922.34",
+      "reused_through_identical_bytes": true,
+      "equivalence": "output/verification/orca-tab-workspace-2026-11-29/final-mcp-equivalence.json"
+    },
+    "final_integrity": {
+      "source_sha256": "e1a554e7a7f088863eee467766638188e2047028ec6906c2205a526c4f6bbd58",
+      "source_inputs": 3199,
+      "installed_artifacts": 3159,
+      "installed_files_and_symlinks_match": true,
+      "signature_verified": true,
+      "protected_user_json": 10191,
+      "all_user_json_unchanged": true,
+      "application_reopened": true,
+      "application_pids": [
+        23943
+      ]
+    },
+    "final_verification": "output/verification/orca-tab-workspace-2026-11-29/final-verification.json"
+  },
+  "package_integrity": {
+    "manifest": "output/verification/orca-tab-workspace-2026-11-29/package-focus-final/hetu-dev-J03o2B/manifest.json",
+    "source_sha256": "e1a554e7a7f088863eee467766638188e2047028ec6906c2205a526c4f6bbd58",
+    "source_inputs": 3199,
+    "source_mismatches": [],
+    "app_artifacts": 3159,
+    "all_files_and_symlinks_match": true,
+    "signature_verified": true,
+    "icon_matches": true,
+    "icon_file": "electron.icns",
+    "app": "/Users/coso/Documents/dev/ai/limecloud/hetu/output/verification/orca-tab-workspace-2026-11-29/package-focus-final/hetu-dev-J03o2B/package/Hetu-darwin-arm64/Hetu.app"
+  },
+  "installation": {
+    "state": "installed",
+    "target": "/Applications/Hetu.app",
+    "source_sha256": "e1a554e7a7f088863eee467766638188e2047028ec6906c2205a526c4f6bbd58",
+    "atomic_swap": true,
+    "previous_application_retained": true,
+    "protected_json_files": 10191,
+    "user_profile_unchanged": true,
+    "app_artifacts": 3159,
+    "all_files_and_symlinks_match": true,
+    "signature_verified": true,
+    "journal": "output/verification/orca-tab-workspace-2026-11-29/installation-focus-final.json"
+  },
+  "craft_final_evidence": "ev_17bcd3cb08cae80b0c4ac2672ad5e4892590e63749184ad99ccb6b5adbecd345",
+  "craft_final_finding": "fnd_17"
+}

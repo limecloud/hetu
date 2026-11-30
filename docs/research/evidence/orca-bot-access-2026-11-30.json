@@ -1,0 +1,162 @@
+{
+  "date": "2026-11-30",
+  "scope": "Bot专属MCP工具配置、原线程加载及TUI热更新",
+  "verification_directory": "/Users/coso/.codex/verification/hetu-orca-bot-access-2026-11-30",
+  "status": "专属工具增量已覆盖安装并完成分层验证，完整对齐目标继续",
+  "reference": {
+    "application": "/Applications/Orca.app/Contents/Resources/app.asar",
+    "sha256": "d31765857e93329a0d23fa63d0bced93ed1f94f3283a2e1f19fe5cf8e8102d5c",
+    "craft_project": "/Users/coso/.codex/verification/hetu-orca-bot-access-2026-11-30/craft.cany",
+    "evidence_ids": [
+      "ev_d2c3f02626959ca50647897eaa333a4ce103aa4ed9e29ef9f5cbd3cf76037e5b",
+      "ev_054147e22c62bdb759e99c2934e12e7fc1bfa5c519ebbe670573dd42d942d5ca",
+      "ev_4031d3abcbf838da12cba1660294a24975228f1c964801834a5c0f1acbdab2bb",
+      "ev_a2df18bc4b1759786c5da1e2002b3d450614f6de9eeff386675ffecbfa85e918"
+    ]
+  },
+  "runtime": {
+    "real_codex": "0.172.0",
+    "model": "gpt-6.1-sol",
+    "reasoning_effort": "xhigh",
+    "model_turns": 0,
+    "gui_and_tui_tools_connected": true,
+    "tool_call_result_verified": true,
+    "tui_hot_refresh": {
+      "same_pid": true,
+      "same_thread": true,
+      "same_generation": true,
+      "core_saved_draft_preserved": true,
+      "native_only_draft_preserved": true,
+      "method": "unsubscribe all observing connections, resume exact original thread, restore observer subscriptions",
+      "deprecation_warning": false,
+      "observer_history": "excludeTurns:true, metadata check"
+    },
+    "loopback_test_environment": "隔离子进程为127.0.0.1/localhost设置NO_PROXY/no_proxy，避免本机HTTP代理转发隔离服务；未修改系统或作者应用环境。"
+  },
+  "negative_results": [
+    "初轮无头测试发现添加后和错误重读后的焦点丢失，修正原触发点恢复后3项通过。",
+    "扩展状态提示后旧测试的单一status定位产生歧义，改为确切加载状态后完整65条通过。",
+    "原生工具探针的HTTP夹具未处理GET导致空JSON解析失败；按真实MCP HTTP方法返回405后原生tool/call通过。",
+    "真实TUI进程采集遇到短命ps子进程退出，改为允许已退出进程并继续唯一原生PID核对。",
+    "新增夹具unsubscribe分支遮蔽已有fork失败分支，完整单测暴露后删除重复分支，原fork专项恢复通过。",
+    "工具更新时完整历史水合产生原生弃用警告，改为metadata核验及excludeTurns订阅；实际TUI零警告。",
+    "随包构建门禁发现MCP App派生产物未更新，按源码重建后再装配；拒绝的候选保留。",
+    "并行单测读取夹具标志时遇到writeFileSync截断窗口，改为原子rename发布后完整201条通过。",
+    "公开MCP SDK验证首次引用旧SDK布局失败；使用当前2.4.0实际导出路径后继续验证。",
+    "封装期间补充修复Bot配置更新导致工具编辑器重挂载，旧候选被源码摘要门禁拒绝且未安装；原输入保持与关闭／离开守卫定向3项通过后重新装配。",
+    "随包完整回归中，原Bot TUI配置／停止／重连／截图用例触及30秒总预算；轨迹位于恢复后的状态核对，未见单次操作断言失败。将完整旅程总预算改为60秒，保留各操作超时和全部断言；同制品定向复验1项通过（39.07秒），原超时不覆盖。"
+  ],
+  "remaining": [
+    "工具名称编辑与详情修改后重新粘贴时的保留交互，继续按Orca核对；当前工具名编辑保持只读",
+    "Bot专属技能来源安装",
+    "非Codex专属工具适配",
+    "OAuth及连接器完整矩阵",
+    "原生桌面视觉与系统输入",
+    "Orca全部GUI与跨平台验收"
+  ],
+  "desktop_used": false,
+  "committed": false,
+  "source_verification": {
+    "agent_unit_tests": 201,
+    "external_adapter_unit_tests": 45,
+    "core_external_tests": 39,
+    "headless": {
+      "tests": 65,
+      "unexpected": 0,
+      "flaky": 0,
+      "limit": "最终TUI热更新增量之后另有真实原生探针和定向单测；最终包回归另记"
+    },
+    "official_mcp_sdk_checks": 7,
+    "real_engine_files": [
+      "real-tools-source.json",
+      "native-tool-call-result.json",
+      "native-tui-refresh-result.json",
+      "native-probe-unsubscribe-result.json",
+      "native-probe-two-clients-result.json"
+    ],
+    "skills_generated_packages": 45,
+    "terminal_bridge_final_tests": 7,
+    "terminal_bridge_rejection_not_forwarded": true,
+    "source_machine_checks": 10,
+    "source_machine_paid_model_calls": 0
+  },
+  "verification_layers": {
+    "reference": "Craft安装制品静态证据与Orca当前源码分别记录",
+    "source": "源码与独立Core/Node单元、协议及无头验证",
+    "native_runtime": "真实Codex与实际HTTP MCP工具，使用隔离QA home和目录",
+    "package": "候选最终包的Core/机器运行时及资源另行复验，不把源码渲染夹具称为原生桌面截图",
+    "installation": "原子覆盖、制品摘要、签名、原作者JSON及存量窗口另行核对"
+  },
+  "candidate": {
+    "manifest": "/Users/coso/.codex/verification/hetu-orca-bot-access-2026-11-30/package-delivery-verified/hetu-dev-hGf8OR/manifest.json",
+    "source_sha256": "bf5a89ee5b64d86078737e25117f2497f91ffdf0c08266f0cb95d3d3e6f30a3b",
+    "source_inputs": 3259,
+    "signing": "ad-hoc-development",
+    "status": "已覆盖安装，同制品完整性与业务验证通过"
+  },
+  "package_verification": {
+    "source_sha256": "bf5a89ee5b64d86078737e25117f2497f91ffdf0c08266f0cb95d3d3e6f30a3b",
+    "headless": "headless-package-verification.json",
+    "verified_headless_cases": 66,
+    "initial_timeout_retained": true,
+    "mcp_app": "mcp-final-test-report.json",
+    "mcp_app_tests": 4,
+    "mcp_app_failures": 0,
+    "mcp_app_flaky": 0,
+    "machine_checks": 10,
+    "official_mcp_tool_checks": 7,
+    "real_codex_surfaces": 2,
+    "new_model_turns": 0,
+    "integrity": "package-integrity.json",
+    "runtime_identity": "machine-package-run-identity.json"
+  },
+  "installation": {
+    "state": "installed",
+    "source_sha256": "bf5a89ee5b64d86078737e25117f2497f91ffdf0c08266f0cb95d3d3e6f30a3b",
+    "target": "/Applications/Hetu.app",
+    "previous_application": "/Applications/.Hetu.previous-144f0f52e33e4f479374f4f28eb76b66.app",
+    "observed_author_pids": [
+      57063
+    ],
+    "atomic_swap": true,
+    "previous_retained": true,
+    "artifacts": 3159,
+    "protected_json": 10206,
+    "user_json_unchanged_during_swap": true,
+    "observed_author_window_retained": true,
+    "author_window_restarted": false
+  },
+  "installed_verification": {
+    "source_sha256": "bf5a89ee5b64d86078737e25117f2497f91ffdf0c08266f0cb95d3d3e6f30a3b",
+    "headless_stats": {
+      "startTime": "2026-11-30T15:20:37.802Z",
+      "duration": 155625.17,
+      "expected": 16,
+      "skipped": 0,
+      "unexpected": 0,
+      "flaky": 0
+    },
+    "headless_report": "headless-installed.log",
+    "integrity": "installed-integrity.json",
+    "official_mcp_tool_checks": 7,
+    "machine_checks": 10,
+    "real_codex_gui_tui_cases": 2,
+    "new_model_turns": 0,
+    "real_engine_report": "real-tools-installed.json",
+    "source_tui_hot_refresh_evidence": "native-tui-refresh-result.json",
+    "native_desktop_not_run": true
+  },
+  "author_after_verification": {
+    "profile": "/Users/coso/Library/Application Support/Hetu",
+    "protected_json_count": 10206,
+    "unchanged_since_package_tests": true,
+    "changed_count": 0,
+    "author_pid_57063_alive": true
+  },
+  "cleanup": {
+    "roots_checked": 55,
+    "test_services_closed": 5,
+    "pending": 0,
+    "report": "cleanup-current-services.py"
+  }
+}

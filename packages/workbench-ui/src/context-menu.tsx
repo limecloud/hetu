@@ -5,6 +5,7 @@ import {Icon, type IconName} from "./icons.tsx";
 export type ContextMenuItem = {id: string; separator: true} | {
   id: string; label: string; icon?: IconName; shortcut?: string; disabled?: boolean; checked?: boolean; danger?: boolean;
   children?: ContextMenuItem[]; action?: () => void | Promise<void>;
+  palette?:{value:string;options:{id:string;label:string;color?:string}[];onSelect(id:string):void|Promise<void>};
 };
 interface MenuRequest {
   label: string; items: ContextMenuItem[]; x: number; y: number; opener?: HTMLElement | null;
@@ -31,7 +32,7 @@ export function useContextMenu() {
   const show = useContext(Context);
   return useCallback((event: React.MouseEvent | React.KeyboardEvent, label: string, items: ContextMenuItem[], options: Pick<MenuRequest, "onDismiss" | "onError"> = {}) => {
     event.preventDefault(); event.stopPropagation();
-    const keyboard = event.type === "keydown", target = event.target instanceof HTMLElement ? event.target.closest<HTMLElement>('input, textarea, button, [role="textbox"], [tabindex]') ?? event.currentTarget as HTMLElement : event.currentTarget as HTMLElement;
+    const keyboard = event.type === "keydown"||event.type==="click"&&(event as React.MouseEvent).detail===0, target = event.target instanceof HTMLElement ? event.target.closest<HTMLElement>('input, textarea, button, [role="textbox"], [tabindex]') ?? event.currentTarget as HTMLElement : event.currentTarget as HTMLElement;
     const rect = target.getBoundingClientRect(), mouse = event as React.MouseEvent;
     show({label, items, x: keyboard ? rect.left + 12 : mouse.clientX, y: keyboard ? Math.min(rect.bottom, rect.top + 32) : mouse.clientY,
       opener: target, keyboard, ...options});
@@ -118,7 +119,9 @@ function Menu({request, level, depth, expanded, close, execute, open, trim, back
     event.stopPropagation();
     const items = buttons(), selected = items.indexOf(document.activeElement as HTMLButtonElement);
     const button = items[selected], item = level.items.find(item => item.id === button?.dataset.contextKey);
-    if (["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) {
+    if(button?.closest(".context-menu-palette")&&["ArrowLeft","ArrowRight"].includes(event.key)){
+      event.preventDefault();const colors=[...button.parentElement!.querySelectorAll<HTMLButtonElement>("button")],index=colors.indexOf(button);colors[(index+(event.key==="ArrowLeft"?-1:1)+colors.length)%colors.length]?.focus({preventScroll:true});
+    } else if (["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) {
       event.preventDefault(); trim();
       const index = event.key === "Home" ? 0 : event.key === "End" ? items.length - 1 : selected < 0 ? event.key === "ArrowUp" ? items.length - 1 : 0 : (selected + (event.key === "ArrowUp" ? -1 : 1) + items.length) % items.length;
       items[index]?.focus({preventScroll: true});
@@ -137,7 +140,7 @@ function Menu({request, level, depth, expanded, close, execute, open, trim, back
   }
   return <div ref={ref} className="context-menu" data-icons={hasIcons} role="menu" aria-label={depth ? level.parent?.dataset.contextLabel : request.label} tabIndex={-1}
     style={{left: position.left, top: position.top}} onKeyDown={key} onPointerDown={event => event.preventDefault()}>
-    {level.items.map(item => "separator" in item ? <div role="separator" className="context-menu-separator" key={item.id}/> : <button type="button" key={item.id} role={item.checked === undefined ? "menuitem" : "menuitemcheckbox"}
+    {level.items.map(item => "separator" in item ? <div role="separator" className="context-menu-separator" key={item.id}/> : item.palette?<div className="context-menu-color-section" key={item.id}><span>{item.label}</span><div className="context-menu-palette" role="group" aria-label={item.label}>{item.palette.options.map(option=><button key={option.id} type="button" role="menuitemradio" aria-label={option.label} aria-checked={item.palette!.value===option.id} data-context-key={item.id} data-context-label={option.label} tabIndex={-1} title={option.label} style={option.color?{background:option.color}:undefined} onPointerMove={event=>{event.currentTarget.focus({preventScroll:true});trim();}} onClick={()=>execute({id:option.id,label:option.label,action:()=>item.palette!.onSelect(option.id)})}>{!option.color&&<span aria-hidden/>}</button>)}</div></div>:<button type="button" key={item.id} role={item.checked === undefined ? "menuitem" : "menuitemcheckbox"}
       aria-label={item.label} aria-checked={item.checked} aria-haspopup={item.children?.length ? "menu" : undefined} aria-expanded={item.children?.length ? item.id === expanded : undefined} disabled={item.disabled} tabIndex={-1} data-context-key={item.id} data-context-label={item.label} data-danger={item.danger || undefined}
       onPointerLeave={event => {
         if (event.pointerType !== "mouse" || item.id !== expanded) return;

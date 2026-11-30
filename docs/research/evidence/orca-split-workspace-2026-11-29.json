@@ -1,0 +1,288 @@
+{
+  "schema_version": "1.0.0",
+  "status": "verified_and_installed_increment",
+  "scope": [
+    "独立GUI的Orca式向右/向下分屏",
+    "聊天工作面选择及真实PTY拆分",
+    "窗格标签/草稿/焦点/关闭与原会话恢复",
+    "主进程确切会话绑定及迟到输入拒绝"
+  ],
+  "reference": {
+    "source": "/Users/coso/Documents/dev/js/orca",
+    "source_version": "1.4.214",
+    "commit": "34e4ec6f5a723c1998f98a897880b90a86369954",
+    "craft_project": "output/verification/homepage-navigation-2026-11-28/craft/homepage-parity.cany",
+    "craft_finding": "fnd_11",
+    "source_evidence": [
+      {
+        "evidence_id": "ev_4010eb5a4cee656c2d143415e4b59d181725d45b48ba32d09a26a7a1157a24bf",
+        "coverage": {
+          "examined": 109,
+          "status": "complete",
+          "total": 109
+        },
+        "receipt": "output/verification/orca-split-workspace-2026-11-29/2-core-text-read.json"
+      },
+      {
+        "evidence_id": "ev_3356c253d2622e550e40565f28a830a33a466f91c8755a2b12c68d0a812f39ab",
+        "coverage": {
+          "examined": 68,
+          "next_offset": 172,
+          "status": "partial",
+          "total": 185
+        },
+        "receipt": "output/verification/orca-split-workspace-2026-11-29/3-core-text-read.json"
+      },
+      {
+        "evidence_id": "ev_cf7a8dd3eef13b9628c3fa4b3544a532f1882f0ecb77545510bd68f1c901deec",
+        "coverage": {
+          "examined": 37,
+          "status": "complete",
+          "total": 72
+        },
+        "receipt": "output/verification/orca-split-workspace-2026-11-29/4-core-text-read.json"
+      },
+      {
+        "evidence_id": "ev_abf08aa5e60e400c0cf7f951363c876297c0f44516ed27a87032de606024f3d7",
+        "coverage": {
+          "examined": 100,
+          "next_offset": 100,
+          "status": "partial",
+          "total": 285
+        },
+        "receipt": "output/verification/orca-split-workspace-2026-11-29/5-core-text-read.json"
+      },
+      {
+        "evidence_id": "ev_bdae022f0c185ba15ee9bb7817887dedf5276c9606b4ab151620b6604ddb4837",
+        "coverage": {
+          "examined": 95,
+          "next_offset": 302,
+          "status": "partial",
+          "total": 330
+        },
+        "receipt": "output/verification/orca-split-workspace-2026-11-29/split-landing-craft.json"
+      }
+    ]
+  },
+  "implementation": {
+    "panes": "apps/desktop/src/renderer/execution-pane-workspace.tsx",
+    "layout": "apps/desktop/src/renderer/execution-panes.ts",
+    "binding": "apps/desktop/src/main/agent/session-views.ts",
+    "transport": "apps/desktop/src/renderer/session-view.tsx",
+    "shared_session": "apps/desktop/src/renderer/agent-session.tsx",
+    "mcp_app_private_execution": false
+  },
+  "validation": {
+    "agent_unit": {
+      "passed": 119,
+      "failed": 0,
+      "log": "output/verification/orca-split-workspace-2026-11-29/agent-unit.log"
+    },
+    "binding_unit": {
+      "passed": 1,
+      "failed": 0,
+      "log": "output/verification/orca-split-workspace-2026-11-29/session-views.log"
+    },
+    "focused": {
+      "stats": {
+        "startTime": "2026-11-28T17:44:48.935Z",
+        "duration": 23882.102,
+        "expected": 4,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      },
+      "report": "output/verification/orca-split-workspace-2026-11-29/focused-seventh.json"
+    },
+    "documentation": "output/verification/orca-split-workspace-2026-11-29/docs-check.log",
+    "source_final": {
+      "stats": {
+        "startTime": "2026-11-28T17:46:47.423Z",
+        "duration": 105467.001,
+        "expected": 11,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      },
+      "report": "output/verification/orca-split-workspace-2026-11-29/source-final.json"
+    },
+    "layout_final": {
+      "stats": {
+        "startTime": "2026-11-28T17:52:11.653Z",
+        "duration": 30384.182,
+        "expected": 4,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      },
+      "report": "output/verification/orca-split-workspace-2026-11-29/layout-final.json"
+    },
+    "mcp_inputs": {
+      "input_count": 388,
+      "private_execution_inputs": [],
+      "manifest": "apps/mcp/resources/workbench.manifest.json"
+    },
+    "final_agent_unit": {
+      "passed": 120,
+      "failed": 0,
+      "skipped": 0,
+      "log": "output/verification/orca-split-workspace-2026-11-29/agent-final.log",
+      "node": "25.0.0"
+    },
+    "documentation_final": "output/verification/orca-split-workspace-2026-11-29/docs-delivery-final.log"
+  },
+  "model_turns": 0,
+  "limits": [
+    "源码静态证据不等于安装版全GUI像素复刻。",
+    "协议夹具答复不等于真实模型质量；真实Shell PTY独立验证。",
+    "原生Codex Desktop宿主、完整Computer Use AX及其他平台继续独立验收。"
+  ],
+  "all_gui_complete": false,
+  "failures_retained": [
+    {
+      "report": "output/verification/orca-split-workspace-2026-11-29/split-first.json",
+      "reason": "其他窗格创建的会话未刷新旧窗格侧栏，已补当前窗格刷新。"
+    },
+    {
+      "report": "output/verification/orca-split-workspace-2026-11-29/split-second.json",
+      "reason": "原全局切换测试按新窗格合同改为确切绑定失效；同名PTY选择改用原会话身份。"
+    },
+    {
+      "report": "output/verification/orca-split-workspace-2026-11-29/split-third.json",
+      "reason": "窄窗分屏控件前置尺寸修正。"
+    },
+    {
+      "report": "output/verification/orca-split-workspace-2026-11-29/split-fourth.json",
+      "reason": "窄窗隐藏控件的回读断言与正文目录层级前置修正。"
+    },
+    {
+      "report": "output/verification/orca-split-workspace-2026-11-29/source-fifth.json",
+      "reason": "回到原会话后目录恢复再次将焦点转到输入框，修正后查找条焦点保持。"
+    },
+    {
+      "report": "output/verification/orca-split-workspace-2026-11-29/source-sixth.json",
+      "reason": "保留查找焦点修正前的回归失败；最终source-final 11条完整通过。"
+    },
+    {
+      "report": "output/verification/orca-split-workspace-2026-11-29/packaged-desktop-runtime-path-interrupted.json",
+      "reason": "验收命令将随包Node错误写为Resources/runtime/node，发现后正常中断并保留报告；实际路径Resources/bin/node已核对，修正后重新执行。应用包未改动。"
+    }
+  ],
+  "package_integrity": {
+    "manifest": "output/verification/orca-split-workspace-2026-11-29/package-final/hetu-dev-VEfZfl/manifest.json",
+    "source_sha256": "cbe47bf0c480bc1328859e778c52c4b6b07fb9ff68a3c26972aec08bae8ed97d",
+    "source_inputs": 3198,
+    "source_mismatches": [],
+    "app_artifacts": 3159,
+    "all_files_and_symlinks_match": true,
+    "signature_verified": true,
+    "icon_matches": true,
+    "icon_file": "electron.icns",
+    "app": "/Users/coso/Documents/dev/ai/limecloud/hetu/output/verification/orca-split-workspace-2026-11-29/package-final/hetu-dev-VEfZfl/package/Hetu-darwin-arm64/Hetu.app"
+  },
+  "uninstalled_candidates": [
+    {
+      "source_sha256": "cfe0982cec85463b580e2364fb23b19660644e1257bb7dafcd974bb946637acd",
+      "reason": "首包装配后继续修正非首窗格原生标题栏留白及离开工作区的焦点保持；未覆盖安装。"
+    }
+  ],
+  "packaged_validation": {
+    "source_sha256": "cbe47bf0c480bc1328859e778c52c4b6b07fb9ff68a3c26972aec08bae8ed97d",
+    "desktop": {
+      "report": "output/verification/orca-split-workspace-2026-11-29/packaged-desktop.json",
+      "stats": {
+        "startTime": "2026-11-28T17:56:02.888Z",
+        "duration": 85547.419,
+        "expected": 11,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      }
+    },
+    "actual_codex": {
+      "real_codex": true,
+      "model": "gpt-6.1-sol",
+      "reasoning_effort": "xhigh",
+      "thread_preserved": true,
+      "session_preserved": true,
+      "gui_draft_preserved": true,
+      "live_pty": true,
+      "focus_preserved": true,
+      "stopped_switch_no_restart": true,
+      "chat_find_no_dispatch": true,
+      "model_turns": 0,
+      "profile": "/var/folders/87/s6cpr7hd1_v43cs833x4s_900000gn/T/hetu-codex-orca-surface-rt6Ilf",
+      "executable": "/Users/coso/Documents/dev/ai/limecloud/hetu/output/verification/orca-split-workspace-2026-11-29/package-final/hetu-dev-VEfZfl/package/Hetu-darwin-arm64/Hetu.app/Contents/MacOS/Hetu",
+      "normal_exit_code": 0
+    },
+    "no_desktop": "output/verification/orca-split-workspace-2026-11-29/no-desktop-before-mcp.json",
+    "mcp": {
+      "report": "output/verification/orca-split-workspace-2026-11-29/packaged-mcp.json",
+      "stats": {
+        "startTime": "2026-11-28T17:58:51.921Z",
+        "duration": 416858.43200000003,
+        "expected": 3,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      }
+    }
+  },
+  "installation": {
+    "state": "installed",
+    "target": "/Applications/Hetu.app",
+    "source_sha256": "cbe47bf0c480bc1328859e778c52c4b6b07fb9ff68a3c26972aec08bae8ed97d",
+    "previous_application": "/Applications/.Hetu.previous-6759ca7e0bec499f852e06c7fadbb6f8.app",
+    "atomic_swap": true,
+    "previous_application_retained": true,
+    "protected_json_files": 10191,
+    "user_profile_unchanged": true,
+    "app_artifacts": 3159,
+    "all_files_and_symlinks_match": true,
+    "signature_verified": true,
+    "journal": "output/verification/orca-split-workspace-2026-11-29/installation.json",
+    "regression": {
+      "report": "output/verification/orca-split-workspace-2026-11-29/installed.json",
+      "stats": {
+        "startTime": "2026-11-28T18:06:34.436Z",
+        "duration": 19847.640000000003,
+        "expected": 3,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      }
+    },
+    "author_home": {
+      "profile": "/Users/coso/Library/Application Support/Hetu",
+      "version": "0.16.0",
+      "registered_work_cards": 20,
+      "library_visible": true,
+      "ai_workspace_navigation_visible": true,
+      "author_messages_sent": 0,
+      "normal_exit_code": 0
+    },
+    "after_open_evidence": "output/verification/orca-split-workspace-2026-11-29/author-window-opened.json",
+    "user_profile_unchanged_after_open": true,
+    "author_app_open": true
+  },
+  "craft_findings": [
+    "fnd_11",
+    "fnd_12",
+    "fnd_13"
+  ],
+  "remaining_alignment": [
+    "会话/终端菜单的复制真实会话标识、窗格展开与标签操作仍按源码进一步实施。",
+    "Bots全部工作面及完整Computer Use AX、原生Codex Desktop宿主和其他平台继续单独验收。"
+  ],
+  "source_freeze": {
+    "apps/desktop/src/main/agent/session-views.ts": "7c9be533931f35092dee2322a950c19e8215bdaf6047b1cbd5cac9796a40cc71",
+    "apps/desktop/src/main/main.ts": "b5b9915a0adb480b017f170584e88a932af49d06159cbaef98dfdfad60b28d59",
+    "apps/desktop/src/renderer/agent-content.tsx": "f9899dc9694dfde55183d87ba1da2602dea8545b5be61c345bd4f6926e812b92",
+    "apps/desktop/src/renderer/agent-session.tsx": "9be845c76bfb3448687070b35e586a9c18872a92c10a5d03b33781ec3d406a86",
+    "apps/desktop/src/renderer/execution-pane-workspace.tsx": "c04e0ecdce98772fe9efbce29dd2961c7c9a47adacfbedda514971dac1ad4a0e",
+    "apps/desktop/src/renderer/execution-panes.css": "df7d1b5a5de7091c3b3558c78ec98dd7963c7c73bdbff0cf67563f547636a1a7",
+    "apps/desktop/src/renderer/execution-panes.ts": "dcec55ba9c07ea38311c722dee02a0abec0fba7c08552709f53959364da3ea13",
+    "apps/desktop/src/renderer/session-view.tsx": "2da485f42ca77833ecf6bec0c1d0f0c2d6f50e44af506b071c2d478ed3a08a53"
+  },
+  "craft_final_evidence": "ev_5ad7260a8fe4cab3c5af06bb6777a4887300fc06f96a9b426a8d004fd4073f41"
+}

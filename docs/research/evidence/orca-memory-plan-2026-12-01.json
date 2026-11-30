@@ -1,0 +1,79 @@
+{
+  "schema_version": 1,
+  "status": "source_validated_schedule_and_package_pending",
+  "scope": "Schedule所需的原子记忆整理、分组历史及整组撤销；后台计划尚未接通",
+  "reference": {
+    "craft_project": "/Users/coso/.codex/verification/hetu-orca-bot-access-2026-11-30/craft.cany",
+    "evidence_ids": [
+      "ev_224f833570fec6cd7f8c5dc5c33d66b93204956568abfac1566cda7a5a400d5f",
+      "ev_1595d589c06247b251fab6f7be1d6464eeb7f04c4884766874fcde174b3f83bc",
+      "ev_67fa52b8b08836f49c2d017fa438264a767f0a2673792e02f10fc436b8ca2b19"
+    ],
+    "kind": "static_source_observation"
+  },
+  "implementation": {
+    "owner": "core/src/external_execution/bot_home_batch.rs",
+    "shared_owner": "core/src/external_execution/bot_home.rs",
+    "action": "hetu.bots.request",
+    "method": "memory_apply",
+    "history_and_undo": "home_history/memory_undo",
+    "settings": "apps/desktop/src/renderer/bot-memory-settings.tsx",
+    "schema": "contracts/schemas/external-execution.schema.json"
+  },
+  "validation": {
+    "directory": "/Users/coso/.codex/verification/hetu-orca-memory-plan-2026-12-01",
+    "core_home_tests": {
+      "passed": 16,
+      "record": "core-external-final.log"
+    },
+    "headless": {
+      "passed": 16,
+      "record": "ui-home-full.log",
+      "new_group_and_original_memory": 6,
+      "focused_record": "ui-group.log",
+      "native_electron": false
+    },
+    "public_mcp": {
+      "new_checks": 12,
+      "new_record": "public-memory-plan.json",
+      "legacy_checks": 15,
+      "legacy_record": "public-home-source-legacy.json",
+      "official_sdk": true
+    },
+    "new_model_inputs": 0,
+    "native_desktop": false,
+    "installed": false,
+    "core_external": {
+      "passed": 63,
+      "record": "core-external-final.log"
+    },
+    "external_units": {
+      "passed": 50,
+      "record": "external.log"
+    },
+    "source_proof": "source-validation.json",
+    "mcp_resource": {
+      "bytes": 1410389,
+      "record": "mcp-resource-check.log",
+      "full_mcp_app_journey_for_new_source": false
+    },
+    "skills": {
+      "suites": 45,
+      "record": "skills-verify.log",
+      "capability_check": "capability-sync.log"
+    }
+  },
+  "installed_baseline": "d45d7a798963ec4419c6af64e268afbd1ef9286e87b0f9df6de5892f106ce66b",
+  "remaining": [
+    "Schedule受限原生运行、时段及唤醒恢复",
+    "新候选和安装验收",
+    "原生同视口、系统输入与跨平台"
+  ],
+  "whole_orca_gui_completed": false,
+  "failure_history": [
+    {
+      "record": "public-memory-plan-failure-initial.json",
+      "reason": "验收脚本直接读取MCP默认摘要中的input_schema，字段被有界投影省略；实际Schema仍可用。按公开view及固定source_result_sha256分页读取后，12项通过，产品未绕过预算。"
+    }
+  ]
+}

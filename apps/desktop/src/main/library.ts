@@ -66,6 +66,9 @@ export class CreativeLibrary {
   rows() {
     return this.#views;
   }
+  skillProjects(){
+    return this.#roots.map(root=>({id:root.workspace_id,label:root.works.map(work=>work.title).join("、")||"未命名项目",root:root.path}));
+  }
   #serial<T>(fn: () => Promise<T>) {
     const pending = this.#queue.catch(() => {}).then(() => withLibraryLock(this.file,async () => { await this.load(true); return fn(); }));
     this.#queue = pending;

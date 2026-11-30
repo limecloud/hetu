@@ -77,3 +77,12 @@ test("Windows既有可执行扩展名和绝对路径保持原值，不添加第�
  assert.deepEqual(executableCandidates("codex",["C:\\tools"],"win32"),["C:\\tools\\codex.exe","C:\\tools\\codex.cmd"]);
  assert.deepEqual(executableCandidates("C:\\custom\\agent.cmd",["C:\\tools"],"win32"),["C:\\custom\\agent.cmd"]);
 });
+
+test("独立Codex不继承父会话身份，同时保留用户配置和渠道变量",async()=>{
+ if(process.platform==="win32")return;
+ const folder=await mkdtemp(path.join(os.tmpdir(),"hetu-codex-parent-")),binary=path.join(folder,"codex");await writeFile(binary,"#!/bin/sh\nexit 0\n");await chmod(binary,0o755);
+ const values={HETU_CODEX_BIN:binary,CODEX_THREAD_ID:"parent-thread",CODEX_SESSION_ID:"parent-session",CODEX_CI:"parent-ci",CODEX_HOME:path.join(folder,"codex-home"),OPENAI_API_KEY:"isolated-channel-key"};
+ const previous=Object.fromEntries(Object.keys(values).map(key=>[key,process.env[key]]));
+ try{Object.assign(process.env,values);const command=await resolveCodexCommand();assert.equal(command.env.CODEX_THREAD_ID,undefined);assert.equal(command.env.CODEX_SESSION_ID,undefined);assert.equal(command.env.CODEX_CI,undefined);assert.equal(command.env.CODEX_HOME,values.CODEX_HOME);assert.equal(command.env.OPENAI_API_KEY,values.OPENAI_API_KEY);assert.equal(process.env.CODEX_THREAD_ID,"parent-thread");}
+ finally{for(const [key,value]of Object.entries(previous)){if(value===undefined)delete process.env[key];else process.env[key]=value;}}
+});

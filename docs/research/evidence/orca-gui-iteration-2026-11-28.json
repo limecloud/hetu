@@ -1,0 +1,353 @@
+{
+  "schema_version": 1,
+  "status": "in_progress",
+  "scope": "Orca全部GUI复刻的当前增量，整体未完成。",
+  "reference": {
+    "source_version": "1.4.214",
+    "installed_version": "1.4.280",
+    "source_root": "/Users/coso/Documents/dev/js/orca",
+    "asar_sha256": "d31765857e93329a0d23fa63d0bced93ed1f94f3283a2e1f19fe5cf8e8102d5c",
+    "settings_runtime": {
+      "path": "output/verification/greeting-alignment-2026-11-28/orca-settings-surfaces-reference.json",
+      "sha256": "129ca36c6c5c574ff5dc34b421269c50872ef37811a4cd53a3febd607f3789c7"
+    },
+    "runtime_viewport": {
+      "width": 1440,
+      "height": 960
+    },
+    "settings_group": {
+      "heading_px": 15,
+      "radius_px": 14,
+      "inset_px": 20,
+      "border_px": 1,
+      "column_max_px": 720
+    }
+  },
+  "implemented": [
+    "无明确固定引用的消息原文投递，移除通用强制工具发现",
+    "最新消息决定本轮行动，明确继续仍按原引用执行",
+    "同轮次连续工具默认折叠，错误/待核对常显，有界展开与完整复制",
+    "13设置分类共用偏好、保存和恢复",
+    "共享设置组按实测渲染，字体目录与预览独立",
+    "智能体聊天/终端单选预览、真实安装发现及默认新会话表面",
+    "Geist与参考相同字体字节，OFL随包，MCP内联字体"
+  ],
+  "source_validation": {
+    "settings_before_font": {
+      "expected": 8,
+      "unexpected": 0,
+      "skipped": 0,
+      "report": {
+        "path": "output/verification/greeting-alignment-2026-11-28/settings-group-source-round2/results.json",
+        "sha256": "29fbf579e0c15a8def0a5391183c177163220d61fc1c9e6715c8e562a4011db6"
+      }
+    },
+    "agent_opening_before_font": {
+      "expected": 2,
+      "unexpected": 0,
+      "skipped": 0,
+      "report": {
+        "path": "output/verification/greeting-alignment-2026-11-28/agent-settings-source-round2/results.json",
+        "sha256": "b9bf36da1d0c934285c1a2f19adc91274dda1bf5baf4b04996dc1affad8c015a"
+      }
+    },
+    "real_greeting_and_tool_runs": {
+      "expected": 2,
+      "unexpected": 0,
+      "skipped": 0,
+      "report": {
+        "path": "output/verification/greeting-alignment-2026-11-28/source-round2/results.json",
+        "sha256": "35b874831d65370e9d9815d103a25ec402338b622f050880f88b23137617d2de"
+      },
+      "model": "gpt-6.1-sol",
+      "reasoning_effort": "xhigh",
+      "greeting_tool_calls": 0,
+      "explicit_continue_unique_document": true
+    },
+    "shared_mcp_before_font": {
+      "expected": 2,
+      "unexpected": 0,
+      "skipped": 0,
+      "report": {
+        "path": "output/verification/greeting-alignment-2026-11-28/mcp-reflow-round2/results.json",
+        "sha256": "4b9d523f0a9ead8877c51d346c428c5a6e601609fdf02ff01f10da9a9a07a8ab"
+      }
+    }
+  },
+  "packaged_validation": {
+    "status": "passed_for_current_increment",
+    "source_sha256": "cae404f2e2b4c8879ea917c03064c7654952a653ed616180b022cd03a98994a5",
+    "app": "/Applications/Hetu.app",
+    "integrity": {
+      "path": "output/verification/greeting-alignment-2026-11-28/installed-integrity-font-fixed.json",
+      "sha256": "3cd3a1d0aca331e9a4a5d5ec33a766fb3fbcbc370cd13fad7a7d9cc2469a1b7a"
+    },
+    "desktop": {
+      "expected": 12,
+      "unexpected": 0,
+      "skipped": 0,
+      "report": {
+        "path": "output/verification/greeting-alignment-2026-11-28/installed-reviewed/results.json",
+        "sha256": "ee80d2a0ff7569426b3a6537ba4c32dc37f54c181cfb3e55ed4761ae17e9c1e4"
+      },
+      "scope": "聊天/502/工具组/字体/默认表面/Bots与计算机控制/设置导航/13类浅暗宽窄/渠道错误；逐用例真实退出码0。"
+    },
+    "mcp": {
+      "expected": 2,
+      "unexpected": 0,
+      "skipped": 0,
+      "report": {
+        "path": "output/verification/greeting-alignment-2026-11-28/installed-mcp-final/results.json",
+        "sha256": "bef865f9e62b6f73dc581c8d347a3e9a1eaf418726e0b6dc288fdf41b8567f41"
+      },
+      "scope": "同包stdio MCP App，浅暗320/480阅读、设置、键盘与重排。"
+    },
+    "greeting": {
+      "fresh_real_model_run": {
+        "path": "output/verification/greeting-alignment-2026-11-28/installed-greeting/results.json",
+        "sha256": "d60195265b77696caf37878401d677f5ece21077e1fe166fb48338a17e877e89"
+      },
+      "final_reopen": "沿同一journal完成查询、CLI回读与重开；没有再次发送模型请求。",
+      "model": "gpt-6.1-sol",
+      "reasoning_effort": "xhigh",
+      "literal_greeting": true,
+      "greeting_tool_calls": 0,
+      "normal_exit_codes": [
+        0,
+        0
+      ]
+    },
+    "font": {
+      "same_installed_orca_font": {
+        "path": "output/verification/greeting-alignment-2026-11-28/geist-installed-reference.json",
+        "sha256": "2c4a31b905417c1a150c5cfd81db1968e4be85df2e542e1f73a36162d9168197"
+      },
+      "source_probe": {
+        "path": "output/verification/greeting-alignment-2026-11-28/font-csp-probe.json",
+        "sha256": "a388156ef5a16b9d7886652b38b03e1e527e8528cb901b65bd954cb5894d4830"
+      },
+      "runtime": "13类设置截图前均断言Geist实际加载；桌面私有协议仅增加self/data字体白名单。"
+    },
+    "test_teardown": {
+      "change": "在测试进程释放Playwright现有Node传输，不在被测进程的Inspector回调内停止Inspector服务。保持30秒退出码0断言，无强杀或放宽。",
+      "targeted_report": {
+        "path": "output/verification/greeting-alignment-2026-11-28/installed-client-teardown/results.json",
+        "sha256": "060ee019d2dce1ae716ebfe9f25274b9e1bc5a6e4ef5a51df0918bffe29595bf"
+      },
+      "diagnostics": "生命周期只记录事件、PID和句柄类型；原始失败保留。"
+    }
+  },
+  "original_greeting": {
+    "user_dispatches": 1,
+    "actual_tool_calls": 66,
+    "schema_queries": 19,
+    "actual_saved_documents": 0,
+    "diagnostic": {
+      "path": "output/verification/greeting-alignment-2026-11-28/original-greeting-diagnostic.json",
+      "sha256": "5d855900074fd0679a1fb4d74c3827772eacc66db61249a37830cec4735b3f12"
+    },
+    "effects": {
+      "path": "output/verification/greeting-alignment-2026-11-28/original-effects-summary.json",
+      "sha256": "2a72e4db53ca7ed1dd66f19fff978727c5444526f7c907cfa94cdd486cc45b35"
+    }
+  },
+  "font": {
+    "source": "/Users/coso/Documents/dev/js/orca/src/renderer/src/assets/fonts/Geist-Variable.woff2",
+    "sha256": "206f01ed08e05c98a51daa7472331c3c71bbb8c1f9d55ea8c70074f3c528a706",
+    "license_source": "https://raw.githubusercontent.com/vercel/geist-font/main/OFL.txt",
+    "license_sha256": "021caa749f89fecd7c2e40a50499de29e84d2bc19251659b47d499c2fbfffc17"
+  },
+  "all_gui_inventory": "docs/research/evidence/orca-all-gui-parity-2026-11-28.json",
+  "limits": [
+    "全部OrcaGUI仍在实施，本轮通过不等于全量完成。",
+    "真实模型、业务保存、视觉、制品和安装分别取证。"
+  ],
+  "current_increment_status": "verified_and_installed",
+  "all_gui_complete": false,
+  "original_session": {
+    "adapter_restore": {
+      "path": "output/verification/greeting-alignment-2026-11-28/original-session-restored.json",
+      "sha256": "291f3b37074ab1e6775816e2c9eccadb38e7b17d99a44c32bc95a0f697303ecc"
+    },
+    "original_indexes_unchanged_after_restore": true,
+    "window_restore": {
+      "opened_original_work": true,
+      "opened_agent_workspace": true,
+      "visible_model_61": true,
+      "ui_report": "output/verification/greeting-alignment-2026-11-28/author-window-verified.json",
+      "recovery_report": "output/verification/greeting-alignment-2026-11-28/author-after-open-checks.json",
+      "all_three_indexes_unchanged": true,
+      "new_user_messages": 0
+    }
+  },
+  "failures_retained": [
+    "source-tests/results.json",
+    "settings-group-source/results.json",
+    "agent-settings-source/results.json",
+    "installed-regression/results.json",
+    "installed-final/results.json",
+    "installed-final-native-close/results.json",
+    "installed-native-regression/results.json"
+  ],
+  "verification_limits": [
+    "原始字体CSP失败已修正并回归；旧调试退出超时与Native路径首轮失败保留，测试端释放方式修正后最终12项全部通过。",
+    "旧外部MCP宿主进程的热加载未验证；本轮独立MCP使用安装版新进程。",
+    "全GUI清单中的主工作台、未映射弹窗、连接器、远程与平台专属面仍需继续对照实施。",
+    "源代码diff检查通过；生成HTML内逐字保留的上游OFL包含尾随空格，完整diff检查因此保留告警。"
+  ],
+  "craft_final_evidence": {
+    "reviewed-12": "ev_1200cf8f97984f3f6c21888f97d0e84cf27e68b9b0fb017055ee00c38a580597",
+    "final-mcp-2": "ev_b4bdbfd507fd1b5acfc57ebf4c1f011728986709ae690d3407e86bfc7c186145",
+    "final-integrity": "ev_a4ad4c00453bd89c0f422210ccbb9633ec268458ad2eb094965ec37762fb1587",
+    "author-restored": "ev_e0184de5d4a51e4e528ffe087889d538d18314f55df0c0df4b15510485962b87"
+  },
+  "homepage_navigation_increment": {
+    "status": "installed_verification_in_progress",
+    "evidence_root": "output/verification/homepage-navigation-2026-11-28",
+    "source_summary": "output/verification/homepage-navigation-2026-11-28/source-summary.json",
+    "ui_contract": "docs/10-原生客户端与交互设计.md#独立gui与mcp-app的工作区入口",
+    "independent_gui": [
+      "创作库与AI 工作区一级导航",
+      "小说/剧本/视频二级分类",
+      "底部双点切换完整导航与作品目录",
+      "统一作者文稿标签、未保存稿与原CAS键保护",
+      "计算机控制只在设置",
+      "缩放位于工作区布局"
+    ],
+    "mcp_app": {
+      "design": "对话内的内容阅读/编辑/审阅工作面，独立设计首页和导航",
+      "no_embedded_agent_workspace": true,
+      "no_private_execution_requests": true,
+      "tests": "apps/task-view/tests/workbench-reflow.spec.ts / shared-workbench.spec.ts",
+      "new_package_validation": "pending"
+    },
+    "global_rule": {
+      "path": "/Users/coso/.codex/rules/mcp-app-and-standalone-design.md",
+      "automatically_referenced_by": "/Users/coso/.codex/AGENTS.md",
+      "project_rule": "AGENTS.md"
+    },
+    "craft_reinstall": {
+      "version": "0.6.1",
+      "full_mcp_tool_count": 323,
+      "evidence": "output/verification/homepage-navigation-2026-11-28/craft-installation.json",
+      "project": "output/verification/homepage-navigation-2026-11-28/craft/homepage-parity.cany",
+      "evidence_ids": [
+        "ev_19db918e0ca8480cb80a2147cce4ad63d395d9a78b7dfd17c6ff41422fd6d131",
+        "ev_45392329c8f9a9941fdc7628b9103821ea9c244119ac9989dfe771d1e9ef1fb4",
+        "ev_e8f8aa340f2c665a7d49cadd2f12825def39cde02e301d645c1c5efbf3ded025"
+      ],
+      "host_reconnect_required": false,
+      "live_connector_verified": true
+    },
+    "source_evidence_ids": [
+      "ev_47f23f58541b16465ecccdc8cc2e3a4039c4ee614f24880a4755a88b1bc0bbe0",
+      "ev_26041044d10f47b08f1911ece96b46cbd474f74c46806d57ae8af08486d7f3c8"
+    ],
+    "limitations": [
+      "零真实模型轮次，协议夹具不代表真实模型质量",
+      "静态Orca图存在节点预算与动态IPC覆盖限制",
+      "早期MCP复测使用旧debug二进制，待包内当前资源复验",
+      "本轮未作全软件或全平台完成声明"
+    ],
+    "installation": {
+      "evidence": "output/verification/homepage-navigation-2026-11-28/installation.json",
+      "integrity": "output/verification/homepage-navigation-2026-11-28/installed-integrity.json",
+      "source_sha256": "5fec145b8683ffe82ac747d1d37d948d8bb789caf848135a026eaf394ea8d5b4",
+      "source_files": 3184,
+      "app_artifacts": 3159,
+      "protected_json_files": 30,
+      "profile_unchanged_by_install": true,
+      "atomic_swap": true
+    },
+    "environment_interruption": "output/verification/homepage-navigation-2026-11-28/environment-interruption.json",
+    "installed_validation": {
+      "desktop": {
+        "passed_before_interruption": 6,
+        "affected_tests_pending": 3,
+        "log": "output/verification/homepage-navigation-2026-11-28/installed-desktop.log"
+      },
+      "mcp_app": {
+        "status": "pending_fresh_run",
+        "browser": "Chromium156 matched to Playwright1248",
+        "private_workspace_absent_assertions": "present",
+        "previous_log": "output/verification/homepage-navigation-2026-11-28/installed-mcp.log"
+      }
+    }
+  },
+  "execution_controls_increment": {
+    "status": "verified_and_installed",
+    "evidence_root": "output/verification/orca-execution-alignment-2026-11-28",
+    "source_verification": "output/verification/orca-execution-alignment-2026-11-28/source-verification.json",
+    "craft_evidence_id": "ev_0ca369e5d290997fa547e0909f19ed874568466ab3303cf81782ac38d74cbdf0",
+    "changes": [
+      "页头直接切换GUI/TUI并沿原输入权恢复焦点",
+      "标签和侧栏保留原引擎/Shell身份，Bot标签显示Bot身份",
+      "Agent选择器键入即搜索及输入法/快捷键保护",
+      "共享GUI输入框48px起始至八行，清空收缩",
+      "发送双击第二下不误停，保持输入焦点",
+      "320px页头分行，发送及模型保持可达",
+      "停止后GUI/TUI只读切换不启动引擎，已发现模型不随每轮重复读取"
+    ],
+    "real_model_validation": "本轮尚未新增真实模型轮次",
+    "all_gui_complete": false,
+    "focus_fix": "包内首轮10通过/1焦点失败；改为目标输入实际挂载后恢复，修复包定向通过。",
+    "source_followups": [
+      "output/verification/orca-execution-alignment-2026-11-28/source-focus-fixed/results.json",
+      "output/verification/orca-execution-alignment-2026-11-28/source-stopped-fixed/results.json"
+    ],
+    "browser_validation": "匹配Chromium156最终同包3项通过；旧包摘要、Chrome158缩放点击缺失、关闭前后截图和首包焦点失败均保留。",
+    "source_sha256": "9af86aa347923c284e1199f5e437f0b21b3253365e8ac5a0fababdea9649ceec",
+    "package_integrity": "output/verification/orca-execution-alignment-2026-11-28/package-final-integrity.json",
+    "desktop_final": {
+      "report": "output/verification/orca-execution-alignment-2026-11-28/packaged-final/results.json",
+      "passed": 11,
+      "failed": 0,
+      "skipped": 0
+    },
+    "actual_codex": {
+      "report": "output/verification/orca-execution-alignment-2026-11-28/actual-codex-surface.json",
+      "model": "gpt-6.1-sol",
+      "reasoning_effort": "xhigh",
+      "real_pty": true,
+      "same_thread": true,
+      "focus_and_draft_retained": true,
+      "stopped_switch_no_restart": true,
+      "model_turns": 0,
+      "exit_code": 0,
+      "executable": "/Applications/Hetu.app/Contents/MacOS/Hetu"
+    },
+    "failures_retained": "output/verification/orca-execution-alignment-2026-11-28/retained-failures.json",
+    "limits": [
+      "本轮模型回复和创作质量未新增验收；真实引擎专项零模型轮次。",
+      "全部Orca GUI及平台矩阵仍未完成。",
+      "MCP App当前无私有执行请求，但独立根组件与完整外壳拆分仍需继续实施，不能仅凭入口隐藏和业务通过认定全部完成。"
+    ],
+    "mcp_final": {
+      "report": "output/verification/orca-execution-alignment-2026-11-28/mcp-packaged-final/results.json",
+      "passed": 3,
+      "failed": 0,
+      "skipped": 0,
+      "browser": "Chromium156.0.8078.4 Playwright1248",
+      "private_execution_requests": 0
+    },
+    "installation": {
+      "report": "output/verification/orca-execution-alignment-2026-11-28/installation.json",
+      "app": "/Applications/Hetu.app",
+      "source_sha256": "9af86aa347923c284e1199f5e437f0b21b3253365e8ac5a0fababdea9649ceec",
+      "atomic_swap": true,
+      "app_artifacts": 3159,
+      "protected_user_json": 160,
+      "user_profile_unchanged": true,
+      "signature_verified": true,
+      "previous_application_retained": true,
+      "after_native_open_protected_json_unchanged": true
+    },
+    "installed_validation": {
+      "report": "output/verification/orca-execution-alignment-2026-11-28/installed/results.json",
+      "passed": 3,
+      "failed": 0,
+      "skipped": 0
+    },
+    "author_window": "output/verification/orca-execution-alignment-2026-11-28/author-window-opened.json"
+  }
+}

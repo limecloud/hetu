@@ -1,0 +1,23 @@
+{
+  "event": "observed_external_cleanup",
+  "repository": "/Users/coso/Documents/dev/ai/limecloud/hetu",
+  "missing": [
+    "target",
+    "output/verification/homepage-navigation-2026-11-28/craft/homepage-parity.cany",
+    "output/verification/orca-session-feedback-2026-11-29"
+  ],
+  "installed_baseline_observed_before_cleanup": "3003aa54c66851af93773c7c1dea01042b6c55b19b72f71029961b9a2ed4cb8c",
+  "prior_results": "本会话工具回执和docs/research/evidence/orca-session-feedback-2026-11-29.json保留摘要；原始包体/截图/日志已不可回读，不伪造重建。",
+  "new_craft_project": "/Users/coso/.codex/projects/hetu-orca-parity-2026-11-29.cany",
+  "build_cache": "/Users/coso/Library/Caches/hetu-orca-history-build",
+  "test_evidence": "/Users/coso/.codex/verification/hetu-orca-session-history-2026-11-29",
+  "source_scope": [
+    "agent-session-history.tsx/css",
+    "agent-chat.tsx",
+    "agent-composer.tsx",
+    "agent-session.tsx",
+    "bot-chat-pane.tsx",
+    "external-bot-workspace.tsx"
+  ],
+  "other_observed_work": "output/verification/orca-mixed-tab-strip-2026-11-29及标签样式文件仍在变动，后续不改其归属文件，装配前核对源码稳定。"
+}

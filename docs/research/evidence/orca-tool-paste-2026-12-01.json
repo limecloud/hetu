@@ -1,0 +1,765 @@
+{
+  "schema_version": 1,
+  "status": "installed_verified_native_pending",
+  "scope": "Orca Bot普通工具命令粘贴平台语义、前置环境与来源名称",
+  "verification_directory": "/Users/coso/.codex/verification/hetu-orca-tool-paste-2026-12-01",
+  "source_sha256": "f1c873b7a93ee62de6da43bd752324a9217171723295807706508f00b2f15383",
+  "source_inputs": 3264,
+  "manifest": "/Users/coso/.codex/verification/hetu-orca-tool-paste-2026-12-01/package-delivery-paste/hetu-dev-SXNDEn/manifest.json",
+  "reference": {
+    "project": "/Users/coso/.codex/verification/hetu-orca-bot-access-2026-11-30/craft.cany",
+    "bot_parser": "ev_67c9c3357965cf7d3ab234d7ab6926e20df45aea5213035b0daad09e8efb4779",
+    "tokenizer": "ev_62aa46a932492d1843842476b0f0d503efd1792237d8d15fda401d83388fc5f8",
+    "environment": "ev_2be493d567cf66bf3f11ec0b883fe82e429038e100740b30b12541efc1cee4d3",
+    "name": "ev_e311e9533c6e166404c3bd8325fc6d6bad55d16ba01db883b1132ced337ef50e"
+  },
+  "before": {
+    "executed_target_commands": false,
+    "cases": [
+      {
+        "name": "前置环境变量",
+        "matched": false,
+        "parsed": {
+          "name": "REFERENCE_MODE-read-only",
+          "server": {
+            "command": "REFERENCE_MODE=read only",
+            "args": [
+              "node",
+              "tool.mjs",
+              "--flag"
+            ]
+          }
+        }
+      },
+      {
+        "name": "Windows路径",
+        "matched": false,
+        "parsed": {
+          "name": "C-Program-Filesnodejsnode-exe",
+          "server": {
+            "command": "C:Program Filesnodejsnode.exe",
+            "args": [
+              "C:Projectsone twotool.mjs"
+            ]
+          }
+        }
+      },
+      {
+        "name": "Shell管道",
+        "matched": false,
+        "parsed": {
+          "name": "node",
+          "server": {
+            "command": "node",
+            "args": [
+              "first.mjs",
+              "|",
+              "node",
+              "second.mjs"
+            ]
+          }
+        }
+      },
+      {
+        "name": "命令替换",
+        "matched": false,
+        "parsed": {
+          "name": "node",
+          "server": {
+            "command": "node",
+            "args": [
+              "$(printf proof)"
+            ]
+          }
+        }
+      },
+      {
+        "name": "多行普通命令",
+        "matched": false,
+        "parsed": {
+          "name": "node",
+          "server": {
+            "command": "node",
+            "args": [
+              "first.mjs",
+              "node",
+              "second.mjs"
+            ]
+          }
+        }
+      }
+    ]
+  },
+  "after": {
+    "executed_target_commands": false,
+    "cases": [
+      {
+        "name": "前置环境变量",
+        "matched": true,
+        "parsed": {
+          "name": "tool-mjs",
+          "server": {
+            "command": "node",
+            "args": [
+              "tool.mjs",
+              "--flag"
+            ],
+            "env": [
+              {
+                "name": "REFERENCE_MODE",
+                "value": "read only"
+              }
+            ]
+          }
+        }
+      },
+      {
+        "name": "Windows路径",
+        "matched": true,
+        "parsed": {
+          "name": "tool",
+          "server": {
+            "command": "C:\\Program Files\\nodejs\\node.exe",
+            "args": [
+              "C:\\Projects\\one two\\tool.mjs"
+            ]
+          }
+        }
+      },
+      {
+        "name": "Shell管道",
+        "matched": true,
+        "error": "Error: 请填写引号闭合的单行启动命令。Shell表达式不受支持，也可手动填写详情。"
+      },
+      {
+        "name": "命令替换",
+        "matched": true,
+        "error": "Error: 请填写引号闭合的单行启动命令。Shell表达式不受支持，也可手动填写详情。"
+      },
+      {
+        "name": "多行普通命令",
+        "matched": true,
+        "error": "Error: 请填写引号闭合的单行启动命令。Shell表达式不受支持，也可手动填写详情。"
+      }
+    ]
+  },
+  "implementation": [
+    "apps/desktop/src/shared/bot-tools.ts",
+    "apps/desktop/src/renderer/bot-tool-editor.tsx"
+  ],
+  "source_validation": {
+    "agent_units": 210,
+    "tool_units": 6,
+    "headless_tools": {
+      "startTime": "2026-11-30T18:46:50.802Z",
+      "duration": 32864.072,
+      "expected": 7,
+      "skipped": 0,
+      "unexpected": 0,
+      "flaky": 0
+    },
+    "target_commands_executed_during_paste": false,
+    "windows_platform_emulated_in_browser": true,
+    "actual_windows_execution": false
+  },
+  "original_test_failures": {
+    "raw_template": "测试中的末尾反斜杠错误闭合raw模板；原始语法错误保留，修正测试字符串后六项单测通过。",
+    "public_projection": "首条端到端测试错误地期望公开工具目录显示启动命令，Core按合同隐藏，工具配置已正确保存；改为可信作者设置回读精确参数并另断言公共投影隐藏。原始失败保留。"
+  },
+  "package_integrity": {
+    "source_sha256": "f1c873b7a93ee62de6da43bd752324a9217171723295807706508f00b2f15383",
+    "source_inputs": 3264,
+    "app_artifacts": 3159,
+    "all_files_match": true,
+    "signature_verified": true,
+    "source_mismatches": [],
+    "app": "/Users/coso/.codex/verification/hetu-orca-tool-paste-2026-12-01/package-delivery-paste/hetu-dev-SXNDEn/package/Hetu-darwin-arm64/Hetu.app"
+  },
+  "runtime_equivalence": {
+    "from_source_sha256": "395fdbe56d27bf4b9f29a088d7258dd294a572bcd6ff94bef0be9806d2af1b13",
+    "to_source_sha256": "f1c873b7a93ee62de6da43bd752324a9217171723295807706508f00b2f15383",
+    "source_changes": [
+      "apps/desktop/src/renderer/bot-tool-editor.tsx",
+      "apps/desktop/src/shared/bot-tools.ts"
+    ],
+    "artifact_changes": [
+      "Hetu.app/Contents/MacOS/Hetu",
+      "Hetu.app/Contents/Resources/app/dist/renderer/app.js",
+      "Hetu.app/Contents/Resources/app/dist/renderer/app.js.map",
+      "Hetu.app/Contents/_CodeSignature/CodeResources"
+    ],
+    "unchanged_artifacts": 3743,
+    "main_executable_code_unchanged": true,
+    "mcp_binary_resources_plugins_and_integrations_identical": true,
+    "all_codex_machine_runtime_files_identical": true,
+    "original_mcp_report": "/Users/coso/.codex/verification/hetu-orca-session-record-2026-12-01/mcp-final-test-report.json",
+    "original_mcp_report_sha256": "b2a1545b776f9526f45c8fc248c94a14fa3f1be70baf25e4d78690943aed000d",
+    "original_model_report": "/Users/coso/.codex/verification/hetu-orca-session-record-2026-12-01/real-skill-model-package.json",
+    "new_model_inputs": 0,
+    "rerun": false
+  },
+  "public_mcp": {
+    "stage": "package",
+    "binary": "/Users/coso/.codex/verification/hetu-orca-tool-paste-2026-12-01/package-delivery-paste/hetu-dev-SXNDEn/package/Hetu-darwin-arm64/Hetu.app/Contents/Resources/bin",
+    "collaboration": "/Users/coso/.codex/verification/hetu-orca-tool-paste-2026-12-01/public-skills-package-r1ekf2/collaboration",
+    "checks": 12,
+    "cases": [
+      "live MCP discovery",
+      "inline install and original-key replay",
+      "private path and package identity projection",
+      "original operation query",
+      "stale catalog rejected",
+      "same key changed bytes rejected",
+      "public arbitrary project path rejected",
+      "other work scope rejected",
+      "wrong inline digest rejected",
+      "path traversal rejected without partial save",
+      "remove and original-key replay",
+      "original role and zero sessions"
+    ],
+    "mcp_sdk": "official",
+    "model_turns": 0,
+    "started_session": false
+  },
+  "real_codex": {
+    "root": "/Users/coso/.codex/verification/hetu-orca-tool-paste-2026-12-01/real-skills-KrvezJ",
+    "collaboration": "/Users/coso/.codex/verification/hetu-orca-tool-paste-2026-12-01/real-skills-KrvezJ/collaboration",
+    "cases": [
+      {
+        "surface": "gui",
+        "thread_id": "01a22dcc-c769-7970-8010-f33f5cead86b",
+        "input_generation": 1796064723691,
+        "same_thread": true,
+        "same_generation": true,
+        "native_tui_pids": [],
+        "stored_draft_preserved": true,
+        "local_tui_draft_preserved": false,
+        "owned_loaded": true,
+        "project_loaded": true,
+        "project_changed_in_place": true,
+        "removed_owned_absent": true,
+        "other_bot_isolated": true,
+        "loaded_ref": {
+          "conflict_count": 0,
+          "conflicts": [],
+          "inventory_sha256": "bd678a7da03f8d6e7123afe1c0ba0216581541be58eeaa888e926f64f76daa27",
+          "skills_ref": {
+            "bot_id": "bot_dc6a839f-3773-4089-a10b-a9b590cd0a81",
+            "revision": 5,
+            "sha256": "cdb0cf18e57be2c3cb106a8f5c54eb62d7fbed4d45dc4831558be9f4cb1b523e"
+          }
+        },
+        "reopened_generation": 1796064727487,
+        "restart_kept_thread_and_saved_draft": true,
+        "restart_loaded_current_skills": true,
+        "model_turns": 0
+      },
+      {
+        "surface": "tui",
+        "thread_id": "01a22dcc-da83-70a1-956f-da1f16f070f2",
+        "input_generation": 1796064729455,
+        "same_thread": true,
+        "same_generation": true,
+        "native_tui_pids": [
+          74292
+        ],
+        "stored_draft_preserved": true,
+        "local_tui_draft_preserved": true,
+        "owned_loaded": true,
+        "project_loaded": true,
+        "project_changed_in_place": true,
+        "removed_owned_absent": true,
+        "other_bot_isolated": true,
+        "loaded_ref": {
+          "conflict_count": 0,
+          "conflicts": [],
+          "inventory_sha256": "bd678a7da03f8d6e7123afe1c0ba0216581541be58eeaa888e926f64f76daa27",
+          "skills_ref": {
+            "bot_id": "bot_5e533bc1-f45d-4f53-9c44-2d9a63aface5",
+            "revision": 5,
+            "sha256": "5bd4ba95606c8bd00885f445c92ce159f511ec08ce3715eb0760e6096e0f4dde"
+          }
+        },
+        "reopened_generation": 1796064733089,
+        "restart_kept_thread_and_saved_draft": true,
+        "restart_loaded_current_skills": true,
+        "model_turns": 0
+      }
+    ],
+    "model_turns": 0,
+    "desktop": false
+  },
+  "new_real_model_inputs": 0,
+  "prior_model_inputs_this_increment": 7,
+  "installation": {
+    "state": "installed",
+    "source_sha256": "f1c873b7a93ee62de6da43bd752324a9217171723295807706508f00b2f15383",
+    "target": "/Applications/Hetu.app",
+    "previous_application": "/Applications/.Hetu.previous-5b4d631058c84aff8d30ed6e0fd789b1.app",
+    "observed_author_pids": [
+      57063
+    ],
+    "observed_author_pids_at_swap": [
+      57063
+    ],
+    "atomic_swap": true,
+    "previous_retained": true,
+    "artifacts": 3159,
+    "protected_json": 10206,
+    "user_json_unchanged_during_swap": true,
+    "observed_author_window_retained": true,
+    "author_window_restarted": false
+  },
+  "headless_method": {
+    "renderer": "以manifest相同源码在隔离Web宿主编译实际组件；没有直接加载已签名renderer/app.js",
+    "runtime": "使用清单对应随包Core、CLI、MCP与Node",
+    "native_electron": false
+  },
+  "not_verified": [
+    "本轮原生同视口与系统输入",
+    "原生外部MCP宿主界面",
+    "Windows/Linux实际执行",
+    "其他引擎专属工具与技能",
+    "Soul/Memory、调度、完整连接器与其余Orca页面"
+  ],
+  "full_parity_complete": false,
+  "full_headless": {
+    "startTime": "2026-11-30T18:52:02.089Z",
+    "duration": 273600.755,
+    "expected": 76,
+    "skipped": 0,
+    "unexpected": 0,
+    "flaky": 0
+  },
+  "full_headless_identity": {
+    "source_sha256": "f1c873b7a93ee62de6da43bd752324a9217171723295807706508f00b2f15383",
+    "app": "/Users/coso/.codex/verification/hetu-orca-tool-paste-2026-12-01/package-delivery-paste/hetu-dev-SXNDEn/package/Hetu-darwin-arm64/Hetu.app",
+    "node_sha256": "51212eb5af1789a955caca1599265b684ed761e58573ea0f018e282da5424a84",
+    "headless": true,
+    "electron_started": false
+  },
+  "visual_checks": {
+    "kind": "actual_component_render_only",
+    "native_window": false,
+    "reference_same_viewport_available": false,
+    "full_parity_score": null,
+    "screenshots": [
+      {
+        "path": "/Users/coso/.codex/verification/hetu-orca-tool-paste-2026-12-01/headless-package-publish/bot-tools-真实Core添加重命名移除工具，掩码保留与原Bot角色及聊天数量保持/editor-light-1280.png",
+        "sha256": "18f0e3d08c2bfe9ca04de2a17f044e40271b5580107f79a7f2dd9a1603462364"
+      },
+      {
+        "path": "/Users/coso/.codex/verification/hetu-orca-tool-paste-2026-12-01/headless-package-publish/bot-tools-真实Core添加重命名移除工具，掩码保留与原Bot角色及聊天数量保持/editor-dark-360.png",
+        "sha256": "b35f765ad76689cdc90b7fb99de25da27ca077b5b0d770d738413f5364b06568"
+      }
+    ]
+  },
+  "installed_integrity": {
+    "source_sha256": "f1c873b7a93ee62de6da43bd752324a9217171723295807706508f00b2f15383",
+    "source_inputs": 3264,
+    "app_artifacts": 3159,
+    "all_files_match": true,
+    "signature_verified": true,
+    "source_mismatches": [],
+    "app": "/Applications/Hetu.app"
+  },
+  "installed_public_mcp": {
+    "stage": "installed",
+    "binary": "/Applications/Hetu.app/Contents/Resources/bin",
+    "collaboration": "/Users/coso/.codex/verification/hetu-orca-tool-paste-2026-12-01/public-skills-installed-Tgw3Qv/collaboration",
+    "checks": 12,
+    "cases": [
+      "live MCP discovery",
+      "inline install and original-key replay",
+      "private path and package identity projection",
+      "original operation query",
+      "stale catalog rejected",
+      "same key changed bytes rejected",
+      "public arbitrary project path rejected",
+      "other work scope rejected",
+      "wrong inline digest rejected",
+      "path traversal rejected without partial save",
+      "remove and original-key replay",
+      "original role and zero sessions"
+    ],
+    "mcp_sdk": "official",
+    "model_turns": 0,
+    "started_session": false
+  },
+  "installed_real_codex": {
+    "root": "/Users/coso/.codex/verification/hetu-orca-tool-paste-2026-12-01/real-skills-nnJXVL",
+    "collaboration": "/Users/coso/.codex/verification/hetu-orca-tool-paste-2026-12-01/real-skills-nnJXVL/collaboration",
+    "cases": [
+      {
+        "surface": "gui",
+        "thread_id": "01a22dd2-3d24-7180-a9c8-9b7d7a4fccd5",
+        "input_generation": 1796065077944,
+        "same_thread": true,
+        "same_generation": true,
+        "native_tui_pids": [],
+        "stored_draft_preserved": true,
+        "local_tui_draft_preserved": false,
+        "owned_loaded": true,
+        "project_loaded": true,
+        "project_changed_in_place": true,
+        "removed_owned_absent": true,
+        "other_bot_isolated": true,
+        "loaded_ref": {
+          "conflict_count": 0,
+          "conflicts": [],
+          "inventory_sha256": "c55dbfdbe6c2a079b27372ab768c02571b7535030949d0ffbc7dc7ef2eca1bee",
+          "skills_ref": {
+            "bot_id": "bot_410a7424-5b18-4187-b9fd-21dc9257ca6c",
+            "revision": 5,
+            "sha256": "d378846d88758d0c5adc2a5f4f5ae8a9d218a6f7644449b05cdfdf5c3a5dda1c"
+          }
+        },
+        "reopened_generation": 1796065086056,
+        "restart_kept_thread_and_saved_draft": true,
+        "restart_loaded_current_skills": true,
+        "model_turns": 0
+      },
+      {
+        "surface": "tui",
+        "thread_id": "01a22dd2-5549-7641-b29b-3896e8b21c0e",
+        "input_generation": 1796065088598,
+        "same_thread": true,
+        "same_generation": true,
+        "native_tui_pids": [
+          89052
+        ],
+        "stored_draft_preserved": true,
+        "local_tui_draft_preserved": true,
+        "owned_loaded": true,
+        "project_loaded": true,
+        "project_changed_in_place": true,
+        "removed_owned_absent": true,
+        "other_bot_isolated": true,
+        "loaded_ref": {
+          "conflict_count": 0,
+          "conflicts": [],
+          "inventory_sha256": "c55dbfdbe6c2a079b27372ab768c02571b7535030949d0ffbc7dc7ef2eca1bee",
+          "skills_ref": {
+            "bot_id": "bot_37112099-da1c-4fea-919f-afb21ad75027",
+            "revision": 5,
+            "sha256": "11408d2acf8b4a38fe104344bb4c56c62f83abc526e513dafdf6bf1b1f2765f8"
+          }
+        },
+        "reopened_generation": 1796065093151,
+        "restart_kept_thread_and_saved_draft": true,
+        "restart_loaded_current_skills": true,
+        "model_turns": 0
+      }
+    ],
+    "model_turns": 0,
+    "desktop": false
+  },
+  "unit_runtime": {
+    "node": "/Users/coso/.nvm/versions/node/v25.0.0/bin/node",
+    "version": "v25.0.0",
+    "previous_default_node": "v23.4.0",
+    "previous_result_retained": true
+  },
+  "supported_runtime_units": {
+    "agent": 210,
+    "external": 50,
+    "node": "v25.0.0",
+    "all_passed": true
+  },
+  "installed_headless": {
+    "startTime": "2026-11-30T18:57:55.912Z",
+    "duration": 213113.203,
+    "expected": 44,
+    "skipped": 0,
+    "unexpected": 0,
+    "flaky": 0
+  },
+  "installed_headless_identity": {
+    "source_sha256": "f1c873b7a93ee62de6da43bd752324a9217171723295807706508f00b2f15383",
+    "app": "/Applications/Hetu.app",
+    "node_sha256": "51212eb5af1789a955caca1599265b684ed761e58573ea0f018e282da5424a84",
+    "headless": true,
+    "electron_started": false
+  },
+  "test_services": {
+    "applied": true,
+    "roots": 68,
+    "services": [
+      {
+        "root": "/var/folders/87/s6cpr7hd1_v43cs833x4s_900000gn/T/hetu-session-workspace-M0eIw2/collaboration",
+        "pid": 84303,
+        "port": 56093,
+        "state": "already_exited"
+      },
+      {
+        "root": "/var/folders/87/s6cpr7hd1_v43cs833x4s_900000gn/T/hetu-session-workspace-JraS0Q/collaboration",
+        "pid": 83946,
+        "port": 56039,
+        "state": "already_exited"
+      },
+      {
+        "root": "/var/folders/87/s6cpr7hd1_v43cs833x4s_900000gn/T/hetu-session-workspace-GxWfum/collaboration",
+        "pid": 83252,
+        "port": 55789,
+        "state": "already_exited"
+      },
+      {
+        "root": "/var/folders/87/s6cpr7hd1_v43cs833x4s_900000gn/T/hetu-session-workspace-nQ6cU9/collaboration",
+        "pid": 84098,
+        "port": 56063,
+        "state": "already_exited"
+      },
+      {
+        "root": "/var/folders/87/s6cpr7hd1_v43cs833x4s_900000gn/T/hetu-session-workspace-v6QPem/collaboration",
+        "pid": 91966,
+        "port": 58006,
+        "state": "already_exited"
+      },
+      {
+        "root": "/var/folders/87/s6cpr7hd1_v43cs833x4s_900000gn/T/hetu-session-workspace-w8vTUD/collaboration",
+        "pid": 83801,
+        "port": 55994,
+        "state": "already_exited"
+      },
+      {
+        "root": "/var/folders/87/s6cpr7hd1_v43cs833x4s_900000gn/T/hetu-session-workspace-y6rf3I/collaboration",
+        "pid": 89948,
+        "port": 57463,
+        "state": "already_exited"
+      },
+      {
+        "root": "/var/folders/87/s6cpr7hd1_v43cs833x4s_900000gn/T/hetu-session-workspace-hjKCWX/collaboration",
+        "pid": 92248,
+        "port": 58063,
+        "state": "already_exited"
+      },
+      {
+        "root": "/var/folders/87/s6cpr7hd1_v43cs833x4s_900000gn/T/hetu-session-workspace-hZ28GH/collaboration",
+        "pid": 74934,
+        "port": 55381,
+        "state": "already_exited"
+      },
+      {
+        "root": "/var/folders/87/s6cpr7hd1_v43cs833x4s_900000gn/T/hetu-session-workspace-SgmrrW/collaboration",
+        "pid": 84524,
+        "port": 56150,
+        "state": "already_exited"
+      },
+      {
+        "root": "/var/folders/87/s6cpr7hd1_v43cs833x4s_900000gn/T/hetu-session-workspace-nBrbqs/collaboration",
+        "pid": 75126,
+        "port": 55437,
+        "state": "already_exited"
+      },
+      {
+        "root": "/var/folders/87/s6cpr7hd1_v43cs833x4s_900000gn/T/hetu-session-workspace-62aJXh/collaboration",
+        "pid": 91201,
+        "port": 57761,
+        "state": "normal_exit"
+      },
+      {
+        "root": "/var/folders/87/s6cpr7hd1_v43cs833x4s_900000gn/T/hetu-session-workspace-MbO9fj/collaboration",
+        "pid": 90755,
+        "port": 57620,
+        "state": "already_exited"
+      },
+      {
+        "root": "/var/folders/87/s6cpr7hd1_v43cs833x4s_900000gn/T/hetu-session-workspace-3iRHsl/collaboration",
+        "pid": 91749,
+        "port": 57970,
+        "state": "already_exited"
+      },
+      {
+        "root": "/Users/coso/.codex/verification/hetu-orca-tool-paste-2026-12-01/real-skills-nnJXVL/collaboration",
+        "pid": 87996,
+        "port": 57233,
+        "state": "already_exited"
+      },
+      {
+        "root": "/var/folders/87/s6cpr7hd1_v43cs833x4s_900000gn/T/hetu-session-workspace-oyBJ3G/collaboration",
+        "pid": 75470,
+        "port": 55550,
+        "state": "already_exited"
+      },
+      {
+        "root": "/var/folders/87/s6cpr7hd1_v43cs833x4s_900000gn/T/hetu-session-workspace-j0c5Dr/collaboration",
+        "pid": 90600,
+        "port": 57596,
+        "state": "already_exited"
+      },
+      {
+        "root": "/var/folders/87/s6cpr7hd1_v43cs833x4s_900000gn/T/hetu-session-workspace-sXP12R/collaboration",
+        "pid": 83754,
+        "port": 55987,
+        "state": "normal_exit"
+      },
+      {
+        "root": "/var/folders/87/s6cpr7hd1_v43cs833x4s_900000gn/T/hetu-external-accept-2wa6rzrl/collaboration",
+        "pid": 87832,
+        "port": 57184,
+        "state": "normal_exit"
+      },
+      {
+        "root": "/var/folders/87/s6cpr7hd1_v43cs833x4s_900000gn/T/hetu-session-workspace-BbkzZw/collaboration",
+        "pid": 91281,
+        "port": 57785,
+        "state": "already_exited"
+      },
+      {
+        "root": "/var/folders/87/s6cpr7hd1_v43cs833x4s_900000gn/T/hetu-session-workspace-gOgk2l/collaboration",
+        "pid": 92449,
+        "port": 58163,
+        "state": "already_exited"
+      },
+      {
+        "root": "/var/folders/87/s6cpr7hd1_v43cs833x4s_900000gn/T/hetu-session-workspace-Apq9ww/collaboration",
+        "pid": 83229,
+        "port": 55784,
+        "state": "normal_exit"
+      },
+      {
+        "root": "/var/folders/87/s6cpr7hd1_v43cs833x4s_900000gn/T/hetu-session-workspace-wXYD9c/collaboration",
+        "pid": 74921,
+        "port": 55368,
+        "state": "normal_exit"
+      },
+      {
+        "root": "/var/folders/87/s6cpr7hd1_v43cs833x4s_900000gn/T/hetu-session-workspace-pfv2aW/collaboration",
+        "pid": 90330,
+        "port": 57544,
+        "state": "already_exited"
+      },
+      {
+        "root": "/Users/coso/.codex/verification/hetu-orca-tool-paste-2026-12-01/real-skills-KrvezJ/collaboration",
+        "pid": 73710,
+        "port": 55151,
+        "state": "already_exited"
+      },
+      {
+        "root": "/var/folders/87/s6cpr7hd1_v43cs833x4s_900000gn/T/hetu-session-workspace-45QITP/collaboration",
+        "pid": 91727,
+        "port": 57963,
+        "state": "normal_exit"
+      },
+      {
+        "root": "/var/folders/87/s6cpr7hd1_v43cs833x4s_900000gn/T/hetu-session-workspace-hw3q9H/collaboration",
+        "pid": 81434,
+        "port": 55667,
+        "state": "already_exited"
+      },
+      {
+        "root": "/var/folders/87/s6cpr7hd1_v43cs833x4s_900000gn/T/hetu-session-workspace-dgeEIl/collaboration",
+        "pid": 92144,
+        "port": 58037,
+        "state": "already_exited"
+      },
+      {
+        "root": "/var/folders/87/s6cpr7hd1_v43cs833x4s_900000gn/T/hetu-external-accept-ei4us4d0/collaboration",
+        "pid": 73631,
+        "port": 55117,
+        "state": "normal_exit"
+      },
+      {
+        "root": "/var/folders/87/s6cpr7hd1_v43cs833x4s_900000gn/T/hetu-session-workspace-NjiKHk/collaboration",
+        "pid": 89928,
+        "port": 57459,
+        "state": "normal_exit"
+      }
+    ],
+    "normal_exits": 8,
+    "pending": []
+  },
+  "mcp_app_validation": {
+    "stats": {
+      "startTime": "2026-11-30T18:21:50.254Z",
+      "duration": 401273.984,
+      "expected": 4,
+      "skipped": 0,
+      "unexpected": 0,
+      "flaky": 0
+    },
+    "tests": [
+      {
+        "title": "stdio MCP App直接打开未授权作品，复用桌面编辑保存及设置，独立面板不串作品",
+        "status": "expected",
+        "results": [
+          {
+            "status": "passed",
+            "duration": 341007
+          }
+        ]
+      },
+      {
+        "title": "codex MCP App直接打开未授权作品，复用桌面编辑保存及设置，独立面板不串作品",
+        "status": "expected",
+        "results": [
+          {
+            "status": "passed",
+            "duration": 337595
+          }
+        ]
+      },
+      {
+        "title": "stdio light 工作台在320及480宽度重排，阅读和设置操作保持可达",
+        "status": "expected",
+        "results": [
+          {
+            "status": "passed",
+            "duration": 59084
+          }
+        ]
+      },
+      {
+        "title": "stdio dark 工作台在320及480宽度重排，阅读和设置操作保持可达",
+        "status": "expected",
+        "results": [
+          {
+            "status": "passed",
+            "duration": 58851
+          }
+        ]
+      }
+    ],
+    "identity": {
+      "source_sha256": "f1c873b7a93ee62de6da43bd752324a9217171723295807706508f00b2f15383",
+      "app": "/Users/coso/.codex/verification/hetu-orca-tool-paste-2026-12-01/package-delivery-paste/hetu-dev-SXNDEn/package/Hetu-darwin-arm64/Hetu.app",
+      "mcp_binary_sha256": "66e85518380c4214a4205a847e7b3457f35e89e1518d4f0c2104f1cb24df7be4",
+      "native_desktop": false,
+      "workers": 2,
+      "fully_parallel": true
+    },
+    "validation_kind": "reused_exact_mcp_binaries_resources_plugins",
+    "original_identity": {
+      "source_sha256": "395fdbe56d27bf4b9f29a088d7258dd294a572bcd6ff94bef0be9806d2af1b13",
+      "app": "/Users/coso/.codex/verification/hetu-orca-session-record-2026-12-01/package-delivery-record/hetu-dev-4Yg3DP/package/Hetu-darwin-arm64/Hetu.app",
+      "mcp_binary_sha256": "66e85518380c4214a4205a847e7b3457f35e89e1518d4f0c2104f1cb24df7be4",
+      "native_desktop": false,
+      "workers": 2,
+      "fully_parallel": true
+    },
+    "equivalence": {
+      "from_source_sha256": "395fdbe56d27bf4b9f29a088d7258dd294a572bcd6ff94bef0be9806d2af1b13",
+      "to_source_sha256": "f1c873b7a93ee62de6da43bd752324a9217171723295807706508f00b2f15383",
+      "source_changes": [
+        "apps/desktop/src/renderer/bot-tool-editor.tsx",
+        "apps/desktop/src/shared/bot-tools.ts"
+      ],
+      "artifact_changes": [
+        "Hetu.app/Contents/MacOS/Hetu",
+        "Hetu.app/Contents/Resources/app/dist/renderer/app.js",
+        "Hetu.app/Contents/Resources/app/dist/renderer/app.js.map",
+        "Hetu.app/Contents/_CodeSignature/CodeResources"
+      ],
+      "unchanged_artifacts": 3743,
+      "main_executable_code_unchanged": true,
+      "mcp_binary_resources_plugins_and_integrations_identical": true,
+      "all_codex_machine_runtime_files_identical": true,
+      "original_mcp_report": "/Users/coso/.codex/verification/hetu-orca-session-record-2026-12-01/mcp-final-test-report.json",
+      "original_mcp_report_sha256": "b2a1545b776f9526f45c8fc248c94a14fa3f1be70baf25e4d78690943aed000d",
+      "original_model_report": "/Users/coso/.codex/verification/hetu-orca-session-record-2026-12-01/real-skill-model-package.json",
+      "new_model_inputs": 0,
+      "rerun": false
+    },
+    "rerun": false
+  }
+}

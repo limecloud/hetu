@@ -1,4 +1,5 @@
-import { test, expect, _electron as electron } from "@playwright/test";
+import {expect,readPrompt} from "./fixtures/prompt.ts";
+import { test, _electron as electron } from "@playwright/test";
 import { chmod, mkdir, readFile, writeFile } from "node:fs/promises";
 import { mkdtemp } from "node:fs/promises";
 import { createRequire } from "node:module";
@@ -81,7 +82,7 @@ test("独立桌面 Agent 会话通过精确作品引用运行在私有沙箱", a
     expect(fixed.state).toBe("ready");
     // 同一会话的线程绑定回包不能覆盖作者已经输入、尚未保存的草稿。
     await app.evaluate(({BrowserWindow},snapshot)=>{const view=BrowserWindow.getAllWindows().find(window=>!window.webContents.getURL().includes("?view=settings"))!;view.webContents.send("desktop:agent-session",{type:"snapshot",snapshot:{...snapshot,thread_id:undefined}});},fixed);
-    await expect(page.getByRole("textbox",{name:"发送给 Agent",exact:true})).toHaveValue("请读取当前章节的固定来源并返回确认。");
+    await expect(page.getByRole("textbox",{name:"发送给 Agent",exact:true})).toHavePromptText("请读取当前章节的固定来源并返回确认。");
     await app.evaluate(({BrowserWindow},snapshot)=>{BrowserWindow.getAllWindows().find(window=>!window.webContents.getURL().includes("?view=settings"))!.webContents.send("desktop:agent-session",{type:"snapshot",snapshot});},fixed);
     await expect(page.getByRole("button",{name:"发送",exact:true})).toBeEnabled();
     await page.getByRole("button", { name: "发送", exact: true }).click();
@@ -125,8 +126,8 @@ test("独立桌面 Agent 会话通过精确作品引用运行在私有沙箱", a
     await page.getByRole("button",{name:"让 AI 整理资料",exact:true}).click();
     try{await expect(page.getByRole("region",{name:"独立 Agent 会话",exact:true})).toBeVisible();}catch(error){throw Error(String(error)+"\n宿主时序："+JSON.stringify(await app.evaluate(()=>(globalThis as any).__agentTimings))+"\n会话："+JSON.stringify(await page.evaluate(async()=>{const s=await window.hetuDesktop.agentSession("get");return {state:s.state,surface:s.surface,error:s.error};}))+"\n点击事件："+JSON.stringify(await page.evaluate(()=>(window as any).__handoffEvents)));}
     await app.evaluate(()=>{(globalThis as any).__holdResourceLists=false;for(const release of (globalThis as any).__heldResourceLists)release();(globalThis as any).__heldResourceLists=[];});
-    await expect(page.getByRole("textbox",{name:"发送给 Agent",exact:true})).toHaveValue(/hetu.resources/);
-    const draft=await page.getByRole("textbox",{name:"发送给 Agent",exact:true}).inputValue();
+    await expect(page.getByRole("textbox",{name:"发送给 Agent",exact:true})).toHavePromptText(/hetu.resources/);
+    const draft=await readPrompt(page.getByRole("textbox",{name:"发送给 Agent",exact:true}));
     expect(draft).not.toContain("management_ref");expect(draft).not.toContain(workspace);
     expect((await readFile(log,"utf8")).split("\n").filter(line=>line.includes('"method":"turn/start"'))).toHaveLength(1);
     await page.setViewportSize({width:1600,height:900});
@@ -141,7 +142,7 @@ test("独立桌面 Agent 会话通过精确作品引用运行在私有沙箱", a
     await workspaceAction(page,"关闭终端面板");
     await expect(page.getByRole("region",{name:"独立 Agent 会话",exact:true})).not.toBeVisible();
     await page.getByRole("button",{name:"打开终端会话",exact:true}).click();
-    await expect(page.getByRole("textbox",{name:"发送给 Agent",exact:true})).toHaveValue(draft);
+    await expect(page.getByRole("textbox",{name:"发送给 Agent",exact:true})).toHavePromptText(draft);
     expect(await page.evaluate(async()=>(await window.hetuDesktop.agentSession("get")).thread_id)).toBe(originalThread);
     await expect(page.locator(".agent-workspace-full")).toBeVisible();
     await workspaceAction(page,"并排查看作品");

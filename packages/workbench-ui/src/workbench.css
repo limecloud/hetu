@@ -3,8 +3,9 @@
 @import "./canon-details.css";
 @import "./image-region.css";
 @import "./task-feedback-history.css";
+@font-face { font-family:"Geist"; src:url("../../../assets/fonts/Geist-Variable.woff2") format("woff2"); font-style:normal; font-weight:100 900; font-display:swap; }
 /* 桌面与内嵌工作台共用布局和Radix语义表面。 */
-:root { font: 14px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", sans-serif; color: var(--ink); background: var(--page); --menu-backdrop: blur(20px); --floating-backdrop: blur(24px); }
+:root { --ui-font:"Geist",-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC",sans-serif; font:14px/1.55 var(--ui-font); color:var(--ink); background:var(--page); --menu-backdrop:blur(20px); --floating-backdrop:blur(24px); }
 * { box-sizing: border-box; }
 body { margin: 0; }
 h1 { font-size: 20px; font-weight: 600; }
@@ -34,6 +35,14 @@ main { display: flex; flex-direction: column; position: relative; }
 .context-surface { display: contents; }
 .context-menu-root { position: fixed; inset: 0; z-index: 3000; pointer-events: none; }
 .context-menu-root > .context-menu { pointer-events: auto; }
+.context-menu-color-section { padding:5px 7px; }
+.context-menu-color-section > span { display:block; margin-bottom:6px; font-size:11px; font-weight:600; color:var(--muted); }
+.context-menu-palette { display:flex; flex-wrap:wrap; gap:8px; }
+.context-menu-palette > button { display:grid; place-items:center; flex:none; width:16px; min-width:16px; height:16px; min-height:16px; padding:0; border:.5px solid transparent; border-radius:50%; }
+.context-menu-palette > button:first-child { background:transparent; border-color:var(--muted); }
+.context-menu-palette > button[aria-checked=true] { outline:1px solid var(--ink); outline-offset:2px; }
+.context-menu-palette > button:focus-visible { outline:2px solid var(--focus); outline-offset:2px; }
+.context-menu-palette > button > span { width:12px; height:.5px; background:var(--muted); transform:rotate(-45deg); }
 .context-error { position: fixed; z-index: 3100; left: 50%; bottom: 16px; transform: translateX(-50%); display: flex; align-items: center; gap: 12px; max-width: calc(100vw - 32px); padding: 10px 14px; border: .5px solid var(--line); border-radius: 8px; background: var(--floating-surface); color: var(--ink); }
 .actions { display: flex; align-items: center; gap: 8px; }
 .surface { flex: 1; min-height: 200px; }
@@ -272,6 +281,16 @@ html[data-window-chrome] .workbench-topbar :is(button, a, input, select, textare
 .project-navigation button:hover { background: var(--hover); color: var(--ink); }
 .project-navigation button.selected, .documents button.selected { color: var(--ink); background: var(--pressed); font-weight: 500; }
 .project-navigation button.selected > svg { color: var(--ink); }
+.library-navigation-content { flex:1; min-height:0; overflow:auto; }
+.workbench-workspace-navigation { display:flex; flex-direction:column; min-height:0; gap:4px; }
+.workbench-workspace-navigation > button { display:flex; align-items:center; justify-content:flex-start; gap:8px; flex:none; width:100%; min-height:32px; margin:0; padding:6px 8px; border:0; border-radius:6px; background:transparent; color:var(--ink); font-size:13px; text-align:left; box-shadow:none; }
+.workbench-workspace-navigation > button > svg { flex:none; color:var(--muted); }
+.workbench-workspace-navigation > button > svg:first-child { width:12px; height:12px; }
+.workbench-workspace-navigation > button[aria-expanded=true] > svg:first-child { transform:rotate(90deg); }
+.workbench-workspace-navigation > button.selected { background:var(--pressed); font-weight:500; }
+.workspace-navigation-children { min-height:0; padding-left:20px; }
+.workspace-navigation-children > button { font-size:13px; }
+.workbench-workspace-navigation > button:hover { background:var(--hover); }
 .project-navigation .back-library { font-size: 12px; color: var(--muted); margin-bottom: 12px; min-height: 30px; padding: 4px 8px; border-radius: 6px; gap: 6px; }
 .project-navigation .back-library:hover { color: var(--ink); background: var(--hover); }
 .navigation-search:empty { display: none; }
@@ -697,6 +716,7 @@ main { flex: 1; min-width: 0; min-height: 0; overflow: hidden; background: trans
   .workbench-topbar .topbar-actions > button { white-space: nowrap; }
   .workbench-topbar .document-tabs { max-width: 32vw; }
 }
+@media(max-width:640px) { .library-ai-workspace-long { display:none; } }
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
   :root {
     --workbench-background: var(--page);
@@ -906,3 +926,10 @@ dialog.card-configuration { position: fixed; inset: 0; margin: auto; box-sizing:
 .work-search-results mark { color: var(--ink); background: var(--amber-3); text-decoration: underline; }
 .work-search-results small { color: var(--muted); }
 ::highlight(hetu-work-search) { background: var(--amber-5); color: var(--ink); text-decoration: underline double; }
+/* 工作面局部降级与Orca共同保持中性表面和单一重试入口。 */
+.surface-recovery { display:flex; flex:1; min-width:0; min-height:0; height:100%; box-sizing:border-box; flex-direction:column; align-items:center; justify-content:center; gap:12px; padding:32px 24px; text-align:center; color:var(--muted); font:14px/20px var(--ui-font); }
+.surface-recovery-icon { display:grid; place-items:center; flex:none; width:32px; height:32px; border:.5px solid var(--red-6); border-radius:50%; color:var(--red-11); background:var(--red-3); }
+.surface-recovery strong { display:block; color:var(--ink); font-weight:500; }
+.surface-recovery p { max-width:448px; margin:4px 0 0; font-size:12px; line-height:18px; overflow-wrap:anywhere; }
+.surface-recovery > button { display:inline-flex; align-items:center; gap:6px; min-height:28px; padding:4px 10px; border:.5px solid var(--line); border-radius:6px; background:var(--surface); color:var(--ink); font:inherit; font-size:12px; }
+.surface-recovery > button:hover { background:var(--hover); }

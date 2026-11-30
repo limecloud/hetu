@@ -45,7 +45,7 @@ test("统计未返回时先显示完整清理页面，数字loading且可导航�
   await page.getByRole("tab",{name:"存储空间",exact:true}).click();await expect(summary.locator(".storage-number-loading")).toHaveCount(2);
   const output=path.join(root,"output/storage-loading-20261126");await mkdir(output,{recursive:true});
   for(const [appearance,width] of [["light",1000],["dark",560]] as const){
-   await page.getByRole("tab",{name:"通用",exact:true}).click();await page.getByRole("radio",{name:appearance==="light"?"浅色":"深色",exact:true}).click();
+   await page.getByRole("tab",{name:"外观",exact:true}).click();await page.getByRole("radio",{name:appearance==="light"?"浅色":"深色",exact:true}).click();
    await page.getByRole("tab",{name:"存储空间",exact:true}).click();await expect(summary.locator(".storage-number-loading")).toHaveCount(2);
    await expect.poll(()=>page.evaluate(()=>getComputedStyle(document.documentElement).colorScheme)).toBe(appearance);
    await app.evaluate(({BrowserWindow},width)=>{BrowserWindow.getAllWindows().find(w=>w.webContents.getURL().endsWith("?view=settings"))!.setSize(width,820);},width);
@@ -120,7 +120,7 @@ test("概览一键清理刷新全部候选，只确认一次，取消不删并�
   await page.getByRole("button",{name:"完成",exact:true}).click();
   const output=path.join(root,"output/storage-oneclick-20261126");await mkdir(output,{recursive:true});
   for(const appearance of ["light","dark"]){
-   await page.getByRole("tab",{name:"通用",exact:true}).click();await page.getByRole("radio",{name:appearance==="light"?"浅色":"深色",exact:true}).click();
+   await page.getByRole("tab",{name:"外观",exact:true}).click();await page.getByRole("radio",{name:appearance==="light"?"浅色":"深色",exact:true}).click();
    await page.getByRole("tab",{name:"存储空间",exact:true}).click();await expect(page.locator(".storage-summary")).toBeVisible();await expect(region).toHaveAttribute("aria-busy","false");
    for(const width of [1000,560]){
     await app.evaluate(({BrowserWindow},width)=>{BrowserWindow.getAllWindows().find(w=>w.webContents.getURL().endsWith("?view=settings"))!.setSize(width,820);},width);
@@ -211,7 +211,7 @@ test("存储分类、筛选、取消、确认、重开恢复与浅暗窄窗使�
   expect(await readFile(record,"utf8")).toBe("同路径的新文件");
   const output=path.join(root,"output/storage-management-20261126");await mkdir(output,{recursive:true});
   for(const appearance of ["light","dark"]){
-   await page.getByRole("tab",{name:"通用",exact:true}).click();await page.getByRole("radio",{name:appearance==="light"?"浅色":"深色",exact:true}).click();
+   await page.getByRole("tab",{name:"外观",exact:true}).click();await page.getByRole("radio",{name:appearance==="light"?"浅色":"深色",exact:true}).click();
    await page.getByRole("tab",{name:"存储空间",exact:true}).click();
    await expect(page.locator(".storage-summary")).toBeVisible();
    await expect(page.getByRole("region",{name:"存储空间明细"})).toHaveAttribute("aria-busy","false");

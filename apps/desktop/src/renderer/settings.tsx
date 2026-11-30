@@ -1,37 +1,16 @@
 import { StorageSettings, StoragePlan } from "./storage-settings.tsx";
 import {InterfaceScale} from "./interface-scale.tsx";
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { desktop } from "./bridge.ts";
-import { Icon, IconButton, PageActionsTarget, type IconName } from "./workbench.tsx";
+import { Icon, IconButton, PageActionsTarget } from "./workbench.tsx";
 import { version } from "../../package.json";
 import "./settings.css";
 import { ModelSettings } from "./model-settings.tsx";
-import { CodexSettings } from "./codex-settings.tsx";
 import { WorkAgent } from "./work-agent.tsx";
-import { ReadingControls, mergeReadingPreferences, readingProfile, type ReadingKind } from "@hetu/workbench-ui";
+import {SettingsGroup} from "./settings-group.tsx";
+import {preferenceLabels as labels,searchSettings,type SettingsCategory,type SettingsSearchResult,type SettingsTab as Tab} from "./settings-search.ts";
+import { ReadingControls, mergeReadingPreferences, readingProfile,SurfaceErrorBoundary, type ReadingKind } from "@hetu/workbench-ui";
 
-const labels: Record<string, string> = {
-  language: "界面语言",
-  appearance: "外观",
-  library_list: "创作库布局",
-  autosave: "自动保存正文",
-  execution_mode: "执行模式",
-  font_family: "字体",
-  font_size: "字号",
-  line_spacing: "行间距",
-  first_line_indent: "小说段落首行缩进两字",
-  git_author_name: "姓名",
-  git_author_email: "邮箱",
-  agent_client: "默认外部 Agent",
-  document_theme: "文稿纸色",
-  line_height: "行高",
-  paragraph_spacing: "段距",
-  line_width: "行宽",
-  font_name: "本机字体",
-  focus_paragraph: "聚焦当前段落",
-  typewriter_scroll: "打字机滚动",
-  smart_pairs: "智能配对括号与引号",
-};
 const values: Record<string, string> = {
   auto: "自动执行",
   confirm: "确认后执行",
@@ -67,21 +46,25 @@ const planStates: Record<string, string> = {
   executing: "结果待确认",
   executed: "已执行",
 };
-type Tab = "storage" | "general" | "writing" | "agents" | "models" | "versions" | "plans" | "about";
-const tabs: { id: Tab; title: string; icon: IconName }[] = [
-  { id: "general", title: "通用", icon: "sliders" },
-  { id: "writing", title: "写作", icon: "type" },
-  { id: "storage", title: "存储空间", icon: "layers" },
-  { id: "models", title: "模型服务", icon: "globe" },
-  { id: "agents", title: "AI 协作", icon: "plugin" },
-  { id: "versions", title: "版本", icon: "branch" },
-  { id: "about", title: "关于", icon: "info" },
-];
-const categories = [
-  {title: "应用设置", ids: ["general", "writing", "storage"]},
-  {title: "创作与协作", ids: ["models", "agents", "versions"]},
-  {title: "河图洛书", ids: ["about"]},
-];
+export interface SettingsSectionContext {
+  preferences: any;
+  disabled: boolean;
+  onChange(patch: Record<string, unknown>): void;
+  onPreferenceChange(key:string,value:unknown):Promise<boolean>;
+  onRecoverPreference():Promise<boolean>;
+  notify(message: string): void;
+  onEditing(editing: boolean): void;
+}
+export interface SettingsAssembly {
+  tabs: SettingsCategory[];
+  categories: {title: string; ids: Tab[]}[];
+  sessionPreferences: boolean;
+  beforeLeave?():Promise<void>;
+  matchesSearch?(event:KeyboardEvent):boolean;
+  searchKeyHint?():string;
+  renderSection?(tab: Tab, context: SettingsSectionContext): React.ReactNode;
+}
+function SettingsExtension({assembly,tab,context}:{assembly:SettingsAssembly;tab:Tab;context:SettingsSectionContext}){return assembly.renderSection?.(tab,context);}
 function display(value: any) {
   return typeof value === "boolean"
     ? value
@@ -104,6 +87,7 @@ function Changes({ before, patch }: { before: any; patch: any }) {
       key: kind + ":" + field, label: (kind === "novel" ? "小说 " : "剧本 ") + (labels[field] ?? field),
       before: preferenceValue(field, readingProfile(before, kind as ReadingKind)[field as keyof ReturnType<typeof readingProfile>]), after: preferenceValue(field, target),
     })))
+    : key==="agent_session"?Object.entries(value as Record<string,unknown>).map(([field,target])=>({key:"agent_session:"+field,label:labels[field]??field,before:preferenceValue(field,before.agent_session?.[field]),after:preferenceValue(field,target)}))
     : [{ key, label: labels[key] ?? key, before: preferenceValue(key, before[key]), after: preferenceValue(key, value) }]);
   return (
     <table className="settings-changes">
@@ -129,10 +113,13 @@ function Changes({ before, patch }: { before: any; patch: any }) {
 export function LocalSettings({
   notify,
   changed,
+  assembly,
 }: {
   notify: (message: string) => void;
   changed: (preferences: any) => void;
+  assembly: SettingsAssembly;
 }) {
+  const {tabs, categories} = assembly;
   const [state, setState] = useState<any>(),
     [plans, setPlans] = useState<any[]>([]),
     [selected, setSelected] = useState(""),
@@ -142,21 +129,25 @@ export function LocalSettings({
     [preview, setPreview] = useState<any>(),
     [textDrafts, setTextDrafts] = useState<Record<string, string>>({}),
     [pendingPreferences, setPendingPreferences] = useState<Record<string, unknown>>({}),
-    [tab, setTab] = useState<Tab>("general"), [search, setSearch] = useState("");
+    [tab, setTab] = useState<Tab>("general"), [search, setSearch] = useState(""),[editingBotField,setEditingBotField]=useState(false),[externalOpen,setExternalOpen]=useState(false);
+  const botEditing=useRef(false);botEditing.current=editingBotField;
   const panel = useRef<HTMLDivElement>(null);
   const [pageActionsTarget, setPageActionsTarget] = useState<HTMLDivElement | null>(null);
   const [readingKind, setReadingKind] = useState<ReadingKind>("novel");
   const returnTab = useRef<Tab>("general");
   const [horizontalTabs, setHorizontalTabs] = useState(() => matchMedia("(max-width:760px)").matches);
   const settingsSearch = useRef<HTMLInputElement>(null);
-  const visibleTabs = tabs.filter(item => item.title.toLocaleLowerCase().includes(search.toLocaleLowerCase()));
+  const visibleTabs = tabs,searchResults=searchSettings(search,visibleTabs,assembly.sessionPreferences),searching=!!search.trim();
+  const searchListId=useId(),[searchIndex,setSearchIndex]=useState(0),[searchTarget,setSearchTarget]=useState<SettingsSearchResult>();
+  const currentSearchIndex=Math.min(searchIndex,Math.max(0,searchResults.length-1));
+  const searchResultId=(index:number)=>searchListId+"-"+index;
   useEffect(() => {
     const query = matchMedia("(max-width:760px)"), update = () => setHorizontalTabs(query.matches);
     query.addEventListener("change", update);
     return () => query.removeEventListener("change", update);
   }, []);
-  useEffect(() => {const find = (event: KeyboardEvent) => {if((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "f" && !document.querySelector("dialog[open]:not(.embedded-settings)")){event.preventDefault();settingsSearch.current?.focus();}};window.addEventListener("keydown",find);return()=>window.removeEventListener("keydown",find);},[]);
-  const saves = useRef<Promise<void>>(Promise.resolve());
+  useEffect(() => {const find = (event: KeyboardEvent) => {if(!event.isComposing&&event.keyCode!==229&&!event.defaultPrevented&&document.documentElement.dataset.shortcutRecording!=="true"&&(assembly.matchesSearch?assembly.matchesSearch(event):(event.metaKey || event.ctrlKey)&&!event.altKey&&!event.shiftKey&&event.key.toLowerCase()==="f")&&!document.querySelector("dialog[open]:not(.embedded-settings)")){event.preventDefault();settingsSearch.current?.focus();}};window.addEventListener("keydown",find);return()=>window.removeEventListener("keydown",find);},[]);
+  const saves = useRef<Promise<unknown>>(Promise.resolve());
   const currentState = useRef<any>();
   const drafts = useRef(textDrafts), closing = useRef(false), closeReady = useRef(false);
   const pendingValues = useRef(pendingPreferences);
@@ -184,10 +175,12 @@ export function LocalSettings({
     setError("");
     try {
       await action();
+      return true;
     } catch (e) {
       const message = (e as Error).message;
       setError(message);
       notify(message);
+      return false;
     } finally {
       setBusy(false);
     }
@@ -195,20 +188,65 @@ export function LocalSettings({
   useEffect(() => {
     void run(() => refresh());
   }, []);
+  useEffect(()=>desktop.onPreferences(value=>{
+    const previous=currentState.current,revision=value?.settings_revision;
+    if(!previous||!Number.isSafeInteger(revision)||revision<=previous.revision||Object.keys(pendingValues.current).length)return;
+    const {settings_revision,...preferences}=value,next={...previous,revision,preferences};
+    // 正在编辑的字段保留旧基线，保存时由CAS报告冲突；展示先消费新快照。
+    if(!Object.keys(drafts.current).length&&!botEditing.current)currentState.current=next;
+    setState(next);setPlans(plans=>plans.map(plan=>({...plan,is_current:false})));
+  }),[]);
   useEffect(() => {
     if (panel.current) panel.current.scrollTop = 0;
   }, [tab, preview]);
-  function chooseTab(next: Tab) {
+  useLayoutEffect(()=>{
+    if(!searchTarget||searchTarget.section.id!==tab||!panel.current)return;
+    let active=true;const view=panel.current;
+    const locate=()=>{
+      const candidates=[...view.querySelectorAll<HTMLElement>("[aria-label],label,h2,h3,summary")];
+      const exact=candidates.find(node=>node.checkVisibility()&&(node.getAttribute("aria-label")===(searchTarget.target??searchTarget.title)||node.textContent?.trim()===(searchTarget.target??searchTarget.title)));
+      const linked=exact instanceof HTMLLabelElement?exact.control:undefined;
+      const target=linked?.closest<HTMLElement>(".shortcut-settings-search")??exact?.closest<HTMLElement>(".settings-field,.settings-group,.computer-access-group,.computer-skill-group,details")??exact;
+      if(!target)return false;
+      target.scrollIntoView({block:"center",behavior:"instant"});
+      const control=linked??(target.matches("button,input,select,summary")?target:target.querySelector<HTMLElement>("input,select,button,summary"));
+      control?.focus({preventScroll:true});target.dataset.searchTarget="true";
+      const clear=()=>{delete target.dataset.searchTarget;target.removeEventListener("focusout",clear);};target.addEventListener("focusout",clear);
+      if(active)setSearchTarget(undefined);return true;
+    };
+    if(locate())return;
+    if(!searchTarget.target){view.scrollTop=0;view.focus();setSearchTarget(undefined);return;}
+    const observer=new MutationObserver(()=>{if(locate())observer.disconnect();});observer.observe(view,{subtree:true,childList:true,attributes:true});
+    return()=>{active=false;observer.disconnect();};
+  },[tab,state,searchTarget]);
+  function selectSearchResult(result:SettingsSearchResult){
+    if(botEditing.current){notify("请先完成或取消当前编辑。");return;}
+    void chooseTab(result.section.id).then(accepted=>{if(accepted){setSearch("");setSearchIndex(0);setSearchTarget(result);}});
+  }
+  function searchKey(event:React.KeyboardEvent<HTMLInputElement>){
+    if(event.nativeEvent.isComposing)return;
+    if(event.key==="Escape"&&search){event.preventDefault();event.stopPropagation();setSearch("");setSearchIndex(0);return;}
+    if(!searching)return;
+    if(event.key==="ArrowDown"||event.key==="ArrowUp"){
+      event.preventDefault();const next=(currentSearchIndex+(event.key==="ArrowDown"?1:-1)+searchResults.length)%Math.max(1,searchResults.length);setSearchIndex(next);
+      document.getElementById(searchResultId(next))?.scrollIntoView({block:"nearest"});
+    }else if(event.key==="Enter"&&searchResults[currentSearchIndex]){event.preventDefault();selectSearchResult(searchResults[currentSearchIndex]);}
+  }
+  async function chooseTab(next: Tab) {
+    if(botEditing.current){notify("请先完成或取消当前编辑。");return false;}
+    try{await assembly.beforeLeave?.();}catch(error){notify((error as Error).message);return false;}
     for (const [key, value] of Object.entries(drafts.current)) {
       if (value !== currentState.current?.preferences[key]) void savePreference(key, value);
     }
     setPreview(undefined);
     setTab(next);
+    return true;
   }
   function tabKey(
     event: React.KeyboardEvent<HTMLButtonElement>,
     index: number,
   ) {
+    if(botEditing.current)return;
     const next =
       event.key === "ArrowRight" || event.key === "ArrowDown"
         ? (index + 1) % visibleTabs.length
@@ -221,15 +259,15 @@ export function LocalSettings({
               : -1;
     if (next < 0) return;
     event.preventDefault();
-    chooseTab(visibleTabs[next].id);
-    document.getElementById("settings-tab-" + visibleTabs[next].id)?.focus();
+    const id=visibleTabs[next].id;
+    void chooseTab(id).then(accepted=>{if(!accepted)return;const target=document.getElementById("settings-tab-"+id);target?.focus();target?.scrollIntoView({block:"nearest",inline:"nearest",behavior:"instant"});});
   }
   function savePreference(key: string, value: unknown) {
     if (!["git_author_name", "git_author_email"].includes(key)) setPendingPreferences(current => ({ ...current, [key]: value }));
     const pending = saves.current.then(async () => {
       const latest = currentState.current;
-      if (!latest || latest.journal?.status === "pending") return;
-      await run(async () => {
+      if (!latest || latest.journal?.status === "pending") return false;
+      return run(async () => {
         try {
           if (value !== latest.preferences[key]) {
             await desktop.settings("update", { expected_revision: latest.revision, patch: { [key]: value } });
@@ -255,6 +293,7 @@ export function LocalSettings({
   useEffect(() => {
     const beforeClose = (event: Event) => {
       const embedded = event.type === "hetu:settings-close-request";
+      if(botEditing.current){event.preventDefault();if(!embedded)(event as BeforeUnloadEvent).returnValue=false;notify("请先完成或取消当前编辑。");return;}
       if (closeReady.current) { if (embedded) void desktop.settingsWindow("close"); return; }
       const edits = Object.entries(drafts.current).filter(([key, value]) => value !== currentState.current?.preferences[key]);
       if (!edits.length && !busy && !Object.keys(pendingValues.current).length) { if (embedded) void desktop.settingsWindow("close"); return; }
@@ -306,19 +345,15 @@ export function LocalSettings({
     </label>;
   }
   function fields(title: string, keys: string[]) {
-    return (
-      <section className="settings-group">
-        <h3>{title}</h3>
-        <div>{keys.map(field)}</div>
-      </section>
-    );
+    return <SettingsGroup title={title}>{keys.map(field)}</SettingsGroup>;
   }
   const current = state && { ...mergeReadingPreferences(state.preferences, pendingPreferences), agent_session: { ...state.preferences.agent_session, ...(pendingPreferences.agent_session as object ?? {}) } };
   return (
     <PageActionsTarget.Provider value={pageActionsTarget}><section className="local-settings" aria-label="本机设置">
       <header className="settings-titlebar" aria-label="设置窗口"/>
-      <aside className="settings-navigation" aria-label="设置导航"><header><button type="button" onClick={()=>window.dispatchEvent(new Event("hetu:settings-close-request"))}><Icon name="back" size={14}/>返回应用</button></header><div className="settings-search"><Icon name="search" size={14}/><input ref={settingsSearch} type="search" aria-label="搜索设置" placeholder="搜索设置" value={search} onChange={event=>setSearch(event.target.value)} onKeyDown={event=>{if(event.key==="Escape"&&search&&!event.nativeEvent.isComposing){event.preventDefault();event.stopPropagation();setSearch("");}}}/><kbd aria-hidden>{navigator.platform.includes("Mac")?"⌘":"Ctrl"} F</kbd></div>
-      <div className="settings-tabs" role="tablist" aria-label="设置分类" aria-orientation={horizontalTabs ? "horizontal" : "vertical"}>
+      <aside className="settings-navigation" aria-label="设置导航"><header><button type="button" onClick={()=>window.dispatchEvent(new Event("hetu:settings-close-request"))}><Icon name="arrow-left" size={14}/>返回应用</button></header><div className="settings-search"><Icon name="search" size={14}/><input ref={settingsSearch} type="search" role="combobox" aria-label="搜索设置" placeholder="搜索设置" aria-autocomplete="list" aria-expanded={searching&&searchResults.length>0} aria-controls={searching?searchListId:undefined} aria-activedescendant={searching&&searchResults.length?searchResultId(currentSearchIndex):undefined} value={search} disabled={editingBotField} onChange={event=>{setSearch(event.target.value);setSearchIndex(0);}} onKeyDown={searchKey}/>{search?<IconButton icon="close" label="清除设置搜索" onClick={()=>{setSearch("");setSearchIndex(0);settingsSearch.current?.focus();}}/>:<kbd aria-hidden>{assembly.searchKeyHint?assembly.searchKeyHint():(navigator.platform.includes("Mac")?"⌘":"Ctrl")+" F"}</kbd>}</div>
+      {searching&&<div className="settings-search-results" id={searchListId} role="listbox" aria-label="设置搜索结果">{searchResults.length?searchResults.map((result,index)=><button type="button" role="option" key={result.id} id={searchResultId(index)} aria-selected={currentSearchIndex===index} tabIndex={-1} onMouseDown={event=>event.preventDefault()} onClick={()=>selectSearchResult(result)}><Icon name={result.section.icon} size={16}/><span><strong>{result.title}</strong>{result.title!==result.section.title&&<small>{result.section.title}</small>}</span></button>):<p className="settings-search-empty" role="status">没有匹配的设置</p>}</div>}
+      <div className="settings-tabs" role="tablist" aria-label="设置分类" hidden={searching} aria-orientation={horizontalTabs ? "horizontal" : "vertical"}>
         {categories.filter(category=>visibleTabs.some(item=>category.ids.includes(item.id))).map(category => <div className="settings-category" role="presentation" key={category.title}><span className="settings-category-title">{category.title}</span>{visibleTabs.filter(item => category.ids.includes(item.id)).map(item => (
           <button key={item.id} id={"settings-tab-"+item.id} type="button" role="tab" aria-selected={tab===item.id} aria-controls={"settings-panel-"+item.id} tabIndex={tab===item.id||!visibleTabs.some(item=>item.id===tab)&&item.id===visibleTabs[0]?.id?0:-1} onClick={()=>chooseTab(item.id)} onKeyDown={event=>tabKey(event,visibleTabs.indexOf(item))}><Icon name={item.icon} size={16}/><span>{item.title}</span></button>
         ))}</div>)}
@@ -329,10 +364,11 @@ export function LocalSettings({
         {tab==="plans"&&<IconButton icon="back" label="返回设置" onClick={()=>chooseTab(returnTab.current)}/>}
         <nav aria-label="设置导航路径"><span>设置</span><span>/</span><h1>{tab === "plans" ? "本机操作审阅" : tabs.find(item => item.id === tab)?.title}</h1></nav>
         <div className="settings-global-actions">
-        {tab === "plans" ? <><button disabled={busy} onClick={() => void run(async () => { await desktop.settings("handoff", { section: returnTab.current }); notify("已复制本机设置协作请求。"); })}><Icon name="sparkles"/>让 AI 调整设置</button>
+        {tab==="computer"||tab==="bots"?<IconButton icon="sparkles" label={"让 AI 调整"+(tab==="computer"?"计算机控制":"Bots")+"设置"} disabled={busy||editingBotField} onClick={()=>void run(async()=>{await desktop.settings("handoff",{section:tab});notify("已复制当前设置协作请求。");})}/>:
+        (tab === "plans" ? <><button disabled={busy} onClick={() => void run(async () => { await desktop.settings("handoff", { section: returnTab.current }); notify("已复制本机设置协作请求。"); })}><Icon name="sparkles"/>让 AI 调整设置</button>
           <IconButton icon="refresh" label="刷新本机设置" disabled={busy} onClick={() => void run(() => refresh())}/></>
           : tab === "storage" ? <button disabled={busy} onClick={() => void run(async () => { await desktop.settings("handoff", { section: "storage" }); notify("已复制存储整理请求。"); })}><Icon name="sparkles"/>让 AI 整理</button>
-          : <button disabled={busy} onClick={() => { returnTab.current = tab; chooseTab("plans"); void run(() => refresh()); }}><Icon name="sparkles"/>让 AI 处理与审阅{plans.some(p => p.state === "pending") && <span className="settings-pending" aria-label="有待审方案"/>}</button>}
+          : <button disabled={busy} onClick={() => { returnTab.current = tab; chooseTab("plans"); void run(() => refresh()); }}><Icon name="sparkles"/>让 AI 处理与审阅{plans.some(p => p.state === "pending") && <span className="settings-pending" aria-label="有待审方案"/>}</button>)}
       </div>
         <div className="settings-page-actions" ref={setPageActionsTarget}/>
         <IconButton icon="close" label="关闭设置" onClick={()=>window.dispatchEvent(new Event("hetu:settings-close-request"))}/>
@@ -436,24 +472,28 @@ export function LocalSettings({
             ) : (
               <>
                 {tab === "models" && <ModelSettings/>}
+                {assembly.renderSection&&<SurfaceErrorBoundary resetKey={tab} title="设置暂时无法显示"><SettingsExtension assembly={assembly} tab={tab} context={{preferences: current, disabled: busy || state.journal?.status === "pending", onChange: patch => void savePreference("agent_session", patch),onPreferenceChange:async(key,value)=>await savePreference(key,value)===true,onRecoverPreference:()=>run(async()=>{await desktop.settings("recover");await desktop.settings("acknowledge");await refresh();}), notify, onEditing: setEditingBotField}}/></SurfaceErrorBoundary>}
                 {tab === "storage" && <StorageSettings notify={notify}/>}
-                {tab === "general" && (
+                {tab === "appearance" && (
                   <>
                     <fieldset className="settings-appearance"><legend>外观</legend><div role="radiogroup" aria-label="外观">{(["system", "light", "dark"] as const).map(appearance => <button key={appearance} type="button" role="radio" tabIndex={current.appearance === appearance ? 0 : -1} aria-checked={current.appearance === appearance} disabled={busy || state.journal?.status === "pending"}
                       onClick={() => void savePreference("appearance", appearance)} onKeyDown={event => {if (!["ArrowLeft", "ArrowRight"].includes(event.key)) return; event.preventDefault(); const siblings = [...event.currentTarget.parentElement!.querySelectorAll<HTMLButtonElement>("button")], index = siblings.indexOf(event.currentTarget), next = (index + (event.key === "ArrowRight" ? 1 : 2)) % 3; siblings[next].focus(); siblings[next].click();}}><span className="appearance-preview" data-appearance={appearance} aria-hidden="true">{(appearance === "system" ? ["light", "dark"] : [appearance]).map(tone => <span className="appearance-window" data-tone={tone} key={tone}><span><i/><i/><i/><i/><i/></span><span><i/><i/><i/><i/></span><span><i/><i/><i/><i/></span></span>)}</span><span>{values[appearance]}</span></button>)}</div></fieldset>
-                    <section className="settings-group"><h3>界面</h3><div>{field("language")}<InterfaceScale language={current.language}/></div></section>
+                    <SettingsGroup title="界面大小"><InterfaceScale language={current.language}/></SettingsGroup>
+                    <p className="settings-note">外观同步到本机工作台，界面大小只影响当前窗口。</p>
+                  </>
+                )}
+                {tab === "general" && (
+                  <>
+                    {fields("语言", ["language"])}
                     {fields("创作库", ["library_list"])}
                     {fields("AI 执行", ["execution_mode"])}
                     <p className="settings-note">自动执行可直接处理当前工作区；确认后执行会在写入前集中展示本次变更。此设置由桌面、MCP、CLI 和 Skills 共用。</p>
-                    <p className="settings-note">外观和创作偏好会同步到本机工作台。界面大小只影响当前窗口。</p>
                   </>
                 )}
                 {tab === "writing" && (
                   <>
-                    {fields("写作保存", ["autosave"])}
                     <ReadingControls loadFonts={refresh => desktop.fonts(refresh)} preferences={current} kind={readingKind} onKindChange={setReadingKind} preview disabled={busy || state.journal?.status === "pending"}
                       onChange={patch => { for (const [key, value] of Object.entries(patch)) void savePreference(key, value); }}/>
-                    {fields("写作习惯", ["focus_paragraph", "typewriter_scroll", "smart_pairs"])}
                     <p className="settings-note">排版只改变显示，不向正文添加空格。Fountain 剧本保持场次与对白的原有对齐。</p>
                   </>
                 )}
@@ -468,7 +508,8 @@ export function LocalSettings({
                     </p>
                   </>
                 )}
-                {tab === "agents" && <>{desktop.agentSessionHost !== false && <CodexSettings preferences={current} disabled={busy || state.journal?.status === "pending"} onChange={patch => void savePreference("agent_session", patch)}/>}<details><summary>外部客户端、MCP App与Skills接入</summary><WorkAgent notify={notify} changed={() => refresh()}/></details></>}
+                {tab === "agents" && <details onToggle={event=>setExternalOpen(event.currentTarget.open)}><summary>外部客户端、MCP App与Skills接入</summary><WorkAgent actionsVisible={externalOpen} notify={notify} changed={() => refresh()}/></details>}
+                {tab==="input"&&fields("编辑",["autosave","focus_paragraph","typewriter_scroll","smart_pairs"])}
                 {tab === "plans" && (
                   <>
                     {plans.length ? (

@@ -82,7 +82,12 @@ export function useReadingPosition({ storageKey, identity, source, editing, read
     if (transient) return;
     delete positions[targetIdentity]; positions[targetIdentity] = value;
     for (const key of Object.keys(positions).slice(0, -100)) delete positions[key];
-    viewStorage.setItem(storageKey, JSON.stringify(positions));
+    // 同一作品的多个文稿标签各自保持挂载，只合并本次身份，避免覆盖另一标签较新的位置。
+    let latest:Record<string,ReadingPosition>={};
+    try{const saved=JSON.parse(viewStorage.getItem(storageKey)??"{}");if(saved&&typeof saved==="object"&&!Array.isArray(saved))latest=Object.fromEntries(Object.entries(saved as Record<string,ReadingPosition>).filter(([key,value])=>value?.identity===key&&Number.isFinite(value.top)&&Number.isFinite(value.inset)));}catch{/* 无效视图记录不改变正文。 */}
+    delete latest[targetIdentity];latest[targetIdentity]=value;
+    for(const key of Object.keys(latest).slice(0,-100))delete latest[key];
+    viewStorage.setItem(storageKey, JSON.stringify(latest));
     persist?.(value);
   }
   const positionCallbacks = useRef({ capturePosition, restore: () => {} });

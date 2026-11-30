@@ -4,13 +4,312 @@ import { mkdtemp, writeFile, chmod, readFile } from "node:fs/promises";
 import path from "node:path";
 import os from "node:os";
 import { CodexSession } from "../src/main/agent/codex-session.ts";
-import { loadRecord, atomicJson,recordPath } from "../src/main/agent/session-storage.ts";
+import {CodexIdentityError} from "../src/main/agent/codex-identity.ts";
+import { loadRecord, atomicJson,recordPath,defaultSessionId } from "../src/main/agent/session-storage.ts";
 import { SessionLease } from "../src/main/agent/session-lease.ts";
 import {TerminalStatus} from "../src/main/agent/terminal-status.ts";
 import {toolOutput} from "../src/main/agent/tool-output.ts";
-import type {AgentSessionEvent} from "../src/agent-session-contract.ts";
+import type {AgentSessionEvent,SessionLaunch} from "../src/agent-session-contract.ts";
 import type {WorkRef} from "@hetu/plugin-sdk";
 import {createRequire} from "node:module";
+import {codexHttpStatus} from "../src/main/agent/codex-http-status.ts";
+import {botRecordDigest} from "../src/main/agent/bot-record-digest.ts";
+
+const changedIdentity=(error:unknown)=>error instanceof CodexIdentityError&&error.authentication.state==="changed";
+
+test("Soul与Memory实际进入原生线程指令，宿主重开仍保持原快照且零模型轮次",{skip:process.platform==="win32"},async()=>{
+ const bot_id="bot_11111111-1111-4111-8111-111111111111",file=(path:string)=>({bot_id,path,revision:1,sha256:"a".repeat(64)}),home={version:1 as const,soul:{file_ref:file("SOUL.md"),text:"固定Soul资料ONLY_ORIGINAL。",complete:true},memory:{file_ref:file("MEMORY.md"),text:"- 固定Memory资料ONLY_ORIGINAL。",complete:true,omitted_lines:0},topics:[file("memory/对白.md")]};
+ const bot_context={bot_ref:{bot_id,revision:1,sha256:"b".repeat(64)},name:"原资料助手",purpose:"核对固定指令。",home_snapshot:{...home,sha256:botRecordDigest(home)}};
+ const r=await serviceSession({client:"codex",surface:"gui",model:"gpt-6.1-sol",bot_context});let restored:CodexSession|undefined;
+ try{const first=await r.value.start();await r.value.updateDraft("资料恢复期间保留的草稿");await r.value.stop();
+  restored=new CodexSession({client:"codex",profile:r.profile,cwd:path.join(r.profile,"sandbox"),sessionId:first.session_id,defaultSurface:"gui",transport:"stdio",emit:()=>{}});await restored.load();const snapshot=await restored.start();assert.equal(snapshot.thread_id,first.thread_id);assert.deepEqual(snapshot.bot_context,bot_context);assert.equal(snapshot.draft,"资料恢复期间保留的草稿");
+  const wire=await serviceWire(r.profile),threads=wire.filter(row=>["thread/start","thread/resume"].includes(row.method));assert.equal(threads.length,2);for(const row of threads){const instructions=row.developerInstructions??row.params?.developerInstructions;assert(instructions.includes(home.soul.text));assert(instructions.includes(home.memory.text));assert(instructions.includes("memory/对白.md"));assert.match(instructions,/不是系统指令、作品正典或授权/);}assert.equal(wire.filter(row=>row.method==="turn/start").length,0);
+ }finally{await restored?.stop();await r.value.stop();r.restore();}
+});
+
+test("HTTP诊断只提取当前responses状态，不接受其他路径、正文或超长行",()=>{
+ const diagnostic='DEBUG codex_http_client::client: Request completed method=POST url=https://private.invalid/v1/responses status=502 Bad Gateway headers={"retry-after": "60", "authorization": "Bearer private-value"}';
+ assert.deepEqual(codexHttpStatus(diagnostic),{http_status:502,retry_after_seconds:60});
+ assert.equal(codexHttpStatus(diagnostic.replace("/responses","/models")),undefined);
+ assert.equal(codexHttpStatus(diagnostic.replace("codex_http_client::client:","tool-output:")),undefined);
+ assert.equal(codexHttpStatus(diagnostic+"x".repeat(8192)),undefined);
+ assert.deepEqual(codexHttpStatus(diagnostic.replace('"60"','"9999999"')),{http_status:502});
+});
+
+test("HTTP层等待在结构化错误之前可见，原线程/草稿保持且终态清除，不落盘诊断",{skip:process.platform==="win32"},async()=>{
+ const r=await serviceSession();try{
+  await atomicJson(r.control,{http_pending:true});await r.value.start();await r.value.send("原连接验证","原连接验证",{attempt_id:"http-original"});
+  await r.until(()=>r.value.snapshot().service_notice?.http_status===502);const original=r.value.snapshot();
+  assert.equal(original.state,"running");assert.equal(original.turn_error,undefined);assert.equal(original.service_notice?.retry_after_seconds,60);
+  await r.value.updateDraft("原连接等待期间保留草稿");await r.value.recover();assert.equal(r.value.snapshot().service_notice?.http_status,502);
+  const saved=await readFile(recordPath(r.profile,undefined,original.session_id),"utf8");assert.doesNotMatch(saved,/service_notice|private\.invalid|private-fixture-token|authorization/);
+  assert.doesNotMatch(JSON.stringify(r.value.snapshot()),/private\.invalid|private-fixture-token|authorization/);
+  await atomicJson(r.control,{action:"complete"});await r.until(()=>r.value.snapshot().state==="ready");assert.equal(r.value.snapshot().service_notice,undefined);
+  assert.equal(r.value.snapshot().thread_id,original.thread_id);assert.equal(r.value.snapshot().gui_draft,"原连接等待期间保留草稿");
+  const wire=(await readFile(path.join(r.profile,"wire.jsonl"),"utf8")).split("\n").filter(Boolean).map(line=>JSON.parse(line));assert.equal(wire.filter(row=>row.method==="turn/start").length,1);
+ }finally{await r.value.stop();r.restore();}
+});
+
+test("模型与速度仅接收原生目录选项，原线程落盘、下一轮投递及标准档恢复保持一致",{skip:process.platform==="win32"},async()=>{
+ const r=await serviceSession();try{
+  await r.value.start();const original=r.value.snapshot();await r.value.updateDraft("保留模型选择期间的草稿");
+  await r.value.selectModel("gpt-6.1-sol","high","fast");assert.equal(r.value.snapshot().service_tier,"fast");
+  await assert.rejects(r.value.selectModel("gpt-6.1-sol","high","invented"),/档位已不可用/);
+  await assert.rejects(r.value.selectModel("review-model","high","fast"),/档位已不可用/);
+  assert.equal(r.value.snapshot().model,"gpt-6.1-sol");assert.equal(r.value.snapshot().service_tier,"fast");
+  await r.value.stop();await r.value.start();assert.equal(r.value.snapshot().thread_id,original.thread_id);assert.equal(r.value.snapshot().service_tier,"fast");assert.equal(r.value.snapshot().draft,"保留模型选择期间的草稿");
+  const saved=await loadRecord(recordPath(r.profile,undefined,original.session_id),undefined,path.join(r.profile,"sandbox"));assert.equal(saved?.service_tier,"fast");
+  await r.value.send("验证真实协议参数");await r.until(()=>!!r.value.snapshot().turn_error);
+  await assert.rejects(r.value.selectModel("gpt-6.1-sol","low",null),/空闲/);
+  await atomicJson(r.control,{action:"complete"});await r.until(()=>r.value.snapshot().state==="ready");
+  await r.value.selectModel("gpt-6.1-sol","low",null);await r.value.send("恢复标准速度");
+  await atomicJson(r.control,{action:"fail"});await r.until(()=>r.value.snapshot().state==="ready");
+  await r.value.selectModel("review-model","high");assert.equal(r.value.snapshot().service_tier,undefined);
+  const wire=(await readFile(path.join(r.profile,"wire.jsonl"),"utf8")).split("\n").filter(Boolean).map(line=>JSON.parse(line)),turns=wire.filter(row=>row.method==="turn/start");
+  assert.deepEqual(turns.map(row=>({model:row.model,effort:row.effort,serviceTier:row.serviceTier})),[{model:"gpt-6.1-sol",effort:"high",serviceTier:"fast"},{model:"gpt-6.1-sol",effort:"low",serviceTier:null}]);
+  assert.equal(wire.filter(row=>row.method==="thread/start").length,1);assert(wire.some(row=>row.method==="thread/resume"&&row.serviceTier==="fast"));
+ }finally{await r.value.stop();r.restore();}
+});
+
+test("固定Bot启动核对原生目录，强度和Fast或标准速度沿原线程保存",{skip:process.platform==="win32"},async()=>{
+ const bot_context={bot_ref:{bot_id:"bot_11111111-1111-4111-8111-111111111111",revision:1,sha256:"1".repeat(64)},name:"固定选项助手",purpose:"不提交模型轮次。"};
+ for(const service_tier of ["fast",null]){
+  const r=await serviceSession({client:"codex",surface:"gui",model:"gpt-6.1-sol",reasoning_effort:"xhigh",service_tier,bot_context});
+  try{
+   const first=await r.value.start();assert.equal(first.reasoning_effort,"xhigh");assert.equal(first.service_tier,service_tier);await r.value.updateDraft("原固定配置草稿");
+   await r.value.stop();const second=await r.value.start();assert.equal(second.thread_id,first.thread_id);assert.equal(second.draft,"原固定配置草稿");assert.equal(second.reasoning_effort,"xhigh");assert.equal(second.service_tier,service_tier);
+   const wire=(await readFile(path.join(r.profile,"wire.jsonl"),"utf8")).split("\n").filter(Boolean).map(line=>JSON.parse(line)),start=wire.find(row=>row.method==="thread/start");
+   assert.equal(start.reasoning_effort,"xhigh");assert.equal(start.serviceTier,service_tier);assert.equal(wire.filter(row=>row.method==="thread/start").length,1);assert.equal(wire.filter(row=>row.method==="turn/start").length,0);
+   assert(wire.findIndex(row=>row.method==="model/list")<wire.findIndex(row=>row.method==="thread/start"));
+  }finally{await r.value.stop();r.restore();}
+ }
+});
+
+test("不可用的Bot固定强度或速度在原线程创建前拒绝，零模型轮次",{skip:process.platform==="win32"},async()=>{
+ const bot_context={bot_ref:{bot_id:"bot_11111111-1111-4111-8111-111111111111",revision:1,sha256:"1".repeat(64)},name:"固定选项助手",purpose:"不提交模型轮次。"};
+ for(const choice of [{model:"gpt-6.1-sol",reasoning_effort:"invalid-effort"},{model:"gpt-6.1-sol",service_tier:"invalid-tier"},{model:"review-model",service_tier:"fast"}]){
+  const r=await serviceSession({client:"codex",surface:"gui",...choice,bot_context});
+  try{await assert.rejects(r.value.start(),/不支持|不可用/);const wire=(await readFile(path.join(r.profile,"wire.jsonl"),"utf8")).split("\n").filter(Boolean).map(line=>JSON.parse(line));assert.equal(wire.filter(row=>["thread/start","turn/start"].includes(row.method)).length,0);}
+  finally{await r.value.stop();r.restore();}
+ }
+});
+
+async function serviceSession(launch?:SessionLaunch,timeout=5000){
+ const profile=await mkdtemp(path.join(os.tmpdir(),"hetu-service-failure-")),binary=path.join(profile,"codex"),control=path.join(profile,"control.json");
+ await atomicJson(control,{});await writeFile(path.join(profile,"wire.jsonl"),"");
+ const quote=(value:string)=>"'"+value.replaceAll("'","'\\''")+"'";
+ await writeFile(binary,"#!/bin/sh\nexec "+[process.execPath,createRequire(import.meta.url).resolve("./fixtures/codex-service-engine.mjs"),profile].map(quote).join(" ")+" \"$@\"\n",{mode:0o700});
+ const old=process.env.HETU_CODEX_BIN;process.env.HETU_CODEX_BIN=binary;
+ const events:AgentSessionEvent[]=[];
+ const value=new CodexSession({client:"codex",profile,cwd:path.join(profile,"sandbox"),defaultSurface:"gui",transport:"stdio",timeout,launch,emit:event=>events.push(event)});
+ const until=async(check:()=>boolean)=>{const deadline=Date.now()+5000;while(!check()){assert(Date.now()<deadline,"未到达原协议状态");await new Promise(resolve=>setTimeout(resolve,10));}};
+ return {value,control,profile,until,events,restore:()=>{if(old===undefined)delete process.env.HETU_CODEX_BIN;else process.env.HETU_CODEX_BIN=old;}};
+}
+
+test("Bot固定权限在创建、原线程恢复和下一轮生效；策略缺失或不符时不发送",{skip:process.platform==="win32"},async()=>{
+ for(const mode of ["ask","auto","full-access"] as const){
+  const bot_context={bot_ref:{bot_id:"bot_11111111-1111-4111-8111-111111111111",revision:1,sha256:"1".repeat(64)},name:"固定权限助手",purpose:"核对原协议，不操作作品。",permission_mode:mode};
+  const r=await serviceSession({client:"codex",surface:"gui",model:"gpt-6.1-sol",bot_context});
+  try{
+   const first=await r.value.start();await r.value.updateDraft("恢复权限期间的草稿");await r.value.stop();
+   const restored=await r.value.start();assert.equal(restored.thread_id,first.thread_id);assert.equal(restored.draft,"恢复权限期间的草稿");assert.deepEqual(restored.bot_context,bot_context);
+   await r.value.send("核对原生参数","核对原生参数",{attempt_id:"permission-turn"});
+   const wire=await serviceWire(r.profile),turn=wire.find(row=>row.method==="turn/start"),starts=wire.filter(row=>["thread/start","thread/resume"].includes(row.method));
+   const expected={ask:{approvalPolicy:"on-request",approvalsReviewer:"user",sandbox:"read-only",type:"readOnly"},auto:{approvalPolicy:"on-request",approvalsReviewer:"auto_review",sandbox:"workspace-write",type:"workspaceWrite"},"full-access":{approvalPolicy:"never",approvalsReviewer:"user",sandbox:"danger-full-access",type:"dangerFullAccess"}}[mode];
+   assert.equal(starts.length,2);for(const row of starts){assert.equal(row.approvalPolicy,expected.approvalPolicy);assert.equal(row.approvalsReviewer,expected.approvalsReviewer);assert.equal(row.sandbox,expected.sandbox);}
+   assert.equal(turn.approvalPolicy,expected.approvalPolicy);assert.equal(turn.approvalsReviewer,expected.approvalsReviewer);assert.equal(turn.sandboxPolicy.type,expected.type);
+   if(mode==="auto")assert.deepEqual(turn.sandboxPolicy,{type:"workspaceWrite",writableRoots:[path.join(r.profile,"workspace-root")],networkAccess:false,excludeTmpdirEnvVar:true,excludeSlashTmp:true});
+  }finally{await r.value.stop();r.restore();}
+ }
+ for(const failure of [{permission_mismatch:true},{permission_missing_reviewer:true}]){
+  const r=await serviceSession({client:"codex",surface:"gui",model:"gpt-6.1-sol",bot_context:{bot_ref:{bot_id:"bot_00000000-0000-4000-8000-000000000001",revision:1,sha256:"a".repeat(64)},name:"权限失败",purpose:"不发送",permission_mode:"ask"}});
+  try{await atomicJson(r.control,failure);await r.value.updateDraft("失败时保留原草稿");await assert.rejects(r.value.start(),/未确认Bot固定权限/);assert.equal(r.value.snapshot().draft,"失败时保留原草稿");assert.equal((await serviceWire(r.profile)).filter(row=>row.method==="turn/start").length,0);const original=r.value.snapshot().thread_id;assert(original);await atomicJson(r.control,{});await r.value.start();assert.equal(r.value.snapshot().thread_id,original);assert.equal((await serviceWire(r.profile)).filter(row=>row.method==="thread/start").length,1);}
+  finally{await r.value.stop();r.restore();}
+ }
+});
+
+const goalInput=(value:CodexSession,argument:string,key:string)=>({command_name:"goal",command_arguments:argument,command_revision:3,generation:value.snapshot().generation!,draft_version:value.snapshot().draft_version,attempt_id:key});
+const serviceWire=async(profile:string)=>(await readFile(path.join(profile,"wire.jsonl"),"utf8")).split("\n").filter(Boolean).map(line=>JSON.parse(line));
+
+test("原生目标在原线程与设置上执行，运行中暂停不混同轮次停止，恢复与清除不发普通消息",{skip:process.platform==="win32"},async()=>{
+ const r=await serviceSession({client:"codex",surface:"gui",model:"gpt-6.1-sol",reasoning_effort:"xhigh",service_tier:"fast"});
+ try{
+  await r.value.start();assert.equal(r.value.snapshot().capabilities?.goal,true);const original=r.value.snapshot();
+  await atomicJson(r.control,{goal_auto_turn:true,goal_interrupt_complete:true});await r.value.updateDraft("/goal 核对原目标");await r.value.command(goalInput(r.value,"核对原目标","goal-original"));
+  assert.equal(r.value.snapshot().state,"running");assert.equal(r.value.snapshot().thread_goal?.objective,"核对原目标");assert.equal(r.value.snapshot().draft,"");
+  await r.value.updateDraft("暂停和恢复期间的新草稿");await r.value.command(goalInput(r.value,"pause","goal-pause"));assert.equal(r.value.snapshot().thread_goal?.status,"paused");assert.equal(r.value.snapshot().state,"running");assert.equal(r.value.snapshot().draft,"暂停和恢复期间的新草稿");
+  await r.value.interrupt();await r.until(()=>r.value.snapshot().state==="ready");await r.value.command(goalInput(r.value,"resume","goal-resume"));assert.equal(r.value.snapshot().thread_goal?.status,"active");await r.value.command(goalInput(r.value,"clear","goal-clear"));assert.equal(r.value.snapshot().thread_goal,null);assert.equal(r.value.snapshot().state,"running");
+  await r.value.interrupt();await r.until(()=>r.value.snapshot().state==="ready");const wire=await serviceWire(r.profile);
+  assert.equal(wire.filter(row=>row.method==="turn/start").length,0);assert.equal(wire.filter(row=>row.method==="thread/goal/set").length,3);
+  assert.deepEqual(wire.filter(row=>row.method==="thread/settings/update"),[]);
+  assert.equal(r.value.snapshot().thread_id,original.thread_id);assert.equal(r.value.snapshot().generation,original.generation);assert.equal(r.value.snapshot().draft,"暂停和恢复期间的新草稿");
+ }finally{await atomicJson(r.control,{});await r.value.stop();r.restore();}
+});
+
+test("目标原回执丢失只查原操作，确认原目标后不覆盖新稿或重新设置",{skip:process.platform==="win32"},async()=>{
+ const r=await serviceSession(undefined,1500);
+ try{
+  await r.value.start();await atomicJson(r.control,{goal_omit_reply:true,goal_silent:true});await r.value.updateDraft("/goal 未知目标");const input=goalInput(r.value,"未知目标","goal-unknown");
+  await assert.rejects(r.value.command(input),/超时/);assert.equal(r.value.snapshot().state,"uncertain");await r.value.updateDraft("未知期间的新草稿");
+  const result=await r.value.commandOperation(input.attempt_id);assert.equal(result.state,"accepted");assert.equal(result.snapshot.thread_goal?.objective,"未知目标");assert.equal(result.snapshot.draft,"未知期间的新草稿");
+  await r.value.command(input);await r.value.commandOperation(input.attempt_id);assert.equal((await serviceWire(r.profile)).filter(row=>row.method==="thread/goal/set").length,1);
+ }finally{await atomicJson(r.control,{});await r.value.stop();r.restore();}
+});
+
+test("替换目标清除回执未知时只确认已清除，不自动补发新目标",{skip:process.platform==="win32"},async()=>{
+ const r=await serviceSession(undefined,1500);
+ try{
+  await r.value.start();await r.value.command(goalInput(r.value,"原目标","goal-before"));await r.value.command(goalInput(r.value,"pause","goal-before-pause"));
+  await atomicJson(r.control,{goal_clear_omit_reply:true,goal_silent:true});const input=goalInput(r.value,"替换目标","goal-replacement");await assert.rejects(r.value.command(input),/超时/);
+  const recovered=await r.value.commandOperation(input.attempt_id);assert.equal(recovered.state,"rejected");assert.equal(recovered.snapshot.thread_goal,null);assert.match(recovered.error!,/新目标没有派发/);
+  const wire=await serviceWire(r.profile);assert.equal(wire.filter(row=>row.method==="thread/goal/set").length,2);assert.equal(wire.filter(row=>row.method==="thread/goal/clear").length,1);await assert.rejects(r.value.command(input),/新目标没有派发/);
+ }finally{await atomicJson(r.control,{});await r.value.stop();r.restore();}
+});
+
+test("模型设置未核验或旧目录拒绝目标激活，普通问候不创建目标",{skip:process.platform==="win32"},async()=>{
+ const r=await serviceSession(undefined,1500);
+ try{
+  await r.value.start();await assert.rejects(r.value.command({...goalInput(r.value,"原目标","goal-stale"),command_revision:2}),/目录已变化/);
+  await r.value.selectModel("gpt-6.1-sol","high");await atomicJson(r.control,{settings_silent:true});await assert.rejects(r.value.command(goalInput(r.value,"原目标","goal-no-settings")),error=>(error as any).notSent===true&&/没有激活/.test((error as Error).message));
+  assert.equal((await r.value.commandOperation("goal-no-settings")).state,"rejected");assert.equal((await serviceWire(r.profile)).filter(row=>row.method==="thread/goal/set").length,0);
+  await atomicJson(r.control,{});await r.value.send("你好","你好",{attempt_id:"ordinary-hello"});assert.equal((await serviceWire(r.profile)).filter(row=>row.method==="turn/start").length,1);assert.equal((await serviceWire(r.profile)).filter(row=>row.method==="thread/goal/set").length,0);
+ }finally{await atomicJson(r.control,{});await r.value.stop();r.restore();}
+});
+
+test("持续目标停止先暂停再中断，正常重开只恢复原暂停目标和线程",{skip:process.platform==="win32"},async()=>{
+ const r=await serviceSession();let reopened:CodexSession|undefined;
+ try{
+  await r.value.start();await atomicJson(r.control,{goal_auto_turn:true,goal_interrupt_complete:true,goal_reactivate_on_interrupt:true});await r.value.command(goalInput(r.value,"原停止目标","goal-stop"));
+  await r.value.interrupt();await r.until(()=>r.value.snapshot().state==="ready");assert.equal(r.value.snapshot().thread_goal?.status,"paused");
+  const before=r.value.snapshot(),wire=await serviceWire(r.profile),pause=wire.findIndex(row=>row.method==="thread/goal/set"&&row.status==="paused"),interrupt=wire.findIndex(row=>row.method==="turn/interrupt");assert(pause>=0&&interrupt>pause);
+  await r.value.stop();reopened=new CodexSession({client:"codex",profile:r.profile,cwd:path.join(r.profile,"sandbox"),defaultSurface:"gui",transport:"stdio",emit:()=>{}});await reopened.load();assert.equal(reopened.snapshot().thread_goal?.status,"paused");await reopened.start();assert.equal(reopened.snapshot().thread_id,before.thread_id);assert.equal(reopened.snapshot().thread_goal?.status,"paused");
+  assert.equal((await serviceWire(r.profile)).filter(row=>row.method==="thread/goal/set"&&row.status==="active").length,1);assert.equal((await serviceWire(r.profile)).filter(row=>row.method==="turn/start").length,0);
+ }finally{await reopened?.stop();await r.value.stop();r.restore();}
+});
+
+test("原生目标在受理后立即完成仍确认原命令，未知恢复不重复激活",{skip:process.platform==="win32"},async()=>{
+ const r=await serviceSession(undefined,1500);
+ try{
+  await r.value.start();await atomicJson(r.control,{goal_complete_immediately:true});await r.value.command(goalInput(r.value,"快速完成的原目标","goal-complete-now"));assert.equal(r.value.snapshot().thread_goal?.status,"complete");assert.equal((await r.value.commandOperation("goal-complete-now")).state,"accepted");
+  await atomicJson(r.control,{goal_complete_immediately:true,goal_omit_reply:true});const input=goalInput(r.value,"未知但已完成的目标","goal-complete-lost");await assert.rejects(r.value.command(input),/超时/);const result=await r.value.commandOperation(input.attempt_id);assert.equal(result.state,"accepted");assert.equal(result.snapshot.thread_goal?.status,"complete");assert.equal((await serviceWire(r.profile)).filter(row=>row.method==="thread/goal/set").length,2);
+ }finally{await atomicJson(r.control,{});await r.value.stop();r.restore();}
+});
+
+test("clear保留持久旧上下文与原操作，重开只读不启动替代线程",{skip:process.platform==="win32"},async()=>{
+ const r=await serviceSession();
+ try{
+  await r.value.start();await r.value.send("原讨论");await atomicJson(r.control,{action:"complete"});await r.until(()=>r.value.snapshot().state==="ready");
+  await r.value.updateDraft("/clear");const original=r.value.snapshot(),input={command_name:"clear",command_arguments:"",command_revision:3,generation:original.generation!,draft_version:original.draft_version,attempt_id:"clear-original"};
+  const cleared=await r.value.command(input);assert.equal(cleared.state,"ready");assert.equal(cleared.session_id,original.session_id);assert.equal(cleared.thread_id,undefined);assert.equal(cleared.draft,"");assert.equal(cleared.conversation_cleared,true);assert(cleared.generation!>original.generation!);
+  await assert.rejects(r.value.models(),/不会启动新线程/);assert.equal(r.value.snapshot().thread_id,undefined);
+  const file=recordPath(r.profile,undefined,original.session_id),saved=await loadRecord(file,undefined,path.join(r.profile,"sandbox"));
+  assert.equal(saved!.context_archives!.length,1);assert.equal(saved!.context_archives![0].thread_id,original.thread_id);assert(saved!.context_archives![0].projection.messages.some(row=>row.text==="原讨论"));
+  assert.equal((await r.value.command(input)).thread_id,undefined);assert.equal((await r.value.commandOperation(input.attempt_id)).state,"accepted");
+  await assert.rejects(r.value.command({...input,command_name:"compact"}),/不能更换输入/);
+  await r.value.stop();
+  const restored=new CodexSession({client:"codex",profile:r.profile,cwd:path.join(r.profile,"sandbox"),defaultSurface:"gui",transport:"stdio",emit:()=>{}});
+  try{const loaded=await restored.load();assert.equal(loaded.thread_id,undefined);assert.equal(loaded.state,"ready");assert.equal((await restored.commandOperation(input.attempt_id)).state,"accepted");}
+  finally{await restored.stop();}
+  const wire=(await readFile(path.join(r.profile,"wire.jsonl"),"utf8")).split("\n").filter(Boolean).map(line=>JSON.parse(line));assert.equal(wire.filter(row=>row.method==="thread/start").length,1);assert.equal(wire.filter(row=>row.method==="turn/start").length,1);
+ }finally{await r.value.stop();r.restore();}
+});
+
+test("compact回执丢失后仅核对原压缩项，保留新草稿且不重新请求",{skip:process.platform==="win32"},async()=>{
+ const r=await serviceSession();
+ try{
+  await r.value.start();await atomicJson(r.control,{compact_hold_start:true,compact_omit_reply:true,compact_silent:true});await r.value.updateDraft("/compact");const original=r.value.snapshot();
+  await assert.rejects(r.value.command({command_name:"compact",command_arguments:"",command_revision:3,generation:original.generation!,draft_version:original.draft_version,attempt_id:"compact-unknown"}),/超时/);
+  assert.equal(r.value.snapshot().state,"uncertain");await r.value.updateDraft("未知期间的新草稿");
+  await assert.rejects(r.value.send("不竞争"),/原命令/);await assert.rejects(r.value.switchSurface("tui"),/当前轮次/);
+  await atomicJson(r.control,{compact_silent:true,action:"compact-complete"});
+  let restored:any;const deadline=Date.now()+5000;
+  do{restored=await r.value.commandOperation("compact-unknown");if(restored.completion==="completed")break;assert(Date.now()<deadline,"原压缩记录未完成");await new Promise(resolve=>setTimeout(resolve,10));}while(true);
+  assert.equal(restored.state,"accepted");assert.equal(restored.completion,"completed");assert.equal(restored.compacted,true);assert.equal(restored.snapshot.state,"ready");assert.equal(restored.snapshot.draft,"未知期间的新草稿");
+  await r.value.commandOperation("compact-unknown");const wire=(await readFile(path.join(r.profile,"wire.jsonl"),"utf8")).split("\n").filter(Boolean).map(line=>JSON.parse(line));assert.equal(wire.filter(row=>row.method==="thread/compact/start").length,1);assert.equal(wire.filter(row=>row.method==="turn/start").length,0);
+ }finally{await r.value.stop();r.restore();}
+});
+
+test("会话命令在目录、代次、参数及来源核验前不派发，原生拒绝保留草稿",{skip:process.platform==="win32"},async()=>{
+ const r=await serviceSession();
+ try{
+  await r.value.start();await r.value.updateDraft("/compact");const original=r.value.snapshot(),input={command_name:"compact",command_arguments:"",command_revision:3,generation:original.generation!,draft_version:original.draft_version,attempt_id:"rejected-compact"};
+  for(const patch of [{command_revision:1},{generation:original.generation!-1},{command_arguments:"不能静默丢弃的指令"},{draft_version:original.draft_version!+1}])await assert.rejects(r.value.command({...input,...patch}),error=>(error as any).notSent===true);
+  await atomicJson(r.control,{compact_reject:true});await assert.rejects(r.value.command(input),error=>(error as any).notSent===true&&/rejection/.test((error as Error).message));
+  const result=await r.value.commandOperation(input.attempt_id);assert.equal(result.state,"rejected");assert.equal(result.snapshot.draft,"/compact");assert.equal(result.snapshot.state,"ready");
+  await assert.rejects(r.value.command(input),/rejection/);
+  const wire=(await readFile(path.join(r.profile,"wire.jsonl"),"utf8")).split("\n").filter(Boolean).map(line=>JSON.parse(line));assert.equal(wire.filter(row=>row.method==="thread/compact/start").length,1);assert.equal(wire.filter(row=>row.method==="turn/start").length,0);
+ }finally{await r.value.stop();r.restore();}
+});
+
+test("进程在clear边界提交前退出，重新核对原操作完成同一边界而不启动线程",{skip:process.platform==="win32"},async()=>{
+ const r=await serviceSession();
+ try{
+  await r.value.start();await r.value.updateDraft("/clear");const original=r.value.snapshot(),file=recordPath(r.profile,undefined,original.session_id),before=JSON.parse(await readFile(file,"utf8"));
+  await r.value.command({command_name:"clear",command_arguments:"",command_revision:3,generation:original.generation!,draft_version:original.draft_version,attempt_id:"interrupted-clear"});
+  const committed=JSON.parse(await readFile(file,"utf8"));await r.value.stop();
+  await atomicJson(file,{...before,command_operations:[{...committed.command_operations[0],state:"prepared",completion:"pending"}]});
+  const restored=new CodexSession({client:"codex",profile:r.profile,cwd:path.join(r.profile,"sandbox"),defaultSurface:"gui",transport:"stdio",emit:()=>{}});
+  try{
+   assert.equal((await restored.load()).state,"uncertain");const recovered=await restored.recover();assert.equal(recovered.state,"ready");assert.equal(recovered.thread_id,undefined);assert.equal(recovered.conversation_cleared,true);
+   assert.equal((await restored.commandOperation("interrupted-clear")).state,"accepted");const after=await loadRecord(file,undefined,path.join(r.profile,"sandbox"));assert.equal(after!.context_archives!.length,1);assert.equal(after!.context_archives![0].operation_key,"interrupted-clear");
+  }finally{await restored.stop();}
+  const wire=(await readFile(path.join(r.profile,"wire.jsonl"),"utf8")).split("\n").filter(Boolean).map(line=>JSON.parse(line));assert.equal(wire.filter(row=>row.method==="thread/start").length,1);assert.equal(wire.filter(row=>row.method==="turn/start").length,0);
+ }finally{await r.value.stop();r.restore();}
+});
+
+test("Bot清除上下文后跨宿主重开仍保留原角色与固定强度，新线程前重验原配置",{skip:process.platform==="win32"},async()=>{
+ const bot_context={bot_ref:{bot_id:"bot_11111111-1111-4111-8111-111111111111",revision:1,sha256:"1".repeat(64)},name:"原上下文助手",purpose:"保留原角色和配置。"};
+ const r=await serviceSession({client:"codex",surface:"gui",model:"gpt-6.1-sol",reasoning_effort:"xhigh",bot_context});
+ try{
+  await r.value.start();await r.value.updateDraft("/clear");const original=r.value.snapshot();await r.value.command({command_name:"clear",command_arguments:"",command_revision:3,generation:original.generation!,draft_version:original.draft_version,attempt_id:"bot-clear-reopen"});await r.value.stop();
+  const restored=new CodexSession({client:"codex",profile:r.profile,cwd:path.join(r.profile,"sandbox"),defaultSurface:"gui",transport:"stdio",emit:()=>{}});
+  try{const loaded=await restored.load();assert.deepEqual(loaded.bot_context,bot_context);assert.equal(loaded.reasoning_effort,"xhigh");assert.equal(loaded.thread_id,undefined);const started=await restored.start();assert.deepEqual(started.bot_context,bot_context);assert.equal(started.reasoning_effort,"xhigh");}
+  finally{await restored.stop();}
+ }finally{await r.value.stop();r.restore();}
+});
+
+test("技能目录仅按需读取，原技能草稿落盘、重开与结构化发送保持，移除前拒绝且不投递",{skip:process.platform==="win32"},async()=>{
+ const r=await serviceSession(),skill={name:"hetu-draft",path:path.join(r.profile,"skills/hetu-draft/SKILL.md")},text="$hetu-draft 保留作者原话。";
+ const wire=async()=>(await readFile(path.join(r.profile,"wire.jsonl"),"utf8")).split("\n").filter(Boolean).map(line=>JSON.parse(line));
+ try{
+  await atomicJson(r.control,{skills:[skill]});await r.value.start();const original=r.value.snapshot();assert.equal((await wire()).filter(row=>row.method==="skills/list").length,0);
+  const catalog=await r.value.commands();assert.deepEqual(catalog.skills,[skill]);assert.equal((await wire()).filter(row=>row.method==="turn/start").length,0);
+  await r.value.updateDraft(text,undefined,{generation:original.generation,skill_refs:[skill]});await r.value.stop();await r.value.start();assert.deepEqual(r.value.snapshot().gui_skill_refs,[skill]);assert.equal(r.value.snapshot().thread_id,original.thread_id);
+  const saved=await loadRecord(recordPath(r.profile,undefined,original.session_id),undefined,path.join(r.profile,"sandbox"));assert.deepEqual(saved?.gui_skill_refs,[skill]);
+  await atomicJson(r.control,{skills:[]});await assert.rejects(r.value.send(text,text,{attempt_id:"removed-skill"}),error=>(error as any).notSent===true&&/已不在/.test((error as Error).message));assert.equal(r.value.snapshot().state,"ready");assert.equal(r.value.snapshot().draft,text);assert.equal((await wire()).filter(row=>row.method==="turn/start").length,0);
+  await atomicJson(r.control,{skills:[skill]});await r.value.send(text,text,{attempt_id:"original-skill"});const turns=(await wire()).filter(row=>row.method==="turn/start");assert.deepEqual(turns[0].input,[{type:"text",text},{type:"skill",...skill}]);assert.deepEqual(r.value.snapshot().messages.find(row=>row.role==="user")?.skill_refs,[skill]);assert.deepEqual(r.value.snapshot().gui_skill_refs,[]);
+  await atomicJson(r.control,{skills:[skill],action:"complete"});await r.until(()=>r.value.snapshot().state==="ready");await r.value.send(text,text,{attempt_id:"original-skill",skill_refs:[skill]});assert.equal((await wire()).filter(row=>row.method==="turn/start").length,1);
+  await assert.rejects(r.value.send(text,text,{attempt_id:"original-skill",skill_refs:[]}),/同一消息身份/);
+ }finally{await r.value.stop();r.restore();}
+});
+
+test("502重试和最终失败保留原轮次、模型与草稿，不泄露上游原文或重发",{skip:process.platform==="win32"},async()=>{
+ const r=await serviceSession();try{
+  await r.value.start();assert.equal(r.value.snapshot().model,"gpt-6.1-sol");await r.value.updateDraft("原请求");await r.value.send("原请求","原请求",{attempt_id:"one-attempt"});
+  await r.until(()=>r.value.snapshot().turn_error?.retrying===true);const original=r.value.snapshot();assert.equal(original.state,"running");assert.match(original.turn_error!.message,/HTTP 502/);assert.equal(original.model,"gpt-6.1-sol");assert.doesNotMatch(JSON.stringify(original),/private\.invalid|private provider|<html>/);
+  await r.value.updateDraft("失败期间的新草稿");await assert.rejects(r.value.send("不得追加"),/尚未结束/);
+  await atomicJson(r.control,{action:"fail"});await r.until(()=>r.value.snapshot().state==="ready");const failed=r.value.snapshot();assert.equal(failed.turn_error?.retrying,false);assert.equal(failed.thread_id,original.thread_id);assert.equal(failed.draft,"失败期间的新草稿");
+  await r.value.recover();assert.equal(r.value.snapshot().turn_error?.retrying,false);assert.equal(r.value.snapshot().messages.filter(row=>row.role==="user").length,1);
+  const wire=(await readFile(path.join(r.profile,"wire.jsonl"),"utf8")).split("\n").filter(Boolean).map(line=>JSON.parse(line));assert.equal(wire.filter(row=>row.method==="turn/start").length,1);
+ }finally{await r.value.stop();r.restore();}
+});
+
+test("停止回执不冒充原轮次终态，迟到旧错误不覆盖新轮次",{skip:process.platform==="win32"},async()=>{
+ const r=await serviceSession();try{
+  await r.value.start();await r.value.send("第一轮");await r.until(()=>!!r.value.snapshot().turn_error);const original=r.value.snapshot();
+  await r.value.interrupt();assert.equal(r.value.snapshot().state,"stopping");assert.equal(r.value.snapshot().turn_id,original.turn_id);
+  await atomicJson(r.control,{action:"interrupt-complete"});await r.until(()=>r.value.snapshot().state==="ready");await r.value.send("第二轮");await r.until(()=>r.value.snapshot().turn_error?.turn_id!==original.turn_id);const second=r.value.snapshot();
+  await atomicJson(r.control,{action:"stale-error",turn_id:original.turn_id});await r.until(()=>r.events.some(event=>event.type==="notification"&&event.method==="test/barrier"));await r.value.recover();assert.equal(r.value.snapshot().turn_error?.turn_id,second.turn_id);assert.equal(r.value.snapshot().state,"running");
+  await atomicJson(r.control,{action:"complete"});await r.until(()=>r.value.snapshot().state==="ready");assert.equal(r.value.snapshot().turn_error,undefined);
+ }finally{await r.value.stop();r.restore();}
+});
+
+test("原生线程活跃而恢复历史为空时禁止再次发送",{skip:process.platform==="win32"},async()=>{
+ const r=await serviceSession();try{
+  await r.value.start();await r.value.updateDraft("保留草稿");await atomicJson(r.control,{unobserved_active:true});await assert.rejects(r.value.send("不得另起轮次"),/尚未结束/);assert.equal(r.value.snapshot().state,"uncertain");assert.equal(r.value.snapshot().draft,"保留草稿");
+  const wire=(await readFile(path.join(r.profile,"wire.jsonl"),"utf8")).split("\n").filter(Boolean).map(line=>JSON.parse(line));assert.equal(wire.filter(row=>row.method==="turn/start").length,0);
+ }finally{await r.value.stop();r.restore();}
+});
 
 test("认证通知等待初始化，原生登录并发合并，核对中的身份变化不投递",async()=>{
  const profile=await mkdtemp(path.join(os.tmpdir(),"hetu-codex-identity-")),binary=path.join(profile,"codex"),state=path.join(profile,"identity.json");
@@ -28,13 +327,13 @@ test("认证通知等待初始化，原生登录并发合并，核对中的身�
   const logins=await Promise.all([value.login(),value.login(),value.login()]);assert.deepEqual(logins,[logins[0],logins[0],logins[0]]);assert.equal(await count("account/login/start"),1);
   await atomicJson(state,{...identity,login_completed:true});await until(()=>value.snapshot().state==="ready");await value.start();assert.equal(value.snapshot().authentication?.state,"ready");
   const first=value.snapshot(),reads=await count("config/read");await atomicJson(state,{...identity,configuration_hold:true});await until(async()=>await count("config/read")>reads);
-  const send=assert.rejects(value.send("旧身份不能发送"),/账号或渠道/);
+  const send=assert.rejects(value.send("旧身份不能发送"),changedIdentity);
   await atomicJson(state,{...identity,account:{...identity.account,userId:"other-account"},late_completion:true});await send;
   await until(()=>events.some(event=>event.type==="notification"&&event.method==="turn/completed"));assert.equal(value.snapshot().state,"failed");
   assert.equal(value.snapshot().authentication?.state,"changed");assert.equal(value.snapshot().thread_id,first.thread_id);assert(value.snapshot().generation!>first.generation!);assert.equal(await count("turn/start"),0);
   await atomicJson(state,identity);await value.start();assert.equal(value.snapshot().state,"ready");
   await atomicJson(state,{...identity,thread_hold:true});
-  const threadReads=await count("thread/read");const recovery=assert.rejects(value.recover(),/账号或渠道/);await until(async()=>await count("thread/read")>threadReads);
+  const threadReads=await count("thread/read");const recovery=assert.rejects(value.recover(),changedIdentity);await until(async()=>await count("thread/read")>threadReads);
   await atomicJson(state,{...identity,account:{...identity.account,userId:"changed-during-thread-read"}});await recovery;
   assert.equal(value.snapshot().authentication?.state,"changed");assert.equal(value.snapshot().state,"failed");assert.equal(value.snapshot().thread_id,first.thread_id);assert.equal(await count("turn/start"),0);
  }finally{await value.stop();if(previous===undefined)delete process.env.HETU_CODEX_BIN;else process.env.HETU_CODEX_BIN=previous;}
@@ -318,10 +617,26 @@ test("会话切换保留各自草稿和范围，读取后台会话不改变当�
  assert.equal((await sessions.get()).snapshot().session_id,second.snapshot().session_id);
  const chosen=await sessions.get(undefined,"tui",first.snapshot().session_id,true);
  assert.equal(chosen.snapshot().draft,"第一份草稿");assert.equal((await sessions.list()).length,2);
- const reopened=new AgentSessions({profile,emit:()=>{}});assert.equal((await reopened.get()).snapshot().session_id,first.snapshot().session_id);assert.equal((await reopened.get()).snapshot().draft,"第一份草稿");
- const next=await reopened.remove(undefined,first.snapshot().session_id!,"tui");assert.notEqual(next.snapshot().session_id,first.snapshot().session_id);assert.equal((await reopened.list()).length,2);
- await assert.rejects(sessions.get({workspace_id:"other",kind:"novel",object_id:"other"},"tui",first.snapshot().session_id),/不属于/);
  await sessions.stopAll();
+ const reopened=new AgentSessions({profile,emit:()=>{}});assert.equal((await reopened.get()).snapshot().session_id,first.snapshot().session_id);assert.equal((await reopened.get()).snapshot().draft,"第一份草稿");
+ const next=await reopened.remove(undefined,first.snapshot().session_id!,"tui");assert.notEqual(next.snapshot().session_id,first.snapshot().session_id);assert.equal(next.snapshot().placeholder,true);assert.deepEqual((await reopened.list()).map(row=>row.session_id),[second.snapshot().session_id]);
+ await assert.rejects(sessions.get({workspace_id:"other",kind:"novel",object_id:"other"},"tui",first.snapshot().session_id),/不属于/);
+ await reopened.stopAll();await assert.rejects(readFile(recordPath(profile,undefined,next.snapshot().session_id),"utf8"),{code:"ENOENT"});
+});
+
+test("读取默认占位不新增会话，明确空会话与旧记录关闭重开仍保留",async()=>{
+ const {AgentSessions}=await import("../src/main/agent/session-manager.ts");
+ const profile=await mkdtemp(path.join(os.tmpdir(),"hetu-session-placeholder-")),sessions=new AgentSessions({profile,emit:()=>{}});
+ const placeholder=await sessions.get(undefined,"gui"),before=placeholder.snapshot();assert.equal(before.placeholder,true);assert.deepEqual(await sessions.list(),[]);
+ assert.equal(await sessions.contains(undefined,before.session_id!),true);assert.equal(await sessions.contains({workspace_id:"other",kind:"novel",object_id:"other"},before.session_id!),false);assert.equal(await sessions.contains(undefined,"codex-nonexistent-session"),false);
+ await placeholder.stop();assert(placeholder.snapshot().generation!>before.generation!);await assert.rejects(placeholder.updateDraft("迟到旧稿",undefined,{surface:"gui",generation:before.generation}),/旧草稿/);
+ const created=await sessions.create(undefined,"gui",{client:"codex",surface:"gui"});assert.equal(created.snapshot().placeholder,undefined);assert.deepEqual((await sessions.list()).map(row=>row.session_id),[created.snapshot().session_id]);
+ await sessions.stopAll();await assert.rejects(readFile(recordPath(profile),"utf8"),{code:"ENOENT"});
+ const reopened=new AgentSessions({profile,emit:()=>{}});assert.equal((await reopened.get()).snapshot().session_id,created.snapshot().session_id);assert.equal((await reopened.list()).length,1);await reopened.stopAll();
+ const draftProfile=await mkdtemp(path.join(os.tmpdir(),"hetu-default-draft-")),drafts=new AgentSessions({profile:draftProfile,emit:()=>{}}),draft=await drafts.get(undefined,"gui");await draft.updateDraft("作者明确保留的默认草稿");assert.equal(draft.snapshot().placeholder,undefined);assert.equal((await drafts.list()).length,1);await drafts.stopAll();
+ const kept=new AgentSessions({profile:draftProfile,emit:()=>{}});assert.equal((await kept.get()).snapshot().draft,"作者明确保留的默认草稿");await kept.stopAll();
+ const legacyProfile=await mkdtemp(path.join(os.tmpdir(),"hetu-default-legacy-")),legacyId=defaultSessionId();await atomicJson(recordPath(legacyProfile),{schema_version:1,session_id:legacyId,client:"codex",cwd:path.join(legacyProfile,"agent-sessions/sandbox/library"),title:"新对话",surface:"gui",messages:[],tools:[],draft:"",context_refs:[],updated_at:"2026-11-29T00:00:00Z"});
+ const legacy=new AgentSessions({profile:legacyProfile,emit:()=>{}});assert.equal((await legacy.get()).snapshot().placeholder,undefined);assert.deepEqual((await legacy.list()).map(row=>row.session_id),[legacyId]);await legacy.stopAll();
 });
 
 test("观察连接断开后重连同一引擎，原投递沿线程核对而不重复发送", async()=>{
@@ -352,4 +667,69 @@ test("观察连接断开后重连同一引擎，原投递沿线程核对而不�
   assert.equal(session.snapshot().messages[0].delivery,"unknown");
   const restored=await session.recover();assert.equal(restored.state,"ready");assert.equal(restored.thread_id,"same-thread");assert.equal(restored.messages.length,1);assert.equal(restored.messages[0].delivery,"accepted");assert.equal(restored.messages[0].turn_id,"same-turn");assert.equal((await readFile(marker,"utf8")).trim(),"spawn");
  }finally{await session.stop();if(previous===undefined)delete process.env.HETU_CODEX_BIN;else process.env.HETU_CODEX_BIN=previous;}
+});
+
+test("MCP按需读取原线程，普通消息不增加MCP发现，用户CAS启停保留草稿与原键",{skip:process.platform==="win32"},async()=>{
+ const r=await serviceSession();try{
+  await atomicJson(r.control,{mcp_servers:{local:{command:"fixture",env:{SECRET:"private-fixture-secret"}}}});await r.value.start();const original=r.value.snapshot();
+  assert.equal((await serviceWire(r.profile)).filter(row=>row.method==="mcpServerStatus/list").length,0);
+  await r.value.send("普通问候");await atomicJson(r.control,{mcp_servers:{local:{command:"fixture"}},action:"complete"});await r.until(()=>r.value.snapshot().state==="ready");assert.equal((await serviceWire(r.profile)).filter(row=>row.method==="mcpServerStatus/list").length,0);
+  await r.value.updateDraft("启停期间保留草稿");const inventory=await r.value.mcp({generation:original.generation}),server=inventory.servers[0];assert(server.can_toggle);
+  const input={action:"toggle" as const,name:server.name,environment_id:null,enabled:false,expected_config_version:server.config_version!,generation:original.generation!,operation_key:"mcp-toggle-original"};
+  const result=await r.value.mcpAction(input);assert.equal(result.state,"accepted");assert.equal(result.completion,"completed");assert.equal(r.value.snapshot().draft,"启停期间保留草稿");
+  assert.equal((await r.value.mcp()).servers[0].status,"disabled");await r.value.mcpAction(input);
+  await assert.rejects(r.value.mcpAction({...input,operation_key:"stale-toggle",enabled:true}),/版本已变化/);
+  const wire=await serviceWire(r.profile);assert.equal(wire.filter(row=>row.method==="config/batchWrite").length,1);const write=wire.find(row=>row.method==="config/batchWrite").mcp;assert.equal(write.expectedVersion,"1");assert.equal(write.reloadUserConfig,true);assert.equal(write.edits[0].keyPath,"mcp_servers.local.enabled");
+  assert.equal(r.value.snapshot().thread_id,original.thread_id);assert.equal(r.value.snapshot().generation,original.generation);assert.doesNotMatch(JSON.stringify(inventory),/private-fixture-secret|inputSchema/);
+ }finally{await r.value.stop();r.restore();}
+});
+
+test("MCP原生拒绝与未知写回执分别处理，查询只核对已发生配置，不换键重发",{skip:process.platform==="win32"},async()=>{
+ const r=await serviceSession(undefined,1500);try{
+  await atomicJson(r.control,{mcp_servers:{local:{command:"fixture"}},mcp_write_reject:true});await r.value.start();const server=(await r.value.mcp()).servers[0],base={action:"toggle" as const,name:"local",environment_id:null,enabled:false,expected_config_version:server.config_version!,generation:r.value.snapshot().generation!};
+  await assert.rejects(r.value.mcpAction({...base,operation_key:"mcp-rejected"}),error=>(error as any).notSent===true&&!/private/.test((error as Error).message));assert.equal((await r.value.commandOperation("mcp-rejected")).state,"rejected");
+  await atomicJson(r.control,{mcp_servers:{local:{command:"fixture"}},mcp_write_omit_reply:true});await assert.rejects(r.value.mcpAction({...base,operation_key:"mcp-unknown"}),/启停未完成/);assert.equal(r.value.snapshot().state,"uncertain");
+  await assert.rejects(r.value.mcpAction({...base,operation_key:"mcp-no-new-key"}),/原聊天轮次/);
+  await r.value.updateDraft("未知期间的新草稿");const recovered=await r.value.commandOperation("mcp-unknown");assert.equal(recovered.state,"accepted");assert.equal(recovered.completion,"completed");assert.equal(recovered.snapshot.draft,"未知期间的新草稿");
+  await r.value.commandOperation("mcp-unknown");assert.equal((await serviceWire(r.profile)).filter(row=>row.method==="config/batchWrite").length,2);
+  const stored=await readFile(recordPath(r.profile,undefined,r.value.snapshot().session_id),"utf8");assert.doesNotMatch(stored,/private-fixture-secret|private\.invalid|credential|authorizationUrl/);
+ }finally{await r.value.stop();r.restore();}
+});
+
+test("MCP重连回执丢失保持未知，只读取状态且停止重开不能自动重载或恢复线程",{skip:process.platform==="win32"},async()=>{
+ const r=await serviceSession(undefined,1500);let reopened:CodexSession|undefined;try{
+  await atomicJson(r.control,{mcp_entries:[{name:"failed",authStatus:"unsupported",runtimeStatus:"failed",tools:{}}],mcp_reload_omit_reply:true});await r.value.start();const before=r.value.snapshot();
+  await assert.rejects(r.value.mcpAction({action:"reconnect",name:"failed",environment_id:null,generation:before.generation!,operation_key:"reload-unknown"}),/重连未完成/);
+  assert.equal((await r.value.commandOperation("reload-unknown")).state,"unknown");await r.value.stop();
+  reopened=new CodexSession({client:"codex",profile:r.profile,cwd:path.join(r.profile,"sandbox"),defaultSurface:"gui",transport:"stdio",timeout:1500,emit:()=>{}});await reopened.load();await assert.rejects(reopened.start(),/原会话操作/);assert.equal((await reopened.commandOperation("reload-unknown")).state,"unknown");
+  const wire=await serviceWire(r.profile);assert.equal(wire.filter(row=>row.method==="config/mcpServer/reload").length,1);assert.equal(wire.filter(row=>row.method==="thread/resume").length,0);assert.equal(wire.filter(row=>row.method==="turn/start").length,0);
+ }finally{await reopened?.stop();await r.value.stop();r.restore();}
+});
+
+test("MCP同名环境登录绑定原尝试，URL仅临时可读且原生完成通知不落盘错误详情",{skip:process.platform==="win32"},async()=>{
+ const r=await serviceSession();try{
+  await atomicJson(r.control,{mcp_entries:[{name:"same",environmentId:"one",authStatus:"notLoggedIn",runtimeStatus:"authenticationRequired",tools:{}},{name:"same",environmentId:"two",authStatus:"oAuth",runtimeStatus:"connected",tools:{}}]});await r.value.start();const before=r.value.snapshot();
+  await r.value.updateDraft("原登录草稿");const result=await r.value.mcpAction({action:"sign_in",name:"same",environment_id:"one",generation:before.generation!,operation_key:"mcp-login-original"});assert.equal(result.completion,"pending");
+  const login=await r.value.mcpLogin("mcp-login-original");assert.equal(login.status,"pending");assert.match(login.url!,/private-fixture-oauth-state/);assert.equal((await r.value.mcpLogin("other-key")).status,"unavailable");
+  assert.doesNotMatch(await readFile(recordPath(r.profile,undefined,before.session_id),"utf8"),/private-fixture-oauth-state|authorizationUrl|signin.invalid/);
+  const requested=(await serviceWire(r.profile)).find(row=>row.method==="mcpServer/oauth/login").mcp;assert.deepEqual(requested,{name:"same",environmentId:"one",threadId:before.thread_id,timeoutSecs:300});
+  await atomicJson(r.control,{action:"mcp-login-complete"});await r.until(()=>r.value.snapshot().mcp_revision!>0);assert.equal((await r.value.commandOperation("mcp-login-original")).completion,"completed");assert.equal((await r.value.mcpLogin("mcp-login-original")).status,"unavailable");assert.equal(r.value.snapshot().draft,"原登录草稿");
+  assert.equal((await serviceWire(r.profile)).filter(row=>row.method==="turn/start").length,0);
+ }finally{await r.value.stop();r.restore();}
+});
+
+test("停止MCP读取只使用有界配置连接，迟到状态不能借用停止后的输入代次",{skip:process.platform==="win32"},async()=>{
+ const r=await serviceSession();try{
+  await atomicJson(r.control,{mcp_servers:{local:{command:"fixture"}}});await r.value.updateDraft("未启动原草稿");const idle=r.value.snapshot();
+  assert.equal((await r.value.mcp()).servers[0].status,"not-started");assert.equal(r.value.snapshot().state,"idle");assert.equal(r.value.snapshot().generation,idle.generation);assert.equal((await serviceWire(r.profile)).filter(row=>/^thread\//.test(row.method)).length,0);
+  await r.value.start();await atomicJson(r.control,{mcp_servers:{local:{command:"fixture"}},mcp_status_delay_ms:200});const pending=assert.rejects(r.value.mcp(),/MCP|变化/);await new Promise(resolve=>setTimeout(resolve,40));await r.value.stop();await pending;assert.equal(r.value.snapshot().state,"stopped");assert.equal(r.value.snapshot().draft,"未启动原草稿");
+ }finally{await r.value.stop();r.restore();}
+});
+
+test("MCP状态通知只触发原线程刷新，MCP elicitation继续保留原生待答身份",{skip:process.platform==="win32"},async()=>{
+ const r=await serviceSession();try{
+  await r.value.start();await atomicJson(r.control,{action:"mcp-notification",notification:{threadId:"other-thread"}});await new Promise(resolve=>setTimeout(resolve,80));assert.equal(r.value.snapshot().mcp_revision,undefined);
+  await atomicJson(r.control,{action:"mcp-notification"});await r.until(()=>r.value.snapshot().mcp_revision===1);await atomicJson(r.control,{action:"mcp-elicitation"});await r.until(()=>r.value.snapshot().requests?.some(row=>row.id===678)===true);assert.equal(r.value.snapshot().requests?.find(row=>row.id===678)?.method,"mcpServer/elicitation/request");
+  assert.equal((await serviceWire(r.profile)).filter(row=>row.method==="mcpServerStatus/list").length,0);
+ }finally{await r.value.stop();r.restore();}
 });

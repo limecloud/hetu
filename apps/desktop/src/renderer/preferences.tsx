@@ -44,6 +44,7 @@ export function useEffectiveAppearance() {
 export function applyPreferences(value: Record<string, any>) {
   if (applied && newerPreferences(applied, value) !== value) return;
   applied = value;
+  window.dispatchEvent(new CustomEvent("hetu:preferences-applied",{detail:value}));
   if (!watching) {
     watching = true;
     const update = () => { if (applied) applyPreferences(applied); };

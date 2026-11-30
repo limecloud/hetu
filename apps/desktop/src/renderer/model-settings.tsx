@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { desktop } from "./bridge.ts";
 import { IconButton, PageActions } from "./workbench.tsx";
+import { SettingsGroup } from "./settings-group.tsx";
 
 const kinds = [{ id: "text", title: "文字模型" }, { id: "image", title: "图片模型" }];
 const codes = (value: string) => value.split(/[,，\n]/).map(s => s.trim()).filter(Boolean);
@@ -92,7 +93,7 @@ export function ModelSettings() {
     <PageActions><IconButton icon="refresh" label="刷新模型服务" disabled={busy} onClick={() => void run(inspect)}/></PageActions>
     {error && !editor && <p role="alert">{error}</p>}
     {!connection ? <p role="status">正在读取模型设置…</p> : <>
-      <section className="settings-group"><h3>河图账号</h3><div className="model-account">
+      <SettingsGroup title="河图账号" bodyClassName="model-account">
         <div className="settings-field"><span>连接状态</span><output>{connection.connected ? "已连接" : "未连接"}</output></div>
         <div className="actions">
           {connection.connected && <button disabled={busy} onClick={() => void run(() => desktop.models("account"))}>账号与费用</button>}
@@ -103,14 +104,14 @@ export function ModelSettings() {
           <button disabled={busy} onClick={() => void run(() => desktop.models("verify"))}>打开确认页</button>
           <button disabled={busy} onClick={() => void run(async () => { const result = await desktop.models("poll"); await inspect(); if (result.status === "pending") setError("等待浏览器确认连接。"); })}>我已完成连接</button>
         </div></>}
-      </div></section>
-      <section className="settings-group"><h3>自定义渠道</h3><div>
+      </SettingsGroup>
+      <SettingsGroup title="自定义渠道">
         {Object.entries(connection.custom_channels ?? {}).map(([id, profile]: [string, any]) => <div className="model-channel" key={id}><div><strong>{profile.name}</strong><p>{profile.base_url}</p></div><button disabled={busy} onClick={() => edit(id)}>编辑</button></div>)}
         <div className="model-add"><button disabled={busy} onClick={() => edit()}>添加渠道</button></div>
-      </div></section>
+      </SettingsGroup>
       {kinds.map(kind => {
         const selected = connection.defaults?.[kind.id] ?? "", channel = connection.channels?.[kind.id] ?? "cloud", items = catalogs[kind.id]?.items ?? [];
-        return <section className="settings-group" key={kind.id}><h3>{kind.title}</h3><div>
+        return <SettingsGroup title={kind.title} key={kind.id}>
           <label className="settings-field"><span>渠道</span><select aria-label={kind.title + "渠道"} disabled={busy} value={channel} onChange={e => void run(async () => { await desktop.models("channel_select", { kind: kind.id, channel_id: e.target.value }); await inspect(); })}>
             <option value="cloud">河图模型服务</option>{Object.entries(connection.custom_channels ?? {}).map(([id, profile]: [string, any]) => <option key={id} value={id}>{profile.name}</option>)}
           </select></label>
@@ -120,7 +121,7 @@ export function ModelSettings() {
             {items.map((item: any) => <option key={item.id} value={item.id}>{item.id}{channel === "cloud" && item.billing?.credits_per_unit != null ? ` (${item.billing.credits_per_unit} Credits)` : ""}</option>)}
           </select></label>
           {!items.length && <p className="settings-note">{channel === "cloud" && !connection.connected ? "连接账号后选择模型。" : "当前渠道没有可用模型。"}</p>}
-        </div></section>;
+        </SettingsGroup>;
       })}
     </>}
     {channelEditor}

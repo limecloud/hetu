@@ -1,0 +1,366 @@
+{
+  "schema_version": "1.0.0",
+  "status": "verified_and_installed_for_current_scope",
+  "scope": [
+    "Bot创建、输入底部、全局设置与旁支保存完整原生模型、强度和速度",
+    "GUI与真实PTY沿固定启动配置执行，旧记录摘要保持",
+    "原配置与旧聊天不被新设置改写，未知操作继续沿原键",
+    "异步引擎目录不改变已选表面，CAS冲突保留选择和弹层焦点"
+  ],
+  "reference": {
+    "path": "/Users/coso/Documents/dev/js/orca",
+    "commit": "34e4ec6f5a723c1998f98a897880b90a86369954",
+    "method": "Craft Anything固定指定源码；源码观察与真实引擎、Electron行为及安装分别验收。",
+    "source_evidence": [
+      {
+        "receipt": "output/verification/orca-bot-model-2026-11-29/bot-picker.json",
+        "evidence_id": "ev_0d1bde6c9c8bc60c8723c76fa156271617f305869b728e907e936a208c9d671b",
+        "source": "/Users/coso/Documents/dev/js/orca/src/renderer/src/components/bots/BotAgentLaunchPicker.tsx",
+        "sha256": "1a3a115d9c8075601b8cab10de3eaa89d2260f3067fae1bcfd13fbd5c88052d0",
+        "coverage": {
+          "examined": 180,
+          "next_offset": 180,
+          "status": "partial",
+          "total": 317
+        },
+        "offset": 0
+      },
+      {
+        "receipt": "output/verification/orca-bot-model-2026-11-29/bot-picker-tail.json",
+        "evidence_id": "ev_752edb42aab3c4d33f44512e5ccd3775e24246d46b7f21e2bb0d1242f82c4712",
+        "source": "/Users/coso/Documents/dev/js/orca/src/renderer/src/components/bots/BotAgentLaunchPicker.tsx",
+        "sha256": "1a3a115d9c8075601b8cab10de3eaa89d2260f3067fae1bcfd13fbd5c88052d0",
+        "coverage": {
+          "examined": 137,
+          "status": "complete",
+          "total": 317
+        },
+        "offset": 180
+      },
+      {
+        "receipt": "output/verification/orca-bot-model-2026-11-29/bot-setup.json",
+        "evidence_id": "ev_40571b03f06dc267a556574ac9dd1cc365ea5e681d3bcdd5d15982b871946829",
+        "source": "/Users/coso/Documents/dev/js/orca/src/renderer/src/components/bots/use-bot-agent-setup.ts",
+        "sha256": "8f735dd6044ef9950a13352c12dc2627081f4971fa0dd5eb39143079f45779ca",
+        "coverage": {
+          "examined": 125,
+          "status": "complete",
+          "total": 125
+        },
+        "offset": 0
+      },
+      {
+        "receipt": "output/verification/orca-bot-model-2026-11-29/bot-launch.json",
+        "evidence_id": "ev_e26a03366fd64d96bc9b7b6270ae28b50787cb22e1efca18ee2597a82ef04283",
+        "source": "/Users/coso/Documents/dev/js/orca/src/shared/bots/bot-launch.ts",
+        "sha256": "c6d8060f977e2074f2be7eae1781727cb6b2cb72873ecd499b752cd8d8f328dd",
+        "coverage": {
+          "examined": 106,
+          "status": "complete",
+          "total": 106
+        },
+        "offset": 0
+      }
+    ]
+  },
+  "verification_directory": "output/verification/orca-bot-model-2026-11-29",
+  "source": {
+    "report": "output/verification/orca-bot-model-2026-11-29/source-4.json",
+    "stats": {
+      "startTime": "2026-11-29T01:31:49.038Z",
+      "duration": 55431.632,
+      "expected": 4,
+      "skipped": 0,
+      "unexpected": 0,
+      "flaky": 0
+    }
+  },
+  "additional_packaged_regression": {
+    "report": "output/verification/orca-bot-model-2026-11-29/rename-transaction.json",
+    "stats": {
+      "startTime": "2026-11-29T01:58:02.015Z",
+      "duration": 8554.063,
+      "expected": 1,
+      "skipped": 0,
+      "unexpected": 0,
+      "flaky": 0
+    }
+  },
+  "source_checks": {
+    "agent": {
+      "passed": 125,
+      "log": "output/verification/orca-bot-model-2026-11-29/agent-full.log"
+    },
+    "external": {
+      "passed": 39,
+      "log": "output/verification/orca-bot-model-2026-11-29/external-full.log"
+    },
+    "core_external_execution": {
+      "passed": 27,
+      "log": "output/verification/orca-bot-model-2026-11-29/core-final.log"
+    },
+    "core_bot_domain": {
+      "passed": 2,
+      "log": "output/verification/orca-bot-model-2026-11-29/domain-tests.log"
+    },
+    "typescript": "output/verification/orca-bot-model-2026-11-29/typescript-reviewed-final.log"
+  },
+  "preserved_failures": [
+    {
+      "report": "output/verification/orca-bot-model-2026-11-29/source-1.json",
+      "stats": {
+        "startTime": "2026-11-29T01:21:50.404Z",
+        "duration": 108903.45999999999,
+        "expected": 1,
+        "skipped": 0,
+        "unexpected": 3,
+        "flaky": 0
+      },
+      "reason": "1通过3失败：新主聊天未等原生线程就绪、内页Escape层级和旧主聊天忙碌前置未等待；修正为确切Core状态与原生线程。"
+    },
+    {
+      "report": "output/verification/orca-bot-model-2026-11-29/source-2.json",
+      "stats": {
+        "startTime": "2026-11-29T01:24:49.936Z",
+        "duration": 52998.939,
+        "expected": 2,
+        "skipped": 0,
+        "unexpected": 2,
+        "flaky": 0
+      },
+      "reason": "2通过2失败：模型先返回而引擎目录尚空时误将GUI改成TUI；旁支测试读取目录早于创建完成。前者修正产品判断并增加暂扣目录的确定性回归，后者等待真实新会话。"
+    },
+    {
+      "report": "output/verification/orca-bot-model-2026-11-29/source-3.json",
+      "stats": {
+        "startTime": "2026-11-29T01:29:14.861Z",
+        "duration": 62029.056000000004,
+        "expected": 2,
+        "skipped": 0,
+        "unexpected": 2,
+        "flaky": 0
+      },
+      "reason": "2通过2失败：CAS冲突期间临时停用保存按钮使焦点落到body，Escape关闭整个设置；修正后恢复弹层搜索焦点。旁支最后错误读取create响应不存在的bot.config，改用原固定配置核验。"
+    },
+    {
+      "log": "output/verification/orca-bot-model-2026-11-29/actual-package-codex-navigation-first.log",
+      "reason": "验收脚本读取标题后过早按Cmd+R，原改名事务尚未完成；同一原包暂扣真实回执的专项证明按键已拦截、页面未刷新。等待编辑器关闭及原标签持焦后真实导航完整通过，产品源码未为此改动。"
+    },
+    {
+      "log": "output/verification/orca-bot-model-2026-11-29/actual-package-codex-bot-first.log",
+      "reason": "脚本误把Fast显示名当协议ID fast；真实目录ID为priority，原执行端正确拒绝不可用档位。"
+    },
+    {
+      "log": "output/verification/orca-bot-model-2026-11-29/actual-package-codex-bot-capability-assumption.log",
+      "reason": "脚本错误推断未声明速度并预期标准null被拒绝，实际标准启动成功且返回default；随后按真实目录修正脚本，GUI/TUI priority及标准均独立验证。"
+    }
+  ],
+  "package": {
+    "manifest": "output/verification/orca-bot-model-2026-11-29/package-complete/hetu-dev-Y1VoDJ/manifest.json",
+    "source_sha256": "e1a97ecafefe56a637249f975c0891410f8f274601d7e57ded0c44667eeee14b",
+    "source_inputs": 3207,
+    "source_mismatches": [],
+    "app_artifacts": 3159,
+    "all_files_and_symlinks_match": true,
+    "signature_verified": true,
+    "icon_matches": true,
+    "icon_file": "electron.icns",
+    "app": "/Users/coso/Documents/dev/ai/limecloud/hetu/output/verification/orca-bot-model-2026-11-29/package-complete/hetu-dev-Y1VoDJ/package/Hetu-darwin-arm64/Hetu.app",
+    "desktop": {
+      "report": "output/verification/orca-bot-model-2026-11-29/packaged-complete.json",
+      "stats": {
+        "startTime": "2026-11-29T01:40:03.378Z",
+        "duration": 323481.294,
+        "expected": 42,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      }
+    }
+  },
+  "mcp_app": {
+    "report": "output/verification/orca-bot-model-2026-11-29/packaged-mcp.json",
+    "stats": {
+      "startTime": "2026-11-29T01:45:43.475Z",
+      "duration": 448765.228,
+      "expected": 3,
+      "skipped": 0,
+      "unexpected": 0,
+      "flaky": 0
+    },
+    "validation": "rerun_current_binaries_and_resources",
+    "private_execution_requests": 0,
+    "desktop_required": false,
+    "browser": "Chromium Headless Shell 151"
+  },
+  "real_codex": {
+    "package": {
+      "navigation": {
+        "report": "output/verification/orca-bot-model-2026-11-29/actual-package-codex-navigation-surface.json",
+        "model": "gpt-6.1-sol",
+        "reasoning_effort": "xhigh",
+        "native_model_catalog": "output/verification/orca-bot-model-2026-11-29/actual-package-native-model.json",
+        "model_turns": 0,
+        "normal_exit_code": 0
+      },
+      "bot": {
+        "report": "output/verification/orca-bot-model-2026-11-29/actual-package-codex-bot.json",
+        "real_codex": true,
+        "model": "gpt-6.1-sol",
+        "model_turns": 0,
+        "mode": "package",
+        "source_sha256": "e1a97ecafefe56a637249f975c0891410f8f274601d7e57ded0c44667eeee14b",
+        "reasoning_effort": "xhigh",
+        "fixed_model_options_verified": true,
+        "native_speed_supported": true,
+        "native_service_tiers": [
+          {
+            "id": "priority",
+            "name": "Fast",
+            "description": "2x speed, increased usage"
+          }
+        ],
+        "fast_native_id": "priority",
+        "gui_service_tier": "priority",
+        "tui_native_service_tier": "default",
+        "fast_tui_native_service_tier": "priority",
+        "updated_home_native_service_tier": "default",
+        "updated_home_effort": "high",
+        "real_tui_idle_and_paste_verified": true,
+        "fast_tui_fixed_options_verified": true,
+        "unsupported_speed_choices_rejected": false,
+        "unsupported_speeds_create_no_thread": false,
+        "speed_capability_verified": true,
+        "independent_native_threads": true,
+        "native_thread_count": 4,
+        "home_replaced_after_original_stopped": true,
+        "original_thread_and_draft_preserved": true,
+        "side_thread_generation_and_draft_preserved": true,
+        "replayed_original_operation": true,
+        "chat_count": 4,
+        "requests": 42,
+        "all_fixture_sessions_stopped": true
+      }
+    },
+    "installed": {
+      "navigation": {
+        "report": "output/verification/orca-bot-model-2026-11-29/actual-installed-codex-navigation-surface.json",
+        "model": "gpt-6.1-sol",
+        "reasoning_effort": "xhigh",
+        "native_model_catalog": "output/verification/orca-bot-model-2026-11-29/actual-installed-native-model.json",
+        "model_turns": 0,
+        "normal_exit_code": 0
+      },
+      "bot": {
+        "report": "output/verification/orca-bot-model-2026-11-29/actual-installed-codex-bot.json",
+        "real_codex": true,
+        "model": "gpt-6.1-sol",
+        "model_turns": 0,
+        "mode": "installed",
+        "source_sha256": "e1a97ecafefe56a637249f975c0891410f8f274601d7e57ded0c44667eeee14b",
+        "reasoning_effort": "xhigh",
+        "fixed_model_options_verified": true,
+        "native_speed_supported": true,
+        "native_service_tiers": [
+          {
+            "id": "priority",
+            "name": "Fast",
+            "description": "2x speed, increased usage"
+          }
+        ],
+        "fast_native_id": "priority",
+        "gui_service_tier": "priority",
+        "tui_native_service_tier": "default",
+        "fast_tui_native_service_tier": "priority",
+        "updated_home_native_service_tier": "default",
+        "updated_home_effort": "high",
+        "real_tui_idle_and_paste_verified": true,
+        "fast_tui_fixed_options_verified": true,
+        "unsupported_speed_choices_rejected": false,
+        "unsupported_speeds_create_no_thread": false,
+        "speed_capability_verified": true,
+        "independent_native_threads": true,
+        "native_thread_count": 4,
+        "home_replaced_after_original_stopped": true,
+        "original_thread_and_draft_preserved": true,
+        "side_thread_generation_and_draft_preserved": true,
+        "replayed_original_operation": true,
+        "chat_count": 4,
+        "requests": 43,
+        "all_fixture_sessions_stopped": true
+      }
+    }
+  },
+  "installation": {
+    "source_sha256": "e1a97ecafefe56a637249f975c0891410f8f274601d7e57ded0c44667eeee14b",
+    "report": "output/verification/orca-bot-model-2026-11-29/installation.json",
+    "previous_source_sha256": "6585bfe63580203bc15791c798cdd19b4d521eab7df510aa5b35daec17e00e77",
+    "atomic_swap": true,
+    "previous_application_retained": true,
+    "desktop": {
+      "report": "output/verification/orca-bot-model-2026-11-29/installed-final.json",
+      "stats": {
+        "startTime": "2026-11-29T02:03:13.465Z",
+        "duration": 131290.78,
+        "expected": 16,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      }
+    },
+    "integrity_report": "output/verification/orca-bot-model-2026-11-29/installed-integrity.json",
+    "all_files_and_symlinks_match": true,
+    "signature_verified": true,
+    "author_home_report": "output/verification/orca-bot-model-2026-11-29/author-home-smoke.json",
+    "registered_work_cards": 20,
+    "normal_exit_code": 0,
+    "profile_report": "output/verification/orca-bot-model-2026-11-29/author-profile-after-install.json",
+    "protected_json": 10201,
+    "protected_json_changed": 0,
+    "new_json": 0
+  },
+  "author_reopened": {
+    "profile_report": "output/verification/orca-bot-model-2026-11-29/author-profile-after-reopen.json",
+    "protected_json": 10201,
+    "current_json": 10201,
+    "changed": [],
+    "new_json": [],
+    "unreadable": [],
+    "pid": [
+      79705
+    ],
+    "application_opened": true
+  },
+  "fixture_cleanup": {
+    "report": "output/verification/orca-bot-model-2026-11-29/fixture-services-stopped.json",
+    "stopped": 23,
+    "skipped": 0,
+    "author_profile_touched": false,
+    "normal_shutdown_verified": true
+  },
+  "visual_review": {
+    "screenshots": [
+      "output/verification/orca-bot-model-2026-11-29/packaged-complete/bot-model-options-Bot创建和输入模型弹层保存原强度与速度，新主聊天使用新配置且旧稿保持/bot-model-fixed.png",
+      "output/verification/orca-bot-model-2026-11-29/packaged-complete/bot-model-options-Bot原生终端分屏固定强度与速度，独立PTY保持原输入和线程/fixed-tui-split.png",
+      "output/verification/orca-bot-model-2026-11-29/packaged-complete/bot-model-options-全局Bot配置复用强度与速度，模型切换清理旧速度，CAS失败保留选择/global-bot-model-conflict.png",
+      "output/verification/orca-bot-model-2026-11-29/packaged-complete/bot-model-options-全局Bot配置复用强度与速度，模型切换清理旧速度，CAS失败保留选择/main-after-global-conflict.png"
+    ],
+    "observed": "固定强度、Fast/标准及GUI/TUI选择复用原模型弹层；冲突保留选择与搜索焦点。",
+    "limit": "没有本轮同视口Orca原生窗口复拍，不据源码与截图声明完整像素一致。"
+  },
+  "checks": {
+    "documentation": "output/verification/orca-bot-model-2026-11-29/docs-final.log",
+    "documentation_errors": [],
+    "capability_map": "passed",
+    "git_diff_check": "passed",
+    "typescript": "passed_source_and_package",
+    "engineering_skill": "output/verification/orca-bot-model-2026-11-29/skill-check-uv.log"
+  },
+  "remaining": [
+    "全部Orca GUI仍按总清单逐面实施；本轮不关闭整体目标。",
+    "Codex GUI宿主命令、技能及附件的完整交互继续核对。",
+    "原生Codex Desktop MCP宿主、完整系统AX及实际系统失焦另验。",
+    "Windows/Linux和真实模型质量不由本次零模型轮次外推。"
+  ],
+  "all_gui_complete": false
+}

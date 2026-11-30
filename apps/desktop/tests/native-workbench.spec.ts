@@ -287,7 +287,7 @@ test("Mac工作台布局、正文操作与阅读位置在真实Core中贯通", a
     await expect(settingsPage.locator(".reading-preview")).toBeVisible();
     await settingsPage.locator(".reading-preview").scrollIntoViewIfNeeded();
     await settingsPage.screenshot({ path: path.join(root, "output/rea-mac-ui-20261116/settings-writing.png") });
-    await settingsPage.getByRole("tab", { name: "通用", exact: true }).click();
+    await settingsPage.getByRole("tab", { name: "外观", exact: true }).click();
     await settingsPage.getByRole("radio", { name: "深色", exact: true }).click();
     await expect(page.locator("html")).toHaveAttribute("data-appearance", "dark");
     await closeSettings(settingsPage);

@@ -24,15 +24,16 @@ const imageRegionSource = "../../packages/workbench-ui/src/image-region.css";
 const feedbackHistorySource = "../../packages/workbench-ui/src/task-feedback-history.css";
 const reviewCSS = await readFile(new URL(reviewSource, root), "utf8");
 const css = reviewCSS + radixCSS + await readFile(new URL(readingSource, root), "utf8") + await readFile(new URL(canonSource,root),"utf8") + await readFile(new URL(imageRegionSource,root),"utf8") + await readFile(new URL(feedbackHistorySource,root),"utf8") + await readFile(new URL("src/app.css", root), "utf8");
-const notices = await readFile(new URL("THIRD-PARTY-NOTICES.txt", root), "utf8");
+const fontLicenseSource="../../assets/fonts/OFL-Geist.txt";
+const notices = (await readFile(new URL("THIRD-PARTY-NOTICES.txt", root), "utf8") + "\nGeist\n" + await readFile(new URL(fontLicenseSource,root),"utf8")).replace(/[\t ]+$/gm,"");
 const script = bundle.outputFiles[0].text.replaceAll("</script", "<\\/script");
-const csp = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; media-src blob:; connect-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'";
+const csp = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; font-src data:; img-src data: blob:; media-src blob:; connect-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'";
 const taskCSP = csp.replace("frame-src 'none';", "frame-src 'none'; worker-src blob:;");
 const html = `<!doctype html><!-- Third-party notices\n${notices.replaceAll("--", "- -")}\n--><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="${taskCSP}"><title>河图洛书 参考方案 / Hetu Luoshu References</title><style>${css}</style></head><body><main id="app" aria-busy="true"><p role="status">正在连接任务… / Connecting to task…</p></main><script>${script}</script></body></html>\n`;
 const destination = new URL("../mcp/resources/task-view.html", root);
 const manifestPath = new URL("../mcp/resources/task-view.manifest.json", root);
 const sourceHashes = {};
-for (const source of [...new Set([...Object.keys(bundle.metafile.inputs).filter(path => !path.includes("node_modules/")), "src/app.css", radixSource, readingSource, reviewSource, canonSource, imageRegionSource, feedbackHistorySource, "scripts/build.mjs", "package.json", "THIRD-PARTY-NOTICES.txt"])]) {
+for (const source of [...new Set([...Object.keys(bundle.metafile.inputs).filter(path => !path.includes("node_modules/")), "src/app.css", radixSource, readingSource, reviewSource, canonSource, imageRegionSource, feedbackHistorySource, fontLicenseSource, "scripts/build.mjs", "package.json", "THIRD-PARTY-NOTICES.txt"])]) {
   sourceHashes[source] = createHash("sha256").update(await readFile(new URL(source, root))).digest("hex");
 }
 const manifest = JSON.stringify({
@@ -51,22 +52,25 @@ const operationHTML = `<!doctype html><html lang="zh-CN"><head><meta charset="ut
 const operationPath = new URL("../mcp/resources/operation-view.html", root);
 const operationManifestPath = new URL("../mcp/resources/operation-view.manifest.json", root);
 const operationHashes = {};
-for (const source of [...new Set([...Object.keys(operationBundle.metafile.inputs).filter(path => !path.includes("node_modules/")), "src/operation.css", radixSource, "scripts/build.mjs", "package.json", "THIRD-PARTY-NOTICES.txt"])]) operationHashes[source] = createHash("sha256").update(await readFile(new URL(source, root))).digest("hex");
+for (const source of [...new Set([...Object.keys(operationBundle.metafile.inputs).filter(path => !path.includes("node_modules/")), "src/operation.css", radixSource, fontLicenseSource, "scripts/build.mjs", "package.json", "THIRD-PARTY-NOTICES.txt"])]) operationHashes[source] = createHash("sha256").update(await readFile(new URL(source, root))).digest("hex");
 const operationManifest = JSON.stringify({ schema_version: "1.0.0", resource_uri: "ui://hetu/operation-view/1", mime_type: "text/html;profile=mcp-app", sdk: "@modelcontextprotocol/ext-apps@2.0.4", sha256: createHash("sha256").update(operationHTML).digest("hex"), size_bytes: Buffer.byteLength(operationHTML), source_sha256: operationHashes }, null, 2) + "\n";
-const workbenchBundle = await build({ loader: {".png":"dataurl",".jpg":"dataurl",".webp":"dataurl"}, absWorkingDir: fileURLToPath(root), entryPoints: [fileURLToPath(new URL("src/shared-workbench.ts", root))], outfile:"workbench.js", bundle: true, write: false, minify: true, legalComments: "inline", format: "esm", target: "es2022", metafile: true });
-const sharedWorkbenchCSS = await readFile(new URL("../../packages/workbench-ui/src/workbench.css", root), "utf8");
-const desktopStyle = await build({absWorkingDir:fileURLToPath(root),entryPoints:["../desktop/src/renderer/style.css"],bundle:true,write:false,metafile:true});
+const workbenchBundle = await build({ loader: {".png":"dataurl",".jpg":"dataurl",".webp":"dataurl",".woff2":"dataurl"}, absWorkingDir: fileURLToPath(root), entryPoints: [fileURLToPath(new URL("src/shared-workbench.ts", root))], outfile:"workbench.js", bundle: true, write: false, minify: true, legalComments: "inline", format: "esm", target: "es2022", metafile: true });
+const workbenchInputs = Object.keys(workbenchBundle.metafile.inputs).sort();
+const privateExecutionInputs = workbenchInputs.filter(source => /(?:^|\/)desktop\/src\/renderer\/(?:index|session-view|execution-pane-workspace|execution-panes|desktop-contributions|desktop-settings|composer-history|agent-(?:workspace|session|chat[^/]*|composer(?:-focus)?|prompt-(?:input|editor|document|owner)|launch[^/]*|model[^/]*|settings|speed-control|content|document|tool-run)|codex-(?:terminal|settings)|external-(?:runtime[^/]*|bot[^/]*)|bots-settings|bot-(?:configuration|chat-pane|session-view|execution-(?:choice|picker)|settings-content)|computer-(?:control-pane|use-settings))\.(?:tsx?|css)$/.test(source) || /(?:^|\/)(?:@xterm|@tiptap)\//.test(source));
+if (privateExecutionInputs.length) throw new Error("MCP App不得依赖桌面执行模块：\n" + privateExecutionInputs.join("\n"));
+const desktopStyle = await build({absWorkingDir:fileURLToPath(root),entryPoints:["../desktop/src/renderer/style.css"],bundle:true,write:false,metafile:true,loader:{".woff2":"dataurl"}});
+const sharedWorkbenchCSS = desktopStyle.outputFiles[0].text;
 const workbenchCSS = radixCSS + desktopStyle.outputFiles[0].text + (workbenchBundle.outputFiles.find(file=>file.path.endsWith(".css"))?.text ?? "");
 const legacyCSS=radixCSS + sharedWorkbenchCSS + "\n.task-review {\n" + await readFile(new URL("src/app.css",root),"utf8") + "\n}\n" + await readFile(new URL("src/workbench.css",root),"utf8");
 const workbenchCSP=csp.replace("frame-src 'none';","frame-src blob: data:; worker-src blob:;");
 const workbenchHTML = `<!doctype html><!-- Third-party notices\n${notices.replaceAll("--", "- -")}\n--><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="${workbenchCSP}"><title>河图洛书</title><style>${workbenchCSS}</style><style id="legacy-style" media="not all">${legacyCSS}</style></head><body><div id="root"></div><div id="app" class="hetu-workbench" aria-busy="true"></div><script type="module">${workbenchBundle.outputFiles.find(file=>file.path.endsWith(".js")).text.replaceAll("</script", "<\\/script")}</script></body></html>\n`;
 const workbenchHashes = {};
 for (const source of Object.keys(desktopStyle.metafile.inputs)) workbenchHashes[source] = createHash("sha256").update(await readFile(new URL(source,root))).digest("hex");
-for (const source of [...new Set([...Object.keys(workbenchBundle.metafile.inputs).filter(path => !path.includes("node_modules/")), "src/app.css", "src/workbench.css", "../../packages/workbench-ui/src/workbench.css", radixSource, "scripts/build.mjs", "package.json", "THIRD-PARTY-NOTICES.txt"])]) workbenchHashes[source] = createHash("sha256").update(await readFile(new URL(source, root))).digest("hex");
+for (const source of [...new Set([...Object.keys(workbenchBundle.metafile.inputs).filter(path => !path.includes("node_modules/")), "src/app.css", "src/workbench.css", "../../packages/workbench-ui/src/workbench.css", radixSource, fontLicenseSource, "scripts/build.mjs", "package.json", "THIRD-PARTY-NOTICES.txt"])]) workbenchHashes[source] = createHash("sha256").update(await readFile(new URL(source, root))).digest("hex");
 const workbenchPath = new URL("../mcp/resources/workbench.html", root);
 const workbenchManifestPath = new URL("../mcp/resources/workbench.manifest.json", root);
 const workbenchDigest = createHash("sha256").update(workbenchHTML).digest("hex");
-const workbenchManifest = JSON.stringify({ schema_version: "1.0.0", resource_uri: `ui://hetu/workbench/2/${workbenchDigest}`, mime_type: "text/html;profile=mcp-app", sdk: "@modelcontextprotocol/ext-apps@2.0.4", sha256: workbenchDigest, size_bytes: Buffer.byteLength(workbenchHTML), source_sha256: workbenchHashes }, null, 2) + "\n";
+const workbenchManifest = JSON.stringify({ schema_version: "1.0.0", resource_uri: `ui://hetu/workbench/2/${workbenchDigest}`, mime_type: "text/html;profile=mcp-app", sdk: "@modelcontextprotocol/ext-apps@2.0.4", sha256: workbenchDigest, size_bytes: Buffer.byteLength(workbenchHTML), source_sha256: workbenchHashes, inputs: workbenchInputs }, null, 2) + "\n";
 const localOutputs = new Map();
 for (const [source, name, platform] of [["src/local/host.ts", "host.js", "browser"], ["src/local/server.ts", "server.mjs", "node"]]) {
   const output = await build({ absWorkingDir: fileURLToPath(root), entryPoints: [fileURLToPath(new URL(source, root))], bundle: true, write: false, minify: true, legalComments: "inline", format: "esm", platform, target: platform === "node" ? "node24" : "es2022" });

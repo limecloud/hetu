@@ -1,0 +1,154 @@
+{
+  "schema_version": 1,
+  "date": "2026-11-30",
+  "status": "installed_background_verified_native_pending",
+  "scope": "Bot旧聊天接续、TUI关闭重开、写入恢复状态和全局权限设置，继续Orca独立桌面对齐。",
+  "reference": {
+    "source_root": "/Users/coso/Documents/dev/js/orca",
+    "installed_asar_sha256": "d31765857e93329a0d23fa63d0bced93ed1f94f3283a2e1f19fe5cf8e8102d5c",
+    "craft_project": "/Users/coso/.codex/verification/hetu-orca-bot-continuation-2026-11-30/craft.cany",
+    "evidence_ids": [
+      "ev_b0644b7f022059a9a31cf1bb4dafbcbee97c1f2a6fdc57aa85bdaed8eb6f348d",
+      "ev_265fa7ae3426db199062302cf0ec033fa7aa45df81e75e6d53b7e770e83a5a4c",
+      "ev_b1998ec84c46d7701c393973ce451fb3b4b6a657d7ece837db1a9be6d4803f41",
+      "ev_0572893a8a7e0ac762cd041c20124e986d72d711724a1a10926e9fbb70c5aa70",
+      "ev_799caf40e03d4eaa9126337a9f1d34bec2b3d55c0814a4e2a5b478c7b8e6d948",
+      "ev_99e6344506391efd8acb83ca61c487169934dedbbfd62af0c9c9eba89228b755"
+    ]
+  },
+  "changes": [
+    "Bot配置更新后，旧聊天仍使用原身份、模型和权限；当前生命周期、WorkRef、客户端、修订连续性及快照摘要继续核验。",
+    "GUI与TUI原生恢复准备使用原引擎连接；公开读取携带原bot_context，预算包含完整身份文本。",
+    "明确重开停止的Bot Codex旁支时恢复原线程；只读主页及布局恢复不自动启动。",
+    "输出读取不刷新写入账本，本窗口在途写入不显示未知恢复条，真实未知与遗留操作继续沿原键查询。",
+    "全局设置入口接受有界permission_mode及清除选择，复用Core配置CAS、恢复记录和原键。"
+  ],
+  "validation": {
+    "source": {
+      "agent_unit_passed": 195,
+      "external_unit_passed": 41,
+      "core_bot_passed": 15,
+      "settings_journal_unit_passed": 1,
+      "headless_status": "passed",
+      "typecheck": true,
+      "docs": true,
+      "capability_map": true,
+      "headless": {
+        "passed": 52,
+        "failed": 0,
+        "skipped": 0,
+        "flaky": 0,
+        "report": "/Users/coso/.codex/verification/hetu-orca-bot-continuation-2026-11-30/headless-test-report.json"
+      }
+    },
+    "package": {
+      "source_sha256": "be74f565524e9202f2e7c86b7bfd82607e425856491054da19b1224646dd41e5",
+      "source_inputs": 3250,
+      "app_artifacts": 3159,
+      "all_files_match": true,
+      "signature_verified": true,
+      "source_mismatches": [],
+      "app": "/Users/coso/.codex/verification/hetu-orca-bot-continuation-2026-11-30/package-final/hetu-dev-xuZQjh/package/Hetu-darwin-arm64/Hetu.app",
+      "mcp_app": {
+        "passed": 4,
+        "failed": 0,
+        "skipped": 0,
+        "flaky": 0,
+        "report": "/Users/coso/.codex/verification/hetu-orca-bot-continuation-2026-11-30/mcp-test-report.json"
+      },
+      "machine_checks": 10,
+      "real_codex_cases": 6
+    },
+    "real_codex_source": {
+      "version": "0.172.0",
+      "model": "gpt-6.1-sol",
+      "reasoning_effort": "xhigh",
+      "permission_surface_cases": 6,
+      "new_model_turns": 0,
+      "report": "/Users/coso/.codex/verification/hetu-orca-bot-continuation-2026-11-30/real-continuation-source.json"
+    },
+    "installed": {
+      "source_sha256": "be74f565524e9202f2e7c86b7bfd82607e425856491054da19b1224646dd41e5",
+      "source_inputs": 3250,
+      "app_artifacts": 3159,
+      "all_files_match": true,
+      "signature_verified": true,
+      "source_mismatches": [],
+      "app": "/Applications/Hetu.app",
+      "machine_checks": 10,
+      "real_codex_cases": 6,
+      "new_model_turns": 0,
+      "report": "/Users/coso/.codex/verification/hetu-orca-bot-continuation-2026-11-30/real-continuation-installed.json"
+    }
+  },
+  "negative_evidence": [
+    {
+      "path": "/Users/coso/.codex/verification/hetu-orca-bot-permissions-2026-11-30/old-bot-continuation-baseline.json",
+      "finding": "旧安装在配置更新后拒绝原线程恢复。"
+    },
+    {
+      "path": "/Users/coso/.codex/verification/hetu-orca-bot-continuation-2026-11-30/machine-source-launch.log",
+      "finding": "接续测试未答复夹具每次发送的工具审批；补原请求答复后10项通过。"
+    },
+    {
+      "path": "/Users/coso/.codex/verification/hetu-orca-bot-continuation-2026-11-30/headless-initial.log",
+      "finding": "初版无头驱动向无范围方法附加WorkRef、未广播外部配置变化、提前结束认证socket；驱动已按生产入口修正。"
+    },
+    {
+      "path": "/Users/coso/.codex/verification/hetu-orca-bot-continuation-2026-11-30/headless-tui-binding.log",
+      "finding": "发现待核对条与TUI尺寸同步循环，运行时已修正；输入在真实就绪后验证。"
+    },
+    {
+      "path": "/Users/coso/.codex/verification/hetu-orca-bot-continuation-2026-11-30/headless-final.log",
+      "finding": "首轮全量48通过1失败；直接QA请求绕过生产调度并与读取竞争，驱动改为共享原调度。"
+    },
+    {
+      "path": "/Users/coso/.codex/verification/hetu-orca-bot-continuation-2026-11-30/headless-original-thread.log",
+      "finding": "停止后台旁支前未等待关闭完成；改为核对标签关闭及原Home选择后停止。"
+    },
+    {
+      "path": "/Users/coso/.codex/verification/hetu-orca-bot-continuation-2026-11-30/package.log",
+      "finding": "首包期间三个相关源码继续修正，源码快照门禁拒绝；未安装该产物，重新装配固定制品。"
+    },
+    {
+      "kind": "global_permission_patch_bridge",
+      "finding": "静态核对发现原ExecutionSettings只接受name/purpose/execution；修正permission_mode及null清除后，新增真实设置服务和Core的无头旅程通过。",
+      "source": "apps/desktop/src/main/execution-settings.ts",
+      "validation": "apps/desktop/tests/headless/bot-continuation.spec.ts"
+    }
+  ],
+  "remaining": [
+    "当前制品的原生Electron窗口、Orca同视口、系统输入法与读屏待本次桌面时段。",
+    "完整Orca GUI清单继续开放，Tools/Skills、Soul/Memory、Schedule及其余接入分别实施。",
+    "原生MCP App宿主及Windows/Linux安装矩阵未由本轮后台验证代替。"
+  ],
+  "all_orca_gui_complete": false,
+  "evidence_directory": "/Users/coso/.codex/verification/hetu-orca-bot-continuation-2026-11-30",
+  "installation": {
+    "state": "installed",
+    "source_sha256": "be74f565524e9202f2e7c86b7bfd82607e425856491054da19b1224646dd41e5",
+    "target": "/Applications/Hetu.app",
+    "previous_application": "/Applications/.Hetu.previous-35074b78b8a949fab3e1641a388ee77b.app",
+    "observed_author_pids": [
+      57063
+    ],
+    "atomic_swap": true,
+    "previous_retained": true,
+    "artifacts": 3159,
+    "protected_json": 10206,
+    "user_json_unchanged_during_swap": true,
+    "observed_author_window_retained": true,
+    "author_window_restarted": false
+  },
+  "native_desktop": {
+    "executed": false,
+    "collected_cases": 3,
+    "reason": "等待本次桌面时段，未重复占用系统焦点。"
+  },
+  "cleanup": {
+    "report": "/Users/coso/.codex/verification/hetu-orca-bot-continuation-2026-11-30/service-cleanup.json",
+    "verified_roots": 40,
+    "pending": 0,
+    "normal_exits_across_passes": 27
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "codex": {
+    "ask": {"approvalPolicy":"on-request","approvalsReviewer":"user","sandbox":"read-only"},
+    "auto": {"approvalPolicy":"on-request","approvalsReviewer":"auto_review","sandbox":"workspace-write"},
+    "full-access": {"approvalPolicy":"never","approvalsReviewer":"user","sandbox":"danger-full-access"}
+  },
+  "claude": {
+    "ask": {"args":["--permission-mode","default"]},
+    "accept-edits": {"args":["--permission-mode","acceptEdits"]},
+    "auto": {"args":["--permission-mode","auto"]},
+    "full-access": {"args":["--permission-mode","bypassPermissions"]}
+  }
+}

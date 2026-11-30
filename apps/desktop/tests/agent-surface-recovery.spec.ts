@@ -1,4 +1,5 @@
-import {test,expect,_electron as electron} from "@playwright/test";
+import {expect} from "./fixtures/prompt.ts";
+import {test,_electron as electron} from "@playwright/test";
 import {mkdtemp,mkdir,writeFile,readFile,chmod} from "node:fs/promises";
 import {createRequire} from "node:module";
 import {randomUUID} from "node:crypto";
@@ -6,6 +7,7 @@ import path from "node:path";
 import os from "node:os";
 import {defaultSessionId,recordPath} from "../src/main/agent/session-storage.ts";
 import {switchAgentSurface,closeApplication,observeApplicationShutdown} from "./navigation.ts";
+import {machineBinary} from "./acceptance-paths.ts";
 
 const root=path.resolve(import.meta.dirname,"../../..");
 
@@ -41,7 +43,7 @@ test("双向界面切换失败保留各自草稿，原终端与原线程可继�
  `);
  const executable=process.env.HETU_PACKAGED_APP,env={...process.env,HETU_DESKTOP_PROFILE:profile,HETU_COLLABORATION_DIR:path.join(folder,"collaboration"),HETU_CODEX_BIN:binary};
  for(const key of ["ELECTRON_RUN_AS_NODE","HETU_APP_SERVER","HETU_CLI","HETU_MCP","HETU_PLUGIN_NODE"])delete (env as Record<string,string|undefined>)[key];
- if(!executable)Object.assign(env,{HETU_APP_SERVER:path.join(root,"target/debug/hetu-app-server"),HETU_CLI:path.join(root,"target/debug/hetu"),HETU_MCP:path.join(root,"target/debug/hetu-mcp"),HETU_PLUGIN_NODE:process.execPath});
+ if(!executable)Object.assign(env,{HETU_APP_SERVER:machineBinary("hetu-app-server"),HETU_CLI:machineBinary("hetu"),HETU_MCP:machineBinary("hetu-mcp"),HETU_PLUGIN_NODE:process.execPath});
  let opening=0;
  const launch=async()=>{const app=await electron.launch({...(executable?{executablePath:executable,args:[]}:{args:[path.join(root,"apps/desktop")]}),env});await observeApplicationShutdown(app,info.outputPath("shutdown-"+(++opening)+".jsonl"));return app;};
  let app=await launch();
@@ -57,18 +59,23 @@ test("双向界面切换失败保留各自草稿，原终端与原线程可继�
   let page=await enter();
   const get=()=>page.evaluate(()=>window.hetuDesktop.agentSession("get",{scope:"library"}));
   const initial=await get();
-  await expect(page.getByRole("textbox",{name:"发送给 Agent",exact:true})).toHaveValue(guiDraft);
+  const sessionIds=await page.evaluate(async()=>(await window.hetuDesktop.agentSession("list",{scope:"library"})).map((item:any)=>item.session_id));
+  await expect(page.getByRole("button",{name:"切换到终端",exact:true})).toBeVisible();
+  await expect(page.getByRole("button",{name:"切换到终端",exact:true})).toBeEnabled();
+  await expect(page.locator('.execution-tab[data-session-client="codex"]')).toHaveCount(1);
+  await expect(page.getByRole("textbox",{name:"发送给 Agent",exact:true})).toHavePromptText(guiDraft);
   await switchAgentSurface(page,"tui");
   await expect(page.getByRole("alert")).toContainText("隔离终端恢复失败",{timeout:10000});
   const failedTui=await get();
   expect(failedTui.surface).toBe("gui");expect(failedTui.draft).toBe(guiDraft);expect(failedTui.tui_draft).toBe(tuiDraft);
   expect(failedTui.thread_id).toBe(thread);expect(failedTui.terminal_connected).toBe(false);expect(failedTui.messages).toHaveLength(0);
-  await expect(page.getByRole("textbox",{name:"发送给 Agent",exact:true})).toHaveValue(guiDraft);
+  await expect(page.getByRole("textbox",{name:"发送给 Agent",exact:true})).toHavePromptText(guiDraft);
   await page.screenshot({path:info.outputPath("gui-after-terminal-failure.png")});
   await writeFile(mode,"");
   await page.evaluate(()=>window.hetuDesktop.agentSession("recover",{scope:"library"}));
   await switchAgentSurface(page,"tui");
   await expect.poll(async()=>{const value=await get();return value.terminal_connected&&value.terminal_replay?.includes("]7501;state=idle");}).toBe(true);
+  await expect(page.locator(".xterm-helper-textarea")).toBeFocused();
   const terminal=await get();
   await writeFile(mode,"fail-gui");
   await switchAgentSurface(page,"gui");
@@ -83,7 +90,9 @@ test("双向界面切换失败保留各自草稿，原终端与原线程可继�
   await writeFile(mode,"");
   await page.evaluate(()=>window.hetuDesktop.agentSession("recover",{scope:"library"}));
   await switchAgentSurface(page,"gui");
-  await expect(page.getByRole("textbox",{name:"发送给 Agent",exact:true})).toHaveValue(guiDraft);
+  await expect(page.getByRole("textbox",{name:"发送给 Agent",exact:true})).toHavePromptText(guiDraft);
+  await expect(page.getByRole("textbox",{name:"发送给 Agent",exact:true})).toBeFocused();
+  expect(await page.evaluate(async()=>(await window.hetuDesktop.agentSession("list",{scope:"library"})).map((item:any)=>item.session_id))).toEqual(sessionIds);
   await writeFile(mode,"drop-observer");
   const disconnect=await page.evaluate(async()=>{try{await window.hetuDesktop.agentSession("recover",{scope:"library"});return "connected";}catch(error){return (error as Error).message;}});expect(disconnect).toContain("连接中断");
   await expect.poll(async()=>(await get()).state).toBe("disconnected");
@@ -92,7 +101,7 @@ test("双向界面切换失败保留各自草稿，原终端与原线程可继�
   const sendError=await page.evaluate(async()=>{try{await window.hetuDesktop.agentSession("send",{scope:"library",text:"不应隐式恢复并发送",attempt_id:"offline-probe"});return "sent";}catch(error){return (error as Error).message;}});expect(sendError).toContain("请先重新连接或核对原线程");
   expect((await get()).state).toBe("disconnected");expect((await get()).messages).toHaveLength(0);
   await page.screenshot({path:info.outputPath("disconnected-send-blocked.png")});
-  await writeFile(mode,"");await page.getByRole("button",{name:"重新连接",exact:true}).click();await expect.poll(async()=>(await get()).state).toBe("ready");await expect(send).toBeEnabled();await expect(composer).toHaveValue(guiDraft);
+  await writeFile(mode,"");await page.getByRole("button",{name:"重新连接",exact:true}).click();await expect.poll(async()=>(await get()).state).toBe("ready");await expect(send).toBeEnabled();await expect(composer).toHavePromptText(guiDraft);
   const events=(await readFile(log,"utf8")).trim().split("\n").map(line=>JSON.parse(line));
   expect(events.filter(event=>event.event==="engine-start")).toHaveLength(1);
   expect(events.filter(event=>event.method==="turn/start")).toHaveLength(0);
@@ -100,8 +109,14 @@ test("双向界面切换失败保留各自草稿，原终端与原线程可继�
   const saved=JSON.parse(await readFile(recordPath(profile),"utf8"));
   expect(saved.gui_draft).toBe(guiDraft);expect(saved.tui_draft).toBe(tuiDraft);expect(saved.thread_id).toBe(thread);
   app=await launch();page=await enter();
-  await expect(page.getByRole("textbox",{name:"发送给 Agent",exact:true})).toHaveValue(guiDraft);
+  await expect(page.getByRole("textbox",{name:"发送给 Agent",exact:true})).toHavePromptText(guiDraft);
   const reopened=await get();expect(reopened.thread_id).toBe(thread);expect(reopened.tui_draft).toBe(tuiDraft);expect(reopened.messages).toHaveLength(0);
-  await writeFile(info.outputPath("result.json"),JSON.stringify({packaged:!!executable,gui_to_tui_failure:true,tui_to_gui_failure:true,drafts_preserved:true,thread_preserved:true,disconnected_send_blocked:true,explicit_reconnect_restored_send:true,engine_restarts_during_switch:0,model_turns:0,reopened:true},null,2));
+  const startsBeforeStop=(await readFile(log,"utf8")).split("\n").filter(Boolean).map(line=>JSON.parse(line)).filter(row=>row.event==="engine-start").length;
+  await page.evaluate(()=>window.hetuDesktop.agentSession("stop",{scope:"library"}));
+  await switchAgentSurface(page,"tui");await expect.poll(async()=>(await get()).surface).toBe("tui");expect((await get()).state).toBe("stopped");expect((await get()).terminal_connected).toBe(false);
+  await switchAgentSurface(page,"gui");await expect(page.getByRole("textbox",{name:"发送给 Agent",exact:true})).toHavePromptText(guiDraft);await expect(page.getByRole("textbox",{name:"发送给 Agent",exact:true})).toBeFocused();
+  await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));const stopped=await get();expect(stopped.state).toBe("stopped");expect(stopped.thread_id).toBe(thread);expect(stopped.tui_draft).toBe(tuiDraft);
+  expect((await readFile(log,"utf8")).split("\n").filter(Boolean).map(line=>JSON.parse(line)).filter(row=>row.event==="engine-start")).toHaveLength(startsBeforeStop);
+  await writeFile(info.outputPath("result.json"),JSON.stringify({packaged:!!executable,gui_to_tui_failure:true,tui_to_gui_failure:true,drafts_preserved:true,thread_preserved:true,disconnected_send_blocked:true,explicit_reconnect_restored_send:true,engine_restarts_during_switch:0,stopped_surface_switch_no_restart:true,model_turns:0,reopened:true},null,2));
  }finally{await closeApplication(app);}
 });

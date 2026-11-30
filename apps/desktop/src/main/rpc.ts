@@ -1,11 +1,15 @@
 import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
 const MAX = 8 * 1024 * 1024;
 export class AppServer {
+  #binary:string;
+  #environment:NodeJS.ProcessEnv;
+  #resourceReaders=new Set<AppServer>();
   #child: ChildProcessWithoutNullStreams;
   #next = 0;
   #buffer = Buffer.alloc(0);
   #closed = false;
   #closing: Promise<void> | undefined;
+  #exited: Promise<void>;
   #pending = new Map<
     number,
     {
@@ -14,7 +18,9 @@ export class AppServer {
       timer: ReturnType<typeof setTimeout>;
     }
   >();
-  private constructor(binary: string, workspace?: string, gitAuthorizations?: string) {
+  private constructor(binary: string, workspace?: string, gitAuthorizations?: string,environment:NodeJS.ProcessEnv=process.env) {
+    this.#binary=binary;
+    this.#environment={...environment};
     this.#child = spawn(
       binary,
       [
@@ -27,8 +33,9 @@ export class AppServer {
           ? ["--git-authorizations-dir", gitAuthorizations]
           : []),
       ],
-      { stdio: "pipe", windowsHide: true, shell: false },
+      { stdio: "pipe", windowsHide: true, shell: false, env:this.#environment },
     );
+    this.#exited = new Promise(resolve => this.#child.once("close", resolve));
     this.#child.stdout.on("data", (bytes: Buffer) => {
       this.#buffer = Buffer.concat([this.#buffer, bytes]);
       let end;
@@ -65,16 +72,24 @@ export class AppServer {
   static async open(binary: string, workspace?: string, gitAuthorizations?: string) {
     const server = new AppServer(binary, workspace, gitAuthorizations);
     try {
-      await server.request("initialize", {
-        protocol_version: "1",
-        client_name: "hetu-electron",
-      });
-      server.notify("initialized");
+      await server.#initialize();
       return server;
     } catch (e) {
       server.fail();
       throw e;
     }
+  }
+  async #initialize(){
+    await this.request("initialize",{protocol_version:"1",client_name:"hetu-electron"});
+    this.notify("initialized");
+  }
+  /** 目录可能等待原引擎；短期只读Core不占用设置写入的stdio队列。 */
+  async botResources(input:Record<string,unknown>){
+    if(this.#closed||this.#closing||input.method!=="resources")throw Error("此独立读取只接受Bot工具或技能目录。");
+    const reader=new AppServer(this.#binary,undefined,undefined,this.#environment);
+    this.#resourceReaders.add(reader);
+    try{await reader.#initialize();return await reader.request("local_settings/host",{method:"bots",input});}
+    finally{await reader.close();this.#resourceReaders.delete(reader);}
   }
   request(method: string, params: unknown): Promise<any> {
     if (this.#closed)
@@ -112,22 +127,38 @@ export class AppServer {
   }
   close(): Promise<void> {
     if (this.#closing) return this.#closing;
-    this.#closing = (async () => {
-      if (this.#closed) return;
-      const exited = new Promise<void>((resolve) => this.#child.once("close", resolve));
+    const closing = (async () => {
+      const readers=Promise.allSettled([...this.#resourceReaders].map(async reader=>{await reader.close();this.#resourceReaders.delete(reader);}));
       // 退出阶段不重放业务；在途写入仍由已持久化的原操作键恢复。
       const timer = setTimeout(() => this.fail(), 1000);
       try {
-        await this.request("shutdown", {});
-        this.notify("exit");
-        this.#child.stdin.end();
-        await exited;
+        if (!this.#closed) {
+          await this.request("shutdown", {});
+          this.notify("exit");
+          this.#child.stdin.end();
+        }
+        await this.#waitForClose();
       } catch {
         this.fail();
+        await this.#waitForClose();
       } finally {
         clearTimeout(timer);
       }
+      for(const result of await readers)if(result.status==="rejected")throw result.reason;
     })();
-    return this.#closing;
+    this.#closing = closing;
+    void closing.catch(() => { if (this.#closing === closing) this.#closing = undefined; });
+    return closing;
+  }
+  async #waitForClose() {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      await Promise.race([
+        this.#exited,
+        new Promise<never>((_, reject) => {
+          timer = setTimeout(() => reject(new Error("Core进程尚未回收，请保留原操作后重试退出。")), 1000);
+        }),
+      ]);
+    } finally { if (timer) clearTimeout(timer); }
   }
 }

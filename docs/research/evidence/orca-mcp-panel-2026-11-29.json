@@ -1,0 +1,76 @@
+{
+  "schema_version": 1,
+  "status": "verified_and_installed_for_current_scope",
+  "scope": "Orca TUI/GUI Agent原生MCP面板增量；整体目标仍active",
+  "reference": {
+    "repository": "/Users/coso/Documents/dev/js/orca",
+    "craft_project": "output/verification/homepage-navigation-2026-11-28/craft/homepage-parity.cany",
+    "hypothesis": "hyp_22",
+    "evidence": [
+      "ev_8ef3d7739c2ab725187c10914cdfa99fcf9ea63970eeab7c7fc48adceb2d6504",
+      "ev_503a04cfa223a766b2cbdcba64ce5a39fc54ba3d08ab4c0c92e6ff32c1604149",
+      "ev_c48139e3a3e17cac70783a38d0b3e439dbbc0fe1772d48288e950360ba005c4c",
+      "ev_51fd0ebf760f49e6bbd05c7a661a96a5294cf3713038650abd469e2ef9fcb358"
+    ]
+  },
+  "runtime_evidence": "output/verification/orca-mcp-panel-2026-11-29",
+  "source_ui_report": "output/verification/orca-mcp-panel-2026-11-29/source-recovery-ui.json",
+  "native_protocol": "output/verification/orca-mcp-panel-2026-11-29/installed-native-codex-mcp.json",
+  "real_gui_tui": "output/verification/orca-mcp-panel-2026-11-29/installed-real-gui-tui.json",
+  "verified_behaviors": [
+    "按需打开/shared普通GUI与Bot",
+    "原线程环境分页与精确配置归属",
+    "用户层CAS启停",
+    "原生整体reload后确切注册定向初始化",
+    "OAuth原生回调和原键临时链接",
+    "关闭后迟到结果不打开浏览器",
+    "CLI/stdio同一Bot状态与原键",
+    "原生MCP待答身份保持",
+    "普通问候零额外MCP发现",
+    "占位菜单禁用和直接移除拒绝",
+    "附加来源和原Editor撤销/重做保持",
+    "停止/unknown可重开只读面板并查询原操作",
+    "包体与安装各自真实Codex机器宿主执行",
+    "两处真实电脑/系统输入/读屏",
+    "作者原目录/作品JSON与正常重开保持"
+  ],
+  "negative_evidence": [
+    "installed-before-menu",
+    "source-ui",
+    "source-ui-corrected",
+    "source-ready",
+    "native-proxy-oauth-failure.json",
+    "native-registration-fixture-failure.json",
+    "native-global-reload-status-failure.json",
+    "source-lost-receipt",
+    "candidate-recovery-negative.json",
+    "installed-ui.json",
+    "installed-bot-followup.json",
+    "package-resource-gate.log",
+    "package-license-gate.log"
+  ],
+  "limitations": [
+    "源码几何、浅暗窄窗与实机截图已验；尚无同版本Orca面板同视口像素比较",
+    "原生外部GUI中的MCP App宿主与Windows/Linux仍单独待验",
+    "动作错误持续性和实际记录移除后的默认占位/绑定列为下一轮静态复现项",
+    "resume/fork及完整GUI清单尚未完成",
+    "OAuth为隔离本机服务的实际原生回调，不代表所有第三方已配置服务均已登录"
+  ],
+  "execution": {
+    "actual_codex_version": "0.172.0",
+    "model": "gpt-6.1-sol",
+    "effort": "xhigh",
+    "model_turns": 0
+  },
+  "additional_source_ui_report": "output/verification/orca-mcp-panel-2026-11-29/source-lost-reviewed.json",
+  "source_sha256": "9f3f55123467e96ecad37d4b8e27943c079c570c4b2ab4a2aa8d1094f012b683",
+  "proof": "output/verification/orca-mcp-panel-2026-11-29/final-proof.json",
+  "package_ui_report": "output/verification/orca-mcp-panel-2026-11-29/package-current-ui.json",
+  "installed_ui_report": "output/verification/orca-mcp-panel-2026-11-29/installed-ui-verified.json",
+  "installed_original_report": "output/verification/orca-mcp-panel-2026-11-29/installed-ui.json",
+  "mcp_app_report": "output/verification/orca-mcp-panel-2026-11-29/mcp-app.json",
+  "mcp_exact_byte_reuse": "output/verification/orca-mcp-panel-2026-11-29/mcp-resource-byte-reuse.json",
+  "next_static_audit": "output/verification/orca-mcp-panel-2026-11-29/next-ui-audit.json",
+  "next_resume_fork": "output/verification/orca-mcp-panel-2026-11-29/next-resume-fork-plan.json",
+  "all_gui_complete": false
+}

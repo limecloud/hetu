@@ -10,7 +10,7 @@ const clientName = (value: string) => clients.find(([id]) => id === value)?.[1] 
 const states: Record<string, string> = { missing: "未发现安装记录或包文件", found: "已找到完整套件文件", invalid: "套件文件不完整或身份不符", unsupported: "请手动接入后在客户端验证", manual: "暂不使用外部客户端" };
 const registrations: Record<string, string> = { enabled: "已启用", disabled: "已登记，尚未启用", missing: "未发现对应启用登记", unknown: "未能核对", not_applicable: "待在客户端验证" };
 
-export function WorkAgent({ work, notify, changed }: { work?: WorkRef; notify(message: string): void; changed?(): Promise<void> }) {
+export function WorkAgent({ work, notify, changed, actionsVisible=true }: { work?: WorkRef; notify(message: string): void; changed?(): Promise<void>;actionsVisible?:boolean }) {
   const { agentStatus } = React.useContext(Workbench);
   const call = work ? desktop.workAgent : desktop.settingsAgent;
   async function request(method: Parameters<typeof desktop.workAgent>[0], input?: Record<string, unknown>) {
@@ -77,7 +77,7 @@ export function WorkAgent({ work, notify, changed }: { work?: WorkRef; notify(me
       <button disabled={!state || busy || checking} onClick={() => void refresh()}><Icon name="refresh"/>重新检查</button>
     </div>;
   return <section className="work-agent" aria-label={work ? "作品AI协作" : "默认AI协作"} aria-busy={busy || checking}>
-    {work ? <header><h3><Icon name="plugin"/>AI 协作</h3>{actions}</header> : <PageActions>{actions}</PageActions>}
+    {work ? <header><h3><Icon name="plugin"/>AI 协作</h3>{actions}</header> : actionsVisible&&<PageActions>{actions}</PageActions>}
     {error && <p role="alert">{error}</p>}
     {!state ? <p className="muted">正在读取协作设置…</p> : <>
       {(state.journal || state.other_pending) && <div className="work-agent-recovery" role="status"><p>{state.other_pending ? "有待确认的本机操作，请在设置中恢复。" : state.journal.status === "pending" ? "上次选择的结果尚未确认。" : "上次选择已有明确结果。"}</p>{!state.other_pending && <button disabled={busy} onClick={() => void run(async () => { await request(state.journal.status === "pending" ? "recover" : "acknowledge"); await refresh(); })}>{state.journal.status === "pending" ? "恢复原操作" : "收起已确认操作"}</button>}</div>}

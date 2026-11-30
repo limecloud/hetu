@@ -3,6 +3,7 @@ import {sameWork,type WorkRef} from "@hetu/plugin-sdk";
 import {Icon,IconButton} from "@hetu/workbench-ui";
 import type {SessionSnapshot} from "../agent-session-contract.ts";
 import {desktop} from "./bridge.ts";
+import {useSessionView} from "./session-view.tsx";
 import {creativeRequest,type CreativeIntent} from "../creative-request.ts";
 import {ProfessionalToolsDialog} from "./professional-tools.tsx";
 
@@ -33,6 +34,7 @@ const tasks=(work?:WorkRef):Task[]=>!work?[
 ];
 /** 任务只固定上下文并递送意图，领域执行仍经过已有CLI/MCP。 */
 export function AgentBusiness({snapshot,notify}:{snapshot:SessionSnapshot;notify(message:string):void}){
+  const agentSession=useSessionView();
   const [task,setTask]=useState<Task>(),[goal,setGoal]=useState(""),[preserve,setPreserve]=useState(""),[busy,setBusy]=useState(false),[error,setError]=useState("");
   const [professional,setProfessional]=useState<SessionSnapshot>();
   const dialog=useRef<HTMLDialogElement>(null),current=useRef(snapshot);current.current=snapshot;
@@ -49,16 +51,16 @@ export function AgentBusiness({snapshot,notify}:{snapshot:SessionSnapshot;notify
       check();const request=task.intent==="discuss"?undefined:task.kind?await desktop.library("bootstrap",{kind:task.kind,delivery:"draft"}):await desktop.handoff(task.page!,{},"draft");check();
       if(task.intent!=="discuss"&&!request?.prompt)throw Error("未能准备当前作品的固定依据。");
       const text=creativeRequest({intent:task.intent??"develop",goal,preserve,work:original.work_ref,context:request?.prompt});
-      await desktop.agentSession("insert",{...scope,session_id:original.session_id,generation:original.generation,text});check();
+      await agentSession("insert",{...scope,session_id:original.session_id,generation:original.generation,text});check();
       setTask(undefined);notify(original.client==="codex"?"创作请求已放入当前会话，请核对后发送。":"创作请求已准备，请在终端就绪后放入。");
-      requestAnimationFrame(()=>document.querySelector<HTMLTextAreaElement>(".agent-workspace:not([hidden]) .xterm-helper-textarea, .codex-composer textarea")?.focus());
+      requestAnimationFrame(()=>document.querySelector<HTMLElement>(".agent-workspace:not([hidden]) .xterm-helper-textarea, .agent-prompt-editor")?.focus());
     }catch(error){setError((error as Error).message);}finally{setBusy(false);}
   }
   return <>
     <details className="popover-menu"><summary aria-label="创作任务" title="创作任务"><Icon name="sparkles"/><span>创作任务</span></summary><div className="menu-panel">{tasks(snapshot.work_ref).map(item=><button key={item.label} disabled={snapshot.client==="shell"} onClick={event=>{event.currentTarget.closest("details")!.open=false;open(item);}}>{item.label}</button>)}{snapshot.work_ref&&<button disabled={snapshot.client==="shell"} onClick={event=>{event.currentTarget.closest("details")!.open=false;setProfessional(snapshot);}}>专业工具</button>}</div></details>
     {professional?.work_ref&&<ProfessionalToolsDialog work={professional.work_ref} target={{page:"work.profile",object:{}}} onClose={()=>setProfessional(undefined)} deliver={async text=>{
       if(current.current.session_id!==professional.session_id||current.current.generation!==professional.generation)throw Error("会话已变化，请重新准备专业请求。");
-      await desktop.agentSession("insert",{work_ref:professional.work_ref,session_id:professional.session_id,generation:professional.generation,text});
+      await agentSession("insert",{work_ref:professional.work_ref,session_id:professional.session_id,generation:professional.generation,text});
     }}/>}
     {task&&<dialog ref={dialog} className="agent-business-dialog" aria-label={task.label} onCancel={event=>{event.preventDefault();if(!busy)setTask(undefined);}}><form onSubmit={event=>{event.preventDefault();void prepare();}}>
       <header><h2>{task.label}</h2><IconButton icon="close" label="关闭创作任务" disabled={busy} onClick={()=>setTask(undefined)}/></header>

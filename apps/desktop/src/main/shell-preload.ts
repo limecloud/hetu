@@ -1,4 +1,13 @@
 import { contextBridge, ipcRenderer } from "electron";
+const closeHandlers = new Set<() => Promise<void>>();
+ipcRenderer.on("desktop:flush", (_event, token: string) => {
+  const body = document.body, inert = body?.inert;
+  if (body) body.inert = true;
+  void (async()=>{for(const handler of [...closeHandlers])await handler();})()
+    .finally(() => { if (body) body.inert = inert ?? false; })
+    .then(() => ipcRenderer.send("desktop:flush-result", {token}))
+    .catch(error => ipcRenderer.send("desktop:flush-result", {token, error: error instanceof Error ? error.message : "会话草稿尚未保存。"}));
+});
 const invoke =
   (name: string) =>
   (...args: unknown[]) =>
@@ -10,8 +19,8 @@ contextBridge.exposeInMainWorld(
   "hetuDesktop",
   Object.freeze({
     windowControls: Object.freeze({zoom: true, interfaceScale: true, titlebarInset: process.platform === "darwin"}),
-    onWindowChrome: (listener: (value: {inset: boolean; scale: number;fullscreen:boolean}) => void) => {
-      const handler = (_event: unknown, value: {inset: boolean; scale: number;fullscreen:boolean}) => listener(value);
+    onWindowChrome: (listener: (value: {inset: boolean; scale: number;fullscreen:boolean;blurred?:boolean}) => void) => {
+      const handler = (_event: unknown, value: {inset: boolean; scale: number;fullscreen:boolean;blurred?:boolean}) => listener(value);
       ipcRenderer.on("desktop:window-chrome", handler);
       return () => ipcRenderer.removeListener("desktop:window-chrome", handler);
     },
@@ -38,10 +47,15 @@ contextBridge.exposeInMainWorld(
       return () => ipcRenderer.removeListener("desktop:interface-scale", handler);
     },
     settingsWindow: invoke("desktop:settings-window"),
+    shortcutState:invoke("desktop:shortcuts"),
     settingsAgent: invoke("desktop:settings-agent"),
     workAgent: invoke("desktop:work-agent"),
     promptDelivery: Object.freeze({ drafts:true, directSend:false, send: async (text: string, mode: string, workRef: unknown) => { if (mode !== "draft") throw new Error("请先在当前会话核对并发送请求。"); await invoke("desktop:agent-session")("insert", {text,...(workRef?{work_ref:workRef}:{scope:"library"})}); return {isError:false}; } }),
     agentSessionHost: true,
+    onBeforeClose: (listener: () => Promise<void>) => {
+      closeHandlers.add(listener);
+      return () => closeHandlers.delete(listener);
+    },
     agentSession: invoke("desktop:agent-session"),
     onAgentSession: (listener: (value: unknown) => void) => {
       const handler = (_event: unknown, value: unknown) => listener(value);

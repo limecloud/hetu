@@ -16,6 +16,15 @@ func fail(_ code: String, _ message: String) throws -> Never {
     throw ObservationError(code: code, message: message)
 }
 
+func requireUnlockedComputerSession() throws {
+    if ComputerSession.isLocked { try fail("screen_locked", ComputerSession.lockedMessage) }
+}
+
+func beginComputerAction() throws {
+    try requireUnlockedComputerSession()
+    actionDispatchStarted = true
+}
+
 func processStartMilliseconds(_ pid: pid_t) -> Int64? {
     var info = kinfo_proc(), query: [Int32] = [CTL_KERN, KERN_PROC, KERN_PROC_PID, pid]
     var size = MemoryLayout<kinfo_proc>.stride
@@ -69,10 +78,21 @@ func page(_ rows: [[String: Any]], _ request: [String: Any]) -> [String: Any] {
 func observe(_ request: [String: Any]) throws -> [String: Any] {
     switch request["method"] as? String {
     case "permissions":
-        return ["accessibility": AXIsProcessTrusted(), "screen_capture": CGPreflightScreenCaptureAccess(), "post_event": CGPreflightPostEventAccess(), "prompt_requested": false]
+        var state: [String: Any] = ["accessibility": AXIsProcessTrusted(), "screen_capture": CGPreflightScreenCaptureAccess(), "post_event": CGPreflightPostEventAccess(), "session_locked": ComputerSession.isLocked, "prompt_requested": false]
+        if let owner = Bundle.main.bundleIdentifier { state["permission_owner"] = owner }
+        return state
+    case "permission_setup":
+        guard let permission = request["permission"] as? String else { try fail("invalid_input", "缺少明确的权限类型。") }
+        if permission == "accessibility" {
+            _ = AXIsProcessTrustedWithOptions([kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary)
+        } else if permission == "screen_capture" {
+            _ = CGRequestScreenCaptureAccess()
+        } else { try fail("invalid_input", "不支持此系统权限。") }
+        return try observe(["method": "permissions"])
     case "apps":
         return page(runningApps().map(appInfo), request)
     case "windows":
+        try requireUnlockedComputerSession()
         guard let query = request["app"] as? [String: Any] else {
             try fail("invalid_input", "窗口发现需要明确的应用选择。")
         }
@@ -96,6 +116,7 @@ func observe(_ request: [String: Any]) throws -> [String: Any] {
         var result = page(windows, request)
         result["app"] = appInfo(app)
         result["window_titles_require_screen_capture_permission"] = !CGPreflightScreenCaptureAccess()
+        try requireUnlockedComputerSession()
         return result
     case "snapshot":
         return try captureSnapshot(request)
@@ -201,6 +222,7 @@ func describeAXElement(_ element: AXUIElement, _ bounds: CGRect) -> [String: Any
 }
 
 func captureSnapshot(_ request: [String: Any]) throws -> [String: Any] {
+    try requireUnlockedComputerSession()
     guard let query = request["app"] as? [String: Any], let id = request["window_id"] as? Int else {
         try fail("invalid_input", "快照需要明确的应用和窗口身份。")
     }
@@ -214,8 +236,10 @@ func captureSnapshot(_ request: [String: Any]) throws -> [String: Any] {
         window = try resolveAXWindow(app, id, bounds)
     } catch {
         // 截图只绑定原CG窗口；缺少AX身份时不生成可操作元素或选择替代窗口。
+        try requireUnlockedComputerSession()
         guard request["screenshot"] as? Bool != false else { throw error }
         let pixels = capturePixels(id, bounds, [], request["screenshot"] as? [String: Any] ?? [:])
+        try requireUnlockedComputerSession()
         guard let image = pixels["image"] else { throw error }
         let after = try windowInfo(Int(app.processIdentifier), id)
         guard NSDictionary(dictionary: before).isEqual(to: after), !app.isTerminated else {
@@ -280,12 +304,14 @@ func captureSnapshot(_ request: [String: Any]) throws -> [String: Any] {
         if let ocr = pixels["ocr"] { result["ocr"] = ocr }
     }
     let after = try windowInfo(Int(app.processIdentifier), id)
+    try requireUnlockedComputerSession()
     if !NSDictionary(dictionary: before).isEqual(to: after) || app.isTerminated { try fail("window_stale", "观察期间窗口已变化，请重新读取指定窗口。") }
     return result
 }
 
 func capturePixels(_ id: Int, _ bounds: CGRect, _ nodes: [[String: Any]], _ options: [String: Any]) -> [String: Any] {
     func failure(_ code: String) -> [String: Any] { ["status": ["state": "failed", "code": code]] }
+    guard !ComputerSession.isLocked else { return failure("screen_locked") }
     guard CGPreflightScreenCaptureAccess() else { return failure("permission_denied") }
     guard let original = CGWindowListCreateImage(.null, [.optionIncludingWindow], CGWindowID(id), [.boundsIgnoreFraming, .bestResolution]) else { return failure("screenshot_failed") }
     var crop = CGRect(origin: .zero, size: bounds.size)
@@ -342,6 +368,13 @@ func capturePixels(_ id: Int, _ bounds: CGRect, _ nodes: [[String: Any]], _ opti
 struct ComputerCommand {
 static func main() {
 do {
+    let arguments = Array(CommandLine.arguments.dropFirst())
+    if arguments.count == 2 && arguments[0] == "--permission-setup" {
+        NSApplication.shared.setActivationPolicy(.accessory)
+        _ = try observe(["method": "permission_setup", "permission": arguments[1]])
+        RunLoop.current.run(until: Date(timeIntervalSinceNow: 1))
+        return
+    }
     let input = FileHandle.standardInput.readData(ofLength: 65537)
     if input.count > 65536 { try fail("invalid_input", "电脑观察请求超过预算。") }
     guard let request = try JSONSerialization.jsonObject(with: input) as? [String: Any] else {

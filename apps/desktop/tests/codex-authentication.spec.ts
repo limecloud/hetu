@@ -1,4 +1,5 @@
-import {test,expect,_electron as electron} from "@playwright/test";
+import {expect} from "./fixtures/prompt.ts";
+import {test,_electron as electron} from "@playwright/test";
 import {mkdtemp,writeFile,readFile,rename,chmod,mkdir} from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -56,12 +57,12 @@ test("登录前保留草稿，原生登录接续原会话，账号或渠道变�
   const input=page.getByRole("textbox",{name:"发送给 Agent",exact:true});await input.fill("登录前的未发送草稿🌿");await input.blur();await expect.poll(async()=>(await get()).draft).toBe("登录前的未发送草稿🌿");
   await page.screenshot({path:info.outputPath("login-required.png")});
   await closeApplication(app,"window");app=await electron.launch({...(executable?{executablePath:executable}:{}),args,env});await observeLogin();page=await app.firstWindow();await page.setViewportSize({width:1440,height:960});await page.getByLabel("更多操作",{exact:true}).click();await page.getByRole("button",{name:"打开终端工作区",exact:true}).click();await expect.poll(async()=>(await get()).authentication?.state).toBe("required");
-  expect((await get()).session_id).toBe(before.session_id);expect((await get()).thread_id).toBeUndefined();await expect(page.getByRole("dialog",{name:"创建会话",exact:true})).toHaveCount(0);await expect(page.getByRole("textbox",{name:"发送给 Agent",exact:true})).toHaveValue("登录前的未发送草稿🌿");
+  expect((await get()).session_id).toBe(before.session_id);expect((await get()).thread_id).toBeUndefined();await expect(page.getByRole("dialog",{name:"创建会话",exact:true})).toHaveCount(0);await expect(page.getByRole("textbox",{name:"发送给 Agent",exact:true})).toHavePromptText("登录前的未发送草稿🌿");
   await page.getByRole("button",{name:"登录 Codex",exact:true}).click();await expect.poll(async()=>(await get()).authentication?.state).toBe("signing_in");
   expect(await app.evaluate(()=>(globalThis as any).openedLogins.length)).toBe(1);
   await page.getByRole("button",{name:"打开登录页面",exact:true}).click();expect(await app.evaluate(()=>(globalThis as any).openedLogins.length)).toBe(2);
   await setIdentity(identity);await expect.poll(async()=>(await get()).state).toBe("ready");const connected=await get();
-  expect(connected.session_id).toBe(before.session_id);expect(connected.thread_id).toBe("identity-original-thread");await expect(page.getByRole("textbox",{name:"发送给 Agent",exact:true})).toHaveValue("登录前的未发送草稿🌿");
+  expect(connected.session_id).toBe(before.session_id);expect(connected.thread_id).toBe("identity-original-thread");await expect(page.getByRole("textbox",{name:"发送给 Agent",exact:true})).toHavePromptText("登录前的未发送草稿🌿");
   const count=async(method:string)=>(await readFile(path.join(directory,"protocol.jsonl"),"utf8")).trim().split("\n").map(line=>JSON.parse(line)).filter(row=>row.method===method).length;
   const threadCount=await count("thread/start");expect(threadCount).toBe(1);
   const reconnect=async(authentication:"changed"|"ready"|"unavailable")=>{

@@ -42,7 +42,7 @@ for(const [client,width] of [["codex",2560],["shell",980]] as const)test(`${clie
   const identity=(s:any)=>({session_id:s.session_id,thread_id:s.thread_id,generation:s.generation});
   const typeDraft=async(text:string)=>{await page.locator(".xterm-helper-textarea").focus();await page.keyboard.type(text);await expect(page.locator(".xterm-accessibility-tree")).toContainText(text);};
   const reopenLibrary=async()=>{await page.getByLabel("更多操作",{exact:true}).click();await page.getByRole("button",{name:"打开终端工作区",exact:true}).click();};
-  const library=page.locator("main:has(.library-content)"),terminal=page.getByRole("main",{name:"终端工作区",exact:true}),sessionNavigation=page.getByRole("complementary",{name:"会话导航",exact:true});
+  const library=page.locator("main:has(.library-content)"),terminal=page.getByRole("main",{name:"AI 工作区",exact:true}),sessionNavigation=page.getByRole("complementary",{name:"会话导航",exact:true});
   await expect(page.getByRole("button",{name:"刷新创作库",exact:true})).toBeEnabled();await reopenLibrary();await create();
   const librarySession=await connected();await typeDraft("library-navigation-draft");
   // 经作品范围选择返回创作库会话，覆盖真实会话入口置为展开状态的路径。
@@ -70,7 +70,7 @@ for(const [client,width] of [["codex",2560],["shell",980]] as const)test(`${clie
   await workspaceAction(page,"关闭终端面板");await page.getByRole("button",{name:"打开作品 默认小说",exact:true}).click();await navigate(page,"小说");await expect(reader).toBeVisible();
   await navigate(page,"Agent 协作");expect(identity(await connected(true))).toEqual(identity(workSession));
   await page.setViewportSize({width:1600,height:900});await workspaceAction(page,"并排查看作品");
-  await expect(reader).toBeVisible();await expect(page.getByRole("complementary",{name:"终端工作区",exact:true})).toBeVisible();
+  await expect(reader).toBeVisible();await expect(page.getByRole("complementary",{name:"AI 工作区",exact:true})).toBeVisible();
   expect(identity(await get(true))).toEqual(identity(workSession));await expect(page.locator(".xterm-accessibility-tree")).toContainText("work-navigation-draft");
   await page.screenshot({path:info.outputPath("novel-and-original-terminal.png")});
   expect((await get(true)).messages).toHaveLength(0);expect((await get()).messages).toHaveLength(0);

@@ -1,4 +1,4 @@
-<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; media-src blob:; connect-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'"><title>河图洛书 操作方案 / Hetu Luoshu Operation</title><style>/* Radix UI Colors 3.0.0, sRGB. Source: https://www.radix-ui.com/colors
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; font-src data:; img-src data: blob:; media-src blob:; connect-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'"><title>河图洛书 操作方案 / Hetu Luoshu Operation</title><style>/* Radix UI Colors 3.0.0, sRGB. Source: https://www.radix-ui.com/colors
  * License: assets/licenses/radix-colors-MIT.txt. Shared by desktop, task views and plugins. */
 :root {
   color-scheme: light dark;
@@ -16,6 +16,16 @@
   --gray-11: light-dark(#646464, #b4b4b4);
   --gray-12: light-dark(#202020, #eeeeee);
   --blue-9: #0090ff;
+  /* Orca标签配色固定为参考控件的原值，不用于作品或通用操作语义。 */
+  --agent-tab-blue: #3b82f6;
+  --agent-tab-purple: #a855f7;
+  --agent-tab-pink: #ec4899;
+  --agent-tab-red: #ef4444;
+  --agent-tab-orange: #f97316;
+  --agent-tab-yellow: #eab308;
+  --agent-tab-green: #22c55e;
+  --agent-tab-teal: #14b8a6;
+  --agent-tab-gray: #9ca3af;
   --blue-11: light-dark(#0d74ce, #70b8ff);
   /* 外观缩略图须同时呈现固定浅暗表面，不随当前应用主题反转。 */
   --preview-light-backdrop: #e8e8e8; --preview-dark-backdrop: #313131;
@@ -112,16 +122,23 @@ a { color: var(--jade); }
   --agent-workbench-background: light-dark(#fff, #0a0a0a);
   --agent-workbench-foreground: light-dark(#0a0a0a, #f0f0f0);
   --agent-workbench-popover: light-dark(#fff, #171717);
+  --agent-workbench-shadow-floating: 0 10px 24px rgb(0 0 0 / .18);
   --agent-workbench-primary: light-dark(#171717, #e5e5e5);
   --agent-workbench-primary-foreground: light-dark(#fff, #171717);
   --agent-workbench-muted: light-dark(#f5f5f5, #262626);
+  --agent-workbench-accent: light-dark(#f5f5f5, #404040);
   --agent-workbench-muted-foreground: light-dark(#737373, #a3a3a3);
   --agent-workbench-border: light-dark(#e5e5e5, rgb(255 255 255 / 0.07));
   --agent-workbench-sidebar: light-dark(#f4f4f4, #171717);
   --agent-workbench-focus: light-dark(#a1a1a1, #737373);
+  --agent-workbench-working: lab(76.3898% 14.5258 98.4589);
+  --agent-workbench-question: light-dark(lab(57.1026% 64.2584 89.8886), lab(64.272% 57.1788 90.3583));
   --agent-workbench-avatar: #b3dbf4;
   --agent-workbench-avatar-foreground: #171717;
   --agent-workbench-avatar-band: light-dark(color-mix(in srgb, var(--agent-workbench-avatar) 46%, transparent), color-mix(in srgb, var(--agent-workbench-avatar) 26%, transparent));
+  --agent-chat-canvas: light-dark(var(--agent-workbench-background), color-mix(in srgb, var(--agent-workbench-foreground) 5%, var(--agent-workbench-background)));
+  --agent-chat-composer-surface: light-dark(var(--agent-chat-canvas), color-mix(in srgb, var(--agent-workbench-foreground) 4%, transparent));
+  --agent-chat-composer-border: light-dark(color-mix(in srgb, var(--agent-workbench-foreground) 11%, transparent), color-mix(in srgb, var(--agent-workbench-foreground) 9%, transparent));
 }
 :root{font:14px/1.6 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;background:var(--page);color:var(--ink)}
 *{box-sizing:border-box}body{margin:0}main{max-width:1120px;margin:auto;padding:20px}h1{font-size:20px;margin:0}h2,h3{font-size:14px;margin:16px 0 8px}p{margin:8px 0 16px;color:var(--muted)}button{font:inherit;color:inherit;background:var(--surface);border:.5px solid var(--line);padding:6px 12px;border-radius:6px;cursor:pointer}button:disabled{opacity:.5}button:focus-visible,summary:focus-visible{outline:2px solid var(--focus);outline-offset:2px}.top{display:flex;align-items:center;justify-content:space-between;gap:16px}.comparison{display:grid;grid-template-columns:1fr 1fr;gap:20px;border-top:.5px solid var(--line)}.comparison>div{min-width:0}pre{font:inherit;white-space:pre-wrap;overflow-wrap:anywhere;margin:8px 0 20px}details{margin:16px 0}details pre{font-size:12px;padding:12px;background:var(--surface);max-height:360px;overflow:auto}summary{cursor:pointer}[role=alert]{color:var(--danger-ink)}@media(max-width:600px){main{padding:16px}.comparison{grid-template-columns:1fr;gap:0}}

@@ -10,7 +10,6 @@ import type { WorkRef } from "@hetu/plugin-sdk";
 import type { DocumentResultReference, VideoResultReference } from "../session-results.ts";
 import { desktop, data } from "./bridge.ts";
 import { TaskReview } from "./task-review.tsx";
-import { AgentSession } from "./agent-session.tsx";
 import { Management } from "./management.tsx";
 import { WorkProfile } from "./work-profile.tsx";
 import { WorkLinks } from "./work-links.tsx";
@@ -276,18 +275,12 @@ const baseContributions: SurfaceContribution[] = [
   },
   { id: "work.versions", title: "文稿版本", kinds: ["novel", "drama"], component: Versions },
   {
-    id: "work.agent",
-    title: "Agent 协作",
-    kinds: ["novel", "drama", "video"],
-    component: AgentSession,
-  },
-  {
     id: "work.management",
     title: "管理方案",
     kinds: ["novel", "drama", "video"],
     component: Management,
   },
 ];
-verifyBaselineSurfaces(baseContributions);
+verifyBaselineSurfaces(baseContributions, "mcp-app");
 for (const contribution of baseContributions)
   surfaces.register("org.hetu.authoring", contribution.id, contribution, scope);

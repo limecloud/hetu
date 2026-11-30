@@ -7,7 +7,7 @@ type Request=(input:Record<string,unknown>)=>Promise<any>;
 const project=(value:any,output=value.output??""):SessionSnapshot=>({...value,messages:[],updated_at:new Date().toISOString(),terminal_replay:output});
 
 /** 沿公开Bot会话读取同一PTY；原序列缺段交给既有TerminalStream回读，不另启进程。 */
-export function BotTerminal({session,request,preferences,notify,enabled,registerFlush,toolbarTarget}:{session:any;request:Request;preferences:any;notify(message:string):void;enabled:boolean;registerFlush(value:(()=>Promise<void>)|undefined):void;toolbarTarget?:HTMLElement|null}){
+export function BotTerminal({session,request,preferences,notify,enabled,registerFlush,toolbarTarget,visible=true,paneActive=true}:{visible?:boolean;paneActive?:boolean;session:any;request:Request;preferences:any;notify(message:string):void;enabled:boolean;registerFlush(value:(()=>Promise<void>)|undefined):void;toolbarTarget?:HTMLElement|null}){
   const [snapshot,setSnapshot]=useState(()=>project(session)),[readError,setReadError]=useState(false),latest=useRef(request),errors=useRef(notify);latest.current=request;errors.current=notify;
   const channel=useMemo(()=>{
     const writes=new TerminalWriteQueue(input=>latest.current(input),()=>setReadError(true));
@@ -38,5 +38,5 @@ export function BotTerminal({session,request,preferences,notify,enabled,register
     }};return {transport,flush:()=>writes.flush()};
   },[session.session_id]);
   useEffect(()=>{registerFlush(channel.flush);return()=>registerFlush(undefined);},[channel]);
-  return <div className="external-bot-terminal"><CodexTerminal snapshot={snapshot} transport={channel.transport} preferences={preferences} notify={notify} readOnly={!enabled||readError} toolbarTarget={toolbarTarget}/></div>;
+  return <div className="external-bot-terminal"><CodexTerminal visible={visible} paneActive={paneActive} snapshot={snapshot} transport={channel.transport} preferences={preferences} notify={notify} readOnly={!enabled||readError} toolbarTarget={toolbarTarget}/></div>;
 }

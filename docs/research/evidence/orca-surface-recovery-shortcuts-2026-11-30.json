@@ -1,0 +1,171 @@
+{
+  "schema_version": 1,
+  "date": "2026-11-30",
+  "status": "installed_verified_native_arrangement_pending",
+  "scope": "Orca默认快捷键查找与工作面局部渲染恢复",
+  "reference": {
+    "repository": "/Users/coso/Documents/dev/js/orca",
+    "craft_project": "/Users/coso/.codex/projects/hetu-orca-parity-2026-11-29.cany",
+    "evidence_ids": [
+      "ev_e89cc586e4fff7eafa6ff2cd49bda85b28267e87cb6af14295c09a8be2a12130",
+      "ev_70b75a341959fb825b4df2e52583db730cf980507e17333f7cf4324323aed6fc",
+      "ev_8016da5fa68d5c0ff1d203768ef22cbc2511dad7aa5fb967b162929dc3618eeb",
+      "ev_166487ae87d96011742dc45ba158ad84e66dfecd2a55a55bdd845c6da7346e78",
+      "ev_f21716e9159537d84587601aee86dd7c6ea92be309283da5fe55e383601fb0c3",
+      "ev_648e19ecf676559fa891cfee0cd28b7290d1559fccea024a95415a76e9f6428b"
+    ],
+    "authority": "指定源码的静态布局与恢复行为；本轮截图来自实际组件的无头渲染，未作为同版本Orca原生像素对照"
+  },
+  "implementation": {
+    "recovery": [
+      "共享SurfaceErrorBoundary限定当前子树，不重新加载整窗",
+      "聊天与原生终端保留父级会话状态，重试只重新显示原工作面",
+      "文稿核对原Core修订并恢复已保留的本机稿",
+      "设置内页异常仍能切换分类；业务页面保留外层导航",
+      "后台工作面失败不抢前台焦点，身份切换清除原错误"
+    ],
+    "shortcuts": [
+      "独立桌面设置新增默认快捷键目录，名称/按键搜索、分组、计数和清除",
+      "核心标签/分屏/快速打开/查找复用同一默认按键声明",
+      "Mac和Win/Linux按键分别显示；终端Ctrl+F继续归Shell",
+      "设置全局搜索定位真实输入，IME确认和Escape保持原义",
+      "256px筛选栏、24px间距、32px搜索框、14px小节标题、12px键帽；窄窗重排",
+      "数字组合键检索展开1～9范围，真实按键不变",
+      "搜索控件只呈现一处焦点边框"
+    ]
+  },
+  "validation": {
+    "headless": {
+      "passed": 34,
+      "failed": 0,
+      "skipped": 0,
+      "flaky": 0,
+      "report": "/Users/coso/.codex/verification/hetu-orca-surfaces-2026-11-30/headless-reviewed-all.log",
+      "real_shell_fixture": "/bin/sh with actual PTY; author shell startup files excluded; variable acknowledgment required before fault"
+    },
+    "search_focus_polish": {
+      "passed": 1,
+      "report": "/Users/coso/.codex/verification/hetu-orca-surfaces-2026-11-30/headless-focus-refined.log"
+    },
+    "agent_unit": {
+      "passed": 187,
+      "failed": 0
+    },
+    "external_unit": {
+      "passed": 41,
+      "failed": 0
+    },
+    "typecheck": {
+      "passed": true,
+      "report": "/Users/coso/.codex/verification/hetu-orca-surfaces-2026-11-30/typecheck-final.log"
+    },
+    "desktop": "not_run_current_arrangement_pending",
+    "mcp_app": {
+      "passed": 4,
+      "failed": 0,
+      "skipped": 0,
+      "flaky": 0,
+      "journeys": [
+        "stdio完整业务保存回读",
+        "官方Codex App Server转发完整业务",
+        "浅色320/480窄窗及设置",
+        "暗色320/480窄窗及设置"
+      ],
+      "report": "/Users/coso/.codex/verification/hetu-orca-surfaces-2026-11-30/mcp-test-report.json",
+      "identity": "/Users/coso/.codex/verification/hetu-orca-surfaces-2026-11-30/mcp-artifact-equivalence.json",
+      "note": "本轮初包实跑四项；最终包仅改不在MCP依赖图的桌面焦点CSS和按键搜索，MCP、CLI、Core及受管服务同字节。"
+    },
+    "machine_package": {
+      "passed": 9,
+      "report": "/Users/coso/.codex/verification/hetu-orca-surfaces-2026-11-30/machine-package/machine-acceptance.json",
+      "basis": "99d09627候选实跑；最终6dff4341机器二进制和受管服务字节一致"
+    },
+    "machine_installed": {
+      "passed": 9,
+      "report": "/Users/coso/.codex/verification/hetu-orca-surfaces-2026-11-30/machine-installed/machine-acceptance.json",
+      "native_computer_journey": "not_run_no_current_desktop_arrangement"
+    },
+    "real_codex_installed": {
+      "version": "0.172.0",
+      "model": "gpt-6.1-sol",
+      "reasoning_effort": "xhigh",
+      "surfaces": [
+        "gui",
+        "tui"
+      ],
+      "original_thread_and_draft_restored": true,
+      "new_model_turns": 0,
+      "native_electron": false,
+      "report": "/Users/coso/.codex/verification/hetu-orca-surfaces-2026-11-30/real-reopen-installed.json"
+    },
+    "desktop_policy": {
+      "passed": 4,
+      "note": "本轮门禁用例通过，不代表真实窗口验收"
+    },
+    "negative_evidence": [
+      {
+        "kind": "initial_search_token_matching",
+        "path": "/Users/coso/.codex/verification/hetu-orca-surfaces-2026-11-30/initial-recovery-shortcuts",
+        "resolution": "按键token按整词匹配，避免T命中大量英文名称"
+      },
+      {
+        "kind": "numeric_chord_search",
+        "failed": 3,
+        "path": "/Users/coso/.codex/verification/hetu-orca-surfaces-2026-11-30/headless-digit-search-before.log",
+        "resolution": "展开数字范围检索，最终三个模拟平台分支通过"
+      },
+      {
+        "kind": "fixture_core_selection",
+        "path": "/Users/coso/.codex/verification/hetu-orca-surfaces-2026-11-30/headless-final-polish.log",
+        "resolution": "使用验收入口HETU_ACCEPT_MCP_BINARY选配套Core，未按无效的HETU_APP_SERVER误计通过"
+      },
+      {
+        "kind": "terminal_fixture_no_command_ack",
+        "path": "/Users/coso/.codex/verification/hetu-orca-surfaces-2026-11-30/headless-shortcuts-reviewed.log",
+        "resolution": "真实PTY测试隔离作者Shell启动脚本，并在注入前确认变量已执行；最终完整34通过",
+        "limit": "不据此宣称真实作者Shell的启动性能已核验"
+      },
+      {
+        "kind": "duplicate_qa_operation_key",
+        "path": "/Users/coso/.codex/verification/hetu-orca-surfaces-2026-11-30/real-reopen-duplicate-key-failure.json",
+        "resolution": "原测试会话回读为stopped，零模型轮次；每个候选使用独立QA目录，未对未知业务换键重发"
+      },
+      {
+        "kind": "typecheck_entry",
+        "path": "/Users/coso/.codex/verification/hetu-orca-surfaces-2026-11-30/typecheck-reviewed.log",
+        "resolution": "仓库无typecheck脚本；沿实际npx tsc --noEmit通过"
+      }
+    ],
+    "cleanup": {
+      "roots": 6,
+      "normal_exits": 6,
+      "pending": 0,
+      "report": "/Users/coso/.codex/verification/hetu-orca-surfaces-2026-11-30/service-cleanup.json"
+    }
+  },
+  "evidence_directory": "/Users/coso/.codex/verification/hetu-orca-surfaces-2026-11-30",
+  "limitations": [
+    "快捷键自定义绑定、冲突编辑及终端优先级仍需配置/派发Owner，不显示无效控件",
+    "Mac/Win/Linux键帽与按键分支模拟不等于Windows/Linux原生安装验收",
+    "渲染边界处理React渲染与生命周期错误，事件/异步业务继续由原动作处理",
+    "本轮原生窗口与同视口对照仍待当前桌面安排",
+    "全部Orca GUI清单继续开放",
+    "本轮后台真实Codex证明协议/线程/草稿恢复，不代替Electron工作面、原生输入法或读屏"
+  ],
+  "all_orca_gui_complete": false,
+  "installation": {
+    "path": "/Applications/Hetu.app",
+    "source_sha256": "6dff43418a8dd6e5e7fe110c82e9a27b6a322b0dddf224b80e5646d9d5ab06f0",
+    "source_inputs": 3241,
+    "app_artifacts": 3159,
+    "signature_verified": true,
+    "atomic_swap": true,
+    "previous_application_retained": true,
+    "author_window_retained": true,
+    "author_window_restarted": false,
+    "protected_json_during_swap": 10206,
+    "protected_json_unchanged_during_swap": true,
+    "report": "/Users/coso/.codex/verification/hetu-orca-surfaces-2026-11-30/installation-reviewed.json",
+    "current_running_author_window": "仍为原进程，正常退出并重新打开后使用新UI"
+  }
+}

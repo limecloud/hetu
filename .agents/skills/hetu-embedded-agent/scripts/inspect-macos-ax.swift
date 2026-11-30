@@ -3,13 +3,15 @@ import Foundation
 
 // 只读检查指定隔离应用，不申请系统权限，不操作窗口或键盘。
 let arguments = CommandLine.arguments
-guard (2...3).contains(arguments.count),
+guard (2...4).contains(arguments.count),
       let pid = Int32(arguments[1]), pid > 1 else {
-    fputs("用法：inspect-macos-ax <隔离应用PID> [匹配文字，默认引擎]\n", stderr)
+    fputs("用法：inspect-macos-ax <隔离应用PID> [匹配文字，默认引擎] [--focused]\n", stderr)
     exit(2)
 }
-let query = arguments.count == 3 ? arguments[2] : "引擎"
+let query = arguments.count >= 3 ? arguments[2] : "引擎"
 guard !query.isEmpty else { exit(2) }
+let focusedOnly = arguments.count == 4 && arguments[3] == "--focused"
+guard arguments.count < 4 || focusedOnly else { exit(2) }
 
 let trusted = AXIsProcessTrusted()
 let application = AXUIElementCreateApplication(pid)
@@ -19,6 +21,7 @@ var matches: [[String: String]] = []
 var visited = 0
 var truncated = false
 var readErrors = 0
+var seen: [CFHashCode: [AXUIElement]] = [:]
 
 func read(_ element: AXUIElement, _ key: String) -> CFTypeRef? {
     var value: CFTypeRef?
@@ -29,6 +32,9 @@ func read(_ element: AXUIElement, _ key: String) -> CFTypeRef? {
 }
 
 func visit(_ element: AXUIElement, _ depth: Int) {
+    let hash = CFHash(element)
+    if seen[hash]?.contains(where: { CFEqual($0, element) }) == true { return }
+    seen[hash, default: []].append(element)
     guard depth <= 30, visited < 1500, Date() < deadline else {
         truncated = true
         return
@@ -52,9 +58,17 @@ func visit(_ element: AXUIElement, _ depth: Int) {
     }
 }
 
-if trusted { visit(application, 0) }
+if trusted {
+    if focusedOnly {
+        if let value = read(application, kAXFocusedUIElementAttribute), CFGetTypeID(value) == AXUIElementGetTypeID() {
+            visit(unsafeBitCast(value, to: AXUIElement.self), 0)
+        }
+    } else {
+        visit(application, 0)
+    }
+}
 let result: [String: Any] = [
-    "source": "macOS AXUIElement", "trusted": trusted,
+    "source": "macOS AXUIElement", "trusted": trusted, "focused_only": focusedOnly,
     "visited": visited, "truncated": truncated,
     "read_errors": readErrors, "matches": matches,
 ]

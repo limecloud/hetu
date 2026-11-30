@@ -15,12 +15,13 @@ export async function readBotSessionResults(fixed:BotResultIdentity,readBot:(inp
  const scope=fixed.work_ref?{work_ref:fixed.work_ref}:{};
  const original=await readBot({method:"session_get",session_id:fixed.session_id,...scope});
  const config=original.bot?.config;
- if(original.session_id!==fixed.session_id||original.client!==fixed.client||!isDeepStrictEqual(original.bot_ref,fixed.bot_ref)||!validBotContext({bot_ref:original.bot_ref,name:config?.name,purpose:config?.purpose})||typeof config?.execution?.provider_id!=="string"||!isDeepStrictEqual(original.bot?.work_ref??null,fixed.work_ref??null))throw Error("原Bot配置、客户端或作品范围与成果请求不符。");
+ const execution=original.execution??config?.execution;
+ if(original.session_id!==fixed.session_id||original.client!==fixed.client||!isDeepStrictEqual(original.bot_ref,fixed.bot_ref)||!validBotContext({bot_ref:original.bot_ref,name:config?.name,purpose:config?.purpose})||typeof execution?.provider_id!=="string"||!isDeepStrictEqual(original.bot?.work_ref??null,fixed.work_ref??null))throw Error("原Bot配置、客户端或作品范围与成果请求不符。");
  const value=await readBot({method:"session_read",session_id:fixed.session_id,generation:fixed.generation,format:"conversation",...scope});
- if(value.session_id!==fixed.session_id||value.generation!==fixed.generation||value.client!==config.execution.provider_id||!isDeepStrictEqual(value.bot_ref,fixed.bot_ref)||!isDeepStrictEqual(value.work_ref??null,fixed.work_ref??null))throw Error("原Bot执行端已变化，成果尚未回读。");
+ if(value.session_id!==fixed.session_id||value.generation!==fixed.generation||value.client!==execution.provider_id||!isDeepStrictEqual(value.bot_ref,fixed.bot_ref)||!isDeepStrictEqual(value.work_ref??null,fixed.work_ref??null))throw Error("原Bot执行端已变化，成果尚未回读。");
  const conversation=value.conversation;
  if(!conversation||!Array.isArray(conversation.tools)||!Array.isArray(conversation.receipts))throw Error("原Bot会话成果投影无法核对。");
- const results=await verify([...conversation.tools,...conversation.receipts],config.execution.provider_id);
+ const results=await verify([...conversation.tools,...conversation.receipts],execution.provider_id);
  const omitted=Math.max(0,(conversation.total_receipts??conversation.receipts.length)-conversation.receipts.length)+Math.max(0,(conversation.total_tools??conversation.tools.length)-conversation.tools.length);
  return {...results,unread:results.unread+omitted};
 }

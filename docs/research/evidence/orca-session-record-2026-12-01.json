@@ -1,0 +1,422 @@
+{
+  "schema_version": 1,
+  "status": "installed_verified_native_pending",
+  "scope": "Bot技能来源、TUI停止重开与机器原子快照读取",
+  "verification_directory": "/Users/coso/.codex/verification/hetu-orca-session-record-2026-12-01",
+  "source_sha256": "395fdbe56d27bf4b9f29a088d7258dd294a572bcd6ff94bef0be9806d2af1b13",
+  "manifest": "/Users/coso/.codex/verification/hetu-orca-session-record-2026-12-01/package-delivery-record/hetu-dev-4Yg3DP/manifest.json",
+  "source_inputs": 3264,
+  "failure": {
+    "previous_candidate": "e329758973e871279a6a5e0ce6cdf7782d89e8e12bb67994783146dc1395f502",
+    "installed": false,
+    "headless_passed": 75,
+    "mcp_app_passed": 4,
+    "real_model_inputs_before_observation_failure": 1,
+    "reproduction_read": 175,
+    "reproduction_writes": 64,
+    "automatic_resend": false
+  },
+  "fix": {
+    "file": "apps/desktop/src/main/agent/agent-machine-service.ts",
+    "behavior": "校验和有界读取使用同一打开的普通文件句柄，原子替换允许旧快照nlink=0，拒绝符号链接、硬链接与超预算",
+    "external_unit_tests": 50,
+    "concurrent_reads": 25000,
+    "concurrent_atomic_writes": 7925,
+    "concurrent_failures": 0
+  },
+  "package_integrity": {
+    "source_sha256": "395fdbe56d27bf4b9f29a088d7258dd294a572bcd6ff94bef0be9806d2af1b13",
+    "source_inputs": 3264,
+    "app_artifacts": 3159,
+    "all_files_match": true,
+    "signature_verified": true,
+    "source_mismatches": [],
+    "app": "/Users/coso/.codex/verification/hetu-orca-session-record-2026-12-01/package-delivery-record/hetu-dev-4Yg3DP/package/Hetu-darwin-arm64/Hetu.app"
+  },
+  "mcp_app_validation": {
+    "stats": {
+      "startTime": "2026-11-30T18:21:50.254Z",
+      "duration": 401273.984,
+      "expected": 4,
+      "skipped": 0,
+      "unexpected": 0,
+      "flaky": 0
+    },
+    "tests": [
+      {
+        "title": "stdio MCP App直接打开未授权作品，复用桌面编辑保存及设置，独立面板不串作品",
+        "status": "expected",
+        "results": [
+          {
+            "status": "passed",
+            "duration": 341007
+          }
+        ]
+      },
+      {
+        "title": "codex MCP App直接打开未授权作品，复用桌面编辑保存及设置，独立面板不串作品",
+        "status": "expected",
+        "results": [
+          {
+            "status": "passed",
+            "duration": 337595
+          }
+        ]
+      },
+      {
+        "title": "stdio light 工作台在320及480宽度重排，阅读和设置操作保持可达",
+        "status": "expected",
+        "results": [
+          {
+            "status": "passed",
+            "duration": 59084
+          }
+        ]
+      },
+      {
+        "title": "stdio dark 工作台在320及480宽度重排，阅读和设置操作保持可达",
+        "status": "expected",
+        "results": [
+          {
+            "status": "passed",
+            "duration": 58851
+          }
+        ]
+      }
+    ],
+    "identity": {
+      "source_sha256": "395fdbe56d27bf4b9f29a088d7258dd294a572bcd6ff94bef0be9806d2af1b13",
+      "app": "/Users/coso/.codex/verification/hetu-orca-session-record-2026-12-01/package-delivery-record/hetu-dev-4Yg3DP/package/Hetu-darwin-arm64/Hetu.app",
+      "mcp_binary_sha256": "66e85518380c4214a4205a847e7b3457f35e89e1518d4f0c2104f1cb24df7be4",
+      "native_desktop": false,
+      "workers": 2,
+      "fully_parallel": true
+    },
+    "validation_kind": "reused_exact_mcp_binaries_resources_plugins",
+    "original_identity": {
+      "source_sha256": "e329758973e871279a6a5e0ce6cdf7782d89e8e12bb67994783146dc1395f502",
+      "app": "/Users/coso/.codex/verification/hetu-orca-bot-skills-2026-12-01/package-delivery-publish/hetu-dev-QVIhwo/package/Hetu-darwin-arm64/Hetu.app",
+      "mcp_binary_sha256": "66e85518380c4214a4205a847e7b3457f35e89e1518d4f0c2104f1cb24df7be4",
+      "native_desktop": false,
+      "workers": 2,
+      "fully_parallel": true
+    },
+    "equivalence": {
+      "from_source_sha256": "e329758973e871279a6a5e0ce6cdf7782d89e8e12bb67994783146dc1395f502",
+      "to_source_sha256": "395fdbe56d27bf4b9f29a088d7258dd294a572bcd6ff94bef0be9806d2af1b13",
+      "source_changes": [
+        "apps/desktop/src/main/agent/agent-machine-service.ts"
+      ],
+      "artifact_changes": [
+        "Hetu.app/Contents/MacOS/Hetu",
+        "Hetu.app/Contents/Resources/app/dist/agent-machine-service.mjs",
+        "Hetu.app/Contents/_CodeSignature/CodeResources"
+      ],
+      "unchanged_artifacts": 3744,
+      "main_executable_code_unchanged": true,
+      "mcp_binary_resources_plugins_and_integrations_identical": true,
+      "original_report": "/Users/coso/.codex/verification/hetu-orca-bot-skills-2026-12-01/mcp-final-test-report.json",
+      "original_report_sha256": "499e62d09f6b3b265e323d9d01b3943d0fa845e46a5da0f07e6f6194bf747c72",
+      "rerun": false
+    },
+    "rerun": false
+  },
+  "real_codex_skill_model": {
+    "root": "/Users/coso/.codex/verification/hetu-orca-session-record-2026-12-01/real-skill-model-fu3YgP",
+    "collaboration": "/Users/coso/.codex/verification/hetu-orca-session-record-2026-12-01/real-skill-model-fu3YgP/collaboration",
+    "cases": [
+      {
+        "surface": "gui",
+        "thread_id": "01a22dba-9cdd-7413-98b0-b781f482f70e",
+        "session_id": "terminal-b432c14e-b1a1-4ee1-9d19-d1505903c823",
+        "generation": 1796063533826,
+        "model": "gpt-6.1-sol",
+        "reasoning_effort": "xhigh",
+        "explicit_model_inputs": 1,
+        "exact_skill_body_proof": true,
+        "response": "HETU-SKILL-bf3594b8-bb3e-4cf6-9dce-33e140410016",
+        "tool_count": 0
+      },
+      {
+        "surface": "tui",
+        "thread_id": "01a22dba-cc44-7853-a7b7-5afc67bb724e",
+        "session_id": "terminal-0559109b-14b4-49c7-9616-eda2ad4116c1",
+        "generation": 1796063546196,
+        "model": "gpt-6.1-sol",
+        "reasoning_effort": "xhigh",
+        "explicit_model_inputs": 1,
+        "exact_skill_body_proof": true,
+        "response": "HETU-SKILL-bf3594b8-bb3e-4cf6-9dce-33e140410016",
+        "tool_count": 0
+      }
+    ],
+    "explicit_model_inputs": 2,
+    "desktop": false,
+    "automatic_resend": false
+  },
+  "model_input_accounting": {
+    "previous_completed": 4,
+    "failed_observation_input": 1,
+    "final_candidate_inputs": 2,
+    "total": 7,
+    "automatic_resend": false
+  },
+  "real_codex_skill_configuration": {
+    "root": "/Users/coso/.codex/verification/hetu-orca-session-record-2026-12-01/real-skills-BkIJK8",
+    "collaboration": "/Users/coso/.codex/verification/hetu-orca-session-record-2026-12-01/real-skills-BkIJK8/collaboration",
+    "cases": [
+      {
+        "surface": "gui",
+        "thread_id": "01a22dba-4c99-7840-8f3d-b81391a9cbee",
+        "input_generation": 1796063512626,
+        "same_thread": true,
+        "same_generation": true,
+        "native_tui_pids": [],
+        "stored_draft_preserved": true,
+        "local_tui_draft_preserved": false,
+        "owned_loaded": true,
+        "project_loaded": true,
+        "project_changed_in_place": true,
+        "removed_owned_absent": true,
+        "other_bot_isolated": true,
+        "loaded_ref": {
+          "conflict_count": 0,
+          "conflicts": [],
+          "inventory_sha256": "8f16806fee054b9112e00d457311a8ca982e8f4af70d827ba2c671c62fa8ae51",
+          "skills_ref": {
+            "bot_id": "bot_37b35015-795c-4ca6-ae81-93df2a27708a",
+            "revision": 5,
+            "sha256": "d9af0b5ba0e6868668de7371f48fc39ff271a55caa7b530fce905d0b12fdbf90"
+          }
+        },
+        "reopened_generation": 1796063516447,
+        "restart_kept_thread_and_saved_draft": true,
+        "restart_loaded_current_skills": true,
+        "model_turns": 0
+      },
+      {
+        "surface": "tui",
+        "thread_id": "01a22dba-5f7b-7cc2-b7fb-230e0575024b",
+        "input_generation": 1796063518334,
+        "same_thread": true,
+        "same_generation": true,
+        "native_tui_pids": [
+          18418
+        ],
+        "stored_draft_preserved": true,
+        "local_tui_draft_preserved": true,
+        "owned_loaded": true,
+        "project_loaded": true,
+        "project_changed_in_place": true,
+        "removed_owned_absent": true,
+        "other_bot_isolated": true,
+        "loaded_ref": {
+          "conflict_count": 0,
+          "conflicts": [],
+          "inventory_sha256": "8f16806fee054b9112e00d457311a8ca982e8f4af70d827ba2c671c62fa8ae51",
+          "skills_ref": {
+            "bot_id": "bot_6835b6d0-1786-4dd8-8994-17bf03fea4eb",
+            "revision": 5,
+            "sha256": "9108a8f2f3299c3c75f4b0f673ca9b41fe2abc91f0d52ea36a7a3046dfa69081"
+          }
+        },
+        "reopened_generation": 1796063521737,
+        "restart_kept_thread_and_saved_draft": true,
+        "restart_loaded_current_skills": true,
+        "model_turns": 0
+      }
+    ],
+    "model_turns": 0,
+    "desktop": false
+  },
+  "public_mcp_skills": {
+    "stage": "package",
+    "binary": "/Users/coso/.codex/verification/hetu-orca-session-record-2026-12-01/package-delivery-record/hetu-dev-4Yg3DP/package/Hetu-darwin-arm64/Hetu.app/Contents/Resources/bin",
+    "collaboration": "/Users/coso/.codex/verification/hetu-orca-session-record-2026-12-01/public-skills-package-yQGFqj/collaboration",
+    "checks": 12,
+    "cases": [
+      "live MCP discovery",
+      "inline install and original-key replay",
+      "private path and package identity projection",
+      "original operation query",
+      "stale catalog rejected",
+      "same key changed bytes rejected",
+      "public arbitrary project path rejected",
+      "other work scope rejected",
+      "wrong inline digest rejected",
+      "path traversal rejected without partial save",
+      "remove and original-key replay",
+      "original role and zero sessions"
+    ],
+    "mcp_sdk": "official",
+    "model_turns": 0,
+    "started_session": false
+  },
+  "installation": {
+    "state": "installed",
+    "source_sha256": "395fdbe56d27bf4b9f29a088d7258dd294a572bcd6ff94bef0be9806d2af1b13",
+    "target": "/Applications/Hetu.app",
+    "previous_application": "/Applications/.Hetu.previous-ff5ab2a2fa86401c99baefa15f547dae.app",
+    "observed_author_pids": [
+      57063
+    ],
+    "observed_author_pids_at_swap": [
+      57063
+    ],
+    "atomic_swap": true,
+    "previous_retained": true,
+    "artifacts": 3159,
+    "protected_json": 10206,
+    "user_json_unchanged_during_swap": true,
+    "observed_author_window_retained": true,
+    "author_window_restarted": false
+  },
+  "desktop": {
+    "executed": false,
+    "reason": "此前桌面时段已结束，本轮只运行后台CLI/MCP与无头浏览器",
+    "author_window_restarted": false
+  },
+  "not_verified": [
+    "本轮原生同视口与全GUI六维评分",
+    "系统输入法及VoiceOver",
+    "原生外部MCP宿主界面",
+    "Windows/Linux实际执行",
+    "其他引擎专属技能",
+    "Shell命令粘贴平台语义",
+    "Soul/Memory、调度、完整连接器与其余Orca页面"
+  ],
+  "full_parity_complete": false,
+  "package_headless": {
+    "startTime": "2026-11-30T18:31:51.037Z",
+    "duration": 233480.994,
+    "expected": 75,
+    "skipped": 0,
+    "unexpected": 0,
+    "flaky": 0
+  },
+  "installed_integrity": {
+    "source_sha256": "395fdbe56d27bf4b9f29a088d7258dd294a572bcd6ff94bef0be9806d2af1b13",
+    "source_inputs": 3264,
+    "app_artifacts": 3159,
+    "all_files_match": true,
+    "signature_verified": true,
+    "source_mismatches": [],
+    "app": "/Applications/Hetu.app"
+  },
+  "installed_real_codex_skill_configuration": {
+    "root": "/Users/coso/.codex/verification/hetu-orca-session-record-2026-12-01/real-skills-SxsY92",
+    "collaboration": "/Users/coso/.codex/verification/hetu-orca-session-record-2026-12-01/real-skills-SxsY92/collaboration",
+    "cases": [
+      {
+        "surface": "gui",
+        "thread_id": "01a22dbe-9b91-7c92-8a4a-b199fc57666c",
+        "input_generation": 1796063795014,
+        "same_thread": true,
+        "same_generation": true,
+        "native_tui_pids": [],
+        "stored_draft_preserved": true,
+        "local_tui_draft_preserved": false,
+        "owned_loaded": true,
+        "project_loaded": true,
+        "project_changed_in_place": true,
+        "removed_owned_absent": true,
+        "other_bot_isolated": true,
+        "loaded_ref": {
+          "conflict_count": 0,
+          "conflicts": [],
+          "inventory_sha256": "d96fdcda4eaa810bc5923a6a372ddea9ff5a302f46f1d7efb8b4e313f4a84d37",
+          "skills_ref": {
+            "bot_id": "bot_ef0df21b-e652-4831-85ce-f11dd65e436e",
+            "revision": 5,
+            "sha256": "6a37cf257cd44fc8fbea364df8c375545631a57373fb5162c1655e8a7b7843c4"
+          }
+        },
+        "reopened_generation": 1796063799419,
+        "restart_kept_thread_and_saved_draft": true,
+        "restart_loaded_current_skills": true,
+        "model_turns": 0
+      },
+      {
+        "surface": "tui",
+        "thread_id": "01a22dbe-b1b8-73a2-b7ba-05ab6d152630",
+        "input_generation": 1796063801528,
+        "same_thread": true,
+        "same_generation": true,
+        "native_tui_pids": [
+          24576
+        ],
+        "stored_draft_preserved": true,
+        "local_tui_draft_preserved": true,
+        "owned_loaded": true,
+        "project_loaded": true,
+        "project_changed_in_place": true,
+        "removed_owned_absent": true,
+        "other_bot_isolated": true,
+        "loaded_ref": {
+          "conflict_count": 0,
+          "conflicts": [],
+          "inventory_sha256": "d96fdcda4eaa810bc5923a6a372ddea9ff5a302f46f1d7efb8b4e313f4a84d37",
+          "skills_ref": {
+            "bot_id": "bot_c393bdef-8a7b-4c9f-8d23-b4e9e6801b4c",
+            "revision": 5,
+            "sha256": "8e3d94756f9fd0491b5128b25a015e3a4cf6f0ca86b017ba50eeaf6432ac40cd"
+          }
+        },
+        "reopened_generation": 1796063804896,
+        "restart_kept_thread_and_saved_draft": true,
+        "restart_loaded_current_skills": true,
+        "model_turns": 0
+      }
+    ],
+    "model_turns": 0,
+    "desktop": false
+  },
+  "installed_public_mcp_skills": {
+    "stage": "installed",
+    "binary": "/Applications/Hetu.app/Contents/Resources/bin",
+    "collaboration": "/Users/coso/.codex/verification/hetu-orca-session-record-2026-12-01/public-skills-installed-SXVua5/collaboration",
+    "checks": 12,
+    "cases": [
+      "live MCP discovery",
+      "inline install and original-key replay",
+      "private path and package identity projection",
+      "original operation query",
+      "stale catalog rejected",
+      "same key changed bytes rejected",
+      "public arbitrary project path rejected",
+      "other work scope rejected",
+      "wrong inline digest rejected",
+      "path traversal rejected without partial save",
+      "remove and original-key replay",
+      "original role and zero sessions"
+    ],
+    "mcp_sdk": "official",
+    "model_turns": 0,
+    "started_session": false
+  },
+  "native_desktop_permission_requested": true,
+  "installed_headless": {
+    "startTime": "2026-11-30T18:36:33.471Z",
+    "duration": 213914.445,
+    "expected": 43,
+    "skipped": 0,
+    "unexpected": 0,
+    "flaky": 0
+  },
+  "installed_headless_identity": {
+    "source_sha256": "395fdbe56d27bf4b9f29a088d7258dd294a572bcd6ff94bef0be9806d2af1b13",
+    "app": "/Applications/Hetu.app",
+    "node_sha256": "51212eb5af1789a955caca1599265b684ed761e58573ea0f018e282da5424a84",
+    "headless": true,
+    "electron_started": false
+  },
+  "headless_method": {
+    "renderer": "manifest相同源码编译的实际组件，非直接加载签名renderer",
+    "runtime": "清单对应随包Core、CLI/MCP与Node",
+    "native_electron": false
+  },
+  "test_services": {
+    "normal_exits": 8,
+    "pending": 0
+  }
+}

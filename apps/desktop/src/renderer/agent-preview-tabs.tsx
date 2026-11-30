@@ -1,11 +1,11 @@
 import React, {useLayoutEffect,useRef} from "react";
-import {IconButton, type DocumentTab} from "@hetu/workbench-ui";
+import {Icon,IconButton, type DocumentTab} from "@hetu/workbench-ui";
 import {useObjectContextMenu} from "./text-context-menus.tsx";
 
 /** 预览标签只管理视图，关闭预览不触及线程或内容。 */
 export function AgentPreviewTabs({sessionTitle,tabs,activeId,onSelect,onClose,onKeep,onReveal,notify,children,includeSession=true}:{
   sessionTitle:string;
-  tabs:DocumentTab[];activeId?:string;onSelect(id?:string):void;onClose(ids:string[]):string|undefined;onKeep(id:string):void;onReveal(id:string):void;
+  tabs:DocumentTab[];activeId?:string;onSelect(id?:string):void;onClose(ids:string[]):string|undefined;onKeep(id:string):void;onReveal?(id:string):void;
   notify(message:string):void;children?:React.ReactNode;includeSession?:boolean;
 }) {
   const host=useRef<HTMLDivElement>(null),context=useObjectContextMenu(notify);
@@ -39,7 +39,7 @@ export function AgentPreviewTabs({sessionTitle,tabs,activeId,onSelect,onClose,on
     {tabs.map((tab,index)=><div key={tab.id} className={tab.preview?"agent-content-temporary":""}
       {...context(tab.title,[
         {id:"keep",label:"保留标签",disabled:!tab.preview,action:()=>onKeep(tab.id)},
-        {id:"reveal",label:"在目录中显示",action:()=>onReveal(tab.id)},
+        ...(onReveal?[{id:"reveal",label:"在目录中显示",action:()=>onReveal(tab.id)}]:[]),
         {id:"separator",separator:true},
         {id:"close",label:"关闭预览",action:()=>{close([tab.id]);}},
         {id:"others",label:"关闭其他预览",disabled:tabs.length<2,action:()=>{close(tabs.filter(item=>item.id!==tab.id).map(item=>item.id));}},
@@ -49,7 +49,7 @@ export function AgentPreviewTabs({sessionTitle,tabs,activeId,onSelect,onClose,on
       onMouseDown={event=>{if(event.button===1)event.preventDefault();}}
       onAuxClick={event=>{if(event.button===1){event.preventDefault();event.stopPropagation();close([tab.id]);}}}>
       <button type="button" role="tab" data-preview-id={tab.id} tabIndex={activeId===tab.id?0:-1} aria-selected={activeId===tab.id} title={tab.preview?tab.title+"，双击保留标签":tab.title}
-        onClick={()=>onSelect(tab.id)} onDoubleClick={()=>onKeep(tab.id)} onKeyDown={event=>key(event,tab.id)}>{tab.title}</button>
+        onClick={()=>onSelect(tab.id)} onDoubleClick={()=>onKeep(tab.id)} onKeyDown={event=>key(event,tab.id)}><Icon name="file" size={12}/><span>{tab.title}</span></button>
       <IconButton icon="close" label={"关闭预览 "+tab.title} onClick={()=>close([tab.id])}/>
     </div>)}
     {children}

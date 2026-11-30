@@ -1,6 +1,7 @@
 import {buildWorkbench} from "./build-workbench.mjs";
 import { build } from "esbuild";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath,pathToFileURL } from "node:url";
+import {execFileSync} from "node:child_process";
 import { verifyBaseline } from "./baseline.mjs";
 const baseline = await verifyBaseline(fileURLToPath(new URL("../../../", import.meta.url)));
 import { mkdir, copyFile, writeFile, readFile } from "node:fs/promises";
@@ -29,7 +30,9 @@ await buildMain("shell-preload", "shell-preload");
 await buildMain("plugin-preload", "plugin-preload");
 await build({entryPoints:["src/main/agent/mcp-relay.mjs"],outfile:"dist/agent-mcp-relay.mjs",bundle:true,platform:"node",target:"node24",format:"esm"});
 await copyFile("src/main/agent/engine-guard.mjs","dist/agent-engine-guard.mjs");
-await build({entryPoints:["src/main/agent/agent-machine-service.ts"],outfile:"dist/agent-machine-service.mjs",bundle:true,platform:"node",target:"node24",format:"esm",external:["node-pty","ws"]});
+await build({entryPoints:["src/main/agent/agent-machine-service.ts"],outfile:"dist/agent-machine-service.mjs",bundle:true,platform:"node",target:"node24",format:"esm",external:["node-pty","ws"],banner:{js:'import { createRequire as __hetuCreateRequire } from "node:module";const require=__hetuCreateRequire(import.meta.url);'}});
+// 纯导入检查真实ESM产物；禁用服务入口，不监听端口或创建执行端。
+execFileSync(process.execPath,["--input-type=module","-e","await import("+JSON.stringify(pathToFileURL(path.resolve("dist/agent-machine-service.mjs")).href)+")"],{env:{...process.env,HETU_AGENT_SERVICE:"0"},stdio:"pipe",timeout:15000});
 await buildWorkbench();
 await copyFile(
   "../../packages/plugin-host/src/worker.mjs",
@@ -41,11 +44,12 @@ await build({
   bundle: true,
   platform: "browser",
   target: "chrome140",
+  loader: {".woff2":"dataurl"},
   format: "iife",
   sourcemap: true,
 });
 await copyFile("src/renderer/index.html", "dist/renderer/index.html");
-const sharedStyle = await build({ entryPoints: ["src/renderer/style.css"], bundle: true, write: false });
+const sharedStyle = await build({ entryPoints: ["src/renderer/style.css"], bundle: true, write: false, loader:{".woff2":"dataurl"} });
 await writeFile("dist/renderer/style.css", sharedStyle.outputFiles[0].text);
 const radixCSS = await readFile("../../assets/styles/radix-workbench.css", "utf8");
 await writeFile("dist/renderer/radix-workbench.css", radixCSS);

@@ -18,6 +18,13 @@ test("Bot停用后仍从原会话真实回执核对固定成果，省略回执�
  assert.deepEqual(calls,[{method:"session_get",session_id:botIdentity.session_id,work_ref:work},{method:"session_read",session_id:botIdentity.session_id,generation:7,format:"conversation",work_ref:work}]);
  assert.equal(result.items[0].title,"Core固定稿");assert.equal(result.items[0].state,"verified");assert.match(result.items[0].message!,/已有更新/);assert.equal(result.unread,2);
 });
+test("Bot旁支成果使用该会话固定引擎，角色与默认配置继续来自原Bot",async()=>{
+ const descriptor={...botDescriptor,execution:{provider_id:"claude-code",surface:"gui",model_id:"side-model"}},conversation={...botConversation,client:"claude-code"};
+ let provider;
+ await readBotSessionResults(botIdentity,async input=>input.method==="session_get"?descriptor:conversation,async(_tools,value)=>{provider=value;return {items:[],unread:0};});
+ assert.equal(provider,"claude-code");assert.equal(descriptor.bot.config.execution.provider_id,"kilo");
+ await assert.rejects(readBotSessionResults(botIdentity,async input=>input.method==="session_get"?descriptor:botConversation,async()=>{throw Error("不得读取默认引擎成果");}),/原Bot执行端/);
+});
 
 test("Bot成果拒绝错误原配置、客户端、作品及迟到会话，不回退普通会话或最新稿",async()=>{
  const descriptions=[{...botDescriptor,client:"codex"},{...botDescriptor,bot_ref:{...botRef,revision:2}},{...botDescriptor,bot:{...botDescriptor.bot,work_ref:{...work,object_id:"other"}}},{...botDescriptor,bot:{...botDescriptor.bot,config:{...botDescriptor.bot.config,name:""}}}];

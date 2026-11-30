@@ -231,8 +231,9 @@ impl ServerHandler for StableServer {
         } else {
             action
         };
+        let capabilities_read = hetu_core::external_execution::is_capabilities_request(actual, &recovery_input);
         // 引擎会并行发现领域Schema；只读排队，不把同一连接内的正常并发当作失败。
-        let permit = if self.read_actions.iter().any(|name| name == actual) && request.name != model_confirmation::TOOL {
+        let permit = if (capabilities_read || self.read_actions.iter().any(|name| name == actual)) && request.name != model_confirmation::TOOL {
             tokio::select! {
                 _ = context.ct.cancelled() => return Err(ErrorData::internal_error("读取已取消 / Read cancelled", None)),
                 permit = self.gate.clone().acquire_owned() => permit.map_err(|_| ErrorData::internal_error("本机入口已关闭 / Local entry closed", None))?,
@@ -275,7 +276,7 @@ impl ServerHandler for StableServer {
                 "本机操作未返回，请沿原键查询。",
             ),
         };
-        let is_read = response::plugin_read(&result) || result["action"]
+        let is_read = capabilities_read || response::plugin_read(&result) || result["action"]
             .as_str()
             .is_some_and(|action| self.read_actions.iter().any(|name| name == action));
         let result = if is_read && arguments.get("view").is_none() {

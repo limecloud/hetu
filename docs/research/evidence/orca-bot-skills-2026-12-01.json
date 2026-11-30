@@ -1,0 +1,252 @@
+{
+  "schema_version": 1,
+  "status": "installed_verified_native_pending",
+  "scope": "Orca Bot自身技能与项目来源、原生Codex动态加载、两种设置宿主、公开CLI/MCP及恢复",
+  "verification_directory": "/Users/coso/.codex/verification/hetu-orca-bot-skills-2026-12-01",
+  "reference": {
+    "repository": "/Users/coso/Documents/dev/js/orca",
+    "craft_project": "/Users/coso/.codex/verification/hetu-orca-bot-access-2026-11-30/craft.cany",
+    "skill_page_evidence": "ev_0b7aae614179f55ca891b1cd1399b40aafa4ca6fb2a946933ce0f98c91f4e240",
+    "project_scan_evidence": "ev_becc2d6172377f3f7350b58344055e0f40913c65f8bb258d2299f268b052936c",
+    "own_skills_evidence": "ev_fd69d4f4e3b1d014af5cb5ae98e94fb3af682ce707c0ba11a8f11cefdabcdbfe"
+  },
+  "implementation": [
+    "core/src/external_execution/bot_skills.rs",
+    "apps/desktop/src/main/agent/bot-skills.ts",
+    "apps/desktop/src/main/agent/codex-session.ts",
+    "apps/desktop/src/main/execution-settings.ts",
+    "apps/desktop/src/renderer/bot-skills-settings.tsx",
+    "apps/desktop/src/shared/bot-skills.ts"
+  ],
+  "source_sha256": "395fdbe56d27bf4b9f29a088d7258dd294a572bcd6ff94bef0be9806d2af1b13",
+  "manifest": "/Users/coso/.codex/verification/hetu-orca-session-record-2026-12-01/package-delivery-record/hetu-dev-4Yg3DP/manifest.json",
+  "source_inputs": 3264,
+  "unit_tests": {
+    "agent": 207,
+    "external_before_label": 46,
+    "core_external": 44,
+    "late_stop_skill_regression": true,
+    "external_final": 47,
+    "core_external_final": 47
+  },
+  "source_headless": {
+    "startTime": "2026-11-30T17:05:10.598Z",
+    "duration": 321334.60799999995,
+    "expected": 73,
+    "skipped": 0,
+    "unexpected": 0,
+    "flaky": 0
+  },
+  "real_skill_model": {
+    "root": "/Users/coso/.codex/verification/hetu-orca-session-record-2026-12-01/real-skill-model-fu3YgP",
+    "collaboration": "/Users/coso/.codex/verification/hetu-orca-session-record-2026-12-01/real-skill-model-fu3YgP/collaboration",
+    "cases": [
+      {
+        "surface": "gui",
+        "thread_id": "01a22dba-9cdd-7413-98b0-b781f482f70e",
+        "session_id": "terminal-b432c14e-b1a1-4ee1-9d19-d1505903c823",
+        "generation": 1796063533826,
+        "model": "gpt-6.1-sol",
+        "reasoning_effort": "xhigh",
+        "explicit_model_inputs": 1,
+        "exact_skill_body_proof": true,
+        "response": "HETU-SKILL-bf3594b8-bb3e-4cf6-9dce-33e140410016",
+        "tool_count": 0
+      },
+      {
+        "surface": "tui",
+        "thread_id": "01a22dba-cc44-7853-a7b7-5afc67bb724e",
+        "session_id": "terminal-0559109b-14b4-49c7-9616-eda2ad4116c1",
+        "generation": 1796063546196,
+        "model": "gpt-6.1-sol",
+        "reasoning_effort": "xhigh",
+        "explicit_model_inputs": 1,
+        "exact_skill_body_proof": true,
+        "response": "HETU-SKILL-bf3594b8-bb3e-4cf6-9dce-33e140410016",
+        "tool_count": 0
+      }
+    ],
+    "explicit_model_inputs": 2,
+    "desktop": false,
+    "automatic_resend": false
+  },
+  "model_validation_reuse": "原技能正文模型验证按历史候选保留。最终395fdbe5重新验证GUI/TUI各一次，前一e3297589的一次读取中断单独计数，总计7次明确输入，无自动重发。",
+  "original_failures": {
+    "initial_source_headless": "初轮三项中两项复现关联选择回显未保持；增加受控在途选择及焦点恢复后专项三项及完整73项通过，原始报告保留。",
+    "real_skills_probe": "初轮session_create返回hetu.runtime_unavailable：外部宿主未就绪且没有发送输入，CLI退出5；原始real-skills-source.log、failure.json及原操作拒绝记录保留。后续修正后的两组真实GUI/TUI及包内完整旅程另行留证，不把该首轮计为通过。",
+    "package_probe_loader": "strip-only不能加载已有TypeScript参数属性，改用transform-types后运行通过；应用包没有此加载错误。",
+    "project_label": "304字节中文项目名被Core拒绝；修正为保留完整字符的最多200字节来源标签，实际保存198字节。",
+    "byte_equivalence": "首次相等性守卫发现主可执行文件签名也变化，核对Mach-O签名之前的代码字节相同后才复用MCP结果。",
+    "final_matrix_before_race_fix": {
+      "source_sha256": "2ddb10c639725dd66ec6b9e7ba72efab5e7099eb8fe86a48593ac74d7f8c2969",
+      "stats": {
+        "startTime": "2026-11-30T17:27:11.207Z",
+        "duration": 240277.696,
+        "expected": 71,
+        "skipped": 0,
+        "unexpected": 2,
+        "flaky": 0
+      },
+      "failures": [
+        "项目重开目录回包使焦点回到搜索，原选项引用过早可达",
+        "原标签选择回执在途时关闭释放与选择竞态，使标签重新出现且旧绑定请求拒绝"
+      ],
+      "deterministic_close_before": "view-release-before.json",
+      "fix": "项目首次打开同步清空旧选项，仅打开时设置焦点；视图释放进入同一选择事务队列。",
+      "deterministic_after_stats": {
+        "startTime": "2026-11-30T17:36:58.727Z",
+        "duration": 21029.076,
+        "expected": 6,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      }
+    },
+    "stop_lock": {
+      "source_sha256": "b0ef77b2fe1a04e52c7da0d1b05e921d65c2281f581f4c0a140adbfa768b8d19",
+      "stats": {
+        "startTime": "2026-11-30T17:39:47.533Z",
+        "duration": 241947.36,
+        "expected": 74,
+        "skipped": 0,
+        "unexpected": 1,
+        "flaky": 0
+      },
+      "error": "TUI旁支停止与后台尺寸并发，Core拒绝hetu.workspace_busy。",
+      "deterministic_core_failure": "core-stop-lock-before.log",
+      "fix": "固定请求先落盘，外部回执等待不持有Bot写锁，终态短锁发布；同在途键只回读原记录，不重发。",
+      "installed": false,
+      "core_final_tests": 46,
+      "publication_lock_recovery_test": true,
+      "source_gui_tui_regression": {
+        "startTime": "2026-11-30T17:54:20.294Z",
+        "duration": 52182.288,
+        "expected": 2,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      }
+    },
+    "transient_publication": {
+      "source_sha256": "a9c8adc472cc6c96c1ed67a50acf652a43909f167b714f58bb5040de69b182b3",
+      "stats": {
+        "startTime": "2026-11-30T18:02:30.162Z",
+        "duration": 324412.88499999995,
+        "expected": 74,
+        "skipped": 0,
+        "unexpected": 1,
+        "flaky": 0
+      },
+      "cause": "停止不再被宿主等待锁阻断，但并发短写入导致resize终态发布报告unknown，进而阻止旁支重开。",
+      "fix": "派发准备和终态发布最多两秒取得短事务写入锁；只等待锁，不重发宿主请求，超限保持原键恢复。",
+      "regressions": "47项Core外部执行通过，含短暂等待、超时unknown及原键查询不重发。",
+      "installed": false
+    },
+    "atomic_snapshot_read": {
+      "source_sha256": "e329758973e871279a6a5e0ce6cdf7782d89e8e12bb67994783146dc1395f502",
+      "headless_passed": 75,
+      "mcp_app_passed": 4,
+      "real_model_inputs": 1,
+      "reproduction_read": 175,
+      "reproduction_writes": 64,
+      "installed": false,
+      "fix": "校验和有界读取使用同一打开文件句柄，原子替换的旧快照保持可读；原请求未重发。"
+    }
+  },
+  "not_verified": [
+    "本轮Electron原生同视口与全GUI六维评分",
+    "系统输入法及VoiceOver",
+    "原生外部MCP宿主界面",
+    "Windows/Linux实际执行",
+    "其他引擎专属技能",
+    "Soul/Memory、调度、完整连接器与其余Orca页面"
+  ],
+  "full_parity_complete": false,
+  "real_skill_model_identity": {
+    "source_sha256": "395fdbe56d27bf4b9f29a088d7258dd294a572bcd6ff94bef0be9806d2af1b13",
+    "app": "/Users/coso/.codex/verification/hetu-orca-session-record-2026-12-01/package-delivery-record/hetu-dev-4Yg3DP/package/Hetu-darwin-arm64/Hetu.app",
+    "model": "gpt-6.1-sol",
+    "reasoning_effort": "xhigh",
+    "prior_model_inputs_in_this_increment": 5,
+    "new_inputs_planned": 2,
+    "desktop": false
+  },
+  "total_explicit_model_inputs_this_increment": 7,
+  "final_delivery_evidence": "docs/research/evidence/orca-session-record-2026-12-01.json",
+  "final_source_sha256": "395fdbe56d27bf4b9f29a088d7258dd294a572bcd6ff94bef0be9806d2af1b13",
+  "final_manifest": "/Users/coso/.codex/verification/hetu-orca-session-record-2026-12-01/package-delivery-record/hetu-dev-4Yg3DP/manifest.json",
+  "final_package_headless": {
+    "startTime": "2026-11-30T18:31:51.037Z",
+    "duration": 233480.994,
+    "expected": 75,
+    "skipped": 0,
+    "unexpected": 0,
+    "flaky": 0
+  },
+  "final_installation": {
+    "state": "installed",
+    "source_sha256": "395fdbe56d27bf4b9f29a088d7258dd294a572bcd6ff94bef0be9806d2af1b13",
+    "target": "/Applications/Hetu.app",
+    "previous_application": "/Applications/.Hetu.previous-ff5ab2a2fa86401c99baefa15f547dae.app",
+    "observed_author_pids": [
+      57063
+    ],
+    "observed_author_pids_at_swap": [
+      57063
+    ],
+    "atomic_swap": true,
+    "previous_retained": true,
+    "artifacts": 3159,
+    "protected_json": 10206,
+    "user_json_unchanged_during_swap": true,
+    "observed_author_window_retained": true,
+    "author_window_restarted": false
+  },
+  "prior_candidate_identity": {
+    "source_sha256": "a9c8adc472cc6c96c1ed67a50acf652a43909f167b714f58bb5040de69b182b3",
+    "manifest": "/Users/coso/.codex/verification/hetu-orca-bot-skills-2026-12-01/package-delivery-core-stop/hetu-dev-ppYVxl/manifest.json",
+    "source_inputs": 3264
+  },
+  "final_installed_headless": {
+    "startTime": "2026-11-30T18:36:33.471Z",
+    "duration": 213914.445,
+    "expected": 43,
+    "skipped": 0,
+    "unexpected": 0,
+    "flaky": 0
+  },
+  "final_external_unit_tests": 50,
+  "prior_model_validation": {
+    "root": "/Users/coso/.codex/verification/hetu-orca-bot-skills-2026-12-01/real-skill-model-xGtUy8",
+    "collaboration": "/Users/coso/.codex/verification/hetu-orca-bot-skills-2026-12-01/real-skill-model-xGtUy8/collaboration",
+    "cases": [
+      {
+        "surface": "gui",
+        "thread_id": "01a22d9f-733d-7c42-a0ab-6cdb93c16805",
+        "session_id": "terminal-729b0030-30a9-4d0d-b0b7-1e4fdd68bd5a",
+        "generation": 1796061750628,
+        "model": "gpt-6.1-sol",
+        "reasoning_effort": "xhigh",
+        "explicit_model_inputs": 1,
+        "exact_skill_body_proof": true,
+        "response": "HETU-SKILL-3955ffd3-0c4a-4a7b-9ab5-1bb5678d1ada",
+        "tool_count": 0
+      },
+      {
+        "surface": "tui",
+        "thread_id": "01a22d9f-b92b-7b83-add4-8b97c221dcaa",
+        "session_id": "terminal-94c52d2a-afa9-4baa-8d84-9b03311652e6",
+        "generation": 1796061771644,
+        "model": "gpt-6.1-sol",
+        "reasoning_effort": "xhigh",
+        "explicit_model_inputs": 1,
+        "exact_skill_body_proof": true,
+        "response": "HETU-SKILL-3955ffd3-0c4a-4a7b-9ab5-1bb5678d1ada",
+        "tool_count": 0
+      }
+    ],
+    "explicit_model_inputs": 2,
+    "desktop": false,
+    "automatic_resend": false
+  }
+}

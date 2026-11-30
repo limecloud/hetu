@@ -395,32 +395,136 @@
       "contract_revision": "1",
       "effect": "read",
       "author_only": false,
-      "scopes": ["workspace"],
+      "scopes": [
+        "workspace"
+      ],
       "input_schema": {
-        "type": "object", "additionalProperties": false,
+        "type": "object",
+        "additionalProperties": false,
         "properties": {
-          "work_ref": {"$ref": "https://hetu.limeai.run/schemas/work.schema.json#/$defs/work_ref"},
-          "document_id": {"type": "string", "pattern": "^doc_[0-9a-f-]{36}$"},
-          "revision_id": {"type": "string", "pattern": "^rev_[0-9a-f-]{36}$"},
-          "sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
-          "query": {"type": "string", "maxLength": 200},
-          "limit": {"type": "integer", "minimum": 1, "maximum": 100},
-          "cursor": {"type": "string", "maxLength": 256},
-          "scene_range": {
-            "type": "object", "additionalProperties": false,
-            "description": "索引返回的完整场次原文范围，必须与固定修订逐字节一致；不是持久scene_id。",
-            "properties": {"byte_start": {"type": "integer", "minimum": 0, "maximum": 9007199254740991}, "byte_end": {"type": "integer", "minimum": 0, "maximum": 9007199254740991}},
-            "required": ["byte_start", "byte_end"]
+          "work_ref": {
+            "$ref": "https://hetu.limeai.run/schemas/work.schema.json#/$defs/work_ref"
           },
-          "offset": {"type": "integer", "minimum": 0, "maximum": 9007199254740991, "description": "相对scene_range.byte_start的UTF-8字节偏移，必须位于字符边界。"},
-          "max_bytes": {"type": "integer", "minimum": 4, "maximum": 65536}
+          "document_id": {
+            "type": "string",
+            "pattern": "^doc_[0-9a-f-]{36}$"
+          },
+          "revision_id": {
+            "type": "string",
+            "pattern": "^rev_[0-9a-f-]{36}$"
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "query": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "cursor": {
+            "type": "string",
+            "maxLength": 256
+          },
+          "scene_range": {
+            "type": "object",
+            "additionalProperties": false,
+            "description": "索引返回的完整场次原文范围，必须与固定修订逐字节一致；不是持久scene_id。",
+            "properties": {
+              "byte_start": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "byte_end": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": [
+              "byte_start",
+              "byte_end"
+            ]
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "相对scene_range.byte_start的UTF-8字节偏移，必须位于字符边界。"
+          },
+          "max_bytes": {
+            "type": "integer",
+            "minimum": 4,
+            "maximum": 65536
+          }
         },
-        "required": ["work_ref"],
-        "dependentRequired": {"revision_id": ["document_id"], "sha256": ["document_id", "revision_id"], "scene_range": ["document_id", "revision_id", "sha256"], "offset": ["scene_range"], "max_bytes": ["scene_range"]},
-        "allOf": [{"if": {"required": ["scene_range"]}, "then": {"not": {"anyOf": [{"required": ["query"]}, {"required": ["cursor"]}, {"required": ["limit"]}]}}}]
+        "required": [
+          "work_ref"
+        ],
+        "dependentRequired": {
+          "revision_id": [
+            "document_id"
+          ],
+          "sha256": [
+            "document_id",
+            "revision_id"
+          ],
+          "scene_range": [
+            "document_id",
+            "revision_id",
+            "sha256"
+          ],
+          "offset": [
+            "scene_range"
+          ],
+          "max_bytes": [
+            "scene_range"
+          ]
+        },
+        "allOf": [
+          {
+            "if": {
+              "required": [
+                "scene_range"
+              ]
+            },
+            "then": {
+              "not": {
+                "anyOf": [
+                  {
+                    "required": [
+                      "query"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "cursor"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "limit"
+                    ]
+                  }
+                ]
+              }
+            }
+          }
+        ]
       },
       "result_provenance": {
-        "contract_revision": "1", "data_roles": ["core_receipt", "author_content"], "instruction_authority": "none", "authorization_effect": "none"
+        "contract_revision": "1",
+        "data_roles": [
+          "core_receipt",
+          "author_content"
+        ],
+        "instruction_authority": "none",
+        "authorization_effect": "none"
       }
     },
     {
@@ -5685,6 +5789,115 @@
                   },
                   "terminal_focus_on_hover": {
                     "type": "boolean"
+                  },
+                  "bots_enabled": {
+                    "type": "boolean"
+                  },
+                  "confirm_new_bot_chat": {
+                    "type": "boolean"
+                  },
+                  "ctrl_tab_order": {
+                    "type": "string",
+                    "enum": [
+                      "mru",
+                      "sequential"
+                    ]
+                  }
+                }
+              },
+              "shortcuts": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "bindings",
+                  "terminal_policy"
+                ],
+                "properties": {
+                  "terminal_policy": {
+                    "enum": [
+                      "app-first",
+                      "terminal-first"
+                    ]
+                  },
+                  "bindings": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "maxProperties": 25,
+                    "patternProperties": {
+                      "^(workspace\\.quickOpen|workspace\\.jump|tabs\\.close|tabs\\.reopen|tabs\\.recent|tabs\\.reverseRecent|tabs\\.next|tabs\\.previous|tabs\\.nextType|tabs\\.previousType|tabs\\.nextTerminal|tabs\\.previousTerminal|tabs\\.number|tabs\\.rename|panes\\.right|panes\\.down|panes\\.expand|terminal\\.find|terminal\\.copy|terminal\\.paste|terminal\\.top|terminal\\.bottom|chat\\.find|settings\\.find|settings\\.open)$": {
+                        "type": "array",
+                        "maxItems": 4,
+                        "uniqueItems": true,
+                        "items": {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "required": [
+                            "code"
+                          ],
+                          "properties": {
+                            "code": {
+                              "type": "string",
+                              "pattern": "^(Key[A-Z]|Digit[0-9]|Digit1-9|F([1-9]|1[0-9]|2[0-4])|Tab|Enter|Space|Backspace|Delete|Insert|Home|End|PageUp|PageDown|Arrow(Up|Down|Left|Right)|Bracket(Left|Right)|Comma|Period|Slash|Backslash|Semicolon|Quote|Backquote|Minus|Equal)$"
+                            },
+                            "primary": {
+                              "const": true
+                            },
+                            "ctrl": {
+                              "const": true
+                            },
+                            "alt": {
+                              "const": true
+                            },
+                            "shift": {
+                              "const": true
+                            },
+                            "meta": {
+                              "const": true
+                            }
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "remembered": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "maxProperties": 25,
+                    "patternProperties": {
+                      "^(workspace\\.quickOpen|workspace\\.jump|tabs\\.close|tabs\\.reopen|tabs\\.recent|tabs\\.reverseRecent|tabs\\.next|tabs\\.previous|tabs\\.nextType|tabs\\.previousType|tabs\\.nextTerminal|tabs\\.previousTerminal|tabs\\.number|tabs\\.rename|panes\\.right|panes\\.down|panes\\.expand|terminal\\.find|terminal\\.copy|terminal\\.paste|terminal\\.top|terminal\\.bottom|chat\\.find|settings\\.find|settings\\.open)$": {
+                        "type": "array",
+                        "maxItems": 4,
+                        "uniqueItems": true,
+                        "items": {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "required": [
+                            "code"
+                          ],
+                          "properties": {
+                            "code": {
+                              "type": "string",
+                              "pattern": "^(Key[A-Z]|Digit[0-9]|Digit1-9|F([1-9]|1[0-9]|2[0-4])|Tab|Enter|Space|Backspace|Delete|Insert|Home|End|PageUp|PageDown|Arrow(Up|Down|Left|Right)|Bracket(Left|Right)|Comma|Period|Slash|Backslash|Semicolon|Quote|Backquote|Minus|Equal)$"
+                            },
+                            "primary": {
+                              "const": true
+                            },
+                            "ctrl": {
+                              "const": true
+                            },
+                            "alt": {
+                              "const": true
+                            },
+                            "shift": {
+                              "const": true
+                            },
+                            "meta": {
+                              "const": true
+                            }
+                          }
+                        }
+                      }
+                    }
                   }
                 }
               }
@@ -5768,18 +5981,24 @@
           {
             "title": "修改本机偏好",
             "properties": {
-              "kind": { "const": "preferences" },
+              "kind": {
+                "const": "preferences"
+              },
               "patch": {},
               "summary": {},
               "operation_key": {}
             },
             "additionalProperties": false,
-            "required": ["patch"]
+            "required": [
+              "patch"
+            ]
           },
           {
             "title": "选择或安装创作套件",
             "properties": {
-              "kind": { "const": "agent_suite" },
+              "kind": {
+                "const": "agent_suite"
+              },
               "agent_client": {},
               "suite_id": {},
               "workspace_id": {},
@@ -5789,30 +6008,42 @@
               "operation_key": {}
             },
             "additionalProperties": false,
-            "required": ["agent_client", "suite_id"]
+            "required": [
+              "agent_client",
+              "suite_id"
+            ]
           },
           {
             "title": "安装受管机器连接",
             "properties": {
-              "kind": { "const": "agent_connection" },
+              "kind": {
+                "const": "agent_connection"
+              },
               "agent_client": {},
               "summary": {},
               "operation_key": {}
             },
             "additionalProperties": false,
-            "required": ["agent_client"]
+            "required": [
+              "agent_client"
+            ]
           },
           {
             "title": "清理固定存储候选",
             "properties": {
-              "kind": { "const": "storage_cleanup" },
+              "kind": {
+                "const": "storage_cleanup"
+              },
               "selected_ids": {},
               "storage_snapshot": {},
               "summary": {},
               "operation_key": {}
             },
             "additionalProperties": false,
-            "required": ["selected_ids", "storage_snapshot"]
+            "required": [
+              "selected_ids",
+              "storage_snapshot"
+            ]
           }
         ],
         "required": [
@@ -8703,22 +8934,45 @@
       "contract_revision": "1",
       "effect": "read",
       "author_only": false,
-      "scopes": ["workspace"],
+      "scopes": [
+        "workspace"
+      ],
       "input_schema": {
         "type": "object",
         "additionalProperties": false,
         "properties": {
-          "work_ref": {"$ref": "https://hetu.limeai.run/schemas/work.schema.json#/$defs/work_ref"},
-          "owner_plugin_id": {"type": "string", "maxLength": 120, "pattern": "^[a-z0-9-]+(?:\\.[a-z0-9-]+)+$"},
-          "query": {"type": "string", "maxLength": 200},
-          "limit": {"type": "integer", "minimum": 1, "maximum": 100},
-          "cursor": {"type": "string", "maxLength": 256}
+          "work_ref": {
+            "$ref": "https://hetu.limeai.run/schemas/work.schema.json#/$defs/work_ref"
+          },
+          "owner_plugin_id": {
+            "type": "string",
+            "maxLength": 120,
+            "pattern": "^[a-z0-9-]+(?:\\.[a-z0-9-]+)+$"
+          },
+          "query": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "cursor": {
+            "type": "string",
+            "maxLength": 256
+          }
         },
-        "required": ["work_ref"]
+        "required": [
+          "work_ref"
+        ]
       },
       "result_provenance": {
         "contract_revision": "1",
-        "data_roles": ["core_receipt", "professional_content"],
+        "data_roles": [
+          "core_receipt",
+          "professional_content"
+        ],
         "instruction_authority": "none",
         "authorization_effect": "none"
       }
@@ -9874,7 +10128,7 @@
     },
     {
       "name": "hetu.bots.request",
-      "purpose": "管理固定Bot配置与独立会话",
+      "purpose": "管理固定Bot配置、工具技能、方法记忆与独立会话",
       "contract_revision": "1",
       "effect": "write",
       "author_only": false,

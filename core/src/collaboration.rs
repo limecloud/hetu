@@ -383,7 +383,8 @@ impl CollaborationHub {
                         .as_array()
                         .unwrap()
                         .iter()
-                        .any(|a| a["name"] == target && a["effect"] == "read"),
+                        .any(|a| a["name"] == target && a["effect"] == "read")
+                        || crate::external_execution::is_capabilities_request(target, &request["input"]["input"]),
                     "invalid_input",
                     "结果投影只允许只读动作，不能重新执行写入。",
                 )?;

@@ -6,7 +6,7 @@ export type TerminalMutation = Target & (
 type Waiter = {resolve(value:unknown):void;reject(error:Error):void};
 type Entry = {input:TerminalMutation;key:string;bytes:number;waiters:Waiter[]};
 
-/** 只合并尚未派发的相邻输入；原键派发后不修改字节，失败冻结后续写入。 */
+/** 只合并尚未派发的相邻输入；原键派发后不改字节，输入失败或未知尺寸冻结写入。 */
 export class TerminalWriteQueue {
   #entries:Entry[]=[];
   #running?:Promise<void>;
@@ -57,6 +57,11 @@ export class TerminalWriteQueue {
         if(receipt?.state!=="succeeded")throw Error("终端输入回执待核对，请查询原操作；后续输入未派发。");
         for(const waiter of entry.waiters)waiter.resolve(receipt);
       }catch(cause){
+        // 明确未派发的尺寸变化没有待恢复输入；保留拒绝回执，允许离开或重新测量。
+        if(entry.input.method==="session_resize"&&(cause as Error&{notSent?:boolean}).notSent===true){
+          for(const waiter of entry.waiters)waiter.reject(cause as Error);
+          this.#bytes-=entry.bytes;this.#count-=entry.waiters.length;continue;
+        }
         this.#error=cause instanceof Error?cause:Error(String(cause));
         for(const pending of [entry,...this.#entries])for(const waiter of pending.waiters)waiter.reject(this.#error);
         this.#entries=[];this.#bytes=0;this.#count=0;this.failed(this.#error);return;

@@ -9,7 +9,9 @@ export async function resolveCodexCommand(runtimeDirectory?: string): Promise<{ 
   const candidates = [...executableCandidates(override??name,paths), ...(!override&&process.platform === "darwin" ? ["/Applications/Codex.app/Contents/Resources/codex"] : [])];
   for (const candidate of candidates) {
     if(!await runnableCommand(candidate))continue;
-    return {binary:candidate,env:{...env,PATH:[path.dirname(candidate),...paths].join(path.delimiter)}};
+    const childEnv:NodeJS.ProcessEnv={...env,PATH:[path.dirname(candidate),...paths].join(path.delimiter)};
+    for(const key of Object.keys(childEnv))if(/^CODEX_(?:THREAD_ID|SESSION_ID|TOOL_CALL_ID|VERSION|CI|PERMISSION_PROFILE|PLUGIN_METRICS_OUTPUT|WINDOWS_REGISTERED_CORE)$/i.test(key))delete childEnv[key];
+    return {binary:candidate,env:childEnv};
   }
   throw new Error("未找到可执行的Codex CLI。请安装Codex，或通过HETU_CODEX_BIN指定已安装的可执行文件；安装和登录后可继续原会话。");
 }

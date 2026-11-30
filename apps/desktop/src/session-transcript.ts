@@ -7,6 +7,18 @@ export function sessionTranscript(snapshot:Pick<SessionSnapshot,"messages"|"tool
  const tools:TranscriptEntry[]=(snapshot.tools??[]).map((tool,index)=>({kind:"tool",tool,key:"tool:"+tool.id,sequence:tool.sequence??messages.length+index+1,turn:tool.turn_id}));
  return [...messages,...tools].sort((a,b)=>a.sequence-b.sequence);
 }
+export type TranscriptRow=Extract<TranscriptEntry,{kind:"message"}>|{kind:"tool_run";key:string;sequence:number;turn?:string;tools:AgentTool[]};
+/** 仅合并同轮次的连续过程；正文与不同轮次保留原阅读顺序。 */
+export function transcriptToolRuns(entries:TranscriptEntry[]):TranscriptRow[]{
+ const rows:TranscriptRow[]=[];
+ for(const entry of entries){
+  if(entry.kind==="message"){rows.push(entry);continue;}
+  const previous=rows.at(-1);
+  if(entry.turn&&previous?.kind==="tool_run"&&previous.turn===entry.turn)previous.tools.push(entry.tool);
+  else rows.push({kind:"tool_run",key:"run:"+entry.key,sequence:entry.sequence,turn:entry.turn,tools:[entry.tool]});
+ }
+ return rows;
+}
 export function toolDuration(tool:AgentTool){
  const duration=tool.duration_ms??(tool.started_at&&tool.completed_at?Date.parse(tool.completed_at)-Date.parse(tool.started_at):undefined);
  if(duration===undefined||!Number.isFinite(duration)||duration<0)return;

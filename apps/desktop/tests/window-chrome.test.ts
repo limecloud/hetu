@@ -24,3 +24,7 @@ test("单行终端标题栏与原页面各自恢复原生按钮位置",()=>{
   if(process.platform==="darwin")assert.deepEqual(window.buttons,{x:16,y:11});
   setWindowTitlebarHeight(window.view,52);assert.deepEqual(window.buttons,original);
 });
+test("只有原生失焦事件标记取消预选，常规窗口状态不反复取消",()=>{
+  const window=new Window();updateWindowChrome(window.view,undefined,true);assert.equal(window.messages.at(-1).blurred,true);
+  updateWindowChrome(window.view);assert.equal(window.messages.at(-1).blurred,undefined);
+});

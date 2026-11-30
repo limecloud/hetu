@@ -1,0 +1,508 @@
+{
+  "date": "2026-11-29",
+  "status": "verified_and_installed_incremental_scope",
+  "overall_goal": "active",
+  "source_gui": {
+    "startTime": "2026-11-29T10:14:15.073Z",
+    "duration": 132638.075,
+    "expected": 18,
+    "skipped": 0,
+    "unexpected": 0,
+    "flaky": 0
+  },
+  "agent_unit_passed": 154,
+  "external_unit_passed": 40,
+  "real_protocol_discovery": {
+    "real_codex": true,
+    "model": "gpt-6.1-sol",
+    "reasoning_effort": "xhigh",
+    "settings_update_accepts_model_effort_serviceTier": true,
+    "settings_notification": {
+      "model": "gpt-6.1-sol",
+      "effort": "xhigh",
+      "serviceTier": "default"
+    },
+    "goal_get_before_thread_resume": true,
+    "goal_get_after_thread_read": true,
+    "persisted_goal_status": "paused",
+    "goal_fields": [
+      "threadId",
+      "objective",
+      "status",
+      "tokenBudget",
+      "tokensUsed",
+      "timeUsedSeconds",
+      "createdAt",
+      "updatedAt"
+    ],
+    "active_goal_requests": 0,
+    "turn_start_requests": 0,
+    "provider_turns": 0,
+    "turn_started_notifications": 0,
+    "model_turns": 0,
+    "goal_cleared": true,
+    "runtime_ui_verified": false
+  },
+  "implementation": [
+    "native goal in original Codex session and operation ledger; no inference loop in Core",
+    "shared input goal mode and goal strip for GUI and Bot",
+    "native settings response plus notification before activation",
+    "pause/clear allowed during original running turn; resume and replacement retain input fences",
+    "stop pauses before and after interrupt; restart pauses an original active goal",
+    "unknown goal operation only reads original state; partial replacement never submits missing half",
+    "machine executable command catalog excludes GUI model/effort actions; directory revision 3 preserves exact old revision-2 operation recovery",
+    "Editor keydown recomputes command candidate from current text/cursor",
+    "Codex Bot command completion consumes only matching backend-owned draft"
+  ],
+  "negative_evidence": {
+    "old_goal_text": "baseline-native-goal.json",
+    "editor_candidate_race": "baseline-command-render.json",
+    "source_second": "8 passed / 1 old menu contract assertion",
+    "source_final": "11 passed / 1 asynchronous compact candidate race",
+    "source_input_final": "16 passed / 1 unrelated Bot draft cleared",
+    "goal_unit_initial": "300ms process initialization budget was insufficient; fixture budget corrected to 1500ms without changing production timeout",
+    "original_real_resume_rejected_in_settings": "candidate-9d7fee7e/real-goal-private-journal.json and original-paused-goal-proof.json"
+  },
+  "real_goal_lifecycle": {
+    "package": {
+      "stage": "package",
+      "source_sha256": "e5e693d54095d4eed7dfbb3ea1ac3faabe1f922b6260ba3c2da217f526bc5fff",
+      "real_codex": true,
+      "model": "gpt-6.1-sol",
+      "reasoning_effort": "xhigh",
+      "goal_activated": true,
+      "goal_paused": true,
+      "pause_and_stop_separate": true,
+      "goal_resumed": true,
+      "native_goal_completed": true,
+      "same_thread": true,
+      "same_session": true,
+      "same_generation": true,
+      "generation_scope": "Recovery keeps its current connection generation; restarting the app correctly advanced the original input generation.",
+      "same_original_goal": true,
+      "ordinary_user_messages": 0,
+      "command_text_sent": false,
+      "draft_preserved": true,
+      "goal_command_operations": 4,
+      "original_rejected_settings_operation_preserved": true,
+      "unknown_resubmissions": 0,
+      "activation_requests": 1,
+      "resume_requests": 1,
+      "host_resume_attempts": 2,
+      "first_host_resume_rejected_before_native_send": true,
+      "normal_exit_code": 0,
+      "native_turns": [
+        {
+          "status": "interrupted",
+          "items": []
+        },
+        {
+          "status": "completed",
+          "items": [
+            "reasoning",
+            "reasoning",
+            "reasoning",
+            "agentMessage",
+            "reasoning",
+            "agentMessage"
+          ]
+        }
+      ],
+      "native_turn_count": 2,
+      "no_external_tool_or_file_work": true,
+      "native_tokens_used": 38258
+    },
+    "installed": {
+      "stage": "installed",
+      "real_codex": true,
+      "model": "gpt-6.1-sol",
+      "reasoning_effort": "xhigh",
+      "restored_original_completed_goal": true,
+      "same_original_thread": true,
+      "same_original_session": true,
+      "draft_preserved": true,
+      "native_clear": true,
+      "ordinary_user_messages": 0,
+      "model_turns": 0,
+      "unknown_resubmissions": 0,
+      "activation_requests": 0,
+      "resume_requests": 0,
+      "normal_exit_code": 0,
+      "source_sha256": "e5e693d54095d4eed7dfbb3ea1ac3faabe1f922b6260ba3c2da217f526bc5fff"
+    }
+  },
+  "installation": {
+    "source_sha256": "e5e693d54095d4eed7dfbb3ea1ac3faabe1f922b6260ba3c2da217f526bc5fff",
+    "state": "installed",
+    "atomic_swap": true,
+    "previous_application_retained": true,
+    "signature_verified": true,
+    "all_files_and_symlinks_match": true
+  },
+  "native_input": "Current package and installed macOS IME/VoiceOver and native AX checks passed; no system preferences or permissions changed.",
+  "package_expected_cases": {
+    "desktop": 66,
+    "mcp_reused_by_exact_bytes": 3,
+    "installed": 43,
+    "package_native": 5,
+    "installed_native": 5
+  },
+  "next": "Reproduce and fix implicit empty default session persistence/listing with a fresh profile; then implement the scoped native /mcp tray from fixed source/schema. Preserve e5e693d5 installation evidence and do not reactivate the completed/cleared original goal.",
+  "craft_reference": [
+    "ev_4b32547178c9fc2065b934d73a87974cf957a1dc19b61cf92a7d4a4746105028",
+    "ev_54ce8cbfef94ea83892a40a4a1f60469ce7061efda92969c881ce92321cd586c",
+    "ev_3b3f1791d575889b3eb4b9ec46aa875e831199f4d64ca421c9c5804419fc31ac",
+    "ev_bba8f788fa4ffe4350aaab096e4743048d1cd7f346cdf626df3f3cf77695500b",
+    "ev_32c3e57cd04b229c8d9df1340ad5686c2d0a7134e71a5689a40cd04430b7c93e",
+    "ev_6cfd321190df388a918941248090dae9dd77e639b76cd129c13599639e97a7d4"
+  ],
+  "proof": "output/verification/orca-thread-goal-2026-11-29/final-proof.json",
+  "remaining": [
+    "implicit empty default session in create/close/reopen",
+    "remaining GUI/PTY command surfaces including native MCP tray, resume and fork",
+    "all-GUI same viewport visual review",
+    "native MCP host and full system accessibility coverage",
+    "Windows/Linux"
+  ],
+  "goal_pure_unit_passed": 7,
+  "candidate_package": {
+    "manifest": "output/verification/orca-thread-goal-2026-11-29/package-idempotent/hetu-dev-xyk7ua/manifest.json",
+    "source_sha256": "e5e693d54095d4eed7dfbb3ea1ac3faabe1f922b6260ba3c2da217f526bc5fff",
+    "source_inputs": 3220,
+    "source_mismatches": [],
+    "app_artifacts": 3159,
+    "all_files_and_symlinks_match": true,
+    "signature_verified": true,
+    "icon_matches": true,
+    "icon_file": "electron.icns",
+    "app": "/Users/coso/Documents/dev/ai/limecloud/hetu/output/verification/orca-thread-goal-2026-11-29/package-idempotent/hetu-dev-xyk7ua/package/Hetu-darwin-arm64/Hetu.app"
+  },
+  "mcp_result_reuse": {
+    "proof": "Exact packaged MCP binary, all MCP resources and workbench dependencies match the verified 9d7 candidate by SHA-256.",
+    "source_sha256": "e5e693d54095d4eed7dfbb3ea1ac3faabe1f922b6260ba3c2da217f526bc5fff",
+    "previous_source_sha256": "9d7fee7ee1beaab8c6ae70a8ecc6495aec7feddf39f5f60694aadd34d2c47e04",
+    "same_mcp_binary_and_resources": true,
+    "reused_complete_stdio_business_and_reflow": {
+      "startTime": "2026-11-29T10:19:01.304Z",
+      "duration": 523914.722,
+      "expected": 3,
+      "skipped": 0,
+      "unexpected": 0,
+      "flaky": 0
+    },
+    "new_model_or_mcp_requests": 0
+  },
+  "package_desktop": {
+    "startTime": "2026-11-29T10:46:25.414Z",
+    "duration": 501267.833,
+    "expected": 66,
+    "skipped": 0,
+    "unexpected": 0,
+    "flaky": 0
+  },
+  "installed_desktop": {
+    "startTime": "2026-11-29T10:56:56.602Z",
+    "duration": 323113.658,
+    "expected": 43,
+    "skipped": 0,
+    "unexpected": 0,
+    "flaky": 0
+  },
+  "native_verification": {
+    "package": {
+      "computer": {
+        "startTime": "2026-11-29T10:54:53.619Z",
+        "duration": 16474.806,
+        "expected": 2,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      },
+      "input": {
+        "startTime": "2026-11-29T10:55:10.798Z",
+        "duration": 46386.14,
+        "expected": 2,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      },
+      "accessibility": {
+        "startTime": "2026-11-29T10:55:57.787Z",
+        "duration": 12616.998,
+        "expected": 1,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      }
+    },
+    "installed": {
+      "computer": {
+        "startTime": "2026-11-29T11:02:20.246Z",
+        "duration": 13406.627999999999,
+        "expected": 2,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      },
+      "input": {
+        "startTime": "2026-11-29T11:02:34.133Z",
+        "duration": 36276.581,
+        "expected": 2,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      },
+      "accessibility": {
+        "startTime": "2026-11-29T11:03:10.948Z",
+        "duration": 12877.374,
+        "expected": 1,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      }
+    }
+  },
+  "real_engine": {
+    "package": {
+      "navigation": {
+        "real_codex": true,
+        "host_model_commands_verified": true,
+        "model": "gpt-6.1-sol",
+        "reasoning_effort": "xhigh",
+        "thread_preserved": true,
+        "session_preserved": true,
+        "gui_draft_preserved": true,
+        "live_pty": true,
+        "focus_preserved": true,
+        "stopped_switch_no_restart": true,
+        "chat_find_no_dispatch": true,
+        "tui_move_preserves_generation": true,
+        "custom_title_restored": true,
+        "recent_switch_releases_to_original_codex": true,
+        "closed_shell_reopens_same_process": true,
+        "menu_reopen_focus": true,
+        "number_and_terminal_cycles": true,
+        "model_turns": 0,
+        "profile": "/var/folders/87/s6cpr7hd1_v43cs833x4s_900000gn/T/hetu-codex-orca-surface-XVSq0Q",
+        "executable": "/Users/coso/Documents/dev/ai/limecloud/hetu/output/verification/orca-thread-goal-2026-11-29/package-idempotent/hetu-dev-xyk7ua/package/Hetu-darwin-arm64/Hetu.app/Contents/MacOS/Hetu",
+        "normal_exit_code": 0
+      },
+      "bots": {
+        "real_codex": true,
+        "model": "gpt-6.1-sol",
+        "model_turns": 0,
+        "mode": "package",
+        "source_sha256": "e5e693d54095d4eed7dfbb3ea1ac3faabe1f922b6260ba3c2da217f526bc5fff",
+        "reasoning_effort": "xhigh",
+        "fixed_model_options_verified": true,
+        "native_speed_supported": true,
+        "native_service_tiers": [
+          {
+            "id": "priority",
+            "name": "Fast",
+            "description": "2x speed, increased usage"
+          }
+        ],
+        "fast_native_id": "priority",
+        "gui_service_tier": "priority",
+        "tui_native_service_tier": "default",
+        "fast_tui_native_service_tier": "priority",
+        "updated_home_native_service_tier": "default",
+        "updated_home_effort": "high",
+        "real_tui_idle_and_paste_verified": true,
+        "fast_tui_fixed_options_verified": true,
+        "unsupported_speed_choices_rejected": false,
+        "unsupported_speeds_create_no_thread": false,
+        "speed_capability_verified": true,
+        "independent_native_threads": true,
+        "native_thread_count": 4,
+        "home_replaced_after_original_stopped": true,
+        "original_thread_and_draft_preserved": true,
+        "side_thread_generation_and_draft_preserved": true,
+        "replayed_original_operation": true,
+        "chat_count": 4,
+        "requests": 43,
+        "all_fixture_sessions_stopped": true
+      },
+      "skills_clear_and_reopen": {
+        "stage": "package",
+        "real_codex": true,
+        "model": "gpt-6.1-sol",
+        "reasoning_effort": "xhigh",
+        "skill_count": 91,
+        "menu_discovery": true,
+        "exact_skill_ref": true,
+        "inline_skill_node": true,
+        "native_input_ax": {
+          "trusted": true,
+          "source": "macOS AXUIElement",
+          "role": "AXTextArea",
+          "name": "发送给 Agent",
+          "truncated": false
+        },
+        "native_tui": true,
+        "same_prompt_editor": true,
+        "hidden_workspace_unmounted": true,
+        "reveal_focus": true,
+        "hidden_undo_redo": true,
+        "native_clear": true,
+        "clear_keeps_session_and_model": true,
+        "clear_catalog_no_thread": true,
+        "selection_preserved": {
+          "type": "text",
+          "anchor": 19,
+          "head": 2
+        },
+        "undo_redo_preserved": true,
+        "thread_preserved": true,
+        "draft_preserved": true,
+        "stopped_read_no_restart": true,
+        "model_turns": 0,
+        "normal_exit_code": 0,
+        "clear_reopen_no_auto_thread": true,
+        "explicit_start_new_native_thread": true,
+        "clear_prior_context_preserved": true,
+        "reopen_normal_exit_code": 0
+      }
+    },
+    "installed": {
+      "navigation": {
+        "real_codex": true,
+        "host_model_commands_verified": true,
+        "model": "gpt-6.1-sol",
+        "reasoning_effort": "xhigh",
+        "thread_preserved": true,
+        "session_preserved": true,
+        "gui_draft_preserved": true,
+        "live_pty": true,
+        "focus_preserved": true,
+        "stopped_switch_no_restart": true,
+        "chat_find_no_dispatch": true,
+        "tui_move_preserves_generation": true,
+        "custom_title_restored": true,
+        "recent_switch_releases_to_original_codex": true,
+        "closed_shell_reopens_same_process": true,
+        "menu_reopen_focus": true,
+        "number_and_terminal_cycles": true,
+        "model_turns": 0,
+        "profile": "/var/folders/87/s6cpr7hd1_v43cs833x4s_900000gn/T/hetu-codex-orca-surface-oHB2BF",
+        "executable": "/Applications/Hetu.app/Contents/MacOS/Hetu",
+        "normal_exit_code": 0
+      },
+      "bots": {
+        "real_codex": true,
+        "model": "gpt-6.1-sol",
+        "model_turns": 0,
+        "mode": "installed",
+        "source_sha256": "e5e693d54095d4eed7dfbb3ea1ac3faabe1f922b6260ba3c2da217f526bc5fff",
+        "reasoning_effort": "xhigh",
+        "fixed_model_options_verified": true,
+        "native_speed_supported": true,
+        "native_service_tiers": [
+          {
+            "id": "priority",
+            "name": "Fast",
+            "description": "2x speed, increased usage"
+          }
+        ],
+        "fast_native_id": "priority",
+        "gui_service_tier": "priority",
+        "tui_native_service_tier": "default",
+        "fast_tui_native_service_tier": "priority",
+        "updated_home_native_service_tier": "default",
+        "updated_home_effort": "high",
+        "real_tui_idle_and_paste_verified": true,
+        "fast_tui_fixed_options_verified": true,
+        "unsupported_speed_choices_rejected": false,
+        "unsupported_speeds_create_no_thread": false,
+        "speed_capability_verified": true,
+        "independent_native_threads": true,
+        "native_thread_count": 4,
+        "home_replaced_after_original_stopped": true,
+        "original_thread_and_draft_preserved": true,
+        "side_thread_generation_and_draft_preserved": true,
+        "replayed_original_operation": true,
+        "chat_count": 4,
+        "requests": 42,
+        "all_fixture_sessions_stopped": true
+      },
+      "skills_clear_and_reopen": {
+        "stage": "installed",
+        "real_codex": true,
+        "model": "gpt-6.1-sol",
+        "reasoning_effort": "xhigh",
+        "skill_count": 91,
+        "menu_discovery": true,
+        "exact_skill_ref": true,
+        "inline_skill_node": true,
+        "native_input_ax": {
+          "trusted": true,
+          "source": "macOS AXUIElement",
+          "role": "AXTextArea",
+          "name": "发送给 Agent",
+          "truncated": false
+        },
+        "native_tui": true,
+        "same_prompt_editor": true,
+        "hidden_workspace_unmounted": true,
+        "reveal_focus": true,
+        "hidden_undo_redo": true,
+        "native_clear": true,
+        "clear_keeps_session_and_model": true,
+        "clear_catalog_no_thread": true,
+        "selection_preserved": {
+          "type": "text",
+          "anchor": 19,
+          "head": 2
+        },
+        "undo_redo_preserved": true,
+        "thread_preserved": true,
+        "draft_preserved": true,
+        "stopped_read_no_restart": true,
+        "model_turns": 0,
+        "normal_exit_code": 0,
+        "clear_reopen_no_auto_thread": true,
+        "explicit_start_new_native_thread": true,
+        "clear_prior_context_preserved": true,
+        "reopen_normal_exit_code": 0
+      }
+    }
+  },
+  "legacy_compact_recovery": {
+    "source_sha256": "e5e693d54095d4eed7dfbb3ea1ac3faabe1f922b6260ba3c2da217f526bc5fff",
+    "original_source_sha256": "4c4b315316b9ad64e87ad25330e85ad6e4720fd0daaf57bb277c8a68a7a2d691",
+    "original_provider_compaction_observed": true,
+    "restored_original_completed_compaction": true,
+    "legacy_command_directory_revision": 2,
+    "same_original_session": true,
+    "same_original_thread": true,
+    "current_goal": null,
+    "additional_model_turns": 0,
+    "compaction_requests": 0,
+    "unknown_results_resubmitted": 0,
+    "empty_library_refresh_passed": true,
+    "host_bytes_claim": "New goal host changed; this verifies original-record recovery only. The original provider compaction was executed in the old reviewed candidate.",
+    "normal_exit_code": 0
+  },
+  "author_home": {
+    "profile": "/Users/coso/Library/Application Support/Hetu",
+    "version": "0.16.0",
+    "registered_work_cards": 20,
+    "library_visible": true,
+    "ai_workspace_navigation_visible": true,
+    "author_messages_sent": 0,
+    "normal_exit_code": 0
+  },
+  "protected_json": 10201,
+  "isolated_services_stopped": 35,
+  "native_accounting": {
+    "goal_activation_requests": 1,
+    "native_resume_requests": 1,
+    "original_host_resume_rejected_before_native_send": true,
+    "unknown_resubmissions": 0,
+    "ordinary_user_messages": 0,
+    "native_turns": "One empty interrupted turn and one completed original-goal turn.",
+    "installed_goal_activation_requests": 0,
+    "installed_model_turns": 0
+  }
+}

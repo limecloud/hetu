@@ -1,0 +1,678 @@
+{
+  "schema_version": 1,
+  "status": "verified_and_installed_for_current_scope",
+  "scope": [
+    "Codex GUI与Bot共享/model、/effort模型弹层",
+    "Mac锁屏状态、原生观察与输入边界、设置刷新恢复",
+    "CLI/MCP外部执行能力发现、固定摘要分页及写入投影拒绝"
+  ],
+  "reference": {
+    "source_root": "/Users/coso/Documents/dev/js/orca",
+    "source_version": "1.4.214",
+    "evidence": [
+      {
+        "file": "/Users/coso/Documents/dev/js/orca/src/renderer/src/components/native-chat/composer/pickers/use-native-chat-composer-command-picker.ts",
+        "sha256": "5c089e8514d7bcde1d88fbb18591c63724dc9c3c0516c800c1723bc6eae93aa3",
+        "evidence_id": "ev_6505a3587e72cb764808f9f60a50a494cbadc33c7c5316f99462477948156850",
+        "coverage": {
+          "examined": 126,
+          "status": "complete",
+          "total": 126
+        },
+        "receipt": "output/verification/orca-codex-commands-2026-11-29/command-picker.json"
+      },
+      {
+        "file": "/Users/coso/Documents/dev/js/orca/src/renderer/src/components/native-chat/composer/pickers/use-native-chat-picker-command-dispatch.ts",
+        "sha256": "56c266e8dfe6da0220028111b7fe14a19725f24a9a07c317c9d85f7ffaecd9b8",
+        "evidence_id": "ev_a6668ad8f5b2adc229adb1acc941f9ffebf90563f38af22a4f3183fb086ea8a2",
+        "coverage": {
+          "examined": 125,
+          "status": "complete",
+          "total": 125
+        },
+        "receipt": "output/verification/orca-codex-commands-2026-11-29/command-dispatch.json"
+      },
+      {
+        "file": "/Users/coso/Documents/dev/js/orca/src/renderer/src/components/native-chat/composer/pickers/use-native-chat-composer-catalog.ts",
+        "sha256": "ed33aaa6a95971f9acab7a60d6e45a84aacb95f810d2616e7a461f867465068d",
+        "evidence_id": "ev_33ec8f0a48475bb7b5a1cc59620c3bf8a4ed3783c528fd3d65db1669bb1f52b6",
+        "coverage": {
+          "examined": 67,
+          "status": "complete",
+          "total": 67
+        },
+        "receipt": "output/verification/orca-codex-commands-2026-11-29/composer-catalog.json"
+      },
+      {
+        "file": "/Users/coso/Documents/dev/js/orca/src/shared/agent-session/view/structured-agent-session-slash-menu.ts",
+        "sha256": "b29834357f0f5027e2f66b5aa20a8cf30f18b4218754e88e9cb2aaea896b7c3f",
+        "evidence_id": "ev_a54638abc5c5e8414be246483fc4162038b48b08d3190a34160fc04245c3181a",
+        "coverage": {
+          "examined": 87,
+          "status": "complete",
+          "total": 87
+        },
+        "receipt": "output/verification/orca-codex-commands-2026-11-29/structured-menu.json"
+      },
+      {
+        "file": "/Users/coso/Documents/dev/js/orca/src/renderer/src/components/native-chat/session/options/controls/native-chat-option-picker-request.ts",
+        "sha256": "af7d0369b0653aeec9a7e15bfcecfd0eb5ab80762e7aa9f0f8a43ed69d09ceea",
+        "evidence_id": "ev_6af5a1e16f59f5ad6b5cb9ef141869dd05914be7a01d32021be9ae6519966302",
+        "coverage": {
+          "examined": 6,
+          "status": "complete",
+          "total": 6
+        },
+        "receipt": "output/verification/orca-codex-commands-2026-11-29/option-picker-request.json"
+      },
+      {
+        "file": "/Users/coso/Documents/dev/js/orca/src/renderer/src/components/native-chat/session/options/controls/NativeChatSessionOptionPickers.tsx",
+        "sha256": "936dab9f00f7cd5ebb9010cc4c58d54a34d5ca76b13c2c2082a8a33fc359dbf8",
+        "evidence_id": "ev_9e9efdcd8fff57858a44b81d2ff676ab2ebc34486726bafd0efc12747403c1ea",
+        "coverage": {
+          "examined": 82,
+          "status": "complete",
+          "total": 408
+        },
+        "receipt": "output/verification/orca-codex-commands-2026-11-29/option-picker-controls.json"
+      },
+      {
+        "file": "/Users/coso/Documents/dev/js/orca/native/computer-use-macos/Sources/OrcaComputerUseMacOSCore/SessionLockProbe.swift",
+        "sha256": "5e70544bf7e3c73e79171fd960148815312190f7d6625fc2fbd91a181d36585c",
+        "evidence_id": "ev_e6950474cf784ee53305f96218fbd39443b953f7c028bc9d24a2b40ec2144146",
+        "coverage": {
+          "examined": 19,
+          "status": "complete",
+          "total": 19
+        },
+        "receipt": "output/verification/orca-codex-commands-2026-11-29/orca-screen-lock.json"
+      },
+      {
+        "file": "/Users/coso/Documents/dev/js/orca/native/computer-use-macos/Sources/OrcaComputerUseMacOS/main.swift",
+        "sha256": "81a9cd756cd9574042ab1f83f5f091c041edd34a9eb5825fda4acff618464e9f",
+        "evidence_id": "ev_3fa75950c05bb2dc0c6cb6a48622ba70a46bc58df4c303f62867bbff6f1db139",
+        "coverage": {
+          "examined": 48,
+          "next_offset": 5415,
+          "status": "partial",
+          "total": 5496
+        },
+        "receipt": "output/verification/orca-codex-commands-2026-11-29/orca-screen-lock-routing.json"
+      }
+    ],
+    "craft_project": "output/verification/homepage-navigation-2026-11-28/craft/homepage-parity.cany"
+  },
+  "implementation": {
+    "model_commands": {
+      "shared_picker": true,
+      "preserves_context_refs": true,
+      "protects_ime_and_repeat": true,
+      "invalid_arguments_not_sent": true,
+      "unknown_slash_keeps_original_text": true
+    },
+    "computer_session": {
+      "live_status_field": "permissions.session_locked",
+      "native_error": "screen_locked",
+      "unstarted_action_dispatch": false,
+      "locked_pixels_returned": false,
+      "permission_reset_required": false,
+      "same_operation_preserved": true
+    },
+    "capability_gateway": {
+      "tool": "hetu_call_action",
+      "readonly_method": "capabilities",
+      "shared_core_classification": true,
+      "bounded_summary_and_fixed_digest_projection": true,
+      "write_projection_rejected": true
+    },
+    "mcp_app": {
+      "independent_shell": true,
+      "embedded_execution_workspace": false,
+      "private_execution_requests_required": 0
+    }
+  },
+  "validation": {
+    "source_first": {
+      "stats": {
+        "startTime": "2026-11-29T02:22:43.236Z",
+        "duration": 91951.426,
+        "expected": 8,
+        "skipped": 0,
+        "unexpected": 1,
+        "flaky": 0
+      },
+      "failure": "附件菜单的作品资料按钮定位有歧义，已限定菜单范围。"
+    },
+    "source_model_fixed": {
+      "stats": {
+        "startTime": "2026-11-29T02:27:53.204Z",
+        "duration": 5918.997,
+        "expected": 1,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      }
+    },
+    "source_model_and_lock_ui": {
+      "stats": {
+        "startTime": "2026-11-29T02:58:13.360Z",
+        "duration": 14147.478000000001,
+        "expected": 2,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      }
+    },
+    "external_unit": {
+      "passed": 40,
+      "failed": 0,
+      "skipped": 0,
+      "runtime": "Node 25.0.0",
+      "receipt": "output/verification/orca-codex-commands-2026-11-29/screen-lock-unit-node25.log"
+    },
+    "core_external_unit": {
+      "passed": 29,
+      "failed": 0,
+      "ignored": 0,
+      "receipt": "output/verification/orca-codex-commands-2026-11-29/gateway-core.log"
+    },
+    "mcp_unit": {
+      "passed": 10,
+      "failed": 0,
+      "ignored": 0,
+      "receipt": "output/verification/orca-codex-commands-2026-11-29/gateway-mcp-unit.log"
+    },
+    "native_locked": {
+      "receipt": "output/verification/orca-codex-commands-2026-11-29/screen-lock-native.json",
+      "rejected_methods": [
+        "windows",
+        "snapshot",
+        "act",
+        "launch"
+      ],
+      "dispatch_started": false,
+      "pixels_returned": false
+    },
+    "cli_locked": {
+      "receipt": "output/verification/orca-codex-commands-2026-11-29/screen-lock-cli.json",
+      "snapshot_code": "screen_locked",
+      "wait_code": "screen_locked",
+      "wait_seconds": 0.09862558399618138,
+      "operation_readback_equal": true
+    },
+    "first_package": {
+      "source_sha256": "289dc81b67323179963cdde1e00188d4aba3798ac07894e04da49b2e759e2988",
+      "stats": {
+        "startTime": "2026-11-29T02:33:41.231Z",
+        "duration": 355102.132,
+        "expected": 42,
+        "skipped": 0,
+        "unexpected": 1,
+        "flaky": 0
+      },
+      "native_failure_cause": "CGSSessionScreenIsLocked=1；旧二进制同样只返回应用根节点，未放宽原窗口身份校验。"
+    },
+    "screen_lock_package": {
+      "source_sha256": "2574b646d56d5b7cfb8cf46d5a85c2f8f810c207fd8c1ef64f4be0c05c2e1396",
+      "stats": {
+        "startTime": "2026-11-29T03:11:02.238Z",
+        "duration": 349151.438,
+        "expected": 44,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      },
+      "real_ax_write_readback_and_takeover_resume": true,
+      "screenshot_only_rejects_ax": true,
+      "normal_shutdown": true
+    },
+    "first_package_real_codex": {
+      "navigation": {
+        "real_codex": true,
+        "host_model_commands_verified": true,
+        "model": "gpt-6.1-sol",
+        "reasoning_effort": "xhigh",
+        "thread_preserved": true,
+        "session_preserved": true,
+        "gui_draft_preserved": true,
+        "live_pty": true,
+        "focus_preserved": true,
+        "stopped_switch_no_restart": true,
+        "chat_find_no_dispatch": true,
+        "tui_move_preserves_generation": true,
+        "custom_title_restored": true,
+        "recent_switch_releases_to_original_codex": true,
+        "closed_shell_reopens_same_process": true,
+        "menu_reopen_focus": true,
+        "number_and_terminal_cycles": true,
+        "model_turns": 0,
+        "normal_exit_code": 0
+      },
+      "bot": {
+        "real_codex": true,
+        "model": "gpt-6.1-sol",
+        "model_turns": 0,
+        "mode": "package",
+        "source_sha256": "289dc81b67323179963cdde1e00188d4aba3798ac07894e04da49b2e759e2988",
+        "reasoning_effort": "xhigh",
+        "fixed_model_options_verified": true,
+        "native_speed_supported": true,
+        "native_service_tiers": [
+          {
+            "id": "priority",
+            "name": "Fast",
+            "description": "2x speed, increased usage"
+          }
+        ],
+        "fast_native_id": "priority",
+        "gui_service_tier": "priority",
+        "tui_native_service_tier": "default",
+        "fast_tui_native_service_tier": "priority",
+        "updated_home_native_service_tier": "default",
+        "updated_home_effort": "high",
+        "real_tui_idle_and_paste_verified": true,
+        "fast_tui_fixed_options_verified": true,
+        "unsupported_speed_choices_rejected": false,
+        "unsupported_speeds_create_no_thread": false,
+        "speed_capability_verified": true,
+        "independent_native_threads": true,
+        "native_thread_count": 4,
+        "home_replaced_after_original_stopped": true,
+        "original_thread_and_draft_preserved": true,
+        "side_thread_generation_and_draft_preserved": true,
+        "replayed_original_operation": true,
+        "chat_count": 4,
+        "requests": 42,
+        "all_fixture_sessions_stopped": true
+      },
+      "scope": "289dc81b包中的真实61/XHigh、原线程、GUI/TUI、PTY、草稿与固定Bot选项；0模型轮次，不扩为最终包复验。"
+    },
+    "source_gateway": {
+      "stage": "source",
+      "binary": "/Users/coso/Documents/dev/ai/limecloud/hetu/target/debug/hetu-mcp",
+      "model_turns": 0,
+      "parallel_capabilities": [
+        "sessions",
+        "bots",
+        "computer"
+      ],
+      "bounded_bot_summary": true,
+      "fixed_digest_projection": true,
+      "write_view_rejected_before_mutation": true,
+      "bots_created": 0
+    },
+    "source_public_machine": {
+      "passed": true,
+      "checks": 10,
+      "all_checks_passed": true,
+      "full_ax_verified": true,
+      "paid_model_calls": 0,
+      "receipt": "output/verification/orca-codex-commands-2026-11-29/gateway-machine-source/machine-acceptance.json"
+    },
+    "final_package": {
+      "status": "passed",
+      "directory": "output/verification/orca-codex-commands-2026-11-29/package-final/hetu-dev-ciA3zg",
+      "manifest": "output/verification/orca-codex-commands-2026-11-29/package-final/hetu-dev-ciA3zg/manifest.json",
+      "source_sha256": "477bc19a1254ef18dfe4318d296f447e76efe818ab00fceaeab8b60d1ba2c482",
+      "source_inputs": 3208,
+      "app_artifacts": 3159,
+      "integrity": {
+        "manifest": "output/verification/orca-codex-commands-2026-11-29/package-final/hetu-dev-ciA3zg/manifest.json",
+        "source_sha256": "477bc19a1254ef18dfe4318d296f447e76efe818ab00fceaeab8b60d1ba2c482",
+        "source_inputs": 3208,
+        "source_mismatches": [],
+        "app_artifacts": 3159,
+        "all_files_and_symlinks_match": true,
+        "signature_verified": true,
+        "icon_matches": true,
+        "icon_file": "electron.icns",
+        "app": "/Users/coso/Documents/dev/ai/limecloud/hetu/output/verification/orca-codex-commands-2026-11-29/package-final/hetu-dev-ciA3zg/package/Hetu-darwin-arm64/Hetu.app"
+      },
+      "desktop": {
+        "stats": {
+          "startTime": "2026-11-29T03:41:51.254Z",
+          "duration": 400701.426,
+          "expected": 44,
+          "skipped": 0,
+          "unexpected": 0,
+          "flaky": 0
+        },
+        "receipt": "output/verification/orca-codex-commands-2026-11-29/final-packaged-complete.json"
+      },
+      "mcp_app": {
+        "stats": {
+          "startTime": "2026-11-29T03:48:50.902Z",
+          "duration": 471419.576,
+          "expected": 3,
+          "skipped": 0,
+          "unexpected": 0,
+          "flaky": 0
+        },
+        "receipt": "output/verification/orca-codex-commands-2026-11-29/final-packaged-mcp.json"
+      },
+      "capability_gateway": {
+        "stage": "package",
+        "binary": "/Users/coso/Documents/dev/ai/limecloud/hetu/output/verification/orca-codex-commands-2026-11-29/package-final/hetu-dev-ciA3zg/package/Hetu-darwin-arm64/Hetu.app/Contents/Resources/bin/hetu-mcp",
+        "model_turns": 0,
+        "parallel_capabilities": [
+          "sessions",
+          "bots",
+          "computer"
+        ],
+        "bounded_bot_summary": true,
+        "fixed_digest_projection": true,
+        "write_view_rejected_before_mutation": true,
+        "bots_created": 0
+      },
+      "public_machine": {
+        "passed": true,
+        "checks": 10,
+        "all_checks_passed": true,
+        "full_ax_verified": true,
+        "paid_model_calls": 0,
+        "receipt": "output/verification/orca-codex-commands-2026-11-29/gateway-machine-package/machine-acceptance.json"
+      },
+      "real_codex": {
+        "navigation": {
+          "real_codex": true,
+          "host_model_commands_verified": true,
+          "model": "gpt-6.1-sol",
+          "reasoning_effort": "xhigh",
+          "thread_preserved": true,
+          "session_preserved": true,
+          "gui_draft_preserved": true,
+          "live_pty": true,
+          "focus_preserved": true,
+          "stopped_switch_no_restart": true,
+          "chat_find_no_dispatch": true,
+          "tui_move_preserves_generation": true,
+          "custom_title_restored": true,
+          "recent_switch_releases_to_original_codex": true,
+          "closed_shell_reopens_same_process": true,
+          "menu_reopen_focus": true,
+          "number_and_terminal_cycles": true,
+          "model_turns": 0,
+          "normal_exit_code": 0
+        },
+        "bot": {
+          "real_codex": true,
+          "model": "gpt-6.1-sol",
+          "model_turns": 0,
+          "mode": "package",
+          "source_sha256": "477bc19a1254ef18dfe4318d296f447e76efe818ab00fceaeab8b60d1ba2c482",
+          "reasoning_effort": "xhigh",
+          "fixed_model_options_verified": true,
+          "native_speed_supported": true,
+          "native_service_tiers": [
+            {
+              "id": "priority",
+              "name": "Fast",
+              "description": "2x speed, increased usage"
+            }
+          ],
+          "fast_native_id": "priority",
+          "gui_service_tier": "priority",
+          "tui_native_service_tier": "default",
+          "fast_tui_native_service_tier": "priority",
+          "updated_home_native_service_tier": "default",
+          "updated_home_effort": "high",
+          "real_tui_idle_and_paste_verified": true,
+          "fast_tui_fixed_options_verified": true,
+          "unsupported_speed_choices_rejected": false,
+          "unsupported_speeds_create_no_thread": false,
+          "speed_capability_verified": true,
+          "independent_native_threads": true,
+          "native_thread_count": 4,
+          "home_replaced_after_original_stopped": true,
+          "original_thread_and_draft_preserved": true,
+          "side_thread_generation_and_draft_preserved": true,
+          "replayed_original_operation": true,
+          "chat_count": 4,
+          "requests": 43,
+          "all_fixture_sessions_stopped": true
+        },
+        "scope": "真实GPT-6.1-Sol/XHigh、原线程、GUI/TUI、PTY、草稿与固定Bot选项；0模型轮次。"
+      }
+    },
+    "installation": {
+      "status": "verified",
+      "target": "/Applications/Hetu.app",
+      "source_sha256": "477bc19a1254ef18dfe4318d296f447e76efe818ab00fceaeab8b60d1ba2c482",
+      "previous_source_sha256": "e1a97ecafefe56a637249f975c0891410f8f274601d7e57ded0c44667eeee14b",
+      "atomic_swap": true,
+      "previous_application_retained": true,
+      "integrity": {
+        "manifest": "output/verification/orca-codex-commands-2026-11-29/package-final/hetu-dev-ciA3zg/manifest.json",
+        "source_sha256": "477bc19a1254ef18dfe4318d296f447e76efe818ab00fceaeab8b60d1ba2c482",
+        "source_inputs": 3208,
+        "source_mismatches": [],
+        "app_artifacts": 3159,
+        "all_files_and_symlinks_match": true,
+        "signature_verified": true,
+        "icon_matches": true,
+        "icon_file": "electron.icns",
+        "app": "/Applications/Hetu.app"
+      },
+      "desktop": {
+        "stats": {
+          "startTime": "2026-11-29T03:59:58.640Z",
+          "duration": 136675.61,
+          "expected": 18,
+          "skipped": 0,
+          "unexpected": 0,
+          "flaky": 0
+        },
+        "receipt": "output/verification/orca-codex-commands-2026-11-29/final-installed-final.json"
+      },
+      "capability_gateway": {
+        "stage": "installed",
+        "binary": "/Applications/Hetu.app/Contents/Resources/bin/hetu-mcp",
+        "model_turns": 0,
+        "parallel_capabilities": [
+          "sessions",
+          "bots",
+          "computer"
+        ],
+        "bounded_bot_summary": true,
+        "fixed_digest_projection": true,
+        "write_view_rejected_before_mutation": true,
+        "bots_created": 0
+      },
+      "real_codex": {
+        "navigation": {
+          "real_codex": true,
+          "host_model_commands_verified": true,
+          "model": "gpt-6.1-sol",
+          "reasoning_effort": "xhigh",
+          "thread_preserved": true,
+          "session_preserved": true,
+          "gui_draft_preserved": true,
+          "live_pty": true,
+          "focus_preserved": true,
+          "stopped_switch_no_restart": true,
+          "chat_find_no_dispatch": true,
+          "tui_move_preserves_generation": true,
+          "custom_title_restored": true,
+          "recent_switch_releases_to_original_codex": true,
+          "closed_shell_reopens_same_process": true,
+          "menu_reopen_focus": true,
+          "number_and_terminal_cycles": true,
+          "model_turns": 0,
+          "normal_exit_code": 0
+        },
+        "bot": {
+          "real_codex": true,
+          "model": "gpt-6.1-sol",
+          "model_turns": 0,
+          "mode": "installed",
+          "source_sha256": "477bc19a1254ef18dfe4318d296f447e76efe818ab00fceaeab8b60d1ba2c482",
+          "reasoning_effort": "xhigh",
+          "fixed_model_options_verified": true,
+          "native_speed_supported": true,
+          "native_service_tiers": [
+            {
+              "id": "priority",
+              "name": "Fast",
+              "description": "2x speed, increased usage"
+            }
+          ],
+          "fast_native_id": "priority",
+          "gui_service_tier": "priority",
+          "tui_native_service_tier": "default",
+          "fast_tui_native_service_tier": "priority",
+          "updated_home_native_service_tier": "default",
+          "updated_home_effort": "high",
+          "real_tui_idle_and_paste_verified": true,
+          "fast_tui_fixed_options_verified": true,
+          "unsupported_speed_choices_rejected": false,
+          "unsupported_speeds_create_no_thread": false,
+          "speed_capability_verified": true,
+          "independent_native_threads": true,
+          "native_thread_count": 4,
+          "home_replaced_after_original_stopped": true,
+          "original_thread_and_draft_preserved": true,
+          "side_thread_generation_and_draft_preserved": true,
+          "replayed_original_operation": true,
+          "chat_count": 4,
+          "requests": 43,
+          "all_fixture_sessions_stopped": true
+        },
+        "scope": "真实GPT-6.1-Sol/XHigh、原线程、GUI/TUI、PTY、草稿与固定Bot选项；0模型轮次。"
+      },
+      "profile_protection": {
+        "protected_json": 10201,
+        "changed": 0,
+        "new_json": 0,
+        "unreadable": 0,
+        "checked_after_normal_reopen": true,
+        "receipt": "output/verification/orca-codex-commands-2026-11-29/final-author-profile-after-install.json"
+      },
+      "author_home": {
+        "version": "0.16.0",
+        "registered_work_cards": 20,
+        "library_visible": true,
+        "ai_workspace_navigation_visible": true,
+        "author_messages_sent": 0,
+        "normal_exit_code": 0
+      },
+      "author_reopened": true,
+      "receipt": "output/verification/orca-codex-commands-2026-11-29/final-installation.json"
+    },
+    "gateway_before": {
+      "source_sha256": "2574b646d56d5b7cfb8cf46d5a85c2f8f810c207fd8c1ef64f4be0c05c2e1396",
+      "result": {
+        "action": "hetu.bots.request",
+        "context": {
+          "scope_id": "collaboration"
+        },
+        "contract_revision": "1",
+        "error": {
+          "code": "hetu.budget_exceeded",
+          "message": "结果超过当前连接预算；读取固定摘要或缩小范围，勿重做写入。",
+          "resolution": {
+            "action": "hetu.collaboration.inspect",
+            "input": {
+              "action": "hetu.bots.request",
+              "include_schema": true,
+              "limit": 1
+            },
+            "kind": "read",
+            "retry": "after_read"
+          }
+        },
+        "kind": "result",
+        "spec_version": "0.2.1",
+        "status": "blocked"
+      },
+      "model_turns": 0
+    },
+    "cleanup": {
+      "isolated_fixture_services_stopped": 25,
+      "isolated_public_machine_services_stopped": 1,
+      "normal_shutdown_verified": true,
+      "temporary_awake_released": true,
+      "author_profile_touched": false,
+      "receipts": [
+        "output/verification/orca-codex-commands-2026-11-29/fixture-services-stopped.json",
+        "output/verification/orca-codex-commands-2026-11-29/final-public-machine-services-stopped.json",
+        "output/verification/orca-codex-commands-2026-11-29/verification-awake-final.json"
+      ]
+    },
+    "documentation": {
+      "documents": 92,
+      "errors": [],
+      "capability_map_check": "passed",
+      "git_diff_check": "passed"
+    }
+  },
+  "limits": [
+    "不以本切片关闭全部Orca GUI与逐页同视口视觉。",
+    "原生MCP宿主、完整AX/读屏、实际系统失焦及Windows/Linux分别验收。",
+    "开发签名本机包不构成公开发行；真实引擎0模型轮次不证明创作质量。"
+  ],
+  "follow_up": {
+    "id": "codex-gui-skills",
+    "status": "implemented_source_verified_final_package_building",
+    "finding": "fnd_31",
+    "hypothesis": "hyp_14",
+    "contract": "当前App Server的skills/list(cwds)、菜单需求刷新、迟到结果隔离和结构化skill/name/path发送；不把静态源码结论当成河图已实现。",
+    "reference": [
+      {
+        "file": "/Users/coso/Documents/dev/js/orca/src/main/codex/structured/catalog/codex-skill-list.ts",
+        "sha256": "8236b65a91354cdd9ecc9b6b617f12ff1d145aa1999d69b3e125d8aaa90c0cd6",
+        "evidence_id": "ev_e226c515cd2cf9afab84340514b81c3a9420776cc769ab4e793553ffa9483b3c",
+        "coverage": {
+          "examined": 90,
+          "status": "complete",
+          "total": 90
+        },
+        "receipt": "output/verification/orca-codex-commands-2026-11-29/skills-list-reference.json"
+      },
+      {
+        "file": "/Users/coso/Documents/dev/js/orca/src/main/codex/structured/catalog/codex-structured-skill-report.ts",
+        "sha256": "02af975c955704d0efbe1cffe212817061e2b774638654ae61dc9a5679d8e857",
+        "evidence_id": "ev_eb4d0c2aee5a8332020d1b3e1118ae06f00e8987237d31b12e03fd15ae9083b9",
+        "coverage": {
+          "examined": 81,
+          "status": "complete",
+          "total": 81
+        },
+        "receipt": "output/verification/orca-codex-commands-2026-11-29/skills-report-reference.json"
+      },
+      {
+        "file": "/Users/coso/Documents/dev/js/orca/src/renderer/src/components/native-chat/composer/pickers/use-native-chat-composer-command-picker.ts",
+        "sha256": "5c089e8514d7bcde1d88fbb18591c63724dc9c3c0516c800c1723bc6eae93aa3",
+        "evidence_id": "ev_ad1484a5e5d343b66b6e728fa37222cdfcfb24e4c74395532d45e48648468f4d",
+        "coverage": {
+          "examined": 126,
+          "status": "complete",
+          "total": 126
+        },
+        "receipt": "output/verification/orca-codex-commands-2026-11-29/skills-picker-reference.json"
+      },
+      {
+        "file": "/Users/coso/Documents/dev/js/orca/src/renderer/src/components/native-chat/composer/pickers/structured-agent-session-command-refresh.ts",
+        "sha256": "b531f3b6f2deac8948417aa743904b7e9f2f5cedd92315d8e43a9c711bd26af3",
+        "evidence_id": "ev_3d965d13f84498d8eb3716a3a88b745157fb8a6cbc1e8bcb375198158e69781b",
+        "coverage": {
+          "examined": 91,
+          "status": "complete",
+          "total": 91
+        },
+        "receipt": "output/verification/orca-codex-commands-2026-11-29/skills-menu-demand-reference.json"
+      },
+      {
+        "file": "/Users/coso/Documents/dev/js/orca/src/main/codex/structured/turns/codex-structured-message-options.ts",
+        "sha256": "61fa287a3c32f47b13a589264b32014fbc2343e726e1d2e2596a757468e7622f",
+        "evidence_id": "ev_52bb78eb03cb6e02569ad08f40eabfd6349f467746d8763f0a2fae821a565b07",
+        "coverage": {
+          "examined": 24,
+          "status": "complete",
+          "total": 143
+        },
+        "receipt": "output/verification/orca-codex-commands-2026-11-29/skills-turn-input-reference.json"
+      }
+    ],
+    "validation_evidence": "docs/research/evidence/orca-codex-skills-2026-11-29.json"
+  }
+}

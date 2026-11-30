@@ -77,6 +77,9 @@ for (const transport of ["stdio", "codex"] as const) test(`${transport} MCP App�
  const initial=await client.callTool({name:"hetu_open_app",arguments:{}});
  const token=initial._meta?.["hetu/workbenchSession"] as string;
  expect(token).toBeTruthy();
+ for (const action of ["computer", "bots", "runtime_catalog"]) {
+  await expect(client.callTool({name:"hetu_app_request",arguments:{session:token,method:"settings",args:[action]}})).rejects.toThrow("当前宿主对话");
+ }
  const tools=await client.listTools();
  const entry=tools.tools.find((tool:any)=>tool.name==="hetu_open_app") as { _meta?: {ui?: {resourceUri?: string}} } | undefined;
  const resourceUri=entry?._meta?.ui?.resourceUri as string;
@@ -90,6 +93,9 @@ for (const transport of ["stdio", "codex"] as const) test(`${transport} MCP App�
  const html=(resource.contents[0] as {text:string}).text;
  const digest=createHash("sha256").update(html).digest("hex");
  const manifest=JSON.parse(await readFile(path.join(root,"apps/mcp/resources/workbench.manifest.json"),"utf8"));
+ expect(manifest.inputs).toContain("src/mcp-workbench.tsx");
+ expect(manifest.inputs).not.toContain("../desktop/src/renderer/index.tsx");
+ expect(manifest.inputs.filter((source:string)=>/agent-workspace|agent-mcp-tray|codex-terminal|external-bot-workspace|bot-permission-settings|codex-permissions|shared\/agent-permissions|agent-permissions\.json|computer-use-settings|workbench-shortcuts|shortcut-settings|shortcut-runtime|shared\/shortcuts|shortcut-defaults|@xterm\//.test(source))).toEqual([]);
  expect(resourceUri).toBe(`ui://hetu/workbench/2/${digest}`);
  expect(resource.contents[0].uri).toBe(resourceUri);expect(manifest.resource_uri).toBe(resourceUri);
  expect(manifest.sha256).toBe(digest);resourceCache.set(resourceUri,html);
@@ -440,7 +446,9 @@ for (const transport of ["stdio", "codex"] as const) test(`${transport} MCP App�
   const other=await client.callTool({name:"hetu_open_app",arguments:{}});
   await expect(client.callTool({name:"hetu_app_request",arguments:{session:other._meta?.["hetu/workbenchSession"],method:"read",args:["hetu.documents.get",{document_id:context.document.document_id}]}})).rejects.toThrow("请选择当前作品");
   await expect(client.callTool({name:"hetu_app_request",arguments:{session:"invented",method:"read",args:[]}})).rejects.toThrow("工作台连接已关闭");
-  await expect(view.locator(".workbench-topbar")).toHaveCSS("height","52px");
+  await expect(view.locator("html")).toHaveAttribute("data-application-host", "mcp-app");
+  const appToolbar=await view.locator(".mcp-app-topbar").boundingBox();
+  expect(appToolbar!.height).toBeGreaterThanOrEqual(44);expect(appToolbar!.height).toBeLessThanOrEqual(52);
   await view.getByRole("button",{name:"本机设置",exact:true}).first().click();
   await view.getByRole("tab",{name:"通用",exact:true}).click();
   const executionMode=view.getByRole("combobox",{name:"执行模式",exact:true});
@@ -462,8 +470,8 @@ for (const transport of ["stdio", "codex"] as const) test(`${transport} MCP App�
   await expect(textSize).toHaveValue(priorSize);await expect(view.locator("dialog.embedded-settings")).toBeVisible();
   await textSize.dispatchEvent("keydown",{key:"Escape",code:"Escape",isComposing:true,bubbles:true,cancelable:true});
   await expect(view.locator("dialog.embedded-settings")).toBeVisible();
-  await expect(view.getByRole("tab",{name:"AI 协作",exact:true})).toBeVisible();
-  await view.getByRole("tab",{name:"AI 协作",exact:true}).click();
+  await expect(view.getByRole("tab",{name:"智能体",exact:true})).toBeVisible();
+  await view.getByRole("tab",{name:"智能体",exact:true}).click();
   await view.getByText("外部客户端、MCP App与Skills接入",{exact:true}).click();
   await expect(view.getByRole("button",{name:"安装 MCP App",exact:true})).toBeVisible();
   await expect(view.getByRole("button",{name:"安装 Skills 套件",exact:true})).toBeVisible();
@@ -480,6 +488,9 @@ for (const transport of ["stdio", "codex"] as const) test(`${transport} MCP App�
   expect((preferencesAfterClose.structuredContent as any).value.preferences.git_author_name).toBe("共享工作台验收");
   expect(await readdir(path.join(collaboration,"management/codex")).catch(()=>[])).toEqual([]);
   // MCP App沿当前宿主会话协作，不显示桌面专属的内嵌引擎工作面。
+  await expect(view.locator(".workbench-workspace-navigation,.agent-workspace")).toHaveCount(0);
+  await expect(view.getByRole("tablist",{name:"会话标签",exact:true,includeHidden:true})).toHaveCount(0);
+  await expect(view.getByRole("textbox",{name:"发送给 Agent",exact:true,includeHidden:true})).toHaveCount(0);
   await expect(view.getByRole("complementary",{name:"项目导航",exact:true}).getByRole("button",{name:"Agent 协作",exact:true,includeHidden:true})).toHaveCount(0);
   for(const [label,selector] of [["作品资料",'.work-profile'],["作品大纲",'section[aria-label="作品大纲"]'],["作品设定",'.canon-workbench'],["图片成果",'.artwork-library'],["资料与素材",'.resources'],["素材与线索",'.media-library'],["关联作品",'.work-links'],["原稿导入",'.management-review'],["作品交付",'.management-review'],["文稿版本",'.version-review'],["管理方案",'.management-review']] as const){
    await test.step(`${transport}工作面：${label}`,async()=>{
@@ -662,7 +673,7 @@ for (const transport of ["stdio", "codex"] as const) test(`${transport} MCP App�
    await page.screenshot({path:testInfo.outputPath(`${transport}-${work.kind}-document-copy.png`)});
   }
   await view.getByRole("button",{name:"本机设置",exact:true}).first().click();
-  for(const tab of ["通用","写作","AI 协作","模型服务","版本","关于"]){
+  for(const tab of ["通用","写作","智能体","模型服务","版本","关于"]){
    await view.getByRole("tab",{name:tab,exact:true}).click();
    await expect(view.getByRole("tab",{name:tab,exact:true})).toHaveAttribute("aria-selected","true");
   }

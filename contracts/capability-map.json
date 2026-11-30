@@ -3,15 +3,15 @@
   "generated_by": "tools/sync-capability-map.py",
   "meaning": "source_wired仅表示源码合同和入口已连线；不证明安装、运行、跨平台或端到端通过。执行时先inspect实际能力。",
   "sources": {
-    "contracts/actions.json": "0323b1fbd5a10baf72bdb839c5f0d3d57ecdd687ffb3851ed555b33544209de9",
+    "contracts/actions.json": "5e6e146a51b8b5af760fe3fb7a5e719920a008d8cbc93201743e7c415b830e64",
     "contracts/tools/catalog.json": "a1100dc64123b433d7dd69019d245264abab3027be25db639ef5cbaf90066dd6",
     "core/src/application/agent_operations.rs": "21cceeca50ce1e332223649a66fcbe971b3ad2a5ea7d27051655b723978ba247",
     "core/src/application/creative_tasks.rs": "101bbc0730f7947b04b9d923e8763e3d7d265fa4603140f31a90cc5c7af9970e",
     "core/src/application/mod.rs": "6a8bde3196c0231089bbbcb2fd5f8a6087739e4f8b9787c188f91fb4cf61ba57",
     "core/src/application/work_scope.rs": "4184101402f5ebb61719c7ae437222e30f24cee89a1e49f38f7b1b71738d257e",
-    "core/src/collaboration/authoring.rs": "afc6c66720fd6b4b5a89572a0546a6853a4fcc2982bcac35ac979b5e3bae571a",
+    "core/src/collaboration/authoring.rs": "8edee8f4f516b71a4d317010826eef217c507874270f081827753ab564574fd1",
     "core/src/execution.rs": "92c0f3f9b0f5b8bd20f233e7330b8159a441a9cb21bc3f8eda2054e41dca6a3e",
-    "core/src/local_settings.rs": "379e7f5fc570901cd97fdb8be745c49a1765cdab6f753801b6526c7a896e6616",
+    "core/src/local_settings.rs": "1bfc55591cbd1c44618c55588f643d752a6ec975f3cf81a711b5eb1bc45a4650",
     "integrations/catalog.json": "c3b605b329f352f881a7acbc84e12f1b548830e0b912ba0e1628924401f130af",
     "tools/hetu-skills/base/skills/hetu-artwork/SKILL.md": "c36083101e25c4d79945075920ed5b53b40a63c9d4fe731186f57ede831b5a2c",
     "tools/hetu-skills/base/skills/hetu-book-create/SKILL.md": "7458c3f3b4a25c671e235a7c81f00ca6d61856c04b70adced108ed16f5c16f01",
@@ -20,7 +20,7 @@
     "tools/hetu-skills/base/skills/hetu-draft/SKILL.md": "5512787ab6d8c5adcf3198ab9b86ac62dfa87f8493d975125040bc8743366bc6",
     "tools/hetu-skills/base/skills/hetu-drama/SKILL.md": "4b6e9e54da4ad340135ed13be517592cff32e2618d6d4f2665f60761bf7d1227",
     "tools/hetu-skills/base/skills/hetu-import/SKILL.md": "06b645d541d52c16ae0bbb3a3ba8e3502e54d015d0fdefb964ce777e7bd60cfd",
-    "tools/hetu-skills/base/skills/hetu-manage/SKILL.md": "af6e744e67beab53dade14e9b7b6eb4fde66e0674c3717960dbe5f4ac9dd0a17",
+    "tools/hetu-skills/base/skills/hetu-manage/SKILL.md": "a77dfa62fc50633389e39778fa69e49c092c71f1bc0ec9bf838b00111777d1a2",
     "tools/hetu-skills/base/skills/hetu-outline/SKILL.md": "bcbc5c66aee7ec6db81e99fb1c71ff3aeb3e63783ba326238666b2744fd05ecc",
     "tools/hetu-skills/base/skills/hetu-resources/SKILL.md": "fe17742a95a99b45874f510609d41fdf83689070473e63489aba26447d1e2fde",
     "tools/hetu-skills/base/skills/hetu-revise/SKILL.md": "8ff54e108036c68d84eed37c342268810828d2091ec1f46ebd1522738fa9a5e1",
@@ -8063,6 +8063,115 @@
                   },
                   "terminal_focus_on_hover": {
                     "type": "boolean"
+                  },
+                  "bots_enabled": {
+                    "type": "boolean"
+                  },
+                  "confirm_new_bot_chat": {
+                    "type": "boolean"
+                  },
+                  "ctrl_tab_order": {
+                    "type": "string",
+                    "enum": [
+                      "mru",
+                      "sequential"
+                    ]
+                  }
+                }
+              },
+              "shortcuts": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "bindings",
+                  "terminal_policy"
+                ],
+                "properties": {
+                  "terminal_policy": {
+                    "enum": [
+                      "app-first",
+                      "terminal-first"
+                    ]
+                  },
+                  "bindings": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "maxProperties": 25,
+                    "patternProperties": {
+                      "^(workspace\\.quickOpen|workspace\\.jump|tabs\\.close|tabs\\.reopen|tabs\\.recent|tabs\\.reverseRecent|tabs\\.next|tabs\\.previous|tabs\\.nextType|tabs\\.previousType|tabs\\.nextTerminal|tabs\\.previousTerminal|tabs\\.number|tabs\\.rename|panes\\.right|panes\\.down|panes\\.expand|terminal\\.find|terminal\\.copy|terminal\\.paste|terminal\\.top|terminal\\.bottom|chat\\.find|settings\\.find|settings\\.open)$": {
+                        "type": "array",
+                        "maxItems": 4,
+                        "uniqueItems": true,
+                        "items": {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "required": [
+                            "code"
+                          ],
+                          "properties": {
+                            "code": {
+                              "type": "string",
+                              "pattern": "^(Key[A-Z]|Digit[0-9]|Digit1-9|F([1-9]|1[0-9]|2[0-4])|Tab|Enter|Space|Backspace|Delete|Insert|Home|End|PageUp|PageDown|Arrow(Up|Down|Left|Right)|Bracket(Left|Right)|Comma|Period|Slash|Backslash|Semicolon|Quote|Backquote|Minus|Equal)$"
+                            },
+                            "primary": {
+                              "const": true
+                            },
+                            "ctrl": {
+                              "const": true
+                            },
+                            "alt": {
+                              "const": true
+                            },
+                            "shift": {
+                              "const": true
+                            },
+                            "meta": {
+                              "const": true
+                            }
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "remembered": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "maxProperties": 25,
+                    "patternProperties": {
+                      "^(workspace\\.quickOpen|workspace\\.jump|tabs\\.close|tabs\\.reopen|tabs\\.recent|tabs\\.reverseRecent|tabs\\.next|tabs\\.previous|tabs\\.nextType|tabs\\.previousType|tabs\\.nextTerminal|tabs\\.previousTerminal|tabs\\.number|tabs\\.rename|panes\\.right|panes\\.down|panes\\.expand|terminal\\.find|terminal\\.copy|terminal\\.paste|terminal\\.top|terminal\\.bottom|chat\\.find|settings\\.find|settings\\.open)$": {
+                        "type": "array",
+                        "maxItems": 4,
+                        "uniqueItems": true,
+                        "items": {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "required": [
+                            "code"
+                          ],
+                          "properties": {
+                            "code": {
+                              "type": "string",
+                              "pattern": "^(Key[A-Z]|Digit[0-9]|Digit1-9|F([1-9]|1[0-9]|2[0-4])|Tab|Enter|Space|Backspace|Delete|Insert|Home|End|PageUp|PageDown|Arrow(Up|Down|Left|Right)|Bracket(Left|Right)|Comma|Period|Slash|Backslash|Semicolon|Quote|Backquote|Minus|Equal)$"
+                            },
+                            "primary": {
+                              "const": true
+                            },
+                            "ctrl": {
+                              "const": true
+                            },
+                            "alt": {
+                              "const": true
+                            },
+                            "shift": {
+                              "const": true
+                            },
+                            "meta": {
+                              "const": true
+                            }
+                          }
+                        }
+                      }
+                    }
                   }
                 }
               }
@@ -13175,7 +13284,7 @@
     },
     {
       "action": "hetu.bots.request",
-      "purpose": "管理固定Bot配置与独立会话",
+      "purpose": "管理固定Bot配置、工具技能、方法记忆与独立会话",
       "group": "固定助手与会话",
       "effect": "write",
       "routes": [

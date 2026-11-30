@@ -20,6 +20,7 @@ import {
   session,
   clipboard,
   nativeTheme,
+  powerMonitor,
   Menu,
   shell,
   type IpcMainInvokeEvent,
@@ -37,6 +38,7 @@ import { savePluginArtifact } from "./plugin-artifact.ts";
 import { SettingsReview } from "./settings.ts";
 import { AgentConnectionInstall } from "./agent-connection-install.ts";
 import { SettingsWindow } from "./settings-window.ts";
+import {WindowShortcuts,settingsAccelerator} from "./shortcuts.ts";
 import {windowChromeOptions, trackWindowChrome, updateWindowChrome, isWindowFullscreen,setWindowFullscreen,setWindowTitlebarHeight} from "./window-chrome.ts";
 import { workAssociation, workAgentRequest } from "./work-agent.ts";
 import { CoverReview } from "./covers.ts";
@@ -76,10 +78,12 @@ import {
 } from "@hetu/plugin-sdk";
 import { AppServer } from "./rpc.ts";
 import { AgentSessions } from "./agent/session-manager.ts";
+import {SessionViews} from "./agent/session-views.ts";
 import {EngineCatalog,discoverEngines,machineClient} from "./agent/engines.ts";
 import { CodexSession } from "./agent/codex-session.ts";
 import {ExternalAgentSession} from "./agent/external-agent-session.ts";
-import {externalExecution,ExternalExecutionJournal} from "./external-execution.ts";
+import {externalExecution,ExternalExecutionJournal,externalRequestWrites} from "./external-execution.ts";
+import {ExecutionSettings,isExecutionSettings} from "./execution-settings.ts";
 import { agentSessionSandbox, buildAgentSessionPrompt, createAgentSession, type AgentSessionAdapter, type AgentSessionContext, type AgentSessionEvent } from "./agent-session.ts";
 protocol.registerSchemesAsPrivileged([
   {
@@ -126,6 +130,7 @@ let novelDetails: NovelDetails | undefined;
 let canon: CanonReview | undefined;
 let agentSession: AgentSessionAdapter | undefined;
 let agentSessions: AgentSessions | undefined;
+const sessionViews=new SessionViews();
 let engineCatalog:EngineCatalog|undefined;
 let externalJournal:ExternalExecutionJournal|undefined;
 let localState: any;
@@ -142,6 +147,7 @@ async function managedClient(){return machineClient((await agentSessions?.get(wo
 function handoffEnvironment() { return {client:agentClient(),coreCli:coreCliBinary(),collaborationDirectory:process.env.HETU_COLLABORATION_DIR,localSettingsDirectory:process.env.HETU_LOCAL_SETTINGS_DIR}; }
 async function refreshSettings(committed?: any) {
   localState = committed ? {...localState, ...committed} : await settings.get();
+  const settingsItem=Menu.getApplicationMenu()?.getMenuItemById("hetu-settings");if(settingsItem)settingsItem.accelerator=settingsAccelerator(localState.preferences)??null;
   nativeTheme.themeSource = localState.preferences.appearance;
   if (window && !window.isDestroyed()) window.webContents.send("desktop:preferences", { ...localState.preferences, settings_revision: localState.revision });
   settingsWindow.preferences({ ...localState.preferences, settings_revision: localState.revision });
@@ -229,9 +235,18 @@ const policy = (text: string) =>
   );
 const recovery = new RecoveryStore();
 let flushedClose = false;
+let flushingClose = false;
+let requestsClosed = false;
+const pendingRequests = new Set<Promise<unknown>>();
 let quitRequested = false;
 const appUrl = "hetu-app://shell/index.html";
-const settingsWindow = new SettingsWindow(path.join(dist, "shell-preload.cjs"), appUrl);
+const shortcutWindows=new Map<number,WindowShortcuts>();
+function trackShortcuts(view:BrowserWindow){
+  const id=view.webContents.id,controller=new WindowShortcuts({preferences:()=>localState?.preferences??{},openSettings:()=>{void settingsWindow.open(window);},ignoreMenu:value=>{if(!view.webContents.isDestroyed())view.webContents.setIgnoreMenuShortcuts(value);}});shortcutWindows.set(id,controller);
+  view.webContents.on("before-input-event",(event,input)=>controller.input(event,{type:input.type,code:input.code,metaKey:input.meta,ctrlKey:input.control,altKey:input.alt,shiftKey:input.shift,isComposing:input.isComposing}));
+  view.on("blur",()=>controller.blur());view.once("closed",()=>shortcutWindows.delete(id));
+}
+const settingsWindow = new SettingsWindow(path.join(dist, "shell-preload.cjs"), appUrl,trackShortcuts);
 function denyPermissions(s: Session) {
   s.setPermissionRequestHandler((_wc, _permission, callback) =>
     callback(false),
@@ -281,6 +296,23 @@ async function core(action: string, input: unknown = {}) {
     action,
     contract_revision: "1",
     input,
+  });
+}
+async function flushWorkbench() {
+  const contents = window.webContents, token = randomUUID();
+  await new Promise<void>((resolve, reject) => {
+    const finish = (error?: string) => {
+      clearTimeout(timer);
+      ipcMain.removeListener("desktop:flush-result", listener);
+      error ? reject(new Error(error)) : resolve();
+    };
+    const listener = (event: Electron.IpcMainEvent, result: {token?: string; error?: string}) => {
+      if (event.sender === contents && event.senderFrame === contents.mainFrame && event.senderFrame.url === appUrl && result?.token === token)
+        finish(typeof result.error === "string" ? result.error : undefined);
+    };
+    const timer = setTimeout(() => finish("会话草稿尚未保存，请保留窗口后重试。"), 5000);
+    ipcMain.on("desktop:flush-result", listener);
+    contents.send("desktop:flush", token);
   });
 }
 async function flushSurface() {
@@ -559,10 +591,28 @@ function applyInterfaceScale(target: Electron.WebContents, value: number) {
   target.send("desktop:interface-scale", value);
   return value;
 }
+function workbenchRequest<T>(run: () => T | Promise<T>): Promise<T> {
+  if (requestsClosed) return Promise.reject(new Error("正在退出，原操作请在重开后查询。"));
+  const pending = Promise.resolve().then(run);
+  pendingRequests.add(pending);
+  return pending.finally(() => pendingRequests.delete(pending));
+}
 function shellHandler(name: string, fn: (...args: any[]) => unknown) {
   ipcMain.handle(name, (event, ...args) => {
     trusted(event, name);
-    return fn(...args);
+    return workbenchRequest(() => fn(...args));
+  });
+}
+let executionSettings:ExecutionSettings|undefined;
+function runtimeSettings(){
+  return executionSettings??=new ExecutionSettings({
+    profile:app.getPath("userData"),runtimeDirectory:path.dirname(mcpBinary()),desktopDist:dist,cliBinary:coreCliBinary(),
+    request:(method,input)=>method==="local_settings/host"&&input.method==="bots"&&(input.input as any)?.method==="resources"?settingsServer.botResources(input.input as Record<string,unknown>):settingsServer.request(method,input),
+    inspectConnection:()=>agentSettings("hetu.local_settings.inspect_connection",{agent_client:"codex"},"codex"),
+    works:()=>library.rows(),projects:()=>library.skillProjects(),open:url=>shell.openExternal(url),
+    confirm:async(message,detail)=>(await dialog.showMessageBox(settingsWindow.window??window,{type:"warning",buttons:["取消","重置访问权限"],defaultId:0,cancelId:0,message,detail})).response===1,
+    changed:bot_ref=>window?.webContents.send("desktop:agent-session",{type:"bots/configuration",bot_ref}),
+    openBotFile:async request=>{if(request.work_ref)library.resolve(request.work_ref);window.webContents.send("desktop:agent-session",{type:"bots/open-file",...request});window.show();window.focus();},
   });
 }
 if (process.argv.includes("--hetu-dialog")) { void runDialogUtility(); } else {
@@ -623,7 +673,7 @@ app
             "Content-Security-Policy": policy(
               relative === "task-view.html"
                 ? "default-src [none]; script-src [unsafe-inline]; style-src [unsafe-inline]; img-src data:; connect-src [none]; frame-src [none]; object-src [none]; base-uri [none]; form-action [none]"
-                : "default-src [self]; script-src [self]; worker-src blob:; style-src [self] [unsafe-inline]; img-src [self] data: hetu-media:; media-src hetu-media: blob:; connect-src [none]; frame-src [self]; object-src [none]; base-uri [none]; form-action [none]",
+                : "default-src [self]; script-src [self]; worker-src blob:; style-src [self] [unsafe-inline]; font-src [self] data:; img-src [self] data: hetu-media:; media-src hetu-media: blob:; connect-src [none]; frame-src [self]; object-src [none]; base-uri [none]; form-action [none]",
             ),
           },
         });
@@ -675,10 +725,12 @@ app
       },
     });
     trackWindowChrome(window);
+    trackShortcuts(window);
     window.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
     const settingsMenu = {
+      id:"hetu-settings",
       label: "设置…",
-      accelerator: "CmdOrCtrl+,",
+      accelerator: settingsAccelerator(localState.preferences),
       click: () => { void settingsWindow.open(window); },
     };
     Menu.setApplicationMenu(Menu.buildFromTemplate([
@@ -718,6 +770,7 @@ app
     window.on("close", (event) => {
       if (flushedClose) return;
       event.preventDefault();
+      if (flushingClose) return;
       if (
         dirty &&
         dialog.showMessageBoxSync(window, {
@@ -729,7 +782,9 @@ app
         }) === 0
       )
         return;
-      void flushSurface()
+      flushingClose = true;
+      void flushWorkbench()
+        .then(() => flushSurface())
         .then(() => recovery.flush())
         .then(() => {
           flushedClose = true;
@@ -741,16 +796,13 @@ app
             "恢复稿未完成",
             "请保留当前窗口，检查本机存储后重试。",
           );
-        });
+        })
+        .finally(() => { flushingClose = false; });
     });
     window.on("closed", () => {
       settingsWindow.close();
-      backend?.close();
       if (surface && !surface.webContents.isDestroyed()) surface.webContents.close();
       surface = undefined;
-      void media?.dispose().catch(() => {});
-      void server?.close();
-      void settingsServer?.close();
     });
     shellHandler("desktop:fonts", (refresh = false) => {
       if (typeof refresh !== "boolean") throw new Error("字体目录请求无效。");
@@ -866,6 +918,7 @@ app
       if (method === "close") return settingsWindow.close();
       throw new Error("未知设置窗口操作。");
     });
+    ipcMain.handle("desktop:shortcuts",(event,input)=>workbenchRequest(async()=>{trusted(event,"desktop:shortcuts");const controller=shortcutWindows.get(event.sender.id);if(!controller)throw Error("键盘工作面已关闭。");controller.state(input);}));
     shellHandler("desktop:models", async (action: string, input: any = {}) => {
       if (action === "account" || action === "verify") {
         const connection = unwrap(await settingsServer.request("model_service/host", { action: "inspect", input: {} }));
@@ -896,9 +949,7 @@ app
     shellHandler("desktop:agent-session", async (method: string, input: any = {}) => {
       if (method === "open_link") { if(typeof input.url!=="string"||input.url.length>8192)throw new Error("网页链接无效或超过预算。");const url = new URL(input.url); if (!["https:", "http:"].includes(url.protocol)) throw new Error("仅支持打开网页链接。"); await shell.openExternal(url.href); return; }
       if(method==="runtime_permissions_open"){
-        if(process.platform!=="darwin")throw new Error("当前平台没有对应的系统权限页面。");
-        const pages:Record<string,string>={accessibility:"x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility",screen_capture:"x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture"};
-        const target=pages[input.permission];if(!target)throw new Error("系统权限页面无效。");await shell.openExternal(target);return {opened:true,permission_changed:false};
+        return runtimeSettings().request("computer",{method:"open_permission",permission:input.permission});
       }
       const selected = input.scope === "library" ? undefined : work && structuredClone(work), selectedEpoch = epoch;
       if(input.work_ref&&(!selected||!sameWork(selected,input.work_ref)))throw new Error("作品已切换，请重新准备会话请求。");
@@ -913,9 +964,22 @@ app
       if(method==="model_options")return engineCatalog.models(input.client);
       if(method==="runtime_pending")return (externalJournal??=new ExternalExecutionJournal(app.getPath("userData"))).read(selected);
       if(method==="runtime_computer_state")return (externalJournal??=new ExternalExecutionJournal(app.getPath("userData"))).computerSession(selected);
+      if(method==="runtime_view_release"){sessionViews.release(input);return;}
+      if(method==="runtime_view_status")return {binding:sessionViews.read(input.view_id,selected,selectedEpoch,input.view_instance)};
+      if(method==="runtime_view_bind"){
+        sessionViews.begin(input.view_id,input.view_instance,selected,selectedEpoch);
+        const location=await settingsServer.request("collaboration/directory",{});check();
+        const described=unwrap(await externalExecution(coreCliBinary(),location.directory,"hetu.bots.request",{method:"session_get",session_id:input.session_id,...(selected?{work_ref:selected}:{})}));check();
+        if(selected?!described.bot.work_ref||!sameWork(described.bot.work_ref,selected):described.bot.work_ref!=null)throw Error("原Bot聊天不属于当前工作区。");
+        return {binding:sessionViews.bind(input.view_id,input.session_id,selected,selectedEpoch,input.view_instance)};
+      }
       if(method==="runtime"){
         if(!["bots","computer","sessions"].includes(input.domain)||!input.input||typeof input.input!=="object"||Array.isArray(input.input))throw Error("外部执行请求无效。");
         const fixed={...input.input};
+        const checkRuntime=()=>{check();if(input.domain==="bots"&&fixed.session_id&&input.view_id!==undefined)sessionViews.assert({...input,session_id:fixed.session_id},selected,selectedEpoch);};
+        const journal=externalJournal??=new ExternalExecutionJournal(app.getPath("userData"));
+        return journal.dispatch(selected,input.domain,fixed,async()=>{
+        checkRuntime();
         if(input.domain==="bots"&&!["capabilities","providers","templates","operation"].includes(fixed.method)){
           if(fixed.work_ref&&(!selected||!sameWork(fixed.work_ref,selected)))throw Error("助手不属于当前作品。");
           if(selected){await ensureConnection("generic");check();fixed.work_ref=selected;}else delete fixed.work_ref;
@@ -925,26 +989,23 @@ app
           const described=await externalExecution(coreCliBinary(),location.directory,"hetu.bots.request",{method:"session_get",session_id:fixed.session_id,work_ref:selected});check();
           if(described.status==="succeeded"){
             const current=await externalExecution(coreCliBinary(),location.directory,"hetu.bots.request",{method:"get",bot_id:described.data.bot_ref.bot_id,work_ref:selected});check();
-            if(current.status==="succeeded"&&current.data.bot.status==="active"&&JSON.stringify(current.data.bot_ref)===JSON.stringify(described.data.bot_ref))await ensureConnection(machineClient(described.data.bot.config.execution.provider_id));
+            if(current.status==="succeeded"&&current.data.bot.status==="active"&&current.data.bot_ref.bot_id===described.data.bot_ref.bot_id&&current.data.bot_ref.revision>=described.data.bot_ref.revision)await ensureConnection(machineClient((described.data.execution??described.data.bot.config.execution).provider_id));
             check();
           }
         }
-        const journal=externalJournal??=new ExternalExecutionJournal(app.getPath("userData"));
-        const writing=!!fixed.operation_key&&fixed.method!=="operation";
-        const invoke=async()=>{
-          check();if(writing)await journal.before(selected,input.domain,fixed);
-          try{check();}catch(error){if(writing)await journal.after(selected,input.domain,fixed.operation_key,{status:"failed"});throw error;}
+        const writing=externalRequestWrites(fixed);
+          checkRuntime();if(writing)await journal.before(selected,input.domain,fixed);
+          try{checkRuntime();}catch(error){if(writing)await journal.after(selected,input.domain,fixed.operation_key,{status:"failed"});throw error;}
           let result;
           try{result=await externalExecution(coreCliBinary(),location.directory,"hetu."+input.domain+".request",fixed);}
-          catch(error){if(fixed.operation_key)await journal.after(selected,input.domain,fixed.operation_key,{status:"unknown"});throw error;}
-          if(fixed.operation_key)await journal.after(selected,input.domain,fixed.operation_key,result);
+          catch(error){if(writing||fixed.method==="operation")await journal.after(selected,input.domain,fixed.operation_key,{status:"unknown"});throw error;}
+          if(writing||fixed.method==="operation")await journal.after(selected,input.domain,fixed.operation_key,result);
           if(input.domain==="computer"&&result.status==="succeeded"){
             if(fixed.method==="snapshot")await journal.observed(selected,fixed,result.data);
             if(["takeover","resume","operation"].includes(fixed.method))await journal.controlled(selected,fixed,result.data);
           }
-          check();return result;
-        };
-        return writing?journal.dispatch(selected,input.domain,fixed,invoke):invoke();
+          checkRuntime();return result;
+        });
       }
       if(method==="runtime_results"){
         if(input.domain!=="bots"||!input.bot_ref)throw Error("请选择原Bot会话读取成果。");
@@ -955,21 +1016,40 @@ app
         check();return results;
       }
       if (method === "list") return agentSessions.list(selected);
+      if(method==="view_release"){sessionViews.release(input);return;}
+      if(method==="view_status")return {binding:sessionViews.read(input.view_id,selected,selectedEpoch,input.view_instance)};
+      if(method==="view_bind"){
+        sessionViews.begin(input.view_id,input.view_instance,selected,selectedEpoch);
+        if(!await agentSessions.contains(selected,input.session_id))throw Error("原会话不在当前作品目录中。");
+        check();return {binding:sessionViews.bind(input.view_id,input.session_id,selected,selectedEpoch,input.view_instance)};
+      }
+      const boundView=input.view_id!==undefined;
+      if(boundView)sessionViews.assert(input,selected,selectedEpoch);
       if (method === "new") { const launch=input.launch?await engineCatalog.validate(input.launch):undefined;check();const created = await agentSessions.create(selected, launch?.surface??defaultSurface,launch); check();if(agentSessions.isSelected(created,selected))agentSession=created;if(launch){if(selected&&launch.client!=="shell")await ensureConnection(machineClient(launch.client));check();return created.start();}return created.snapshot(); }
       const activeSession = await agentSessions.get(selected, defaultSurface);
-      if (input.session_id && input.session_id !== activeSession.snapshot().session_id && !["select", "get", "rename"].includes(method)) throw new Error("会话已经切换，旧输入未发送。");
+      if (!boundView&&input.session_id && input.session_id !== activeSession.snapshot().session_id && !["select", "get", "rename"].includes(method)) throw new Error("会话已经切换，旧输入未发送。");
       const session = await agentSessions.get(selected, defaultSurface, input.session_id, method === "select");
       check();
       if(agentSessions.isSelected(session,selected))agentSession=session;
-      if (method === "get" || method === "select") return session.snapshot();
+      if (method === "get" || method === "select") {if(boundView)sessionViews.assert(input,selected,selectedEpoch);return session.snapshot();}
       if(method==="model"){
         if(input.generation!==session.snapshot().generation||typeof input.model_id!=="string")throw Error("原会话或模型选择已变化。");
         if(!("selectModel" in session))throw Error("当前执行端没有对应的模型选择能力。");
-        await session.selectModel(input.model_id,input.effort_id);check();return session.snapshot();
+        await session.selectModel(input.model_id,input.effort_id,input.service_tier);check();if(boundView)sessionViews.assert(input,selected,selectedEpoch);return session.snapshot();
       }
       if (method === "rename") return session.rename(input.title);
-      const checkSession=()=>{check();if(!agentSessions!.isSelected(session,selected))throw new Error("会话已经切换，旧输入未发送。");if(input.generation!==undefined&&input.generation!==session.snapshot(false).generation)throw new Error("终端已重新连接，请重新准备输入。");};
+      const checkSession=(checkGeneration=true)=>{check();if(boundView)sessionViews.assert(input,selected,selectedEpoch);else if(!agentSessions!.isSelected(session,selected))throw new Error("会话已经切换，旧输入未发送。");if(checkGeneration&&input.generation!==undefined&&input.generation!==session.snapshot(false).generation)throw new Error("终端已重新连接，请重新准备输入。");};
       checkSession();
+      if(method==="native_history"||method==="native_import"){
+        if(!(session instanceof CodexSession)||session.snapshot(false).bot_context)throw Error("此会话尚未接入原生历史。");
+        const result=method==="native_history"?await session.nativeHistory(input):await agentSessions.nativeImport(selected,session.snapshot(false).session_id!,input,checkSession);
+        checkSession();return result;
+      }
+      if(method==="fork"||method==="fork_operation"){
+        if(!(session instanceof CodexSession)||session.snapshot(false).bot_context)throw Error("当前工作面尚未接入原生分叉。");
+        try{const result=method==="fork"?await agentSessions.fork(selected,session.snapshot(false).session_id!,input):await session.forkOperation(input.operation_key);checkSession(false);return result;}
+        catch(error){if(method==="fork"&&(error as Error&{notSent?:boolean}).notSent)return {operation_key:input.operation_key,state:"rejected",error:(error as Error).message};throw error;}
+      }
       const contextHandoff=async(kind:string,object:Record<string,unknown>)=>{
         checkSession();
         if(!selected||!server||!authoring)throw Error("请先打开当前作品。");
@@ -985,7 +1065,11 @@ app
         if(kind==="video.sources")return videoSourceContext(selected,object,read);
         const value=unwrap(await authoring.handoff(kind,object));checkSession();return value;
       };
-      if (method === "remove") { const created=await agentSessions.remove(selected, session.snapshot().session_id!, defaultSurface);check();if(agentSessions.isSelected(created,selected))agentSession=created;return created.snapshot(); }
+      if (method === "remove") {
+        const placeholder=await agentSessions.remove(selected, session.snapshot().session_id!, defaultSurface);check();
+        if(boundView){sessionViews.assert(input,selected,selectedEpoch);sessionViews.bind(input.view_id,placeholder.snapshot(false).session_id!,selected,selectedEpoch,input.view_instance);}
+        if(agentSessions.isSelected(placeholder,selected))agentSession=placeholder;return placeholder.snapshot();
+      }
       if (method === "start") { if (selected&&session.snapshot().client!=="shell") await ensureConnection(machineClient(session.snapshot().client)); checkSession(); return session.start(); }
       if(method==="login"){
         if(!(session instanceof CodexSession))throw new Error("请在对应客户端完成登录。");
@@ -994,7 +1078,11 @@ app
       if (method === "surface") { checkSession(); return session.switchSurface!(input.surface); }
       if (method === "terminal_input") { session.terminalInput!(input.data, input.generation); return; }
       if (method === "terminal_resize") { session.terminalResize!(input.cols, input.rows, input.generation); return; }
-      if (method === "draft") return session.updateDraft(input.text, input.context_refs,{surface:input.surface,generation:input.generation});
+      if (method === "draft") {
+        if(session instanceof CodexSession)return session.updateDraft(input.text,input.context_refs,{surface:input.surface,generation:input.generation,skill_refs:input.skill_refs});
+        if(input.skill_refs?.length)throw Error("当前引擎尚未提供结构化技能选择，原草稿未改写。");
+        return session.updateDraft(input.text, input.context_refs,{surface:input.surface,generation:input.generation});
+      }
       if(method==="attach_context"){
         if(!selected||!authoring||!(session instanceof CodexSession||session instanceof ExternalAgentSession))throw Error("请在当前作品的聊天界面附加上下文。");
         const reference=await prepareAgentContext(input,selected,contextHandoff);
@@ -1006,6 +1094,28 @@ app
       }
       if (method === "recover") return session.recover!();
       if (method === "models") return session.models!();
+      if(method==="commands"){
+        if(!(session instanceof CodexSession))throw Error("当前引擎使用原命令目录。");
+        const result=await session.commands(input);checkSession();return result;
+      }
+      if(["mcp","mcp_action","mcp_login"].includes(method)){
+        if(!(session instanceof CodexSession))throw Error("当前引擎尚未接入MCP会话管理。");
+        const result=method==="mcp"?await session.mcp(input):method==="mcp_login"?await session.mcpLogin(input.operation_key):await session.mcpAction(input);
+        checkSession();return result;
+      }
+      if(method==="command_operation"){
+        // MCP变更与会话命令复用同一原操作查询。
+        if(!(session instanceof ExternalAgentSession||session instanceof CodexSession))throw Error("当前会话没有原生命令投递记录。");
+        const result=await session.commandOperation(input.operation_key);checkSession(false);return result;
+      }
+      if(method==="command"){
+        if(!(session instanceof ExternalAgentSession||session instanceof CodexSession))throw Error("当前引擎没有报告可执行的原生命令目录。");
+        if(session.snapshot(false).context_refs?.length)throw Error("请先移除附加的上下文，再执行原生命令。");
+        if(typeof input.attempt_id!=="string"||input.attempt_id.length>160||!input.attempt_id)throw Error("原命令缺少固定投递身份。");
+        if(selected)await ensureConnection(machineClient(session.snapshot(false).client));checkSession();
+        try{const result=await session.command(input);checkSession(false);return result;}
+        catch(error){if((error as Error&{notSent?:boolean}).notSent)return {not_sent:true,error:(error as Error).message};const original=await session.commandOperation(input.attempt_id);checkSession(false);if(original.state==="not_found")return {not_sent:true,error:(error as Error).message};throw error;}
+      }
       if(method==="external"){
         if(!(session instanceof ExternalAgentSession))throw Error("当前引擎没有此结构化交互入口。");
         if(input.external_method==="open_url"){
@@ -1025,6 +1135,7 @@ app
       if(method==="paste_draft"){if(!("pasteDraft" in session))throw new Error("此引擎请使用原生请求入口。");return session.pasteDraft(input.draft_version);}
       if (method === "send") {
         const text = typeof input.text === "string" ? input.text : "";
+        if(input.skill_refs?.length&&!(session instanceof CodexSession))throw Error("当前引擎尚未提供结构化技能选择，原消息未发送。");
         if (selected) { const access = await ensureConnection(machineClient(session.snapshot().client)); if (!access.management_ref || typeof access.management_ref !== "object") throw new Error("当前作品的机器连接不可用。"); }
         checkSession();
         const fixed=session.snapshot(false),draftVersion=fixed.draft_version??0;
@@ -1037,10 +1148,9 @@ app
           work_ref: selected,
           scope: selected ? "current_work_only" : "creation_preparation",
           machine_entrypoint: "hetu CLI/MCP",
-          first_action: "先通过河图稳定CLI/MCP发现实际能力，再按当前作品范围执行",
           ...(references.length?{fixed_context:references}:{}),
         };
-        return session.send(buildAgentSessionPrompt(context, text), text, { attempt_id: input.attempt_id, model: input.model, reasoning_effort: input.reasoning_effort,draft_version:draftVersion,context_refs:references });
+        return session.send(buildAgentSessionPrompt(context, text), text, { attempt_id: input.attempt_id, model: input.model, reasoning_effort: input.reasoning_effort,draft_version:draftVersion,context_refs:references,...(session instanceof CodexSession?{skill_refs:input.skill_refs??fixed.gui_skill_refs??[]}:{}) });
       }
       if (method === "interrupt") return session.interrupt();
       if (method === "respond") { await session.respond(input.id, input.result, input.generation); return session.snapshot(); }
@@ -1055,6 +1165,7 @@ app
       reveal: directory => shell.showItemInFolder(directory),
     }));
     shellHandler("desktop:settings", async (method: string, input: any = {}) => {
+      if(isExecutionSettings(method))return runtimeSettings().request(method,input);
       if (method.startsWith("storage_")) return storageRequest(method, input, (action, params) => storageAction(params => settingsServer.request("local_settings/request", params), action, params), async (message, detail) => (await dialog.showMessageBox(settingsWindow.window ?? window, { type: "warning", buttons: ["取消", "确认清理"], defaultId: 0, cancelId: 0, message, detail })).response === 1);
       if (method === "preferences") {
         const snapshot = await settings.preferences();
@@ -1347,7 +1458,7 @@ app
             headers: {
               "Content-Type": mime(relative),
               "Content-Security-Policy": policy(
-                "default-src [none]; script-src [self]; style-src [self] [unsafe-inline]; img-src [self] data: hetu-media:; media-src hetu-media: blob:; font-src [self]; connect-src [none]; frame-src [none]; object-src [none]; base-uri [none]; form-action [none]",
+                "default-src [none]; script-src [self]; style-src [self] [unsafe-inline]; img-src [self] data: hetu-media:; media-src hetu-media: blob:; font-src [self] data:; connect-src [none]; frame-src [none]; object-src [none]; base-uri [none]; form-action [none]",
               ),
             },
           });
@@ -1432,8 +1543,8 @@ app
       }
       return backend.invoke(action, input);
     };
-    ipcMain.handle("plugin:invoke", invokePlugin);
-    ipcMain.handle("plugin:host", async (event, action, input) => {
+    ipcMain.handle("plugin:invoke", (event, action, input) => workbenchRequest(() => invokePlugin(event, action, input)));
+    ipcMain.handle("plugin:host", (event, action, input) => workbenchRequest(async () => {
       const current = pluginCaller(event);
       const check = () => { if(pluginCaller(event)!==current) throw new Error("插件上下文已变化。"); };
       return pluginService(action,input,{
@@ -1463,7 +1574,7 @@ app
           const chosen=await dialog.showSaveDialog(window,{title:"导出插件成果",defaultPath:name});return chosen.canceled?undefined:chosen.filePath;
         }}),
       });
-    });
+    }));
     shellHandler("desktop:migrations", async (method: string, input: any) => {
       if (method === "preview") return pluginMigrations.preview(input.owner, input.migration_id, input.plan_sha256);
       if (method === "approve") return pluginMigrations.approve(input.token);
@@ -1495,20 +1606,35 @@ app
       },
     );
     await window.loadURL(appUrl);
+    runtimeSettings().startUpkeep();
+    powerMonitor.on("suspend",()=>{void executionSettings?.suspendUpkeep().catch(()=>{});});
+    powerMonitor.on("resume",()=>executionSettings?.resumeUpkeep());
   })
   .catch((error) => {
     console.error(error instanceof Error ? error.message : "桌面启动失败。");
     app.quit();
   });
-// 由正常close事件等待落盘；before-quit内再次关窗会重入原退出流程。
-let enginesClosed = false, enginesClosing = false;
-app.on("before-quit", event => {
-  quitRequested = true;
-  if (enginesClosed || !agentSessions) return;
+// 窗口先完成恢复稿落盘；首次will-quit等待后台回收，第二次只结束应用。
+let resourcesClosed = false, resourcesClosing = false;
+app.on("before-quit", () => { quitRequested = true; });
+app.on("will-quit", event => {
+  if (resourcesClosed) return;
   event.preventDefault();
-  if (enginesClosing) return;
-  enginesClosing = true;
-  void agentSessions.stopAll().then(() => { enginesClosed = true; app.quit(); }).catch(error => { enginesClosing = false; dialog.showErrorBox("Codex进程退出待核对", error.message); });
+  if (resourcesClosing) return;
+  resourcesClosing = true;
+  requestsClosed = true;
+  void (async () => {
+    await Promise.allSettled([...pendingRequests]);
+    await executionSettings?.close();
+    await agentSessions?.stopAll();
+    await Promise.all([backend?.dispose(), pluginMedia?.dispose(), media?.dispose()]);
+    await Promise.all([server?.close(), settingsServer?.close()]);
+    resourcesClosed = true;
+    setImmediate(() => app.quit());
+  })().catch(error => {
+    resourcesClosing = false;
+    dialog.showErrorBox("退出清理待核对", error instanceof Error ? error.message : "请保留原操作后重试退出。");
+  });
 });
 // 普通关闭最后一个窗口时也在本轮事件结束后退出。
 app.on("window-all-closed", () => { setImmediate(() => app.quit()); });

@@ -3,6 +3,7 @@ mod inspection;
 mod reading;
 mod suites;
 mod storage;
+mod shortcuts;
 #[cfg(test)]
 mod tests_concurrency;
 
@@ -21,7 +22,7 @@ pub struct LocalSettings {
     store: Store,
     directory: PathBuf,
 }
-const SETTINGS_VERSION: u64 = 5;
+const SETTINGS_VERSION: u64 = 7;
 
 pub fn default_directory() -> Result<PathBuf> {
     if let Some(path) = std::env::var_os("HETU_LOCAL_SETTINGS_DIR") {
@@ -90,6 +91,7 @@ fn validate_patch(patch: &Value) -> Result<()> {
         "invalid_input",
         "偏好值不符合可交接设置合同。",
     )?;
+    if let Some(value) = patch.get("shortcuts") { shortcuts::validate(value)?; }
     for key in ["git_author_name", "git_author_email"] {
         if let Some(s) = patch[key].as_str() {
             ensure(
@@ -114,7 +116,7 @@ fn validate_state(state: &Value, version: u64, expected_session: &Value) -> Resu
     reading::validate_complete(&state["preferences"])?;
     ensure(state["preferences"]["agent_session"].as_object().is_some_and(|fields| fields.len() == expected_session.as_object().unwrap().len()
         && expected_session.as_object().unwrap().keys().all(|key| fields.contains_key(key))), "hetu.integrity_failure", "会话偏好字段不完整。")?;
-    ensure(state["preferences"].as_object().unwrap().len() == defaults()["preferences"].as_object().unwrap().len()
+    ensure(state["preferences"].as_object().unwrap().len() == defaults()["preferences"].as_object().unwrap().len() + usize::from(state["preferences"].get("shortcuts").is_some())
         && defaults()["preferences"].as_object().unwrap().keys().all(|key| state["preferences"].get(key).is_some()),
         "hetu.integrity_failure", "本机偏好字段不完整。")?;
     Ok(())
@@ -229,19 +231,32 @@ impl LocalSettings {
             ensure(!service.store.exists(backup)? || service.store.read(backup)? == original, "revision_conflict", "旧设置迁移记录已存在不同内容。")?;
             service.store.transaction(&BTreeMap::from([(backup.into(), original), ("settings.json".into(), serde_json::to_vec(&next)?)]))?;
         }
-        if next["schema_version"] == 4 {
+        if matches!(next["schema_version"].as_u64(), Some(4 | 5 | 6)) {
+            let version = next["schema_version"].as_u64().unwrap();
             let original = service.store.read("settings.json")?;
             let mut expected_session = agent_session_defaults();
-            expected_session.as_object_mut().unwrap().remove("terminal_focus_on_hover");
-            validate_state(&next, 4, &expected_session)?;
-            next["preferences"]["agent_session"]["terminal_focus_on_hover"] = json!(false);
+            if version == 4 {
+                expected_session.as_object_mut().unwrap().remove("terminal_focus_on_hover");
+            }
+            if version < 6 {
+                for key in ["bots_enabled", "confirm_new_bot_chat"] {
+                    expected_session.as_object_mut().unwrap().remove(key);
+                }
+            }
+            expected_session.as_object_mut().unwrap().remove("ctrl_tab_order");
+            validate_state(&next, version, &expected_session)?;
+            for (key, value) in agent_session_defaults().as_object().unwrap() {
+                if next["preferences"]["agent_session"].get(key).is_none() {
+                    next["preferences"]["agent_session"][key] = value.clone();
+                }
+            }
             next["schema_version"] = json!(SETTINGS_VERSION);
             next["revision"] = json!(next["revision"].as_u64().unwrap().checked_add(1)
                 .ok_or_else(|| Error::new("hetu.budget_exceeded", "设置修订已达上限。"))?);
-            let backup = "migrations/v4/settings.json";
-            ensure(!service.store.exists(backup)? || service.store.read(backup)? == original,
+            let backup = format!("migrations/v{version}/settings.json");
+            ensure(!service.store.exists(&backup)? || service.store.read(&backup)? == original,
                 "revision_conflict", "旧设置迁移记录已存在不同内容。")?;
-            service.store.transaction(&BTreeMap::from([(backup.into(), original), ("settings.json".into(), serde_json::to_vec(&next)?)]))?;
+            service.store.transaction(&BTreeMap::from([(backup, original), ("settings.json".into(), serde_json::to_vec(&next)?)]))?;
         }
         service.state()?;
         Ok(service)
@@ -252,9 +267,16 @@ impl LocalSettings {
         Ok(state)
     }
     pub(crate) fn with_execution_policy<T>(&self, run: impl FnOnce(&str, u64) -> Result<T>) -> Result<T> {
+        self.with_policy(|state| run(text(&state["preferences"], "execution_mode")?, state["execution_policy_revision"].as_u64().unwrap()))
+    }
+    pub(crate) fn with_bot_policy<T>(&self, run: impl FnOnce(&str, u64, bool) -> Result<T>) -> Result<T> {
+        self.with_policy(|state| run(text(&state["preferences"], "execution_mode")?, state["execution_policy_revision"].as_u64().unwrap(),
+            state["preferences"]["agent_session"]["bots_enabled"].as_bool().unwrap()))
+    }
+    fn with_policy<T>(&self, run: impl FnOnce(&Value) -> Result<T>) -> Result<T> {
         let _lock = self.store.read_lock()?;
         let state = self.state()?;
-        run(text(&state["preferences"], "execution_mode")?, state["execution_policy_revision"].as_u64().unwrap())
+        run(&state)
     }
     fn advance_execution_policy(before: &Value, next: &mut Value) -> Result<()> {
         if before["preferences"]["execution_mode"] != next["preferences"]["execution_mode"] {
@@ -672,6 +694,9 @@ impl LocalSettings {
         closed(&input, &["method", "input"])?;
         let params = &input["input"];
         let method = text(&input, "method")?;
+        if method == "bots" {
+            return crate::external_execution::bot_settings(params.clone());
+        }
         let _lock = if matches!(method, "preferences" | "operation" | "get" | "inspect_suite" | "list") {
             self.store.read_lock()?
         } else {

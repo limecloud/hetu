@@ -1,0 +1,298 @@
+{
+  "schema_version": 1,
+  "date": "2026-11-28",
+  "status": "local_development_verified",
+  "reference": {
+    "application": "Orca",
+    "installed_version": "1.4.278",
+    "bundle_id": "com.stablyai.orca",
+    "asar_sha256": "a151f9da7aa65b0cce434e2bf605c9b3fedfed677aceca039fc40a912d616a44",
+    "source_version": "1.4.214",
+    "source_head": "34e4ec6f5a723c1998f98a897880b90a86369954",
+    "screenshots": [
+      {
+        "source": "user_attachment",
+        "path": "output/verification/orca-global-settings-2026-11-28/reference/computer-use.png",
+        "format": "png",
+        "width": 2560,
+        "height": 1283,
+        "sha256": "465d54e95291c6ec67121c3dc1e97de5a6c6949bd2f1756c56405a9880a0f06d"
+      },
+      {
+        "source": "user_attachment",
+        "path": "output/verification/orca-global-settings-2026-11-28/reference/bots.png",
+        "format": "png",
+        "width": 2560,
+        "height": 1283,
+        "sha256": "208bdaab95e5555fc225eda10436738e64e87cbc8b4ca540a14cbd939a563c27"
+      }
+    ]
+  },
+  "craft": {
+    "version": "0.6.1",
+    "mode": "single_run_deep",
+    "project": "output/verification/orca-global-settings-2026-11-28/craft/orca-global-settings.cany",
+    "setup": "CLI recovered locally; doctor and setup --dry-run completed; MCP config unchanged",
+    "evidence": [
+      {
+        "id": "ev_670867cb792be29c33a421e868efe337b387733e36dddd5fc0aadcae6439194b",
+        "operation": "core_archive_show",
+        "output": "output/verification/orca-global-settings-2026-11-28/craft/archive-show.json",
+        "scope": "Full inventory, first 10 entries returned; inventory not truncated"
+      },
+      {
+        "id": "ev_527b0aa90ad8d38089411b03e49acc2fd971f29ee8bbfa3901d1464eb538ebc8",
+        "operation": "js_sources_restore",
+        "output": "output/verification/orca-global-settings-2026-11-28/craft/sources-restore.json",
+        "scope": "10 selected shipped scripts; complete for these inputs; Vite scope hoisted; names stay minified"
+      },
+      {
+        "id": "ev_2067b482431b4be79c870a39c84cc82daa312d36bc103ad2700c401402e07771",
+        "operation": "js_app_map",
+        "output": "output/verification/orca-global-settings-2026-11-28/craft/focused-app-map.json",
+        "scope": "6 selected support modules; 0 literal IPC pairs in this scope; static only"
+      },
+      {
+        "id": "ev_058d01d8085c7ae9854c772d3f7c297e373688d6f4c0b78f480276fec943d009",
+        "operation": "core_archives_compare",
+        "output": "output/verification/orca-global-settings-2026-11-28/craft/installed-versus-development-before.json",
+        "scope": "Full totals for installed and first development dist; returned pages are partial; no installation changed"
+      },
+      {
+        "id": "ev_b4d7edf8bb5838c85b900562291820d336e9dd0f361ee94aec9548eea9dd1796",
+        "operation": "web_pixels_compare",
+        "output": "output/verification/orca-global-settings-2026-11-28/comparison-final/craft-pixels.json",
+        "scope": "Complete comparison of one 720×560 crop only; permission state and product wording differ"
+      },
+      {
+        "id": "ev_2260c786b4067370b895036834446d3a20d7bd8135ef6acf013c4c9d2cad9d14",
+        "operation": "core_archive_show",
+        "output": "output/verification/orca-global-settings-2026-11-28/craft/lucide-archive.json",
+        "scope": "Four fixed public Lucide source files; does not infer installed dependency versions"
+      },
+      {
+        "id": "ev_74836dd9c6034ed1323f1014e42bc954f00832a7701c6785263ffa3ed6e67a30",
+        "operation": "core_text_read",
+        "output": "output/verification/orca-global-settings-2026-11-28/craft/packaged-tests.json",
+        "scope": "results.json: lines 1–297 of 297 (UTF-8). Local validation artifacts read as static evidence; target code not run by Craft."
+      },
+      {
+        "id": "ev_d0b1e33d7d61becb76356fcfcee215b6ceba51e2f087d9ec5ea0bc9b0fa7541f",
+        "operation": "core_text_read",
+        "output": "output/verification/orca-global-settings-2026-11-28/craft/package-integrity-after.json",
+        "scope": "package-integrity-after.json: lines 1–24 of 24 (UTF-8). Local validation artifacts read as static evidence; target code not run by Craft."
+      },
+      {
+        "id": "ev_972bb6db2eb8000c5e528a568c0aef4b468bff096669b69881fcb2bd5bca382d",
+        "operation": "core_text_read",
+        "output": "output/verification/orca-global-settings-2026-11-28/craft/packaged-settings-checks.json",
+        "scope": "global-settings-checks.json: lines 1–45 of 45 (UTF-8). Local validation artifacts read as static evidence; target code not run by Craft."
+      },
+      {
+        "id": "ev_8e4afd0becb2428dd754d4b1adfa555a5acad67e7513c4acf3ae97a61b86f7ee",
+        "operation": "core_text_read",
+        "output": "output/verification/orca-global-settings-2026-11-28/craft/packaged-native-settings.json",
+        "scope": "native-settings-captures.json: lines 1–40 of 40 (UTF-8). Local validation artifacts read as static evidence; target code not run by Craft."
+      },
+      {
+        "id": "ev_10e893cbe1169282e3b8789388177ccfe69e3965c9366102729051218cc8e2b0",
+        "operation": "core_text_read",
+        "output": "output/verification/orca-global-settings-2026-11-28/craft/node-external-final.json",
+        "scope": "node-external-final.tap: lines 1–241 of 241 (UTF-8). Local validation artifacts read as static evidence; target code not run by Craft."
+      },
+      {
+        "id": "ev_4125adc28c432fe7859742d391ea8067554ddacc0ade6a4962588fb29ebf47a2",
+        "operation": "core_text_read",
+        "output": "output/verification/orca-global-settings-2026-11-28/craft/documentation-checks.json",
+        "scope": "documentation-checks.json: lines 1–47 of 47 (UTF-8). Documentation and evidence checks; no runtime target executed."
+      }
+    ],
+    "timeout": {
+      "operation": "js_app_map",
+      "seconds": 360,
+      "output": "output/verification/orca-global-settings-2026-11-28/craft/app-map-timeout.json",
+      "coverage": "unknown"
+    },
+    "findings": [
+      "fnd_1",
+      "fnd_2",
+      "fnd_3",
+      "fnd_4",
+      "fnd_5",
+      "fnd_6",
+      "fnd_7",
+      "fnd_8",
+      "fnd_9",
+      "fnd_10",
+      "fnd_11",
+      "fnd_12"
+    ],
+    "hypotheses": [
+      {
+        "id": "hyp_1",
+        "status": "supported"
+      },
+      {
+        "id": "hyp_2",
+        "status": "supported"
+      },
+      {
+        "id": "hyp_3",
+        "status": "supported"
+      }
+    ],
+    "open_unknowns": [
+      {
+        "id": "unk_89b8842b8262d9a5",
+        "scope": "Full Orca application graph and cross-module/dynamic IPC coverage"
+      }
+    ]
+  },
+  "adopted": {
+    "navigation_width": 280,
+    "titlebar_height": 36,
+    "pathbar_height": 48,
+    "outer_column_width": 784,
+    "horizontal_padding": 32,
+    "content_width": 720,
+    "top_padding": 24,
+    "heading_font_size": 24,
+    "heading_line_height": 30,
+    "description_line_height": 24,
+    "heading_bottom_padding": 20,
+    "group_gap": 32,
+    "bot_preferences": [
+      "agent_session.bots_enabled",
+      "agent_session.confirm_new_bot_chat"
+    ],
+    "private_bot_configuration": "Existing config only; no machine work grants, create or dispatch",
+    "computer_helper_contract": "contracts/computer-helper.json",
+    "skill_package": "agent_connection / hetu-workbench / skills/hetu-computer-use",
+    "switch_width": 36,
+    "switch_height": 20,
+    "switch_thumb_size": 14,
+    "bot_configuration_recovery": "Persist original input and operation key until receipt is checked and explicitly acknowledged; reopening never creates a replacement operation"
+  },
+  "verification": {
+    "core_settings": {
+      "passed": 19
+    },
+    "private_bot_schema": {
+      "passed": 1,
+      "publicly_valid_create_dispatch_and_scope_inputs_rejected": true
+    },
+    "node_protocol_and_permission": {
+      "passed": 40,
+      "scope": "Previously recorded checks before the final desktop/package validation"
+    },
+    "skill_validation": "passed",
+    "desktop": {
+      "passed": 5,
+      "unexpected": 0,
+      "skipped": 0,
+      "flaky": 0,
+      "report": "output/verification/orca-global-settings-2026-11-28/desktop-round3/results.json",
+      "scope": "GUI/PTY workspace, Bot configuration and original-operation recovery, global settings, window bounds and 100/200% keyboard navigation"
+    },
+    "packaged": {
+      "passed": 5,
+      "unexpected": 0,
+      "skipped": 0,
+      "flaky": 0,
+      "report": "output/verification/orca-global-settings-2026-11-28/packaged-final/results.json",
+      "kind": "electron-development-package",
+      "platform": "darwin",
+      "arch": "arm64",
+      "version": "0.16.0",
+      "source_sha256": "2dcbbc322796e86c307735f43aefd44bd9da7bab449418eae8b83e52f4b143b6",
+      "source_inputs": 3171,
+      "package_artifacts": 3746,
+      "app_files_and_links": 3158,
+      "manifest": "output/verification/orca-global-settings-2026-11-28/application-packages-final/hetu-dev-ulFkPg/manifest.json",
+      "application": "output/verification/orca-global-settings-2026-11-28/application-packages-final/hetu-dev-ulFkPg/package/Hetu Luoshu Electron Dev-darwin-arm64/Hetu Luoshu Electron Dev.app",
+      "executable": "Contents/MacOS/HetuElectronDev",
+      "integrity_before": "output/verification/orca-global-settings-2026-11-28/package-integrity-before.json",
+      "integrity_after": "output/verification/orca-global-settings-2026-11-28/package-integrity-after.json",
+      "source_matches": true,
+      "artifacts_match": true,
+      "signing": "ad-hoc-development",
+      "signature_verified": true,
+      "same_package_node_cli_mcp_and_app_server": true,
+      "protocol_fixtures": true,
+      "real_shell_pty": true,
+      "paid_model_calls": 0,
+      "installed_current_slice": false,
+      "production_verified": false
+    },
+    "native_window": {
+      "development_passed": 1,
+      "development_report": "output/verification/orca-global-settings-2026-11-28/desktop-native-final/results.json",
+      "packaged_captures": "output/verification/orca-global-settings-2026-11-28/packaged-final/global-execution-settings--12200-s按Orca同视口展示真实状态，浅暗宽窄和分类搜索可用/native-settings-captures.json",
+      "pages": [
+        "computer",
+        "bots"
+      ],
+      "bounds": {
+        "x": 0,
+        "y": 25,
+        "width": 1440,
+        "height": 875
+      },
+      "png": {
+        "width": 3104,
+        "height": 1974,
+        "includes_retina_scale_and_shadow": true
+      },
+      "minimizable": true,
+      "scope": "Actual isolated macOS windows; CSS measurements remain separate"
+    },
+    "node_external_final": {
+      "runtime": "Node v25.0.0",
+      "passed": 37,
+      "failed": 0,
+      "cancelled": 0,
+      "skipped": 0,
+      "report": "output/verification/orca-global-settings-2026-11-28/node-external-final.tap",
+      "sha256": "26f2c0806c2aa1e4b52d777f8604dcaf3f6c0720478ef265d9656423e6fc40c3"
+    },
+    "visual_comparison": {
+      "report": "output/verification/orca-global-settings-2026-11-28/comparison-final/craft-pixels.json",
+      "width": 720,
+      "height": 560,
+      "layout_similarity": 0.9625396825396826,
+      "perceptual_similarity": 0.7940308235080361,
+      "difference_fraction": 0.08446180555555556,
+      "scope": "Computer Use content crop only; differing permission state and product wording; no whole-application pixel certification"
+    },
+    "earlier_runs": [
+      {
+        "report": "output/verification/orca-global-settings-2026-11-28/desktop-round2/results.json",
+        "unexpected": 3,
+        "reasons": [
+          "Old seven-category test expectation",
+          "Assertion before Bot catalog finished loading",
+          "Selected settings tab failed to scroll into view at 200%"
+        ],
+        "followup": "Corrected and all five desktop-round3 and packaged-final journeys passed; first failures retained"
+      }
+    ],
+    "documentation": {
+      "status": "passed",
+      "report": "output/verification/orca-global-settings-2026-11-28/documentation-checks.json",
+      "checks": [
+        "tools/verify-docs.py",
+        "tools/sync-capability-map.py --check",
+        "git diff --check",
+        "Evidence/report/source/package cross-check"
+      ]
+    }
+  },
+  "limits": [
+    "No real system permission grant or reset performed.",
+    "No paid model request.",
+    "Account connectors, separate Bot memory and scheduling are not asserted as implemented.",
+    "No full application graph, actual VoiceOver or Windows/Linux runtime validation.",
+    "Screenshot permission does not prove trusted AX window identity.",
+    "Current /Applications installation was not replaced; this slice is delivered in the independent development package."
+  ]
+}

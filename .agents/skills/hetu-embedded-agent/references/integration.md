@@ -4,6 +4,8 @@
 
 按问题读取：[职责索引](#按职责找代码)、[PTY恢复](#pty与恢复已遇到的问题)、[GUI协议](#协议与消息)、[固定来源](#上下文与来源选择)、[界面刷新](#交互与局部刷新)、[成果回读](#成果与执行回执)、[包体](#包体与跨平台)。具体字段、产品进度及历史问题继续查原领域文档和测试，不在本Skill维护第二份清单。
 
+Bot专属工具由Core单独目录CAS管理，公开读只给名称／传输／掩码，作者设置才回读URL或命令。Codex按线程config加载，普通resume不更新已加载工具。轮次边界需让宿主及TUI观察连接全部`thread/unsubscribe`，恢复确切原线程并重订阅；保持原PTY与未发送输入。桥接内部请求回包独立于下游入站队列，避免等待自己所在turn回调而死锁；失败保留原线程、工具修订与unknown围栏，不自动重发原turn。
+
 ## 按职责找代码
 
 | 职责 | 现有入口 |
@@ -19,6 +21,7 @@
 | 原生认证状态、渠道与账号摘要核对 | `apps/desktop/src/main/agent/codex-identity.ts`；生命周期与登录仍由`CodexSession`接续 |
 | JSON-RPC传输、超时和断连 | `apps/desktop/src/main/agent/codex-rpc.ts` |
 | 原生终端协议桥与输入边界 | `apps/desktop/src/main/agent/codex-terminal-bridge.ts` |
+| Codex回复分叉与原键恢复 | `main/agent/codex-fork.ts`核对前缀和操作，`CodexSession.fork/forkOperation`持有协议与固定准备投影；独立临时App Server复用守护进程与SessionLease，unsubscribe成功仍须核验进程组退出后发布目标。关闭失败保留原执行端占用，查询先恢复原关闭，不再fork。桌面`renderer/agent-fork.tsx`与公开`sessions.request(method=fork)`共用实现。Bot未接入前不显示此能力 |
 | PTY、原生终端启动及退出 | `apps/desktop/src/main/agent/codex-terminal.ts` |
 | 进程及线程占用、私有记录和持久化引擎校验 | `apps/desktop/src/main/agent/session-lease.ts`、`session-storage.ts` |
 | 引擎私有沙箱与MCP配置 | `apps/desktop/src/main/agent/external-ai-launch.ts`、`acp-launch-preparation.ts`及Codex的`context.ts`；宿主Owner位置沿`machine-environment.ts`窄投影 |
@@ -28,6 +31,10 @@
 | 就近发现专业动作与静态方法 | `apps/desktop/src/main/professional-tools.ts`、`apps/desktop/src/professional-contract.ts`及`apps/desktop/src/renderer/professional-tools.tsx`；共享作品用例读取原插件Owner能力，不执行专业动作或创建占位任务 |
 | 会话与正式目录/预览 | `apps/desktop/src/renderer/agent-session.tsx`、`agent-content.tsx`、`agent-preview-tabs.tsx` |
 | GUI时间线、Markdown与历史窗口 | `apps/desktop/src/renderer/agent-chat.tsx`、`apps/desktop/src/session-transcript.ts` |
+| GUI输入选区、撤销与显示层恢复 | `renderer/agent-prompt-owner.tsx`由独立桌面窗口持有Editor；`agent-prompt-editor.tsx`只挂载当前显示层并投影原草稿。设置窗口和MCP App不创建Owner |
+| 实际可见性、返回焦点与迟到粘贴 | `execution-pane-workspace.tsx`区分visible与active，`agent-content.tsx`传递预览状态；普通/Bot沿同一布局与工作区可见性装配。`agent-composer-focus.ts`共用GUI／TUI显示恢复，`codex-terminal.tsx`保留PTY并核对本地显示代次 |
+| Codex技能目录、草稿与结构化输入 | `main/agent/codex-skills.ts`读取当前App Server；`shared/agent-skills.ts`固定引用和前缀；`renderer/agent-skills.ts`与共享composer按菜单需求读取，Bot复用公开`session_commands`和`skill_refs` |
+| Codex原生MCP面板及操作 | `main/agent/codex-mcp.ts`提取原生状态与用户配置归属，`CodexSession`持有原协议、临时登录和同一命令账本；`renderer/agent-mcp-tray.tsx`按可见性读取。Bot经`session_mcp/session_mcp_action/session_mcp_login`接通，MCP App不装配 |
 | 可移除固定上下文及发送前核对 | `apps/desktop/src/main/agent/fixed-context.ts`、`apps/desktop/src/renderer/agent-context-list.tsx`、`apps/desktop/src/agent-context.ts` |
 | 参考稿、公开意见及专业来源 | `apps/desktop/src/main/agent/source-context.ts`、`apps/desktop/src/renderer/agent-context-picker.tsx`；专业固定读取复用Core `hetu.plugin_results.get` |
 | 原稿场次、视频分集及媒体来源 | `agent-structured-context-picker.tsx`复用Core场次／视频目录；`sceneSourceContext`、`videoSourceContext`核对旧修订、摘要与完整范围，发送前由原固定上下文用例再次验证 |
@@ -39,6 +46,9 @@
 | 执行策略及原操作恢复 | `core/src/execution.rs`及既有领域应用动作 |
 | 无窗口会话与稳定CLI/MCP | `core/src/external_execution/sessions.rs`、`apps/desktop/src/main/agent/agent-machine-service.ts` |
 | Bot配置、生命周期及固定派发 | `core/src/domain/bots.rs`、`core/src/external_execution/bots.rs` |
+| Bot主聊天、稳定标题、旁支选择及替换恢复 | `core/src/external_execution/bot_chats.rs`复用原Bot索引、会话描述和操作事务；不按目录或列表下标认定主聊天 |
+| Bot共享设置及只读目录 | `bot-settings-content.tsx`／`bot-resource-settings.tsx`、`core/src/external_execution/bot_resources.rs`；原客户端主聊天、连接代次和技能目录修订分别固定 |
+| Bot聊天分屏及唯一窗格输入 | `bot-chat-pane.tsx`、`bot-session-view.ts`复用共同窗格、标签和`SessionViews`，读写仍走公开Bot动作 |
 | 固定角色说明与宿主校验 | `apps/desktop/src/main/agent/bot-context.ts`；Core把原配置交给宿主，不将内部校验字段透传给提供方协议 |
 | 原生电脑、固定观察与动作围栏 | `core/src/external_execution/computer*.rs`、`apps/desktop/native/computer*.swift` |
 | 外部工作面与本机恢复 | `apps/desktop/src/renderer/external-runtime-panel.tsx`、`apps/desktop/src/main/external-execution.ts` |
@@ -46,15 +56,27 @@
 
 ## 外部执行、Bot与电脑
 
-三套公开动作共用 `contracts/schemas/external-execution.schema.json`。会话和Bot未知回执查询所属动作的 `operation`，不能转到作品账本；Bot会话回执中 `state`属于操作，`result`才是会话。旧Bot配置保留，读取返回原bot_ref，新派发核对当前配置及策略锁。模型和PTY原生参数缺失时拒绝，不回退默认模型。
+三套公开动作共用 `contracts/schemas/external-execution.schema.json`。会话和Bot未知回执查询所属动作的 `operation`，不能转到作品账本；Bot会话回执中 `state`属于操作，`result`才是会话。旧Bot配置保留，读取返回原bot_ref；旧聊天按原快照继续核验当前生命周期、范围及修订连续性，新建仍核对当前配置和策略锁。模型和PTY原生参数缺失时拒绝，不回退默认模型。
+
+Bot设置的`resources(kind:tools|skills)`只读原主聊天，不启动缺失的Node宿主、恢复线程或复制配置。后续技能页固定`expected_session_id/expected_generation/catalog_revision`；工具只输出注册身份、来源、状态和数量。原生工具查询可以使用不加载线程的配置连接；TUI技能读取要求原宿主声明`skills_tui`，旧宿主不强制升级。慢资源读取独立于设置写入队列，切Bot与配置修订后拒绝迟到结果。长目录路径保持可见，返回恢复根页滚动与焦点；目录读取不代表工具增删或技能安装已经支持。
+
+技能目录只从当前受管Codex的`skills/list(cwds)`读取，不扫描或代读任意技能文件。`commands`／`session_commands`按`catalog_revision`分页；草稿`gui_skill_refs`与消息`skill_refs`保留确切名称和路径，发送前重新核对已加载目录。前置拒绝查询会返回外层`blocked`及详情`state=rejected`，不能当成未知投递；`operation`只传原键，不附加会话或作品字段。原子技能节点和窗口内Editor状态分别验证；切换仅unmount，Tiptap的`isDestroyed`不能单独判定永久销毁。选区／撤销留在窗口内，不增加Core事实；隐藏覆盖层、系统IME和跨进程恢复仍按38各自验收。
+
+主聊天使用Core返回的`home_session_id/is_home`；分页固定`chat_catalog_revision`，标题改名使用`expected_chat_revision`。替换主聊天固定旧引用并先核实确切旧会话停止，停止和创建回执未知分别查询原阶段；明确未送达或明确拒绝结束原操作，不能伪装为无限等待。旁支可固定自己的`execution`，启动和成果回读按该会话的引擎核对，原Bot角色、默认配置和WorkRef保持。旧记录只读不迁移，首个获权写入在同一事务补齐元数据，不推测创建时间。
+
+Bot的`execution`保留模型、明确`reasoning_effort`及`service_tier`，不能在选择器删除efforts或只把模型写入Core。缺省不序列化，明确标准速度保留null，避免改变旧引用摘要；普通会话launch和旁支走同一原生核验。Codex在原连接的thread/start前读取模型目录，ACP先选模型再应用捕获的固定强度，无对应适配的PTY或速度明确拒绝。模型目录先于引擎能力返回时保留原表面，保存仍等实际能力；CAS失败后恢复弹层焦点，不能让Escape关闭整个设置窗口。
 
 Bot终端曾逐字符调用公开入口并重复发送相同尺寸，连续输入在回执队列积压。只合并未派发、同会话及同代次的相邻字节；原请求进入派发后不改键或内容，未知结果冻结后续写入。关闭和切换前等待原队列，清理失败与原业务失败分别保存；不能增加等待或忽略字符断言来宣布输入正常。表单Escape先在内层消费，取消恢复原触发焦点，外层工作面保持。
+
+明确未派发的尺寸拒绝不属于未知输入，不冻结离开或原旁支重开；保留拒绝回执，不自动重发。输入失败和未知尺寸仍保持队列围栏。测试固定注入与停止争用锁的拒绝，不能依靠重跑等待竞态消失。
+
+完整Bot工作面不是Escape可关闭的弹层。TUI的Escape由xterm发送给原PTY，GUI输入框只在原轮次运行且没有待答时调用结构化中断；空闲草稿、IME和权限卡保持。查找及菜单先消费取消，不能因外层异步保存稍后完成而离开当前Bot。回归同时核对实际ESC字节次数、原线程／代次与输入焦点。
 
 生命周期写入与状态回读保持同一忙碌区间，先等原终端队列，避免停用后旧尺寸进入派发并阻断配置刷新。宿主按WorkRef及领域共享写入队列，不能只依赖每个renderer实例的队列；未知回执继续沿原键核对，不靠串行等待改变结果。
 
 普通PTY持久保存选定存储目录、模型与Hermes profile。重开标签可启动新进程，但没有原生线程身份的 `restore`必须拒绝；GUI按原提供方身份接续。迁入不同产品的适配代码时检查客户端ID映射：河图使用 `claude-code`，协议及上下文分类中的 `claude`仍保留其原义。
 
-电脑面板重开先读取原session_id和目标，再获取新观察。观察携带真实输入控制状态，其他客户端接管时不可恢复；恢复前后均拒绝旧快照。操作账本只保存摘要与回执，不保存输入原文或截图像素；本机UI恢复记录不能授予窗口或作品权限。
+计算机控制设置负责权限和技能，不另开桌面窗口操控页；Agent沿公开CLI/MCP接续原session_id与目标，再获取新观察。观察携带真实输入控制状态，其他客户端接管时不可恢复；恢复前后均拒绝旧快照。操作账本只保存摘要与回执，不保存输入原文或截图像素；本机UI恢复记录不能授予窗口或作品权限。
 
 `snapshot.accessibility_status`区分真实窗口树和仅截图。AX窗口身份缺失时，截图仍固定原CG窗口并核对观察前后身份；不生成元素、猜测窗口或用OCR充当可写字段。需要AX的动作保持拒绝。原生读取异常保留AX角色、窗口身份与失败证据，不通过扩大等待或修改系统权限掩盖。
 
@@ -67,6 +89,7 @@ Bot终端曾逐字符调用公开入口并重复发送相同尺寸，连续输�
 - **PTY活着但引擎已断开**：`terminal_connected` 不能只看PTY句柄。受管引擎断连后停止输入，保留屏幕；原引擎可恢复则连接原线程。原生服务可能先删socket、启动器稍后退出，须等实际退出再重建。
 - **并发恢复产生多个执行端**：合并进行中的start；会话记录和确切线程分别持有lease。释放旧终端/协议桥/线程占用后才恢复；输入代次更新，迟到输出和审批答复拒绝。
 - **桌面重启后旧草稿或审批答复又被接受**：实例内计数从头开始，可能与崩溃前相同。复用`session-storage.ts`记录的`input_generation`及`request_generation`，新执行端启动前先推进并原子落盘；不按线程重置，也不随草稿清空而重置。旧格式缺字段沿现有读取分支恢复原线程与草稿，非法或耗尽的安全整数保留原记录并拒绝启动。分别验证旧草稿、输入、尺寸和待答请求，不能只断言新代次变大。
+- **单次创建出现两个“新对话”**：读取范围的默认占位不进入会话目录与标签，未使用占位停止只撤销内存输入，不借关闭清理落盘。主进程仍按已知实例核验原窗格绑定；明确创建、草稿、改名、启动及已有空记录继续保留。不要按标题或空消息批量删除作者历史。
 - **桌面主进程退出后留下旧引擎**：沿`engine-guard.mjs`和`codex-rpc.ts`核对受管执行端的生命周期。故障验收仅终止隔离测试应用，确认原引擎组退出、会话及线程占用可释放后才重开原线程；不按进程名称批量结束用户的其他引擎。不发模型请求的空闲生命周期与Core已提交但回执未返回的在途故障分别验收。
 - **新线程污染旧消息或草稿**：原生new/resume只允许当前作品范围，并把线程投影分别保存。GUI和TUI草稿独立；已受理消息仅清理同一草稿版本，保留期间新输入。
 - **原生新线程仍接受上一线程输入**：同一PTY内`/new`或`/resume`也会改变输入目标，不能只在PTY重建和GUI切换时推进代次。线程接管沿既有transition冻结输入及草稿，先持久推进输入／待答代次，再核对线程与占用并保存投影。失败保留原线程及草稿，已失效代次不回退；同线程只读恢复不制造新输入身份。`codex-thread-ownership-live.spec.ts`固定真实原生负例，挂起及拒绝边界由`codex-session.test.ts`覆盖。
@@ -74,12 +97,31 @@ Bot终端曾逐字符调用公开入口并重复发送相同尺寸，连续输�
 - **已明确拒绝仍等待30秒**：原生恢复错误、线程归属失败、断连和主动关闭须结束原`bridge.ready()`等待，保留对应原因。启动失败清理本次新建客户端与协议桥，受管引擎和原线程继续保留；就绪后的观察连接断开不撤销已经确认的恢复。
 - **恢复卡在升级菜单**：Codex可用单次启动配置关闭更新检查，现有实现使用 `check_for_update_on_startup=false`。这是Codex适配细节，不写用户全局配置，也不套给其他CLI。
 - **菜单关闭后键盘仍丢失**：搜索、弹窗、菜单和预览关闭后，将焦点还给可见的原入口或终端。hover聚焦仅在显式偏好开启、当前在线持权且无其他输入控件时使用。
+- **停止回读关闭了刚打开的菜单**：`CodexTerminal`的连接／代次变化会重建渲染器，无条件`instance.focus()`会触发共享popover的失焦关闭。首次打开或原终端持焦时恢复输入，被动重建则保留菜单、查找或另一窗格的焦点；暂扣真实停止回读、菜单持焦后再释放，不能只等待停止结束或重开菜单来避开竞态。
+
+Bot终端按会话和输入代次设key，父会话收到停止后的新代次还会重新挂载组件；只用组件内mounted标记不足以辨别用户新开与被动替换。首次挂载也须尊重已有菜单、搜索或输入Owner。回归分别释放终端文本回读和父会话conversation回读，第二阶段再核对原连接入口、最终代次及菜单焦点；一次释放全部回包可能遗漏较晚的重挂载。
 - **中文输入、Shift+Enter误提交**：组合输入由原生输入链处理；GUI检测composition并阻止重复提交；终端使用CLI实际支持的换行编码，不能把换行退化成Enter提交。
 - **最后一行或最右列裁切**：xterm承担单份内边距，fit读取实际可用尺寸，等待字体及布局稳定，正常/最大化/全屏/缩放分别核对字符画布。GPU回退只换渲染器，不重启任务。
 - **顶栏无重叠但标签只剩一个字**：按会话容器宽度收敛元信息，不只按窗口宽度；正常连接状态和会话切换可用带名称提示的紧凑入口，错误及待核对保留文字。标签拥有可读宽度和自己的横向滚动，选中或改变窗口后显露当前项及关闭按钮，不滚动正文或自动收起左栏。用实际文字宽度、工具可见和键盘切换验证，单纯无重叠断言不充分。
 - **宿主已恢复但最初几个输入没有进入终端**：宿主ready与renderer完成确切代次重放是不同边界。新终端先停用stdin，重放与游标核对成功后启用；失败保持停用，旧实例回调不能启用新实例，onData同时核对原renderer代次。原生`/resume`不保证重复相同OSC idle标记，等待原线程及当前输入就绪后用未提交文字核验，不靠重复按键或发模型轮次掩盖输入丢失。
 
 ## 业务与GUI适配
+
+### 共享输入与原生命令
+
+普通GUI与Bot通过`agent-composer.tsx`复用命令目录、原消息历史及编辑行为；`composer-history.ts`只投影当前消息，不另存历史，`agent-composer-focus.ts`按可见聊天和控件归属路由文字、粘贴与编辑键。菜单、查找、待答及多可见聊天保留自己的键盘Owner。
+
+补全和历史回忆同步设置原textarea及selection后再更新受控草稿；迟到的动画帧不能重置已经继续输入的光标。Bot读取捕获本地草稿身份和版本，自动保存完成也不让旧读取覆盖较新文字；跨聊天切换期间原稿变化则保留原聊天。
+
+普通GUI命令经`sessions.command`复用既有投递账本，Bot经公开`session_command`核对固定角色、客户端、WorkRef和执行配置。原生命令不追加角色前缀；丢回执锁定原操作，查询前先保存新草稿。只有后端核验不存在原投递时才返回`not_sent`，不能由界面把异常推定为未发送或换键重发。
+
+Codex的clear／compact是适配器宿主命令：`shared/codex-conversation.ts`拥有已接通目录，`main/agent/codex-conversation-commands.ts`持有原操作与上下文边界，`CodexSession`仍拥有协议和进程。clear先确认旧执行端退出，原子保存旧投影、线程集合及原键；不删除提供方记录，不立即建新线程。compact的空回执仅表示受理，开始、`contextCompaction`与完成分别处理。未知只查原线程，不能再调用压缩。模型读取不启动会话；clear后目录按显式打开读取，已有GUI重开不隐式恢复新上下文。Bot沿原公开动作核对同一角色与配置，命令目录随`session_read`回读。
+
+原生goal复用同一账本与线程投影，`codex-goal-protocol.ts`只核验原生目标读取和模型设置回读。选择或提交裸命令进入共享输入模式，普通问候不建立目标；目标条提供展开、暂停、恢复与清除。激活／恢复先核验模型、强度及速度，当前连接原线程已确认相同完整设置时不重复写入，原生幂等更新不保证再次通知；设置变化、新连接或其他线程仍重新核验。运行中暂停不等于轮次停止，停止前后都核对暂停。替换目标的清除结果未知时只能回读，不能自动补发新目标；重开前先暂停原active目标，不通过resume隐式继续。机器可执行目录与GUI的模型弹层动作分开，旧目录修订只恢复确切原操作，新操作使用当前目录。
+
+空创作库先读Bots会建立外部执行子目录，但不代表作品管理事务已初始化。`collaboration.created_works`先检查当前客户端管理目录，再取得实际管理记录的事务读锁；缺管理目录返回空结果，真实管理结构损坏仍拒绝。Agent普通问答／压缩完成后的自动刷新须经过这一场景，不以有作品夹具覆盖代替空库验收，也不通过吞掉所有not_found错误隐藏损坏。
+
+MCP面板仅在打开时读取，普通消息和收起的工作面不轮询。原生列表固定线程和注册环境；用户CAS启停、原生整体重连与OAuth登录复用原命令记录，回执未知只查询原键。登录URL按原操作临时读取，不进入普通回执；Bot回执将宿主键映射回Core原键，重开仍沿同一记录。MCP启动／OAuth通知只刷新状态，带请求ID的elicitation继续走原生待答流程。未创建的默认占位不能移除记录，明确草稿与已有空历史继续保持。
 
 ### 协议与消息
 
@@ -99,7 +141,17 @@ Bot终端曾逐字符调用公开入口并重复发送相同尺寸，连续输�
 
 Markdown采用现有安全渲染组件及受控网页链接入口，不启用原始HTML或任意本机链接。长输出默认折叠，错误与待答保持可见；对外发上下文提供可移除标签和实际内容预览。附件能力须来自实际受管来源，不由路径文本推导权限。
 
-### 上下文与来源选择
+#### GUI会话历史与MCP通知
+
+`renderer/agent-session-history.tsx`由稳定窗格持有，`AgentChat`消费宿主`/resume`；普通GUI沿`AgentSessions.list`，Bot沿原Core目录分页和`pane.select`。已登记目录导航与原生全局历史发现、分叉分别验收，不能把前者通过写成全部恢复支持。目标绑定或启动失败须恢复原选择，搜索、来源及草稿保持；目的打开成功后才关闭，不让聊天实例重挂载提前销毁弹窗。
+
+Codex原生来源使用`main/agent/codex-native-history.ts`的公开`thread/list`分页、账号／渠道绑定和内存固定引用；`AgentSessions.nativeImport`登记确切线程，桌面与`sessions.request(native_history/native_import)`共用实现。原cwd只供显示，恢复执行使用河图沙箱；已有其他WorkRef／Bot登记、活动线程／目标、旧引用和账号变化拒绝。`native_origin`随原线程、clear旧边界和重开核验，不复制全局聊天索引或为补历史发送模型请求。Codex 0.172.0不会列只有标题且没有轮次的线程；真实验收可复用已知QA原生文件，不能扫描作者历史当夹具。Core ready与renderer输入就绪分别等待，目录／模型读取不无意义更新会话时间。
+
+Bot无窗口宿主不推送桌面通知；MCP面板可见时有界读取会话投影，以修订变化触发原面板状态读取。关闭、隐藏后释放观察，不能让普通问候持续发现MCP。退出专项沿验证辅助的`HETU_TEST_NATIVE_CLOSE=1`释放测试端调试连接并正常退出，不用强杀当作通过。采样中最近的导出符号可能不是真实函数；本机已通过反汇编确认一段被标成Inspector的等待实际调用`waitpid`／`usleep`，不能据符号名直接归因。
+
+桌面关窗先等待全部窗格草稿回执，再完成恢复稿。首次`will-quit`关闭工作台及插件新请求入口，等待在途请求后再清理执行端、媒体、插件和Core；第二次只正常退出。`AppServer.close()`即使连接已失败，也须等原来的子进程`close`，超时明确失败而不提前返回。源码正确、最终`quit`无受管子进程、实际退出码0和同包安装矩阵分别核对；单项正常退出不能代替连续旅程。
+
+## 上下文与来源选择
 
 固定上下文复用Core页面交接返回的引用，附加时保存准确修订与摘要，发送前再次回读；不要把“当前资料”在发送时静默换成新版。明确章节可继续读取原历史，不因作品改名失效；整个作品覆盖变化则提示重新附加。引用附加/移除只修改该会话草稿，发送受理只清除同一草稿版本，迟到回包不能删除新输入。私有字段校验按结构检查，正文提及password等普通词语不等于凭据字段。
 

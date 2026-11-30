@@ -29,7 +29,7 @@
 | Skills | 为作者选用的外部 Agent 提供题材方法与任务步骤 |
 | 桌面客户端 | 选择已安装引擎，在聊天或终端表达目标，管理固定助手；在作品旁阅读、比较、提意见与作决定 |
 
-桌面终端在创建面板中选择本机Shell、Codex、Claude Code、Gemini CLI或OpenCode，创建后直接连接PTY。引擎使用各自本机安装与认证，模型按实际发现能力选择；Codex可在聊天和终端间切换并恢复原线程，其他原生CLI在终端中管理模型与会话。终端字体、字号、主题和滚动设置位于“设置 → AI协作”。具体交互见[会话工作面](docs/10-原生客户端与交互设计.md#codex-会话工作面与设置)。
+桌面终端在创建面板中选择本机Shell、Codex、Claude Code、Gemini CLI或OpenCode，创建后直接连接PTY。引擎使用各自本机安装与认证，模型按实际发现能力选择；Codex可在聊天和终端间切换并恢复原线程，其他原生CLI在终端中管理模型与会话。终端字体、字号、主题和滚动设置位于“设置 → AI协作”；按键可在“设置 → 快捷键”查找、录制、停用或恢复默认，并选择终端输入优先级。Bot设置中的“权限”按引擎支持选择新聊天的审批方式，原聊天保留固定配置。工作面显示异常时，可就地“重新显示”，接续原会话或本机恢复稿。具体交互见[会话工作面](docs/10-原生客户端与交互设计.md#codex-会话工作面与设置)。
 
 稳定 MCP 默认使用精简工具目录，通过 `hetu_call_action` 调用已发现动作；需要完整目录可使用 `hetu-mcp --client codex --all-tools`。CLI 使用 `hetu --client codex doctor` 查看运行与随包方法版本。接入、分块读取和任务接续见[机器合同](docs/13-内核ABI与CLI合同.md#机器发现诊断与有界恢复)。
 
@@ -130,6 +130,8 @@ cargo test --locked --workspace --jobs 2
 ```
 
 网站测试所需浏览器见[网站说明](apps/website/README.md)，Electron 构建与分发见[构建规范](docs/21-构建分发与运维.md)。
+
+后台界面回归先运行`cargo build --locked -p hetu-app-server --bin hetu-app-server --example external_execution_fixture --jobs 2`构建隔离会话宿主，再运行`npm run test:e2e:headless --workspace @hetu/desktop`，在无头浏览器中加载实际组件、Core与PTY。本机桌面E2E默认禁止启动真实窗口；`npm run test:e2e --workspace @hetu/desktop -- --list`仅列出用例。安排好桌面占用后，使用`npm run test:e2e:desktop --workspace @hetu/desktop -- <用例>`定向验收；该入口为本次进程设置`HETU_TEST_DESKTOP=1`。日常后台检查及GitHub托管Runner的执行边界见[测试隔离](docs/19-测试策略与验收矩阵.md#开发期间的测试隔离)。
 
 GitHub Actions 的 `CI` 执行 Electron、Rust 与网页测试；`Electron release` 从 `main` 手动构建三平台下载包，推送匹配版本的 `v*.*.*` 标签时，在全部平台验证通过后发布 GitHub Release，再发布同版本 `@limecloud/hetu` 到 npmjs。Mac 包执行签名与公证。发布凭据与制品下载方式见[构建规范](docs/21-构建分发与运维.md#61-github-actions)。
 

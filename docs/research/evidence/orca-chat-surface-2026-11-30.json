@@ -1,0 +1,377 @@
+{
+  "schema_version": 1,
+  "date": "2026-11-30",
+  "status": "verified_and_installed_incremental_scope",
+  "scope": "Orca空聊天、96px输入卡片、Bot身份引导和原消息定位",
+  "all_gui_complete": false,
+  "craft_project": "/Users/coso/.codex/projects/hetu-orca-parity-2026-11-29.cany",
+  "evidence_directory": "/Users/coso/.codex/verification/hetu-orca-surface-audit-2026-11-30",
+  "reference": {
+    "source": "/Users/coso/Documents/dev/js/orca",
+    "source_version": "1.4.214",
+    "installed": "/Applications/Orca.app",
+    "installed_version": "1.4.280",
+    "viewport": {
+      "width": 1440,
+      "height": 960
+    },
+    "records": [
+      {
+        "file": "/Users/coso/.codex/verification/hetu-orca-surface-audit-2026-11-30/craft-reference-0.json",
+        "evidence_id": "ev_bd475d2b3d0eb15b4be1189a00a6f04578cf7cb53cbdce777cae452fd04207fb"
+      },
+      {
+        "file": "/Users/coso/.codex/verification/hetu-orca-surface-audit-2026-11-30/craft-reference-1.json",
+        "evidence_id": "ev_cdaf5e6539b5e18ae60172c13b733d93b5d4eb7636caefb9ec4b49c776349ede"
+      },
+      {
+        "file": "/Users/coso/.codex/verification/hetu-orca-surface-audit-2026-11-30/craft-rail-end.json",
+        "evidence_id": "ev_da61ec512df6a44d8fd988e295bfd18d02311bd76252823e81b517396678586f"
+      },
+      {
+        "file": "/Users/coso/.codex/verification/hetu-orca-surface-audit-2026-11-30/craft-rail-policy.json",
+        "evidence_id": "ev_cd839467fe806f91dc47b0627bbff643d832788b2e21fc718907b30c68716128"
+      },
+      {
+        "file": "/Users/coso/.codex/verification/hetu-orca-surface-audit-2026-11-30/craft-bots-empty.json",
+        "evidence_id": "ev_4a59e27a160e904dd05ae4534a2cf725c4124f27d7cd88729386bea50f626fdd"
+      },
+      {
+        "file": "/Users/coso/.codex/verification/hetu-orca-surface-audit-2026-11-30/craft-chat-dark-surface.json",
+        "evidence_id": "ev_998621f376fe79e8f11ae3d5d4859e29f21e493736ed11264c77f39320a30992"
+      },
+      {
+        "file": "/Users/coso/.codex/verification/hetu-orca-surface-audit-2026-11-30/craft-chat-color-derivation.json",
+        "evidence_id": "ev_843bad14f2304c58691d178204255822060b7157c33bcd5e96ac6d42b1934da0"
+      },
+      {
+        "file": "/Users/coso/.codex/verification/hetu-orca-surface-audit-2026-11-30/craft-orca-rendered-surfaces.json",
+        "evidence_id": "ev_90ff389153f14e6faeb85d83dd7570cdd1bf4b6038e2183d5b12d745ad1543b1"
+      },
+      {
+        "file": "/Users/coso/.codex/verification/hetu-orca-surface-audit-2026-11-30/craft-orca-chat-dark-clean.json",
+        "evidence_id": "ev_0e085270a1d823e9aad13d9ff68aebfaceac6056c54e3d49721496c4b44add40"
+      },
+      {
+        "file": "/Users/coso/.codex/verification/hetu-orca-surface-audit-2026-11-30/craft-rail-focus-restoration.json",
+        "evidence_id": "ev_df5c16e1aba3f0d311bf3c0415fa4622e018e9532c89ebc12c56c63fea6ffefc"
+      }
+    ],
+    "limitations": [
+      "隔离Orca出现可恢复界面错误，关闭报告后仍有右下角局部错误提示；截图只为未被遮挡的组件提供参考，不计全应用正常状态通过。",
+      "源码和安装版版本不同，分别记录；消息定位以固定源码推导，未发送参考模型请求制造历史。"
+    ]
+  },
+  "implementation": {
+    "shared_components": [
+      "apps/desktop/src/renderer/agent-chat-empty.tsx",
+      "apps/desktop/src/renderer/agent-chat-rail.tsx",
+      "apps/desktop/src/renderer/agent-chat-rail.css",
+      "apps/desktop/src/renderer/agent-chat.tsx"
+    ],
+    "input_card": {
+      "empty_height": 96,
+      "padding": 6,
+      "radius": 14,
+      "input_height": 48,
+      "input_padding": "4px 8px",
+      "actions_height": 34
+    },
+    "empty_chat": {
+      "icon": 48,
+      "title": 13,
+      "subtitle": 12,
+      "hide_icon_below_record_height": 192
+    },
+    "chat_surface": {
+      "dark_canvas_foreground_mix": 5,
+      "dark_composer_foreground_alpha": 4,
+      "composer_border_foreground_alpha": {
+        "light": 11,
+        "dark": 9
+      }
+    },
+    "rail": {
+      "pane_min_width": 512,
+      "max_ticks": 20,
+      "loaded_user_messages_tested": 90,
+      "does_not_request_model_or_global_history": true,
+      "keyboard_selection": "Enter选择后返回原开启刻度，保留键盘继续浏览；与鼠标选择分别验证。"
+    },
+    "mcp_app": "独立业务外壳；不挂载新组件，不初始化桌面执行端。"
+  },
+  "validation": {
+    "source": {
+      "baseline-ui": {
+        "report": "/Users/coso/.codex/verification/hetu-orca-surface-audit-2026-11-30/baseline-ui.json",
+        "stats": {
+          "startTime": "2026-11-29T17:07:04.814Z",
+          "duration": 11723.255,
+          "expected": 0,
+          "skipped": 2,
+          "unexpected": 1,
+          "flaky": 0
+        }
+      },
+      "source-first": {
+        "report": "/Users/coso/.codex/verification/hetu-orca-surface-audit-2026-11-30/source-first.json",
+        "stats": {
+          "startTime": "2026-11-29T17:08:51.838Z",
+          "duration": 180949.639,
+          "expected": 13,
+          "skipped": 0,
+          "unexpected": 2,
+          "flaky": 0
+        }
+      },
+      "source-corrected": {
+        "report": "/Users/coso/.codex/verification/hetu-orca-surface-audit-2026-11-30/source-corrected.json",
+        "stats": {
+          "startTime": "2026-11-29T17:13:17.510Z",
+          "duration": 125625.04699999999,
+          "expected": 13,
+          "skipped": 0,
+          "unexpected": 2,
+          "flaky": 0
+        }
+      },
+      "source-parity-final": {
+        "report": "/Users/coso/.codex/verification/hetu-orca-surface-audit-2026-11-30/source-parity-final.json",
+        "stats": {
+          "startTime": "2026-11-29T17:18:06.491Z",
+          "duration": 27941.458,
+          "expected": 2,
+          "skipped": 0,
+          "unexpected": 1,
+          "flaky": 0
+        }
+      },
+      "source-ui-final": {
+        "report": "/Users/coso/.codex/verification/hetu-orca-surface-audit-2026-11-30/source-ui-final.json",
+        "stats": {
+          "startTime": "2026-11-29T17:21:14.084Z",
+          "duration": 232646.879,
+          "expected": 24,
+          "skipped": 0,
+          "unexpected": 1,
+          "flaky": 0
+        }
+      },
+      "source-parity-accepted": {
+        "report": "/Users/coso/.codex/verification/hetu-orca-surface-audit-2026-11-30/source-parity-accepted.json",
+        "stats": {
+          "startTime": "2026-11-29T17:26:39.538Z",
+          "duration": 23398.931,
+          "expected": 3,
+          "skipped": 0,
+          "unexpected": 0,
+          "flaky": 0
+        }
+      },
+      "source-list-keyboard": {
+        "report": "/Users/coso/.codex/verification/hetu-orca-surface-audit-2026-11-30/source-list-keyboard.json",
+        "stats": {
+          "startTime": "2026-11-29T17:28:53.572Z",
+          "duration": 14487.545,
+          "expected": 0,
+          "skipped": 0,
+          "unexpected": 1,
+          "flaky": 0
+        }
+      },
+      "source-parity-keyboard-accepted": {
+        "report": "/Users/coso/.codex/verification/hetu-orca-surface-audit-2026-11-30/source-parity-keyboard-accepted.json",
+        "stats": {
+          "startTime": "2026-11-29T17:30:53.140Z",
+          "duration": 29196.316000000003,
+          "expected": 3,
+          "skipped": 0,
+          "unexpected": 0,
+          "flaky": 0
+        }
+      },
+      "related_accepted": {
+        "report": "/Users/coso/.codex/verification/hetu-orca-surface-audit-2026-11-30/source-ui-final.json",
+        "passed": 24,
+        "failed": 1,
+        "failure": "局部历史保留90条而测试误期望5条；原始报告保留，最终专项通过。"
+      }
+    },
+    "failures_and_corrections": [
+      "旧安装5468空状态负例失败，保留baseline-ui。",
+      "首轮Bot创建先打开空配置再外部创建，原列表已缓存；最终选择公开刷新后的确切Bot，未借折叠按钮当选择。",
+      "初次页面投影模拟被真实草稿保存覆盖，改为原生thread/read历史夹具。",
+      "fill与连续键入处于同一Undo组，改真实粘贴形成编辑边界；未修改生产Undo。",
+      "局部历史回读保留已知90条；修正缩减为5条的错误预期，未删除原消息。",
+      "补查长列表Enter后焦点丢失，按Orca回原开启刻度修正；装配中断留存原日志，旧安装保持。"
+    ],
+    "package_build": {
+      "successful_log": "/Users/coso/.codex/verification/hetu-orca-surface-audit-2026-11-30/package-final-build.log",
+      "interrupted_attempt": "/Users/coso/.codex/verification/hetu-orca-surface-audit-2026-11-30/package-interrupted.json",
+      "installed_at_this_stage": false
+    },
+    "package_mcp": {
+      "report": "/Users/coso/.codex/verification/hetu-orca-surface-audit-2026-11-30/package-mcp.json",
+      "stats": {
+        "startTime": "2026-11-29T17:34:53.251Z",
+        "duration": 119926.77799999999,
+        "expected": 2,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      },
+      "scope": [
+        "stdio真实业务读取、设置、保存和回读",
+        "浅暗320/480重排",
+        "无AI工作区/PTY/Bots/计算机控制，零私有执行请求"
+      ],
+      "full_previous_mcp_business_rerun": false
+    },
+    "author_protection_before": {
+      "files": 10201,
+      "unreadable": 0,
+      "snapshot": "/Users/coso/.codex/verification/hetu-orca-surface-audit-2026-11-30/author-profile-before.json"
+    },
+    "package_ui": {
+      "report": "/Users/coso/.codex/verification/hetu-orca-surface-audit-2026-11-30/package-ui.json",
+      "stats": {
+        "startTime": "2026-11-29T17:34:53.249Z",
+        "duration": 199116.423,
+        "expected": 25,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      },
+      "scope": [
+        "新增3条共享工作面对齐",
+        "聊天查找、草稿/选区/Undo及GUI/TUI恢复",
+        "普通/Bot显示与隐藏、真实ShellPTY",
+        "工具记录组、Bot分屏与跨引擎固定配置",
+        "MCP会话面板与迟到/未知操作",
+        "混合章节和会话标签"
+      ]
+    },
+    "installed_ui": {
+      "report": "/Users/coso/.codex/verification/hetu-orca-surface-audit-2026-11-30/installed-parity.json",
+      "stats": {
+        "startTime": "2026-11-29T17:39:10.365Z",
+        "duration": 19686.839,
+        "expected": 3,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      }
+    },
+    "installed_real_codex": {
+      "real_codex": true,
+      "model": "gpt-6.1-sol",
+      "reasoning_effort": "xhigh",
+      "registered_history_same_threads": true,
+      "two_sessions_only": true,
+      "draft_and_focus_preserved": true,
+      "gui_tui_same_thread": true,
+      "stopped_history_no_restart": true,
+      "model_turns": 0,
+      "profile": "/var/folders/87/s6cpr7hd1_v43cs833x4s_900000gn/T/hetu-native-history-kEaj65",
+      "stage": "installed"
+    },
+    "installed_integrity": {
+      "source_sha256": "b6d7af36446b9774fd9c1f17a2d3069d3191f8feb6f484224188288490e2ba54",
+      "source_inputs": 3229,
+      "app_artifacts": 3159,
+      "all_files_match": true,
+      "signature_verified": true,
+      "source_mismatches": [],
+      "app": "/Applications/Hetu.app"
+    },
+    "author_home": {
+      "version": "0.16.0",
+      "registered_work_cards": 20,
+      "library_visible": true,
+      "author_messages_sent": 0,
+      "normal_exit_code": 0
+    },
+    "author_profile_after": {
+      "protected_json": 10201,
+      "changed": 0,
+      "new_json": 0,
+      "unreadable": 0,
+      "report": "/Users/coso/.codex/verification/hetu-orca-surface-audit-2026-11-30/author-profile-after.json"
+    },
+    "author_reopen": {
+      "normal_reopen": true,
+      "pid": [
+        21285
+      ],
+      "application": "/Applications/Hetu.app",
+      "registered_work_cards_verified": 20
+    },
+    "fixture_cleanup": {
+      "roots": 96,
+      "normal_exits": 25,
+      "pending": [],
+      "report": "/Users/coso/.codex/verification/hetu-orca-surface-audit-2026-11-30/service-cleanup.json"
+    },
+    "mcp_installation": "3159项安装文件/链接与包体完整清单逐字节相同，安装位置复用本轮包内stdio浅暗业务/重排2条；本轮未重跑上一轮官方Codex完整MCP旅程。",
+    "no_new_paid_model_turns": true
+  },
+  "remaining": [
+    "完整工作台活动栏与上下文工具",
+    "完整设置分类及全部菜单状态",
+    "原生全局历史与fork",
+    "Bot完整主页与外部连接器",
+    "全GUI同视口六维验收",
+    "原生输入法、VoiceOver和Windows/Linux"
+  ],
+  "visual_score": null,
+  "package": {
+    "manifest": "/Users/coso/.codex/verification/hetu-orca-surface-audit-2026-11-30/package/hetu-dev-ZJb6hu/manifest.json",
+    "integrity": {
+      "source_sha256": "b6d7af36446b9774fd9c1f17a2d3069d3191f8feb6f484224188288490e2ba54",
+      "source_inputs": 3229,
+      "app_artifacts": 3159,
+      "all_files_match": true,
+      "signature_verified": true,
+      "source_mismatches": [],
+      "app": "/Users/coso/.codex/verification/hetu-orca-surface-audit-2026-11-30/package/hetu-dev-ZJb6hu/package/Hetu-darwin-arm64/Hetu.app"
+    },
+    "real_codex": {
+      "real_codex": true,
+      "model": "gpt-6.1-sol",
+      "reasoning_effort": "xhigh",
+      "registered_history_same_threads": true,
+      "two_sessions_only": true,
+      "draft_and_focus_preserved": true,
+      "gui_tui_same_thread": true,
+      "stopped_history_no_restart": true,
+      "model_turns": 0,
+      "profile": "/var/folders/87/s6cpr7hd1_v43cs833x4s_900000gn/T/hetu-native-history-dtTiow",
+      "stage": "package"
+    }
+  },
+  "visual_review": {
+    "comparison": "/Users/coso/.codex/verification/hetu-orca-surface-audit-2026-11-30/comparison.html",
+    "viewport": {
+      "width": 1440,
+      "height": 960
+    },
+    "candidate": "包内实际Electron截图，正常显示左侧导航；MCP及其他页面另验。",
+    "score": null,
+    "limitations": [
+      "活动栏和整体导航结构仍有差异，不以聊天组件尺寸通过声明全部GUI一致。",
+      "未取得参考的全部消息定位实机状态，列表几何以固定源码核对。"
+    ]
+  },
+  "installation": {
+    "state": "installed",
+    "source_sha256": "b6d7af36446b9774fd9c1f17a2d3069d3191f8feb6f484224188288490e2ba54",
+    "target": "/Applications/Hetu.app",
+    "previous_application": "/Applications/.Hetu.previous-3d1757c6828c4edbb57b60d6fce0d0a7.app",
+    "atomic_swap": true,
+    "previous_retained": true,
+    "artifacts": 3159,
+    "protected_json": 10201,
+    "user_json_unchanged": true
+  },
+  "source_sha256": "b6d7af36446b9774fd9c1f17a2d3069d3191f8feb6f484224188288490e2ba54"
+}

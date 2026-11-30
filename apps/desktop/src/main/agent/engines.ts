@@ -8,6 +8,7 @@ import {CodexRpc} from "./codex-rpc.ts";
 import desktopPackage from "../../../package.json" with {type:"json"};
 import {externalProviders,externalProvider} from "../../shared/external-ai.ts";
 import {hasExternalProtocol} from "./external-conversation-registry.ts";
+import {codexModelOptions,validateLaunchChoices,validateModelChoices} from "../../shared/agent-model.ts";
 
 const definitions:AgentEngine[]=[
   {id:"shell",name:"终端",available:false,chat:false,models:false},
@@ -56,10 +57,7 @@ export class EngineCatalog {
       const models:AgentModel[]=[];let cursor:string|undefined;
       do{
         const result=await rpc.request("model/list",{includeHidden:false,...(cursor?{cursor}:{})});
-        for(const item of result.data??[]){
-          if(typeof item.model!=="string"||typeof item.displayName!=="string")continue;
-          models.push({id:item.model,name:item.displayName,efforts:(item.supportedReasoningEfforts??[]).map((option:any)=>option.reasoningEffort).filter((effort:any)=>typeof effort==="string"),default_effort:item.defaultReasoningEffort});
-        }
+        models.push(...codexModelOptions(result.data??[]));
         cursor=result.nextCursor??undefined;
         if(models.length>500)throw Error("模型目录超过显示预算。");
       }while(cursor);
@@ -69,17 +67,16 @@ export class EngineCatalog {
   async validate(input:unknown):Promise<SessionLaunch>{
     const value=input as SessionLaunch;
     if(!value||!definitions.some(item=>item.id===value.client)||!["gui","tui"].includes(value.surface))throw Error("会话配置无效。");
+    validateLaunchChoices(value);
     if(value.surface==="gui"&&!definitions.find(item=>item.id===value.client)?.chat)throw Error("此引擎使用原生终端。");
     if(value.title!==undefined&&(typeof value.title!=="string"||value.title.trim().length>100))throw Error("会话名称最多100字。");
     await resolveEngine(value.client,this.options.runtimeDirectory);
     if(value.model){
       if(typeof value.model!=="string"||value.model.length>255||/[\u0000-\u001f\u007f]/.test(value.model))throw Error("模型标识无效。");
       if(value.client==="codex"){
-        const model=(await this.models(value.client)).find(item=>item.id===value.model);
-        if(!model)throw Error("模型已不可用，请重新选择。");
-        if(value.reasoning_effort&&!model.efforts.includes(value.reasoning_effort))throw Error("该模型不支持所选推理档位。");
+        validateModelChoices(await this.models(value.client),value);
       }else if(value.surface!=="gui")throw Error("此引擎在创建时模型选择不可用，请使用原生终端。");
     }else if(value.reasoning_effort)throw Error("请先选择对应模型。");
-    return {client:value.client,surface:value.surface,...(value.title?.trim()?{title:value.title.trim()}:{}),...(value.model?{model:value.model}:{}),...(value.reasoning_effort?{reasoning_effort:value.reasoning_effort}:{})};
+    return {client:value.client,surface:value.surface,...(value.title?.trim()?{title:value.title.trim()}:{}),...(value.model?{model:value.model}:{}),...(value.reasoning_effort?{reasoning_effort:value.reasoning_effort}:{}),...(value.service_tier!==undefined?{service_tier:value.service_tier}:{})};
   }
 }

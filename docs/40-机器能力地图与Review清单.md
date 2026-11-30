@@ -563,7 +563,7 @@ MCP 对应调用 `hetu_get_capability_map`，参数同上。具体动作查询�
 
 | 功能／CLI 动作 | MCP 入口 | Skill | 范围／决定 | 状态 |
 | --- | --- | --- | --- | --- |
-| 管理固定Bot配置与独立会话<br>`hetu.bots.request` | `hetu_bots` (stable) | [hetu-manage](../tools/hetu-skills/base/skills/hetu-manage/SKILL.md) | 按任务或读取范围执行 | 源码已连线；安装待核对 |
+| 管理固定Bot配置、工具技能、方法记忆与独立会话<br>`hetu.bots.request` | `hetu_bots` (stable) | [hetu-manage](../tools/hetu-skills/base/skills/hetu-manage/SKILL.md) | 按任务或读取范围执行 | 源码已连线；安装待核对 |
 
 ### 本机电脑操作
 

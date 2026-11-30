@@ -41,7 +41,8 @@
         },
         {
           "id": "work.agent",
-          "source": "apps/desktop/src/renderer/contributions.tsx"
+          "source": "apps/desktop/src/renderer/desktop-contributions.tsx",
+          "hosts": ["desktop"]
         },
         {
           "id": "work.management",
@@ -112,7 +113,8 @@
         },
         {
           "id": "work.agent",
-          "source": "apps/desktop/src/renderer/contributions.tsx"
+          "source": "apps/desktop/src/renderer/desktop-contributions.tsx",
+          "hosts": ["desktop"]
         },
         {
           "id": "work.management",
@@ -178,7 +180,8 @@
         },
         {
           "id": "work.agent",
-          "source": "apps/desktop/src/renderer/contributions.tsx"
+          "source": "apps/desktop/src/renderer/desktop-contributions.tsx",
+          "hosts": ["desktop"]
         },
         {
           "id": "work.management",

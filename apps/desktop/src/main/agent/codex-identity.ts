@@ -19,7 +19,7 @@ function endpoint(value:unknown){
  try{const url=new URL(value);return url.origin+url.pathname;}catch{throw unavailable();}
 }
 /** 仅投影公开身份和渠道路由；不复制账号对象、配置、环境或凭据。 */
-export async function verifyCodexIdentity(request:Request,home:string,previous?:CodexIdentityBinding):Promise<{binding:CodexIdentityBinding;authentication:CodexAuthentication}>{
+export async function verifyCodexIdentity(request:Request,home:string,previous?:CodexIdentityBinding):Promise<{binding:CodexIdentityBinding;authentication:CodexAuthentication;provider:string}>{
  let account:any,configuration:any;
  try{account=await request("account/read",{refreshToken:false});configuration=await request("config/read",{includeLayers:false});}catch{throw unavailable();}
  if(typeof account?.requiresOpenaiAuth!=="boolean"||!configuration?.config||typeof configuration.config!=="object")throw unavailable();
@@ -33,6 +33,12 @@ export async function verifyCodexIdentity(request:Request,home:string,previous?:
  const workspace=account.workspaceRouting?.chatgptAccountId??identity?.workspaceName??null;
  const accountProjection=typeof account.userId==="string"?[mode,"user",account.userId,workspace]:mode==="chatgpt"?[mode,"profile",identity.email??null,workspace]:[mode];
  const binding:CodexIdentityBinding={schema_version:1,salt,home_sha256:hash(salt,home),provider_sha256:hash(salt,[provider,endpoint(settings.base_url),settings.wire_api??null,settings.requires_openai_auth??null,settings.project_id??null,settings.location??null]),account_sha256:hash(salt,accountProjection)};
- if(previous&&["home_sha256","provider_sha256","account_sha256"].some(key=>previous[key as keyof CodexIdentityBinding]!==binding[key as keyof CodexIdentityBinding]))throw new CodexIdentityError({state:"changed",mode},"Codex 账号或渠道配置已变化。请恢复原配置后重新连接，或新建会话；原线程和草稿已保留。");
- return {binding,authentication:{state:"ready",mode}};
+ if(previous){
+  const changed=["home_sha256","provider_sha256","account_sha256"].filter(key=>previous[key as keyof CodexIdentityBinding]!==binding[key as keyof CodexIdentityBinding]);
+  if(changed.length){
+   const reason=changed.length!==1?"Codex 身份与原会话不一致。":changed[0]==="home_sha256"?"Codex 配置位置与原会话不一致。":changed[0]==="provider_sha256"?"Codex 渠道与原会话不一致。":"Codex 登录身份或工作区与原会话不一致。";
+   throw new CodexIdentityError({state:"changed",mode},reason+"请核对原配置后重新连接，或新建会话；原线程和草稿已保留。");
+  }
+ }
+ return {binding,authentication:{state:"ready",mode},provider};
 }

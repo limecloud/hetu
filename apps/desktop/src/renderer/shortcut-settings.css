@@ -1,0 +1,47 @@
+.shortcut-settings { display:flex; flex-direction:column; gap:24px; min-width:0; }
+.shortcut-settings > header h2 { margin:0; font-size:14px; line-height:20px; font-weight:600; }
+.local-settings .shortcut-settings > header { display:block; padding:0; border:0; }
+.shortcut-settings > header p { margin:4px 0 0; color:var(--muted); font-size:12px; }
+.shortcut-settings-layout { display:grid; grid-template-columns:256px minmax(0,1fr); gap:24px; min-width:0; }
+.shortcut-settings-layout > aside { min-width:0; }
+.shortcut-settings-search-heading { display:flex; justify-content:space-between; gap:12px; font-size:12px; margin-bottom:8px; }
+.shortcut-settings-search-heading > span { color:var(--muted); font-variant-numeric:tabular-nums; }
+.shortcut-settings-search { display:flex; align-items:center; gap:8px; min-height:32px; padding:0 10px; border:.5px solid var(--line); border-radius:6px; }
+.shortcut-settings-search > svg { flex:none; color:var(--muted); }
+.shortcut-settings-search input { width:100%; min-width:0; height:30px; border:0; background:transparent; color:var(--ink); padding:0; font:inherit; }
+.shortcut-settings-search:has(input:focus-visible) { outline:2px solid var(--focus); outline-offset:2px; }
+.shortcut-settings-search input:focus-visible { outline:0; }
+.shortcut-settings-search > button { width:24px; min-width:24px; height:24px; min-height:24px; padding:4px; border:0; background:transparent; }
+.shortcut-settings-layout nav { display:grid; gap:4px; margin-top:20px; }
+.local-settings .shortcut-settings-layout nav > button { display:flex; align-items:center; justify-content:space-between; gap:8px; min-height:30px; padding:6px 8px; border:0; border-radius:6px; background:transparent; color:var(--muted); text-align:left; font:inherit; font-size:12px; }
+.local-settings .shortcut-settings-layout nav > button:is(:hover,[aria-pressed=true]) { background:var(--hover); color:var(--ink); }
+.shortcut-settings-layout nav > button[aria-pressed=true] { font-weight:500; }
+.shortcut-settings-layout nav > button > span:last-child { font-variant-numeric:tabular-nums; }
+.shortcut-settings-list { display:flex; flex-direction:column; gap:32px; min-width:0; }
+.shortcut-settings-list h3 { margin:0 0 8px; font-size:12px; font-weight:500; color:var(--muted); }
+.shortcut-settings-row { display:grid; grid-template-columns:minmax(0,1fr) auto auto; align-items:center; gap:6px 8px; min-height:52px; padding:10px 12px; border-bottom:.5px solid var(--line); }
+.shortcut-settings-row > div:first-child { flex:1; min-width:0; }
+.shortcut-settings-row strong { font-size:13px; line-height:20px; font-weight:500; }
+.shortcut-settings-row p { margin:2px 0 0; color:var(--muted); font-size:12px; line-height:18px; }
+.shortcut-settings-keys,.shortcut-settings-keys > span { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:4px; }
+.shortcut-settings-keys { grid-column:3; grid-row:1; min-width:0; max-width:150px; }
+.shortcut-settings-keys kbd { display:grid; place-items:center; min-width:22px; min-height:22px; padding:1px 4px; border:.5px solid var(--line); border-radius:4px; color:var(--ink); background:var(--page); font:12px/18px var(--ui-font); }
+.shortcut-settings-empty { display:flex; flex-direction:column; align-items:center; gap:12px; padding:32px 16px; border:.5px dashed var(--line); border-radius:6px; color:var(--muted); }
+.shortcut-settings-empty button { font:inherit; color:var(--ink); }
+.shortcut-settings-command { grid-row:1; }
+.shortcut-settings-command > div { display:flex; flex-wrap:wrap; align-items:center; gap:6px; }
+.shortcut-state { font-size:12px; padding:0 4px; border:.5px solid var(--line); border-radius:4px; color:var(--muted); }
+.shortcut-settings-actions { grid-column:2; grid-row:1; display:flex; justify-content:flex-end; align-items:center; gap:4px; }
+.local-settings .shortcut-settings-actions > button,.local-settings .shortcut-settings-keys .icon-button { min-width:24px; min-height:24px; height:24px; width:auto; padding:4px; border:0; background:transparent; color:var(--muted); font-size:12px; }
+.local-settings .shortcut-record { display:flex; flex-wrap:wrap; align-items:center; gap:4px; padding:2px; border:0; background:transparent; min-height:26px; height:auto; min-width:26px; color:var(--ink); font:inherit; }
+.local-settings .shortcut-record[aria-pressed=true] { outline:2px solid var(--focus); outline-offset:2px; }
+.shortcut-row-feedback { grid-column:1 / -1; margin:0; font-size:12px; color:var(--muted); }
+.shortcut-row-feedback[role=alert] { color:var(--error); }
+.shortcut-terminal-policy { display:flex; justify-content:space-between; align-items:center; gap:20px; padding-bottom:16px; border-bottom:.5px solid var(--line); font-size:13px; }
+.shortcut-terminal-policy small { display:block; font-size:12px; color:var(--muted); margin-top:4px; }
+.shortcut-terminal-policy select { width:180px; min-width:120px; min-height:32px; font:inherit; }
+.shortcut-save-recovery { display:flex; align-items:center; flex-wrap:wrap; gap:12px; font-size:12px; }
+.shortcut-runtime-error { position:fixed; bottom:8px; left:8px; max-width:calc(100vw - 16px); z-index:100; padding:8px 12px; background:var(--surface); border:.5px solid var(--line); color:var(--ink); }
+@media(hover:hover) and (pointer:fine) { .shortcut-settings-actions { opacity:0; } .shortcut-settings-row:is(:hover,:focus-within) .shortcut-settings-actions { opacity:1; } }
+@media(max-width:1279px) { .shortcut-settings-layout { grid-template-columns:minmax(0,1fr); } .shortcut-settings-layout nav { display:flex; flex-wrap:wrap; gap:4px; margin-top:12px; } .shortcut-settings-layout nav > button { flex:1 0 auto; } }
+@media(max-width:460px) { .shortcut-settings-row { grid-template-columns:minmax(0,1fr); gap:8px; padding-inline:8px; } .shortcut-settings-command { grid-row:1; } .shortcut-settings-keys { grid-column:1; grid-row:2; max-width:100%; justify-content:flex-start; } .shortcut-settings-actions { grid-column:1; grid-row:3; justify-content:flex-start; opacity:1; } .shortcut-terminal-policy { align-items:flex-start; flex-direction:column; gap:8px; } }

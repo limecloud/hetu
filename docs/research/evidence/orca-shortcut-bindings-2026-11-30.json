@@ -1,0 +1,291 @@
+{
+  "schema_version": 1,
+  "date": "2026-11-30",
+  "scope": "继续完整Orca对齐：快捷键录制、配置与实际派发",
+  "status": "installed_background_verified_native_pending",
+  "reference": {
+    "repository": "/Users/coso/Documents/dev/js/orca",
+    "craft_project": "/Users/coso/.codex/projects/hetu-orca-parity-2026-11-29.cany",
+    "evidence_ids": [
+      "ev_c4d393fea255d6619f37c981d53dd66c80e180f73be0698cd699bc8c2b2fead5",
+      "ev_7a0b680fbb8cb3687ff6f07b535e3d4ba55556cd4496a4070ee32a4b2301ebf9",
+      "ev_ba332c24a86f554676d44fac3aef75f46658828f551aef7f7ec7f0e2ea2288c5",
+      "ev_b07aed417edbc0023040442c34c748ee8ba9150c52e8e12d07619b0e67c3c620"
+    ],
+    "authority": "指定源码静态合同，原生同视口仍另验"
+  },
+  "implementation": {
+    "owner": "共享Core local_settings事务、CAS及原操作；contracts/shortcut-defaults.json唯一默认目录",
+    "features": [
+      "按行录制、追加、移除、停用、恢复原组合和默认",
+      "状态/分组/有效按键查找",
+      "同工作面冲突与数字范围、系统保留组合核验",
+      "应用/终端优先实际派发，剪贴板及明确控制保持",
+      "跨工作面配置广播，旧修订不覆盖新配置",
+      "原生菜单录制围栏与共享按键配置",
+      "标签方向和MRU释放跟随新按键",
+      "缺省字段不改写旧版设置；机器入口复用固定本机设置方案",
+      "偏好读取失败时停用键盘派发，明确重读完成后才恢复",
+      "录制同时消费Web与原生窗口失焦事件，不改变原配置"
+    ],
+    "mcp_app": "不装配桌面快捷键目录、运行时和原生状态通道"
+  },
+  "validation": {
+    "headless": {
+      "passed": 40,
+      "failed": 0,
+      "skipped": 0,
+      "flaky": 0,
+      "report": "/Users/coso/.codex/verification/hetu-orca-shortcut-bindings-2026-11-30/headless-reviewed.log"
+    },
+    "agent_unit": {
+      "passed": 191,
+      "failed": 0
+    },
+    "external_unit": {
+      "passed": 41,
+      "failed": 0
+    },
+    "core_settings": {
+      "passed": 19,
+      "failed": 0,
+      "report": "/Users/coso/.codex/verification/hetu-orca-shortcut-bindings-2026-11-30/core-final.log"
+    },
+    "native_desktop": "not_run_no_current_desktop_arrangement",
+    "package": {
+      "source_sha256": "5abc0ae76940fad92d969b63e58bc3e1870a8bc5253644058012f4ce65913ea0",
+      "source_inputs": 3246,
+      "app_artifacts": 3159,
+      "all_files_match": true,
+      "signature_verified": true,
+      "source_mismatches": [],
+      "app": "/Users/coso/.codex/verification/hetu-orca-shortcut-bindings-2026-11-30/package-final/hetu-dev-srgFt4/package/Hetu-darwin-arm64/Hetu.app"
+    },
+    "mcp_app": {
+      "stats": {
+        "startTime": "2026-11-30T10:27:16.200Z",
+        "duration": 764994.157,
+        "expected": 4,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      },
+      "tests": [
+        {
+          "title": "stdio MCP App直接打开未授权作品，复用桌面编辑保存及设置，独立面板不串作品",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "duration": 325102
+            }
+          ]
+        },
+        {
+          "title": "codex MCP App直接打开未授权作品，复用桌面编辑保存及设置，独立面板不串作品",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "duration": 319170
+            }
+          ]
+        },
+        {
+          "title": "stdio light 工作台在320及480宽度重排，阅读和设置操作保持可达",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "duration": 55279
+            }
+          ]
+        },
+        {
+          "title": "stdio dark 工作台在320及480宽度重排，阅读和设置操作保持可达",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "duration": 63158
+            }
+          ]
+        }
+      ]
+    },
+    "blur_and_recovery_confirmation": {
+      "passed": 6,
+      "report": "/Users/coso/.codex/verification/hetu-orca-shortcut-bindings-2026-11-30/headless-blur.log",
+      "native_event": "windowChrome blur simulated at actual listener; not an OS focus action"
+    },
+    "core_reading": {
+      "passed": 4,
+      "failed": 0,
+      "report": "/Users/coso/.codex/verification/hetu-orca-shortcut-bindings-2026-11-30/core-final.log"
+    },
+    "typecheck": {
+      "passed": true,
+      "report": "/Users/coso/.codex/verification/hetu-orca-shortcut-bindings-2026-11-30/typecheck-blur.log"
+    },
+    "policy": {
+      "passed": 4,
+      "report": "/Users/coso/.codex/verification/hetu-orca-shortcut-bindings-2026-11-30/desktop-policy.log"
+    },
+    "installation": {
+      "state": "installed",
+      "source_sha256": "5abc0ae76940fad92d969b63e58bc3e1870a8bc5253644058012f4ce65913ea0",
+      "target": "/Applications/Hetu.app",
+      "previous_application": "/Applications/.Hetu.previous-230e4341aa194aa4995a24beda393472.app",
+      "observed_author_pids": [
+        57063
+      ],
+      "atomic_swap": true,
+      "previous_retained": true,
+      "artifacts": 3159,
+      "protected_json": 10206,
+      "user_json_unchanged_during_swap": true,
+      "observed_author_window_retained": true,
+      "author_window_restarted": false
+    },
+    "installed_integrity": {
+      "source_sha256": "5abc0ae76940fad92d969b63e58bc3e1870a8bc5253644058012f4ce65913ea0",
+      "source_inputs": 3246,
+      "app_artifacts": 3159,
+      "all_files_match": true,
+      "signature_verified": true,
+      "source_mismatches": [],
+      "app": "/Applications/Hetu.app"
+    },
+    "mcp_artifact_equivalence": "/Users/coso/.codex/verification/hetu-orca-shortcut-bindings-2026-11-30/mcp-artifact-equivalence.json",
+    "machine_package": {
+      "checks_passed": 9,
+      "paid_model_calls": 0,
+      "native_computer": "not_run",
+      "report": "/Users/coso/.codex/verification/hetu-orca-shortcut-bindings-2026-11-30/machine-package/machine-acceptance.json"
+    },
+    "shortcut_machine_package": {
+      "stage": "package",
+      "source_sha256": "5abc0ae76940fad92d969b63e58bc3e1870a8bc5253644058012f4ce65913ea0",
+      "passed": true,
+      "cli_mcp_same_configuration": true,
+      "original_operation_replayed": true,
+      "invalid_conflicts_do_not_write": true,
+      "unconfigured_read_preserves_bytes": true,
+      "model_turns": 0,
+      "native_desktop": false
+    },
+    "real_reopen_package": {
+      "stage": "package",
+      "real_codex": "codex-cli 0.172.0",
+      "source_sha256": "5abc0ae76940fad92d969b63e58bc3e1870a8bc5253644058012f4ce65913ea0",
+      "surfaces": [
+        {
+          "surface": "gui",
+          "session_id": "terminal-7296d811-8337-4489-8d14-09a0c06d9316",
+          "thread_id": "01a22c07-197c-70a3-8606-636bef516f54",
+          "model": "gpt-6.1-sol",
+          "reasoning_effort": "xhigh",
+          "original_draft_and_thread_restored": true,
+          "new_model_turns": 0
+        },
+        {
+          "surface": "tui",
+          "session_id": "terminal-ecd395cc-5724-4b3e-9d4e-2d34d5abbc54",
+          "thread_id": "01a22c07-266a-7b91-b5ab-b20fcec225df",
+          "model": "gpt-6.1-sol",
+          "reasoning_effort": "xhigh",
+          "original_draft_and_thread_restored": true,
+          "new_model_turns": 0
+        }
+      ],
+      "new_model_turns": 0,
+      "no_send_action_issued": true,
+      "native_desktop": false,
+      "collaboration": "/Users/coso/.codex/verification/hetu-orca-shortcut-bindings-2026-11-30/real-bot-collaboration-package-5abc0ae7"
+    },
+    "machine_installed": {
+      "checks_passed": 9,
+      "paid_model_calls": 0,
+      "native_computer": "not_run",
+      "report": "/Users/coso/.codex/verification/hetu-orca-shortcut-bindings-2026-11-30/machine-installed/machine-acceptance.json"
+    },
+    "shortcut_machine_installed": {
+      "stage": "installed",
+      "source_sha256": "5abc0ae76940fad92d969b63e58bc3e1870a8bc5253644058012f4ce65913ea0",
+      "passed": true,
+      "cli_mcp_same_configuration": true,
+      "original_operation_replayed": true,
+      "invalid_conflicts_do_not_write": true,
+      "unconfigured_read_preserves_bytes": true,
+      "model_turns": 0,
+      "native_desktop": false
+    },
+    "real_reopen_installed": {
+      "stage": "installed",
+      "real_codex": "codex-cli 0.172.0",
+      "source_sha256": "5abc0ae76940fad92d969b63e58bc3e1870a8bc5253644058012f4ce65913ea0",
+      "surfaces": [
+        {
+          "surface": "gui",
+          "session_id": "terminal-69cb354a-f2a8-4f8f-95bf-47bd81f723ac",
+          "thread_id": "01a22c0b-22aa-7043-a7f0-3d8ad20cc9eb",
+          "model": "gpt-6.1-sol",
+          "reasoning_effort": "xhigh",
+          "original_draft_and_thread_restored": true,
+          "new_model_turns": 0
+        },
+        {
+          "surface": "tui",
+          "session_id": "terminal-b3c376ad-769d-47e2-984f-980c282d2cb3",
+          "thread_id": "01a22c0b-3dbf-7310-8f33-47b5d8e18192",
+          "model": "gpt-6.1-sol",
+          "reasoning_effort": "xhigh",
+          "original_draft_and_thread_restored": true,
+          "new_model_turns": 0
+        }
+      ],
+      "new_model_turns": 0,
+      "no_send_action_issued": true,
+      "native_desktop": false,
+      "collaboration": "/Users/coso/.codex/verification/hetu-orca-shortcut-bindings-2026-11-30/real-bot-collaboration-installed-5abc0ae7"
+    },
+    "service_cleanup_report": "/Users/coso/.codex/verification/hetu-orca-shortcut-bindings-2026-11-30/service-cleanup.json"
+  },
+  "negative_evidence": [
+    {
+      "path": "headless-initial.log",
+      "cause": "旧夹具使用不存在的terminal_renderer偏好，改用实际Schema及Core设置"
+    },
+    {
+      "path": "headless-core-settings.log",
+      "cause": "录制原生握手尚未就绪就发送测试按键；断言等待录制状态"
+    },
+    {
+      "path": "headless-handshake.log",
+      "cause": "空状态文本含清除按钮，不适用精确整块文本匹配"
+    },
+    {
+      "path": "headless-expanded.log",
+      "cause": "默认恢复有乐观显示，改为等实际Core回读"
+    },
+    {
+      "path": "shortcut-unit-initial.log",
+      "cause": "Node strip-only不支持TS参数属性；改用普通字段"
+    },
+    {
+      "path": "package-reviewed.log",
+      "cause": "加入原生失焦接线时源码变化门禁拒绝中间装配；保留产物，最终候选待重新核验"
+    },
+    {
+      "path": "headless-read-recovery.log",
+      "cause": "重读按钮在异步完成前消失；修正为真正完成后消失，加载期间保持禁用"
+    }
+  ],
+  "evidence_directory": "/Users/coso/.codex/verification/hetu-orca-shortcut-bindings-2026-11-30",
+  "remaining": [
+    "原生Electron、系统失焦与同视口视觉未有本次桌面安排",
+    "完整Orca快捷键动作目录、文件编辑/导入导出及每平台配置仍须逐项接入实际Owner",
+    "Bots权限、Tools/Skills、Soul/Memory、Schedule及全GUI其余工作面继续开放"
+  ],
+  "all_orca_gui_complete": false
+}

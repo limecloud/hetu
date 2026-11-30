@@ -1,0 +1,18 @@
+.mcp-app-topbar { gap: 8px; min-height: 44px; height: auto; flex: 0 0 auto; padding: 6px 12px; }
+.mcp-app-heading { font-size: 14px; font-weight: 600; white-space: nowrap; }
+.mcp-app-topbar .topbar-actions { margin-left: auto; min-width: 0; }
+.mcp-work-switcher { min-width: 0; }
+.mcp-work-switcher > summary { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.mcp-work-switcher .workspace-title { max-width: 32vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mcp-document-bar { display: flex; align-items: center; gap: 8px; padding: 0 12px 6px; min-width: 0; }
+.mcp-document-bar .document-tabs { flex: 1; min-width: 0; }
+.mcp-document-bar .save-state { font-size: 12px; white-space: nowrap; }
+.mcp-content-layout > main { border-radius: 8px; }
+.mcp-content-layout > main > .toolbar { padding: 12px 20px 0; }
+@media (max-width: 440px) {
+  .mcp-app-topbar { padding-inline: 8px; gap: 4px; }
+  .mcp-app-topbar .topbar-actions { flex-wrap: wrap; justify-content: flex-end; gap: 4px; }
+  .mcp-app-topbar .ai-button > span { display: none; }
+  .mcp-work-switcher .workspace-title { max-width: 25vw; }
+  .mcp-document-bar .save-state { max-width: 100px; overflow: hidden; text-overflow: ellipsis; }
+}

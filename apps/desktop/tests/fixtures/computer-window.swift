@@ -11,7 +11,7 @@ field.stringValue="SAFE-COMPUTER-FIXTURE"
 field.setAccessibilityIdentifier("hetu-fixture-input")
 window.contentView?.addSubview(field)
 window.orderFront(nil)
-if CommandLine.arguments.contains("--screenshot-only") { application.setAccessibilityWindows([]) }
+application.setAccessibilityWindows(CommandLine.arguments.contains("--screenshot-only") ? [] : [window])
 // 窗口登记与辅助功能响应由主循环完成；进程启动不作为窗口就绪。
 DispatchQueue.main.async {
     print("READY \(ProcessInfo.processInfo.processIdentifier)")

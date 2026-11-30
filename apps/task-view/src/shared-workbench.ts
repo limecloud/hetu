@@ -2,6 +2,7 @@ import { createAppHost } from "./host/bridge.ts";
 import { libraryAssets } from "./workbench/assets.ts";
 import type { DesktopBridge } from "../../desktop/src/renderer/bridge.ts";
 import {sameWork,type WorkRef} from "@hetu/plugin-sdk";
+import {assertMcpAppMethod} from "../../desktop/src/shared/mcp-app-methods.ts";
 
 const host=createAppHost("Hetu Luoshu shared workbench");
 const listeners=new Map<string,Set<(value:any)=>void>>();
@@ -44,6 +45,7 @@ async function mediaFile(opened:any){
 }
 async function mediaBlob(opened:any){const blob=await mediaFile(opened),url=URL.createObjectURL(blob);media.set(url,{source:opened.url});return {...opened,url};}
 async function call(method:string,args:any[]=[]):Promise<any>{
+ assertMcpAppMethod(method,args);
  await ready;
  // postMessage保留undefined，Codex会在转发前拒绝非JSON值；省略与显式null仍须分别恢复。
  const parameters=JSON.parse(JSON.stringify({session,method,args,undefined_args:Array.from(args).flatMap((value,index)=>value===undefined?[index]:[])}));
@@ -71,7 +73,7 @@ const bridge=new Proxy({} as DesktopBridge,{
   if(method==="windowControls"){const modes=host.getHostContext()?.availableDisplayModes;return {interfaceScale:false,zoom:!!(modes?.includes("fullscreen")&&modes.includes("inline"))};}
   if(method==="bounds")return async()=>{};
   if(method==="zoom")return async()=>{const context=host.getHostContext(),mode=context?.displayMode==="fullscreen"?"inline":"fullscreen";if(context?.availableDisplayModes?.includes(mode))await host.requestDisplayMode({mode});};
-  if(method.startsWith("on"))return (listener:(value:any)=>void)=>{const group=listeners.get(method)??new Set();listeners.set(method,group);group.add(listener);return()=>group.delete(listener);};
+  if(method.startsWith("on"))return (listener:(value:any)=>void)=>{assertMcpAppMethod(method);const group=listeners.get(method)??new Set();listeners.set(method,group);group.add(listener);return()=>group.delete(listener);};
   if(method==="settingsWindow")return async(action:string)=>{window.dispatchEvent(new CustomEvent("hetu:settings-window",{detail:action}));};
   if(method==="closeSurface")return async()=>{await releasePlugin();return call(method);};
   if(method==="view")return async(...args:any[])=>{await releasePlugin();const value=await call(method,args);pluginChannel=value.channel;await new Promise(requestAnimationFrame);const target=document.querySelector(".surface");if(!target)throw new Error("插件工作面未能装配。");pluginFrame=document.createElement("iframe");pluginFrame.title="创作插件";pluginFrame.setAttribute("sandbox","allow-scripts");pluginFrame.style.cssText="width:100%;height:100%;border:0;display:block";target.append(pluginFrame);pluginFrame.srcdoc=value.html;};
@@ -103,4 +105,4 @@ host.onteardown=async()=>{closing=true;try{await closeSettings();await releasePl
 await host.connect();
 await ready;
 window.hetuWorkbenchHostTheme=host.getHostContext()?.theme;
-await import("../../desktop/src/renderer/index.tsx");
+await import("./mcp-workbench.tsx");

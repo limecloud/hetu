@@ -141,6 +141,15 @@
                   "type": "string",
                   "minLength": 1,
                   "maxLength": 80
+                },
+                "service_tier": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "minLength": 1,
+                  "maxLength": 80,
+                  "pattern": "^[^\\u0000-\\u001f\\u007f]+$"
                 }
               },
               "required": [
@@ -599,6 +608,11 @@
               "type": "integer",
               "minimum": 0,
               "maximum": 9007199254740991
+            },
+            "catalog_revision": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
             }
           },
           "required": [
@@ -887,6 +901,30 @@
               "type": "string",
               "minLength": 0,
               "maxLength": 65536
+            },
+            "skill_refs": {
+              "type": "array",
+              "maxItems": 32,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "path": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 4096
+                  }
+                },
+                "required": [
+                  "name",
+                  "path"
+                ]
+              }
             }
           },
           "required": [
@@ -1076,6 +1114,30 @@
               "type": "string",
               "minLength": 0,
               "maxLength": 65536
+            },
+            "skill_refs": {
+              "type": "array",
+              "maxItems": 32,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "path": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 4096
+                  }
+                },
+                "required": [
+                  "name",
+                  "path"
+                ]
+              }
             }
           },
           "required": [
@@ -1213,6 +1275,15 @@
               "type": "string",
               "minLength": 1,
               "maxLength": 80
+            },
+            "service_tier": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "minLength": 1,
+              "maxLength": 100,
+              "pattern": "^[^\\u0000-\\u001f\\u007f]+$"
             }
           },
           "required": [
@@ -1785,6 +1856,430 @@
             "method",
             "session_id"
           ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "method": {
+              "const": "mcp"
+            },
+            "session_id": {
+              "type": "string",
+              "pattern": "^(codex|terminal)-[a-zA-Z0-9-]{16,64}$"
+            },
+            "generation": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "work_ref": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "workspace_id": {
+                  "type": "string",
+                  "pattern": "^workspace_[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+                },
+                "kind": {
+                  "enum": [
+                    "novel",
+                    "drama",
+                    "video"
+                  ]
+                },
+                "object_id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 80
+                }
+              },
+              "required": [
+                "workspace_id",
+                "kind",
+                "object_id"
+              ]
+            }
+          },
+          "required": [
+            "method",
+            "session_id",
+            "generation"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "method": {
+              "const": "mcp_login"
+            },
+            "session_id": {
+              "type": "string",
+              "pattern": "^(codex|terminal)-[a-zA-Z0-9-]{16,64}$"
+            },
+            "generation": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "work_ref": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "workspace_id": {
+                  "type": "string",
+                  "pattern": "^workspace_[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+                },
+                "kind": {
+                  "enum": [
+                    "novel",
+                    "drama",
+                    "video"
+                  ]
+                },
+                "object_id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 80
+                }
+              },
+              "required": [
+                "workspace_id",
+                "kind",
+                "object_id"
+              ]
+            },
+            "operation_key": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160,
+              "pattern": "^[^\\u0000-\\u001f\\u007f]+$"
+            }
+          },
+          "required": [
+            "method",
+            "session_id",
+            "generation",
+            "operation_key"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "method": {
+              "const": "mcp_action"
+            },
+            "session_id": {
+              "type": "string",
+              "pattern": "^(codex|terminal)-[a-zA-Z0-9-]{16,64}$"
+            },
+            "generation": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "work_ref": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "workspace_id": {
+                  "type": "string",
+                  "pattern": "^workspace_[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+                },
+                "kind": {
+                  "enum": [
+                    "novel",
+                    "drama",
+                    "video"
+                  ]
+                },
+                "object_id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 80
+                }
+              },
+              "required": [
+                "workspace_id",
+                "kind",
+                "object_id"
+              ]
+            },
+            "operation_key": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160,
+              "pattern": "^[^\\u0000-\\u001f\\u007f]+$"
+            },
+            "name": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160,
+              "pattern": "^[\\w:@/.-]+$"
+            },
+            "environment_id": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "minLength": 1,
+              "maxLength": 256
+            },
+            "action": {
+              "enum": [
+                "toggle",
+                "reconnect",
+                "sign_in"
+              ]
+            },
+            "enabled": {
+              "type": "boolean"
+            },
+            "expected_config_version": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256
+            }
+          },
+          "required": [
+            "method",
+            "session_id",
+            "generation",
+            "operation_key",
+            "name",
+            "environment_id",
+            "action"
+          ],
+          "oneOf": [
+            {
+              "properties": {
+                "action": {
+                  "const": "toggle"
+                }
+              },
+              "required": [
+                "enabled",
+                "expected_config_version"
+              ]
+            },
+            {
+              "properties": {
+                "action": {
+                  "enum": [
+                    "reconnect",
+                    "sign_in"
+                  ]
+                }
+              },
+              "not": {
+                "anyOf": [
+                  {
+                    "required": [
+                      "enabled"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "expected_config_version"
+                    ]
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "method": {
+              "const": "fork"
+            },
+            "session_id": {
+              "type": "string",
+              "pattern": "^(codex|terminal)-[a-zA-Z0-9-]{16,64}$"
+            },
+            "generation": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "work_ref": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "workspace_id": {
+                  "type": "string",
+                  "pattern": "^workspace_[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+                },
+                "kind": {
+                  "enum": [
+                    "novel",
+                    "drama",
+                    "video"
+                  ]
+                },
+                "object_id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 80
+                }
+              },
+              "required": [
+                "workspace_id",
+                "kind",
+                "object_id"
+              ]
+            },
+            "operation_key": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160,
+              "pattern": "^[^\\u0000-\\u001f\\u007f]+$"
+            },
+            "through_message_id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256,
+              "pattern": "^[^\\u0000-\\u001f\\u007f]+$"
+            }
+          },
+          "required": [
+            "method",
+            "session_id",
+            "generation",
+            "operation_key",
+            "through_message_id"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "method": {
+              "const": "native_import"
+            },
+            "session_id": {
+              "type": "string",
+              "pattern": "^(codex|terminal)-[a-zA-Z0-9-]{16,64}$"
+            },
+            "generation": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "work_ref": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "workspace_id": {
+                  "type": "string",
+                  "pattern": "^workspace_[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+                },
+                "kind": {
+                  "enum": [
+                    "novel",
+                    "drama",
+                    "video"
+                  ]
+                },
+                "object_id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 80
+                }
+              },
+              "required": [
+                "workspace_id",
+                "kind",
+                "object_id"
+              ]
+            },
+            "operation_key": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160,
+              "pattern": "^[^\\u0000-\\u001f\\u007f]+$"
+            },
+            "native_ref": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            }
+          },
+          "required": [
+            "method",
+            "session_id",
+            "generation",
+            "operation_key",
+            "native_ref"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "method": {
+              "const": "native_history"
+            },
+            "session_id": {
+              "type": "string",
+              "pattern": "^(codex|terminal)-[a-zA-Z0-9-]{16,64}$"
+            },
+            "generation": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "work_ref": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "workspace_id": {
+                  "type": "string",
+                  "pattern": "^workspace_[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+                },
+                "kind": {
+                  "enum": [
+                    "novel",
+                    "drama",
+                    "video"
+                  ]
+                },
+                "object_id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 80
+                }
+              },
+              "required": [
+                "workspace_id",
+                "kind",
+                "object_id"
+              ]
+            },
+            "query": {
+              "type": "string",
+              "maxLength": 200,
+              "pattern": "^[^\\u0000-\\u001f\\u007f]*$"
+            },
+            "cursor": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 8192
+            },
+            "limit": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 64
+            }
+          },
+          "required": [
+            "method",
+            "session_id",
+            "generation"
+          ]
         }
       ]
     },
@@ -1950,6 +2445,82 @@
           "additionalProperties": false,
           "properties": {
             "method": {
+              "const": "resources"
+            },
+            "bot_id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80
+            },
+            "work_ref": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "workspace_id": {
+                  "type": "string",
+                  "pattern": "^workspace_[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+                },
+                "kind": {
+                  "enum": [
+                    "novel",
+                    "drama",
+                    "video"
+                  ]
+                },
+                "object_id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 80
+                }
+              },
+              "required": [
+                "workspace_id",
+                "kind",
+                "object_id"
+              ]
+            },
+            "kind": {
+              "enum": [
+                "tools",
+                "skills"
+              ]
+            },
+            "offset": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 10000
+            },
+            "limit": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 64
+            },
+            "catalog_revision": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            },
+            "expected_session_id": {
+              "type": "string",
+              "pattern": "^terminal-[a-zA-Z0-9-]{16,64}$"
+            },
+            "expected_generation": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": [
+            "method",
+            "bot_id",
+            "kind"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "method": {
               "const": "create"
             },
             "config": {
@@ -1985,12 +2556,55 @@
                       "type": "string",
                       "minLength": 1,
                       "maxLength": 255
+                    },
+                    "reasoning_effort": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 80,
+                      "pattern": "^[^\\u0000-\\u001f\\u007f]+$"
+                    },
+                    "service_tier": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "minLength": 1,
+                      "maxLength": 80,
+                      "pattern": "^[^\\u0000-\\u001f\\u007f]+$"
                     }
                   },
                   "required": [
                     "provider_id",
                     "surface",
                     "model_id"
+                  ]
+                },
+                "permission_mode": {
+                  "enum": [
+                    null,
+                    "ask",
+                    "accept-edits",
+                    "auto",
+                    "full-access"
+                  ]
+                },
+                "memory_upkeep": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "enabled": {
+                      "type": "boolean"
+                    },
+                    "every": {
+                      "enum": [
+                        "night",
+                        "week"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "enabled",
+                    "every"
                   ]
                 }
               },
@@ -2137,12 +2751,55 @@
                       "type": "string",
                       "minLength": 1,
                       "maxLength": 255
+                    },
+                    "reasoning_effort": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 80,
+                      "pattern": "^[^\\u0000-\\u001f\\u007f]+$"
+                    },
+                    "service_tier": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "minLength": 1,
+                      "maxLength": 80,
+                      "pattern": "^[^\\u0000-\\u001f\\u007f]+$"
                     }
                   },
                   "required": [
                     "provider_id",
                     "surface",
                     "model_id"
+                  ]
+                },
+                "permission_mode": {
+                  "enum": [
+                    null,
+                    "ask",
+                    "accept-edits",
+                    "auto",
+                    "full-access"
+                  ]
+                },
+                "memory_upkeep": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "enabled": {
+                      "type": "boolean"
+                    },
+                    "every": {
+                      "enum": [
+                        "night",
+                        "week"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "enabled",
+                    "every"
                   ]
                 }
               },
@@ -2504,6 +3161,61 @@
                 "kind",
                 "object_id"
               ]
+            },
+            "chat_kind": {
+              "enum": [
+                "side",
+                "home"
+              ]
+            },
+            "expected_home_session_id": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 80
+            },
+            "execution": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "provider_id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 80
+                },
+                "surface": {
+                  "enum": [
+                    "gui",
+                    "tui"
+                  ]
+                },
+                "model_id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 255
+                },
+                "reasoning_effort": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 80,
+                  "pattern": "^[^\\u0000-\\u001f\\u007f]+$"
+                },
+                "service_tier": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "minLength": 1,
+                  "maxLength": 80,
+                  "pattern": "^[^\\u0000-\\u001f\\u007f]+$"
+                }
+              },
+              "required": [
+                "provider_id",
+                "surface",
+                "model_id"
+              ]
             }
           },
           "required": [
@@ -2560,6 +3272,11 @@
               "type": "integer",
               "minimum": 1,
               "maximum": 128
+            },
+            "expected_chat_catalog_revision": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
             }
           },
           "required": [
@@ -2920,6 +3637,30 @@
               "type": "integer",
               "minimum": 1,
               "maximum": 16000
+            },
+            "skill_refs": {
+              "type": "array",
+              "maxItems": 32,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "path": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 4096
+                  }
+                },
+                "required": [
+                  "name",
+                  "path"
+                ]
+              }
             }
           },
           "required": [
@@ -2928,6 +3669,81 @@
             "generation",
             "operation_key",
             "data"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "method": {
+              "const": "session_command"
+            },
+            "session_id": {
+              "type": "string",
+              "pattern": "^(codex|terminal)-[a-zA-Z0-9-]{16,64}$"
+            },
+            "generation": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "work_ref": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "workspace_id": {
+                  "type": "string",
+                  "pattern": "^workspace_[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+                },
+                "kind": {
+                  "enum": [
+                    "novel",
+                    "drama",
+                    "video"
+                  ]
+                },
+                "object_id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 80
+                }
+              },
+              "required": [
+                "workspace_id",
+                "kind",
+                "object_id"
+              ]
+            },
+            "operation_key": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160,
+              "pattern": "^[^\\u0000-\\u001f\\u007f]+$"
+            },
+            "command_revision": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "command_name": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 255
+            },
+            "command_arguments": {
+              "type": "string",
+              "minLength": 0,
+              "maxLength": 65536
+            }
+          },
+          "required": [
+            "method",
+            "session_id",
+            "generation",
+            "operation_key",
+            "command_revision",
+            "command_name",
+            "command_arguments"
           ]
         },
         {
@@ -3402,6 +4218,11 @@
             "history_revision": {
               "type": "integer",
               "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "catalog_revision": {
+              "type": "integer",
+              "minimum": 1,
               "maximum": 9007199254740991
             }
           },
@@ -3880,6 +4701,30 @@
               "type": "string",
               "minLength": 0,
               "maxLength": 65536
+            },
+            "skill_refs": {
+              "type": "array",
+              "maxItems": 32,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "path": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 4096
+                  }
+                },
+                "required": [
+                  "name",
+                  "path"
+                ]
+              }
             }
           },
           "required": [
@@ -3952,6 +4797,2253 @@
           "required": [
             "method",
             "session_id"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "method": {
+              "const": "session_rename"
+            },
+            "session_id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80
+            },
+            "expected_chat_revision": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            },
+            "title": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            },
+            "operation_key": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160,
+              "pattern": "^[^\\u0000-\\u001f\\u007f]+$"
+            },
+            "work_ref": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "workspace_id": {
+                  "type": "string",
+                  "pattern": "^workspace_[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+                },
+                "kind": {
+                  "enum": [
+                    "novel",
+                    "drama",
+                    "video"
+                  ]
+                },
+                "object_id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 80
+                }
+              },
+              "required": [
+                "workspace_id",
+                "kind",
+                "object_id"
+              ]
+            }
+          },
+          "required": [
+            "method",
+            "session_id",
+            "expected_chat_revision",
+            "title",
+            "operation_key"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "method": {
+              "const": "session_mcp"
+            },
+            "session_id": {
+              "type": "string",
+              "pattern": "^(codex|terminal)-[a-zA-Z0-9-]{16,64}$"
+            },
+            "generation": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "work_ref": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "workspace_id": {
+                  "type": "string",
+                  "pattern": "^workspace_[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+                },
+                "kind": {
+                  "enum": [
+                    "novel",
+                    "drama",
+                    "video"
+                  ]
+                },
+                "object_id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 80
+                }
+              },
+              "required": [
+                "workspace_id",
+                "kind",
+                "object_id"
+              ]
+            }
+          },
+          "required": [
+            "method",
+            "session_id",
+            "generation"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "method": {
+              "const": "session_mcp_login"
+            },
+            "session_id": {
+              "type": "string",
+              "pattern": "^(codex|terminal)-[a-zA-Z0-9-]{16,64}$"
+            },
+            "generation": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "work_ref": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "workspace_id": {
+                  "type": "string",
+                  "pattern": "^workspace_[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+                },
+                "kind": {
+                  "enum": [
+                    "novel",
+                    "drama",
+                    "video"
+                  ]
+                },
+                "object_id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 80
+                }
+              },
+              "required": [
+                "workspace_id",
+                "kind",
+                "object_id"
+              ]
+            },
+            "operation_key": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160,
+              "pattern": "^[^\\u0000-\\u001f\\u007f]+$"
+            }
+          },
+          "required": [
+            "method",
+            "session_id",
+            "generation",
+            "operation_key"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "method": {
+              "const": "session_mcp_action"
+            },
+            "session_id": {
+              "type": "string",
+              "pattern": "^(codex|terminal)-[a-zA-Z0-9-]{16,64}$"
+            },
+            "generation": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "work_ref": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "workspace_id": {
+                  "type": "string",
+                  "pattern": "^workspace_[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+                },
+                "kind": {
+                  "enum": [
+                    "novel",
+                    "drama",
+                    "video"
+                  ]
+                },
+                "object_id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 80
+                }
+              },
+              "required": [
+                "workspace_id",
+                "kind",
+                "object_id"
+              ]
+            },
+            "operation_key": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160,
+              "pattern": "^[^\\u0000-\\u001f\\u007f]+$"
+            },
+            "name": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160,
+              "pattern": "^[\\w:@/.-]+$"
+            },
+            "environment_id": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "minLength": 1,
+              "maxLength": 256
+            },
+            "action": {
+              "enum": [
+                "toggle",
+                "reconnect",
+                "sign_in"
+              ]
+            },
+            "enabled": {
+              "type": "boolean"
+            },
+            "expected_config_version": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256
+            }
+          },
+          "required": [
+            "method",
+            "session_id",
+            "generation",
+            "operation_key",
+            "name",
+            "environment_id",
+            "action"
+          ],
+          "oneOf": [
+            {
+              "properties": {
+                "action": {
+                  "const": "toggle"
+                }
+              },
+              "required": [
+                "enabled",
+                "expected_config_version"
+              ]
+            },
+            {
+              "properties": {
+                "action": {
+                  "enum": [
+                    "reconnect",
+                    "sign_in"
+                  ]
+                }
+              },
+              "not": {
+                "anyOf": [
+                  {
+                    "required": [
+                      "enabled"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "expected_config_version"
+                    ]
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "method": {
+              "const": "tools_list"
+            },
+            "bot_id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80
+            },
+            "work_ref": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "workspace_id": {
+                  "type": "string",
+                  "pattern": "^workspace_[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+                },
+                "kind": {
+                  "enum": [
+                    "novel",
+                    "drama",
+                    "video"
+                  ]
+                },
+                "object_id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 80
+                }
+              },
+              "required": [
+                "workspace_id",
+                "kind",
+                "object_id"
+              ]
+            }
+          },
+          "required": [
+            "method",
+            "bot_id"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "method": {
+              "const": "tools_get"
+            },
+            "bot_id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80
+            },
+            "work_ref": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "workspace_id": {
+                  "type": "string",
+                  "pattern": "^workspace_[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+                },
+                "kind": {
+                  "enum": [
+                    "novel",
+                    "drama",
+                    "video"
+                  ]
+                },
+                "object_id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 80
+                }
+              },
+              "required": [
+                "workspace_id",
+                "kind",
+                "object_id"
+              ]
+            },
+            "name": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$"
+            }
+          },
+          "required": [
+            "method",
+            "bot_id",
+            "name"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "method": {
+              "const": "tools_put"
+            },
+            "expected_ref": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "bot_id": {
+                  "type": "string",
+                  "pattern": "^bot_[0-9a-f-]{36}$"
+                },
+                "revision": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 9007199254740991
+                },
+                "sha256": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{64}$"
+                }
+              },
+              "required": [
+                "bot_id",
+                "revision",
+                "sha256"
+              ]
+            },
+            "expected_tools_ref": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "bot_id": {
+                  "type": "string",
+                  "pattern": "^bot_[0-9a-f-]{36}$"
+                },
+                "revision": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 9007199254740991
+                },
+                "sha256": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{64}$"
+                }
+              },
+              "required": [
+                "bot_id",
+                "revision",
+                "sha256"
+              ]
+            },
+            "name": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$"
+            },
+            "operation_key": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160,
+              "pattern": "^[^\\u0000-\\u001f\\u007f]+$"
+            },
+            "work_ref": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "workspace_id": {
+                  "type": "string",
+                  "pattern": "^workspace_[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+                },
+                "kind": {
+                  "enum": [
+                    "novel",
+                    "drama",
+                    "video"
+                  ]
+                },
+                "object_id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 80
+                }
+              },
+              "required": [
+                "workspace_id",
+                "kind",
+                "object_id"
+              ]
+            },
+            "server": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "url": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 8192
+                    },
+                    "headers": {
+                      "type": "array",
+                      "maxItems": 64,
+                      "items": {
+                        "oneOf": [
+                          {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "properties": {
+                              "name": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 128
+                              },
+                              "value": {
+                                "type": "string",
+                                "maxLength": 8192
+                              }
+                            },
+                            "required": [
+                              "name",
+                              "value"
+                            ]
+                          },
+                          {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "properties": {
+                              "name": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 128
+                              },
+                              "keep": {
+                                "const": true
+                              }
+                            },
+                            "required": [
+                              "name",
+                              "keep"
+                            ]
+                          }
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "url"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "command": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 4096
+                    },
+                    "args": {
+                      "type": "array",
+                      "maxItems": 128,
+                      "items": {
+                        "type": "string",
+                        "maxLength": 8192
+                      }
+                    },
+                    "env": {
+                      "type": "array",
+                      "maxItems": 64,
+                      "items": {
+                        "oneOf": [
+                          {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "properties": {
+                              "name": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 128
+                              },
+                              "value": {
+                                "type": "string",
+                                "maxLength": 8192
+                              }
+                            },
+                            "required": [
+                              "name",
+                              "value"
+                            ]
+                          },
+                          {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "properties": {
+                              "name": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 128
+                              },
+                              "keep": {
+                                "const": true
+                              }
+                            },
+                            "required": [
+                              "name",
+                              "keep"
+                            ]
+                          }
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "command",
+                    "args"
+                  ]
+                }
+              ]
+            },
+            "previous_name": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$"
+            }
+          },
+          "required": [
+            "method",
+            "expected_ref",
+            "expected_tools_ref",
+            "name",
+            "operation_key",
+            "server"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "method": {
+              "const": "tools_remove"
+            },
+            "expected_ref": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "bot_id": {
+                  "type": "string",
+                  "pattern": "^bot_[0-9a-f-]{36}$"
+                },
+                "revision": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 9007199254740991
+                },
+                "sha256": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{64}$"
+                }
+              },
+              "required": [
+                "bot_id",
+                "revision",
+                "sha256"
+              ]
+            },
+            "expected_tools_ref": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "bot_id": {
+                  "type": "string",
+                  "pattern": "^bot_[0-9a-f-]{36}$"
+                },
+                "revision": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 9007199254740991
+                },
+                "sha256": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{64}$"
+                }
+              },
+              "required": [
+                "bot_id",
+                "revision",
+                "sha256"
+              ]
+            },
+            "name": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$"
+            },
+            "operation_key": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160,
+              "pattern": "^[^\\u0000-\\u001f\\u007f]+$"
+            },
+            "work_ref": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "workspace_id": {
+                  "type": "string",
+                  "pattern": "^workspace_[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+                },
+                "kind": {
+                  "enum": [
+                    "novel",
+                    "drama",
+                    "video"
+                  ]
+                },
+                "object_id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 80
+                }
+              },
+              "required": [
+                "workspace_id",
+                "kind",
+                "object_id"
+              ]
+            }
+          },
+          "required": [
+            "method",
+            "expected_ref",
+            "expected_tools_ref",
+            "name",
+            "operation_key"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "method": {
+              "const": "skills_list"
+            },
+            "bot_id": {
+              "type": "string",
+              "pattern": "^bot_[0-9a-f-]{36}$"
+            },
+            "work_ref": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "workspace_id": {
+                  "type": "string",
+                  "pattern": "^workspace_[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+                },
+                "kind": {
+                  "enum": [
+                    "novel",
+                    "drama",
+                    "video"
+                  ]
+                },
+                "object_id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 80
+                }
+              },
+              "required": [
+                "workspace_id",
+                "kind",
+                "object_id"
+              ]
+            }
+          },
+          "required": [
+            "method",
+            "bot_id"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "method": {
+              "const": "skills_put"
+            },
+            "expected_ref": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "bot_id": {
+                  "type": "string",
+                  "pattern": "^bot_[0-9a-f-]{36}$"
+                },
+                "revision": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 9007199254740991
+                },
+                "sha256": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{64}$"
+                }
+              },
+              "required": [
+                "bot_id",
+                "revision",
+                "sha256"
+              ]
+            },
+            "expected_skills_ref": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "bot_id": {
+                  "type": "string",
+                  "pattern": "^bot_[0-9a-f-]{36}$"
+                },
+                "revision": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 9007199254740991
+                },
+                "sha256": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{64}$"
+                }
+              },
+              "required": [
+                "bot_id",
+                "revision",
+                "sha256"
+              ]
+            },
+            "source_id": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$"
+            },
+            "operation_key": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160,
+              "pattern": "^[^\\u0000-\\u001f\\u007f]+$"
+            },
+            "work_ref": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "workspace_id": {
+                  "type": "string",
+                  "pattern": "^workspace_[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+                },
+                "kind": {
+                  "enum": [
+                    "novel",
+                    "drama",
+                    "video"
+                  ]
+                },
+                "object_id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 80
+                }
+              },
+              "required": [
+                "workspace_id",
+                "kind",
+                "object_id"
+              ]
+            },
+            "label": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "package_sha256": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            "files": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 64,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "path": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 240
+                  },
+                  "sha256": {
+                    "type": "string",
+                    "pattern": "^[a-f0-9]{64}$"
+                  },
+                  "base64": {
+                    "type": "string",
+                    "maxLength": 699052
+                  }
+                },
+                "required": [
+                  "path",
+                  "sha256",
+                  "base64"
+                ]
+              }
+            }
+          },
+          "required": [
+            "method",
+            "expected_ref",
+            "expected_skills_ref",
+            "source_id",
+            "operation_key",
+            "label",
+            "package_sha256",
+            "files"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "method": {
+              "const": "skills_remove"
+            },
+            "expected_ref": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "bot_id": {
+                  "type": "string",
+                  "pattern": "^bot_[0-9a-f-]{36}$"
+                },
+                "revision": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 9007199254740991
+                },
+                "sha256": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{64}$"
+                }
+              },
+              "required": [
+                "bot_id",
+                "revision",
+                "sha256"
+              ]
+            },
+            "expected_skills_ref": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "bot_id": {
+                  "type": "string",
+                  "pattern": "^bot_[0-9a-f-]{36}$"
+                },
+                "revision": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 9007199254740991
+                },
+                "sha256": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{64}$"
+                }
+              },
+              "required": [
+                "bot_id",
+                "revision",
+                "sha256"
+              ]
+            },
+            "source_id": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$"
+            },
+            "operation_key": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160,
+              "pattern": "^[^\\u0000-\\u001f\\u007f]+$"
+            },
+            "work_ref": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "workspace_id": {
+                  "type": "string",
+                  "pattern": "^workspace_[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+                },
+                "kind": {
+                  "enum": [
+                    "novel",
+                    "drama",
+                    "video"
+                  ]
+                },
+                "object_id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 80
+                }
+              },
+              "required": [
+                "workspace_id",
+                "kind",
+                "object_id"
+              ]
+            }
+          },
+          "required": [
+            "method",
+            "expected_ref",
+            "expected_skills_ref",
+            "source_id",
+            "operation_key"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "method": {
+              "const": "home_list"
+            },
+            "bot_id": {
+              "type": "string",
+              "pattern": "^bot_[0-9a-f-]{36}$"
+            },
+            "work_ref": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "workspace_id": {
+                  "type": "string",
+                  "pattern": "^workspace_[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+                },
+                "kind": {
+                  "enum": [
+                    "novel",
+                    "drama",
+                    "video"
+                  ]
+                },
+                "object_id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 80
+                }
+              },
+              "required": [
+                "workspace_id",
+                "kind",
+                "object_id"
+              ]
+            }
+          },
+          "required": [
+            "method",
+            "bot_id"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "method": {
+              "const": "home_get"
+            },
+            "bot_id": {
+              "type": "string",
+              "pattern": "^bot_[0-9a-f-]{36}$"
+            },
+            "path": {
+              "type": "string",
+              "pattern": "^(SOUL\\.md|MEMORY\\.md|memory/[^/\\\\.\\u0000-\\u0020\\u007f]{1,80}\\.md)$"
+            },
+            "file_ref": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "bot_id": {
+                  "type": "string",
+                  "pattern": "^bot_[0-9a-f-]{36}$"
+                },
+                "path": {
+                  "type": "string",
+                  "pattern": "^(SOUL\\.md|MEMORY\\.md|memory/[^/\\\\.\\u0000-\\u0020\\u007f]{1,80}\\.md)$"
+                },
+                "revision": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "sha256": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{64}$"
+                }
+              },
+              "required": [
+                "bot_id",
+                "path",
+                "revision",
+                "sha256"
+              ]
+            },
+            "offset": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "limit": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 12000
+            },
+            "work_ref": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "workspace_id": {
+                  "type": "string",
+                  "pattern": "^workspace_[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+                },
+                "kind": {
+                  "enum": [
+                    "novel",
+                    "drama",
+                    "video"
+                  ]
+                },
+                "object_id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 80
+                }
+              },
+              "required": [
+                "workspace_id",
+                "kind",
+                "object_id"
+              ]
+            }
+          },
+          "required": [
+            "method",
+            "bot_id"
+          ],
+          "anyOf": [
+            {
+              "required": [
+                "path"
+              ]
+            },
+            {
+              "required": [
+                "file_ref"
+              ]
+            }
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "method": {
+              "const": "home_history"
+            },
+            "bot_id": {
+              "type": "string",
+              "pattern": "^bot_[0-9a-f-]{36}$"
+            },
+            "offset": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "limit": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 32
+            },
+            "expected_home_revision": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            },
+            "work_ref": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "workspace_id": {
+                  "type": "string",
+                  "pattern": "^workspace_[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+                },
+                "kind": {
+                  "enum": [
+                    "novel",
+                    "drama",
+                    "video"
+                  ]
+                },
+                "object_id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 80
+                }
+              },
+              "required": [
+                "workspace_id",
+                "kind",
+                "object_id"
+              ]
+            },
+            "path": {
+              "type": "string",
+              "pattern": "^(SOUL\\.md|MEMORY\\.md|memory/[^/\\\\.\\u0000-\\u0020\\u007f]{1,80}\\.md)$"
+            }
+          },
+          "required": [
+            "method",
+            "bot_id"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "method": {
+              "const": "memory_facts"
+            },
+            "bot_id": {
+              "type": "string",
+              "pattern": "^bot_[0-9a-f-]{36}$"
+            },
+            "file_ref": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "bot_id": {
+                  "type": "string",
+                  "pattern": "^bot_[0-9a-f-]{36}$"
+                },
+                "path": {
+                  "type": "string",
+                  "pattern": "^(SOUL\\.md|MEMORY\\.md|memory/[^/\\\\.\\u0000-\\u0020\\u007f]{1,80}\\.md)$"
+                },
+                "revision": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "sha256": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{64}$"
+                }
+              },
+              "required": [
+                "bot_id",
+                "path",
+                "revision",
+                "sha256"
+              ]
+            },
+            "offset": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "limit": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 128
+            },
+            "work_ref": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "workspace_id": {
+                  "type": "string",
+                  "pattern": "^workspace_[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+                },
+                "kind": {
+                  "enum": [
+                    "novel",
+                    "drama",
+                    "video"
+                  ]
+                },
+                "object_id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 80
+                }
+              },
+              "required": [
+                "workspace_id",
+                "kind",
+                "object_id"
+              ]
+            }
+          },
+          "required": [
+            "method",
+            "bot_id"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "method": {
+              "const": "home_write"
+            },
+            "expected_ref": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "bot_id": {
+                  "type": "string",
+                  "pattern": "^bot_[0-9a-f-]{36}$"
+                },
+                "revision": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 9007199254740991
+                },
+                "sha256": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{64}$"
+                }
+              },
+              "required": [
+                "bot_id",
+                "revision",
+                "sha256"
+              ]
+            },
+            "expected_file_ref": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "bot_id": {
+                  "type": "string",
+                  "pattern": "^bot_[0-9a-f-]{36}$"
+                },
+                "path": {
+                  "type": "string",
+                  "pattern": "^(SOUL\\.md|MEMORY\\.md|memory/[^/\\\\.\\u0000-\\u0020\\u007f]{1,80}\\.md)$"
+                },
+                "revision": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "sha256": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{64}$"
+                }
+              },
+              "required": [
+                "bot_id",
+                "path",
+                "revision",
+                "sha256"
+              ]
+            },
+            "operation_key": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160,
+              "pattern": "^[^\\u0000-\\u001f\\u007f]+$"
+            },
+            "content": {
+              "type": "string",
+              "maxLength": 65536
+            },
+            "work_ref": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "workspace_id": {
+                  "type": "string",
+                  "pattern": "^workspace_[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+                },
+                "kind": {
+                  "enum": [
+                    "novel",
+                    "drama",
+                    "video"
+                  ]
+                },
+                "object_id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 80
+                }
+              },
+              "required": [
+                "workspace_id",
+                "kind",
+                "object_id"
+              ]
+            }
+          },
+          "required": [
+            "method",
+            "expected_ref",
+            "expected_file_ref",
+            "operation_key",
+            "content"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "method": {
+              "const": "home_archive"
+            },
+            "expected_ref": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "bot_id": {
+                  "type": "string",
+                  "pattern": "^bot_[0-9a-f-]{36}$"
+                },
+                "revision": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 9007199254740991
+                },
+                "sha256": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{64}$"
+                }
+              },
+              "required": [
+                "bot_id",
+                "revision",
+                "sha256"
+              ]
+            },
+            "expected_file_ref": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "bot_id": {
+                  "type": "string",
+                  "pattern": "^bot_[0-9a-f-]{36}$"
+                },
+                "path": {
+                  "type": "string",
+                  "pattern": "^(SOUL\\.md|MEMORY\\.md|memory/[^/\\\\.\\u0000-\\u0020\\u007f]{1,80}\\.md)$"
+                },
+                "revision": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "sha256": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{64}$"
+                }
+              },
+              "required": [
+                "bot_id",
+                "path",
+                "revision",
+                "sha256"
+              ]
+            },
+            "operation_key": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160,
+              "pattern": "^[^\\u0000-\\u001f\\u007f]+$"
+            },
+            "work_ref": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "workspace_id": {
+                  "type": "string",
+                  "pattern": "^workspace_[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+                },
+                "kind": {
+                  "enum": [
+                    "novel",
+                    "drama",
+                    "video"
+                  ]
+                },
+                "object_id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 80
+                }
+              },
+              "required": [
+                "workspace_id",
+                "kind",
+                "object_id"
+              ]
+            }
+          },
+          "required": [
+            "method",
+            "expected_ref",
+            "expected_file_ref",
+            "operation_key"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "method": {
+              "const": "memory_edit"
+            },
+            "expected_ref": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "bot_id": {
+                  "type": "string",
+                  "pattern": "^bot_[0-9a-f-]{36}$"
+                },
+                "revision": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 9007199254740991
+                },
+                "sha256": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{64}$"
+                }
+              },
+              "required": [
+                "bot_id",
+                "revision",
+                "sha256"
+              ]
+            },
+            "expected_file_ref": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "bot_id": {
+                  "type": "string",
+                  "pattern": "^bot_[0-9a-f-]{36}$"
+                },
+                "path": {
+                  "type": "string",
+                  "pattern": "^(SOUL\\.md|MEMORY\\.md|memory/[^/\\\\.\\u0000-\\u0020\\u007f]{1,80}\\.md)$"
+                },
+                "revision": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "sha256": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{64}$"
+                }
+              },
+              "required": [
+                "bot_id",
+                "path",
+                "revision",
+                "sha256"
+              ]
+            },
+            "operation_key": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160,
+              "pattern": "^[^\\u0000-\\u001f\\u007f]+$"
+            },
+            "fact_ref": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "line": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "sha256": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{64}$"
+                }
+              },
+              "required": [
+                "line",
+                "sha256"
+              ]
+            },
+            "text": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4000
+            },
+            "work_ref": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "workspace_id": {
+                  "type": "string",
+                  "pattern": "^workspace_[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+                },
+                "kind": {
+                  "enum": [
+                    "novel",
+                    "drama",
+                    "video"
+                  ]
+                },
+                "object_id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 80
+                }
+              },
+              "required": [
+                "workspace_id",
+                "kind",
+                "object_id"
+              ]
+            }
+          },
+          "required": [
+            "method",
+            "expected_ref",
+            "expected_file_ref",
+            "operation_key",
+            "text"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "method": {
+              "const": "memory_forget"
+            },
+            "expected_ref": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "bot_id": {
+                  "type": "string",
+                  "pattern": "^bot_[0-9a-f-]{36}$"
+                },
+                "revision": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 9007199254740991
+                },
+                "sha256": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{64}$"
+                }
+              },
+              "required": [
+                "bot_id",
+                "revision",
+                "sha256"
+              ]
+            },
+            "expected_file_ref": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "bot_id": {
+                  "type": "string",
+                  "pattern": "^bot_[0-9a-f-]{36}$"
+                },
+                "path": {
+                  "type": "string",
+                  "pattern": "^(SOUL\\.md|MEMORY\\.md|memory/[^/\\\\.\\u0000-\\u0020\\u007f]{1,80}\\.md)$"
+                },
+                "revision": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "sha256": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{64}$"
+                }
+              },
+              "required": [
+                "bot_id",
+                "path",
+                "revision",
+                "sha256"
+              ]
+            },
+            "operation_key": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160,
+              "pattern": "^[^\\u0000-\\u001f\\u007f]+$"
+            },
+            "fact_ref": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "line": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "sha256": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{64}$"
+                }
+              },
+              "required": [
+                "line",
+                "sha256"
+              ]
+            },
+            "work_ref": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "workspace_id": {
+                  "type": "string",
+                  "pattern": "^workspace_[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+                },
+                "kind": {
+                  "enum": [
+                    "novel",
+                    "drama",
+                    "video"
+                  ]
+                },
+                "object_id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 80
+                }
+              },
+              "required": [
+                "workspace_id",
+                "kind",
+                "object_id"
+              ]
+            }
+          },
+          "required": [
+            "method",
+            "expected_ref",
+            "expected_file_ref",
+            "operation_key",
+            "fact_ref"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "method": {
+              "const": "memory_undo"
+            },
+            "expected_ref": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "bot_id": {
+                  "type": "string",
+                  "pattern": "^bot_[0-9a-f-]{36}$"
+                },
+                "revision": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 9007199254740991
+                },
+                "sha256": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{64}$"
+                }
+              },
+              "required": [
+                "bot_id",
+                "revision",
+                "sha256"
+              ]
+            },
+            "expected_file_ref": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "bot_id": {
+                  "type": "string",
+                  "pattern": "^bot_[0-9a-f-]{36}$"
+                },
+                "path": {
+                  "type": "string",
+                  "pattern": "^(SOUL\\.md|MEMORY\\.md|memory/[^/\\\\.\\u0000-\\u0020\\u007f]{1,80}\\.md)$"
+                },
+                "revision": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "sha256": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{64}$"
+                }
+              },
+              "required": [
+                "bot_id",
+                "path",
+                "revision",
+                "sha256"
+              ]
+            },
+            "operation_key": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160,
+              "pattern": "^[^\\u0000-\\u001f\\u007f]+$"
+            },
+            "history_id": {
+              "type": "string",
+              "pattern": "^bothome_[0-9a-f-]{36}$"
+            },
+            "work_ref": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "workspace_id": {
+                  "type": "string",
+                  "pattern": "^workspace_[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+                },
+                "kind": {
+                  "enum": [
+                    "novel",
+                    "drama",
+                    "video"
+                  ]
+                },
+                "object_id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 80
+                }
+              },
+              "required": [
+                "workspace_id",
+                "kind",
+                "object_id"
+              ]
+            }
+          },
+          "required": [
+            "method",
+            "expected_ref",
+            "expected_file_ref",
+            "operation_key",
+            "history_id"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "method": {
+              "const": "memory_apply"
+            },
+            "expected_ref": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "bot_id": {
+                  "type": "string",
+                  "pattern": "^bot_[0-9a-f-]{36}$"
+                },
+                "revision": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 9007199254740991
+                },
+                "sha256": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{64}$"
+                }
+              },
+              "required": [
+                "bot_id",
+                "revision",
+                "sha256"
+              ]
+            },
+            "operation_key": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160,
+              "pattern": "^[^\\u0000-\\u001f\\u007f]+$"
+            },
+            "work_ref": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "workspace_id": {
+                  "type": "string",
+                  "pattern": "^workspace_[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+                },
+                "kind": {
+                  "enum": [
+                    "novel",
+                    "drama",
+                    "video"
+                  ]
+                },
+                "object_id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 80
+                }
+              },
+              "required": [
+                "workspace_id",
+                "kind",
+                "object_id"
+              ]
+            },
+            "expected_home_revision": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            },
+            "changes": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 16,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "expected_file_ref": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "bot_id": {
+                        "type": "string",
+                        "pattern": "^bot_[0-9a-f-]{36}$"
+                      },
+                      "path": {
+                        "type": "string",
+                        "pattern": "^(SOUL\\.md|MEMORY\\.md|memory/[^/\\\\.\\u0000-\\u0020\\u007f]{1,80}\\.md)$"
+                      },
+                      "revision": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991
+                      },
+                      "sha256": {
+                        "type": "string",
+                        "pattern": "^[a-f0-9]{64}$"
+                      }
+                    },
+                    "required": [
+                      "bot_id",
+                      "path",
+                      "revision",
+                      "sha256"
+                    ]
+                  },
+                  "content": {
+                    "type": "string",
+                    "maxLength": 65536
+                  }
+                },
+                "required": [
+                  "expected_file_ref",
+                  "content"
+                ]
+              }
+            }
+          },
+          "required": [
+            "method",
+            "expected_ref",
+            "expected_home_revision",
+            "changes",
+            "operation_key"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "method": {
+              "const": "memory_run_prepare"
+            },
+            "expected_ref": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "bot_id": {
+                  "type": "string",
+                  "pattern": "^bot_[0-9a-f-]{36}$"
+                },
+                "revision": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 9007199254740991
+                },
+                "sha256": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{64}$"
+                }
+              },
+              "required": [
+                "bot_id",
+                "revision",
+                "sha256"
+              ]
+            },
+            "expected_home_revision": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            },
+            "session_ids": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 16,
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "pattern": "^terminal-[a-zA-Z0-9-]{16,64}$"
+              }
+            },
+            "operation_key": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160,
+              "pattern": "^[^\\u0000-\\u001f\\u007f]+$"
+            }
+          },
+          "required": [
+            "method",
+            "expected_ref",
+            "expected_home_revision",
+            "session_ids",
+            "operation_key"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "method": {
+              "const": "memory_run_read"
+            },
+            "bot_id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80
+            },
+            "run_id": {
+              "type": "string",
+              "pattern": "^botrun_[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$"
+            }
+          },
+          "required": [
+            "method",
+            "bot_id",
+            "run_id"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "method": {
+              "const": "memory_run_advance"
+            },
+            "bot_id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80
+            },
+            "expected_run_ref": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "run_id": {
+                  "type": "string",
+                  "pattern": "^botrun_[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$"
+                },
+                "revision": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 9007199254740991
+                },
+                "sha256": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{64}$"
+                }
+              },
+              "required": [
+                "run_id",
+                "revision",
+                "sha256"
+              ]
+            },
+            "operation_key": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160,
+              "pattern": "^[^\\u0000-\\u001f\\u007f]+$"
+            }
+          },
+          "required": [
+            "method",
+            "bot_id",
+            "expected_run_ref",
+            "operation_key"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "method": {
+              "const": "memory_run_stop"
+            },
+            "bot_id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80
+            },
+            "expected_run_ref": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "run_id": {
+                  "type": "string",
+                  "pattern": "^botrun_[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$"
+                },
+                "revision": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 9007199254740991
+                },
+                "sha256": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{64}$"
+                }
+              },
+              "required": [
+                "run_id",
+                "revision",
+                "sha256"
+              ]
+            },
+            "operation_key": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160,
+              "pattern": "^[^\\u0000-\\u001f\\u007f]+$"
+            }
+          },
+          "required": [
+            "method",
+            "bot_id",
+            "expected_run_ref",
+            "operation_key"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "method": {
+              "const": "memory_upkeep_read"
+            },
+            "bot_id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80
+            }
+          },
+          "required": [
+            "method",
+            "bot_id"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "method": {
+              "const": "memory_upkeep_prepare"
+            },
+            "expected_ref": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "bot_id": {
+                  "type": "string",
+                  "pattern": "^bot_[0-9a-f-]{36}$"
+                },
+                "revision": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 9007199254740991
+                },
+                "sha256": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{64}$"
+                }
+              },
+              "required": [
+                "bot_id",
+                "revision",
+                "sha256"
+              ]
+            },
+            "operation_key": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160,
+              "pattern": "^[^\\u0000-\\u001f\\u007f]+$"
+            },
+            "slot_ms": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            },
+            "manual": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "method",
+            "expected_ref",
+            "slot_ms",
+            "operation_key"
           ]
         }
       ]
@@ -4984,6 +8076,1755 @@
             "method",
             "session_id",
             "snapshot_ref",
+            "operation_key"
+          ]
+        }
+      ]
+    },
+    "bot_settings": {
+      "type": "object",
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "method": {
+              "const": "operation"
+            },
+            "operation_key": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160,
+              "pattern": "^[^\\u0000-\\u001f\\u007f]+$"
+            }
+          },
+          "required": [
+            "method",
+            "operation_key"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "method": {
+              "const": "list"
+            },
+            "offset": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 10000
+            },
+            "limit": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 128
+            },
+            "expected_catalog_revision": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": [
+            "method"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "method": {
+              "const": "get"
+            },
+            "bot_id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80
+            }
+          },
+          "required": [
+            "method",
+            "bot_id"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "method": {
+              "const": "resources"
+            },
+            "bot_id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80
+            },
+            "kind": {
+              "enum": [
+                "tools",
+                "skills"
+              ]
+            },
+            "offset": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 10000
+            },
+            "limit": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 64
+            },
+            "catalog_revision": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            },
+            "expected_session_id": {
+              "type": "string",
+              "pattern": "^terminal-[a-zA-Z0-9-]{16,64}$"
+            },
+            "expected_generation": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": [
+            "method",
+            "bot_id",
+            "kind"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "method": {
+              "const": "update"
+            },
+            "expected_ref": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "bot_id": {
+                  "type": "string",
+                  "pattern": "^bot_[0-9a-f-]{36}$"
+                },
+                "revision": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 9007199254740991
+                },
+                "sha256": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{64}$"
+                }
+              },
+              "required": [
+                "bot_id",
+                "revision",
+                "sha256"
+              ]
+            },
+            "operation_key": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160,
+              "pattern": "^[^\\u0000-\\u001f\\u007f]+$"
+            },
+            "patch": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100
+                },
+                "purpose": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 8000
+                },
+                "execution": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "provider_id": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 80
+                    },
+                    "surface": {
+                      "enum": [
+                        "gui",
+                        "tui"
+                      ]
+                    },
+                    "model_id": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 255
+                    },
+                    "reasoning_effort": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 80,
+                      "pattern": "^[^\\u0000-\\u001f\\u007f]+$"
+                    },
+                    "service_tier": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "minLength": 1,
+                      "maxLength": 80,
+                      "pattern": "^[^\\u0000-\\u001f\\u007f]+$"
+                    }
+                  },
+                  "required": [
+                    "provider_id",
+                    "surface",
+                    "model_id"
+                  ]
+                },
+                "permission_mode": {
+                  "enum": [
+                    null,
+                    "ask",
+                    "accept-edits",
+                    "auto",
+                    "full-access"
+                  ]
+                },
+                "memory_upkeep": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "enabled": {
+                      "type": "boolean"
+                    },
+                    "every": {
+                      "enum": [
+                        "night",
+                        "week"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "enabled",
+                    "every"
+                  ]
+                }
+              },
+              "required": [],
+              "minProperties": 1
+            }
+          },
+          "required": [
+            "method",
+            "expected_ref",
+            "operation_key",
+            "patch"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "method": {
+              "const": "pause"
+            },
+            "expected_ref": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "bot_id": {
+                  "type": "string",
+                  "pattern": "^bot_[0-9a-f-]{36}$"
+                },
+                "revision": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 9007199254740991
+                },
+                "sha256": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{64}$"
+                }
+              },
+              "required": [
+                "bot_id",
+                "revision",
+                "sha256"
+              ]
+            },
+            "operation_key": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160,
+              "pattern": "^[^\\u0000-\\u001f\\u007f]+$"
+            }
+          },
+          "required": [
+            "method",
+            "expected_ref",
+            "operation_key"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "method": {
+              "const": "resume"
+            },
+            "expected_ref": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "bot_id": {
+                  "type": "string",
+                  "pattern": "^bot_[0-9a-f-]{36}$"
+                },
+                "revision": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 9007199254740991
+                },
+                "sha256": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{64}$"
+                }
+              },
+              "required": [
+                "bot_id",
+                "revision",
+                "sha256"
+              ]
+            },
+            "operation_key": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160,
+              "pattern": "^[^\\u0000-\\u001f\\u007f]+$"
+            }
+          },
+          "required": [
+            "method",
+            "expected_ref",
+            "operation_key"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "method": {
+              "const": "archive"
+            },
+            "expected_ref": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "bot_id": {
+                  "type": "string",
+                  "pattern": "^bot_[0-9a-f-]{36}$"
+                },
+                "revision": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 9007199254740991
+                },
+                "sha256": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{64}$"
+                }
+              },
+              "required": [
+                "bot_id",
+                "revision",
+                "sha256"
+              ]
+            },
+            "operation_key": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160,
+              "pattern": "^[^\\u0000-\\u001f\\u007f]+$"
+            }
+          },
+          "required": [
+            "method",
+            "expected_ref",
+            "operation_key"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "method": {
+              "const": "restore"
+            },
+            "expected_ref": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "bot_id": {
+                  "type": "string",
+                  "pattern": "^bot_[0-9a-f-]{36}$"
+                },
+                "revision": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 9007199254740991
+                },
+                "sha256": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{64}$"
+                }
+              },
+              "required": [
+                "bot_id",
+                "revision",
+                "sha256"
+              ]
+            },
+            "operation_key": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160,
+              "pattern": "^[^\\u0000-\\u001f\\u007f]+$"
+            }
+          },
+          "required": [
+            "method",
+            "expected_ref",
+            "operation_key"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "method": {
+              "const": "tools_list"
+            },
+            "bot_id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80
+            }
+          },
+          "required": [
+            "method",
+            "bot_id"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "method": {
+              "const": "tools_get"
+            },
+            "bot_id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80
+            },
+            "name": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$"
+            }
+          },
+          "required": [
+            "method",
+            "bot_id",
+            "name"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "method": {
+              "const": "tools_put"
+            },
+            "expected_ref": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "bot_id": {
+                  "type": "string",
+                  "pattern": "^bot_[0-9a-f-]{36}$"
+                },
+                "revision": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 9007199254740991
+                },
+                "sha256": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{64}$"
+                }
+              },
+              "required": [
+                "bot_id",
+                "revision",
+                "sha256"
+              ]
+            },
+            "expected_tools_ref": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "bot_id": {
+                  "type": "string",
+                  "pattern": "^bot_[0-9a-f-]{36}$"
+                },
+                "revision": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 9007199254740991
+                },
+                "sha256": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{64}$"
+                }
+              },
+              "required": [
+                "bot_id",
+                "revision",
+                "sha256"
+              ]
+            },
+            "name": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$"
+            },
+            "operation_key": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160,
+              "pattern": "^[^\\u0000-\\u001f\\u007f]+$"
+            },
+            "server": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "url": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 8192
+                    },
+                    "headers": {
+                      "type": "array",
+                      "maxItems": 64,
+                      "items": {
+                        "oneOf": [
+                          {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "properties": {
+                              "name": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 128
+                              },
+                              "value": {
+                                "type": "string",
+                                "maxLength": 8192
+                              }
+                            },
+                            "required": [
+                              "name",
+                              "value"
+                            ]
+                          },
+                          {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "properties": {
+                              "name": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 128
+                              },
+                              "keep": {
+                                "const": true
+                              }
+                            },
+                            "required": [
+                              "name",
+                              "keep"
+                            ]
+                          }
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "url"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "command": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 4096
+                    },
+                    "args": {
+                      "type": "array",
+                      "maxItems": 128,
+                      "items": {
+                        "type": "string",
+                        "maxLength": 8192
+                      }
+                    },
+                    "env": {
+                      "type": "array",
+                      "maxItems": 64,
+                      "items": {
+                        "oneOf": [
+                          {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "properties": {
+                              "name": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 128
+                              },
+                              "value": {
+                                "type": "string",
+                                "maxLength": 8192
+                              }
+                            },
+                            "required": [
+                              "name",
+                              "value"
+                            ]
+                          },
+                          {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "properties": {
+                              "name": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 128
+                              },
+                              "keep": {
+                                "const": true
+                              }
+                            },
+                            "required": [
+                              "name",
+                              "keep"
+                            ]
+                          }
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "command",
+                    "args"
+                  ]
+                }
+              ]
+            },
+            "previous_name": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$"
+            }
+          },
+          "required": [
+            "method",
+            "expected_ref",
+            "expected_tools_ref",
+            "name",
+            "operation_key",
+            "server"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "method": {
+              "const": "tools_remove"
+            },
+            "expected_ref": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "bot_id": {
+                  "type": "string",
+                  "pattern": "^bot_[0-9a-f-]{36}$"
+                },
+                "revision": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 9007199254740991
+                },
+                "sha256": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{64}$"
+                }
+              },
+              "required": [
+                "bot_id",
+                "revision",
+                "sha256"
+              ]
+            },
+            "expected_tools_ref": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "bot_id": {
+                  "type": "string",
+                  "pattern": "^bot_[0-9a-f-]{36}$"
+                },
+                "revision": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 9007199254740991
+                },
+                "sha256": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{64}$"
+                }
+              },
+              "required": [
+                "bot_id",
+                "revision",
+                "sha256"
+              ]
+            },
+            "name": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$"
+            },
+            "operation_key": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160,
+              "pattern": "^[^\\u0000-\\u001f\\u007f]+$"
+            }
+          },
+          "required": [
+            "method",
+            "expected_ref",
+            "expected_tools_ref",
+            "name",
+            "operation_key"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "method": {
+              "const": "skills_list"
+            },
+            "bot_id": {
+              "type": "string",
+              "pattern": "^bot_[0-9a-f-]{36}$"
+            }
+          },
+          "required": [
+            "method",
+            "bot_id"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "method": {
+              "const": "skills_put"
+            },
+            "expected_ref": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "bot_id": {
+                  "type": "string",
+                  "pattern": "^bot_[0-9a-f-]{36}$"
+                },
+                "revision": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 9007199254740991
+                },
+                "sha256": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{64}$"
+                }
+              },
+              "required": [
+                "bot_id",
+                "revision",
+                "sha256"
+              ]
+            },
+            "expected_skills_ref": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "bot_id": {
+                  "type": "string",
+                  "pattern": "^bot_[0-9a-f-]{36}$"
+                },
+                "revision": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 9007199254740991
+                },
+                "sha256": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{64}$"
+                }
+              },
+              "required": [
+                "bot_id",
+                "revision",
+                "sha256"
+              ]
+            },
+            "source_id": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$"
+            },
+            "operation_key": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160,
+              "pattern": "^[^\\u0000-\\u001f\\u007f]+$"
+            },
+            "label": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "package_sha256": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            "files": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 64,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "path": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 240
+                  },
+                  "sha256": {
+                    "type": "string",
+                    "pattern": "^[a-f0-9]{64}$"
+                  },
+                  "base64": {
+                    "type": "string",
+                    "maxLength": 699052
+                  }
+                },
+                "required": [
+                  "path",
+                  "sha256",
+                  "base64"
+                ]
+              }
+            }
+          },
+          "required": [
+            "method",
+            "expected_ref",
+            "expected_skills_ref",
+            "source_id",
+            "operation_key",
+            "label",
+            "package_sha256",
+            "files"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "method": {
+              "const": "skills_remove"
+            },
+            "expected_ref": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "bot_id": {
+                  "type": "string",
+                  "pattern": "^bot_[0-9a-f-]{36}$"
+                },
+                "revision": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 9007199254740991
+                },
+                "sha256": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{64}$"
+                }
+              },
+              "required": [
+                "bot_id",
+                "revision",
+                "sha256"
+              ]
+            },
+            "expected_skills_ref": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "bot_id": {
+                  "type": "string",
+                  "pattern": "^bot_[0-9a-f-]{36}$"
+                },
+                "revision": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 9007199254740991
+                },
+                "sha256": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{64}$"
+                }
+              },
+              "required": [
+                "bot_id",
+                "revision",
+                "sha256"
+              ]
+            },
+            "source_id": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$"
+            },
+            "operation_key": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160,
+              "pattern": "^[^\\u0000-\\u001f\\u007f]+$"
+            }
+          },
+          "required": [
+            "method",
+            "expected_ref",
+            "expected_skills_ref",
+            "source_id",
+            "operation_key"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "method": {
+              "const": "skills_project_put"
+            },
+            "expected_ref": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "bot_id": {
+                  "type": "string",
+                  "pattern": "^bot_[0-9a-f-]{36}$"
+                },
+                "revision": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 9007199254740991
+                },
+                "sha256": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{64}$"
+                }
+              },
+              "required": [
+                "bot_id",
+                "revision",
+                "sha256"
+              ]
+            },
+            "expected_skills_ref": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "bot_id": {
+                  "type": "string",
+                  "pattern": "^bot_[0-9a-f-]{36}$"
+                },
+                "revision": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 9007199254740991
+                },
+                "sha256": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{64}$"
+                }
+              },
+              "required": [
+                "bot_id",
+                "revision",
+                "sha256"
+              ]
+            },
+            "source_id": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$"
+            },
+            "operation_key": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160,
+              "pattern": "^[^\\u0000-\\u001f\\u007f]+$"
+            },
+            "label": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "root": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4096
+            }
+          },
+          "required": [
+            "method",
+            "expected_ref",
+            "expected_skills_ref",
+            "source_id",
+            "operation_key",
+            "label",
+            "root"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "method": {
+              "const": "home_list"
+            },
+            "bot_id": {
+              "type": "string",
+              "pattern": "^bot_[0-9a-f-]{36}$"
+            }
+          },
+          "required": [
+            "method",
+            "bot_id"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "method": {
+              "const": "home_get"
+            },
+            "bot_id": {
+              "type": "string",
+              "pattern": "^bot_[0-9a-f-]{36}$"
+            },
+            "path": {
+              "type": "string",
+              "pattern": "^(SOUL\\.md|MEMORY\\.md|memory/[^/\\\\.\\u0000-\\u0020\\u007f]{1,80}\\.md)$"
+            },
+            "file_ref": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "bot_id": {
+                  "type": "string",
+                  "pattern": "^bot_[0-9a-f-]{36}$"
+                },
+                "path": {
+                  "type": "string",
+                  "pattern": "^(SOUL\\.md|MEMORY\\.md|memory/[^/\\\\.\\u0000-\\u0020\\u007f]{1,80}\\.md)$"
+                },
+                "revision": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "sha256": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{64}$"
+                }
+              },
+              "required": [
+                "bot_id",
+                "path",
+                "revision",
+                "sha256"
+              ]
+            },
+            "offset": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "limit": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 12000
+            }
+          },
+          "required": [
+            "method",
+            "bot_id"
+          ],
+          "anyOf": [
+            {
+              "required": [
+                "path"
+              ]
+            },
+            {
+              "required": [
+                "file_ref"
+              ]
+            }
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "method": {
+              "const": "home_history"
+            },
+            "bot_id": {
+              "type": "string",
+              "pattern": "^bot_[0-9a-f-]{36}$"
+            },
+            "offset": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "limit": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 32
+            },
+            "expected_home_revision": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            },
+            "path": {
+              "type": "string",
+              "pattern": "^(SOUL\\.md|MEMORY\\.md|memory/[^/\\\\.\\u0000-\\u0020\\u007f]{1,80}\\.md)$"
+            }
+          },
+          "required": [
+            "method",
+            "bot_id"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "method": {
+              "const": "memory_facts"
+            },
+            "bot_id": {
+              "type": "string",
+              "pattern": "^bot_[0-9a-f-]{36}$"
+            },
+            "file_ref": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "bot_id": {
+                  "type": "string",
+                  "pattern": "^bot_[0-9a-f-]{36}$"
+                },
+                "path": {
+                  "type": "string",
+                  "pattern": "^(SOUL\\.md|MEMORY\\.md|memory/[^/\\\\.\\u0000-\\u0020\\u007f]{1,80}\\.md)$"
+                },
+                "revision": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "sha256": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{64}$"
+                }
+              },
+              "required": [
+                "bot_id",
+                "path",
+                "revision",
+                "sha256"
+              ]
+            },
+            "offset": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "limit": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 128
+            }
+          },
+          "required": [
+            "method",
+            "bot_id"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "method": {
+              "const": "home_write"
+            },
+            "expected_ref": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "bot_id": {
+                  "type": "string",
+                  "pattern": "^bot_[0-9a-f-]{36}$"
+                },
+                "revision": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 9007199254740991
+                },
+                "sha256": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{64}$"
+                }
+              },
+              "required": [
+                "bot_id",
+                "revision",
+                "sha256"
+              ]
+            },
+            "expected_file_ref": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "bot_id": {
+                  "type": "string",
+                  "pattern": "^bot_[0-9a-f-]{36}$"
+                },
+                "path": {
+                  "type": "string",
+                  "pattern": "^(SOUL\\.md|MEMORY\\.md|memory/[^/\\\\.\\u0000-\\u0020\\u007f]{1,80}\\.md)$"
+                },
+                "revision": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "sha256": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{64}$"
+                }
+              },
+              "required": [
+                "bot_id",
+                "path",
+                "revision",
+                "sha256"
+              ]
+            },
+            "operation_key": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160,
+              "pattern": "^[^\\u0000-\\u001f\\u007f]+$"
+            },
+            "content": {
+              "type": "string",
+              "maxLength": 65536
+            }
+          },
+          "required": [
+            "method",
+            "expected_ref",
+            "expected_file_ref",
+            "operation_key",
+            "content"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "method": {
+              "const": "home_archive"
+            },
+            "expected_ref": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "bot_id": {
+                  "type": "string",
+                  "pattern": "^bot_[0-9a-f-]{36}$"
+                },
+                "revision": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 9007199254740991
+                },
+                "sha256": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{64}$"
+                }
+              },
+              "required": [
+                "bot_id",
+                "revision",
+                "sha256"
+              ]
+            },
+            "expected_file_ref": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "bot_id": {
+                  "type": "string",
+                  "pattern": "^bot_[0-9a-f-]{36}$"
+                },
+                "path": {
+                  "type": "string",
+                  "pattern": "^(SOUL\\.md|MEMORY\\.md|memory/[^/\\\\.\\u0000-\\u0020\\u007f]{1,80}\\.md)$"
+                },
+                "revision": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "sha256": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{64}$"
+                }
+              },
+              "required": [
+                "bot_id",
+                "path",
+                "revision",
+                "sha256"
+              ]
+            },
+            "operation_key": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160,
+              "pattern": "^[^\\u0000-\\u001f\\u007f]+$"
+            }
+          },
+          "required": [
+            "method",
+            "expected_ref",
+            "expected_file_ref",
+            "operation_key"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "method": {
+              "const": "memory_edit"
+            },
+            "expected_ref": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "bot_id": {
+                  "type": "string",
+                  "pattern": "^bot_[0-9a-f-]{36}$"
+                },
+                "revision": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 9007199254740991
+                },
+                "sha256": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{64}$"
+                }
+              },
+              "required": [
+                "bot_id",
+                "revision",
+                "sha256"
+              ]
+            },
+            "expected_file_ref": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "bot_id": {
+                  "type": "string",
+                  "pattern": "^bot_[0-9a-f-]{36}$"
+                },
+                "path": {
+                  "type": "string",
+                  "pattern": "^(SOUL\\.md|MEMORY\\.md|memory/[^/\\\\.\\u0000-\\u0020\\u007f]{1,80}\\.md)$"
+                },
+                "revision": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "sha256": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{64}$"
+                }
+              },
+              "required": [
+                "bot_id",
+                "path",
+                "revision",
+                "sha256"
+              ]
+            },
+            "operation_key": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160,
+              "pattern": "^[^\\u0000-\\u001f\\u007f]+$"
+            },
+            "fact_ref": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "line": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "sha256": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{64}$"
+                }
+              },
+              "required": [
+                "line",
+                "sha256"
+              ]
+            },
+            "text": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4000
+            }
+          },
+          "required": [
+            "method",
+            "expected_ref",
+            "expected_file_ref",
+            "operation_key",
+            "text"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "method": {
+              "const": "memory_forget"
+            },
+            "expected_ref": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "bot_id": {
+                  "type": "string",
+                  "pattern": "^bot_[0-9a-f-]{36}$"
+                },
+                "revision": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 9007199254740991
+                },
+                "sha256": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{64}$"
+                }
+              },
+              "required": [
+                "bot_id",
+                "revision",
+                "sha256"
+              ]
+            },
+            "expected_file_ref": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "bot_id": {
+                  "type": "string",
+                  "pattern": "^bot_[0-9a-f-]{36}$"
+                },
+                "path": {
+                  "type": "string",
+                  "pattern": "^(SOUL\\.md|MEMORY\\.md|memory/[^/\\\\.\\u0000-\\u0020\\u007f]{1,80}\\.md)$"
+                },
+                "revision": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "sha256": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{64}$"
+                }
+              },
+              "required": [
+                "bot_id",
+                "path",
+                "revision",
+                "sha256"
+              ]
+            },
+            "operation_key": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160,
+              "pattern": "^[^\\u0000-\\u001f\\u007f]+$"
+            },
+            "fact_ref": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "line": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "sha256": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{64}$"
+                }
+              },
+              "required": [
+                "line",
+                "sha256"
+              ]
+            }
+          },
+          "required": [
+            "method",
+            "expected_ref",
+            "expected_file_ref",
+            "operation_key",
+            "fact_ref"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "method": {
+              "const": "memory_undo"
+            },
+            "expected_ref": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "bot_id": {
+                  "type": "string",
+                  "pattern": "^bot_[0-9a-f-]{36}$"
+                },
+                "revision": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 9007199254740991
+                },
+                "sha256": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{64}$"
+                }
+              },
+              "required": [
+                "bot_id",
+                "revision",
+                "sha256"
+              ]
+            },
+            "expected_file_ref": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "bot_id": {
+                  "type": "string",
+                  "pattern": "^bot_[0-9a-f-]{36}$"
+                },
+                "path": {
+                  "type": "string",
+                  "pattern": "^(SOUL\\.md|MEMORY\\.md|memory/[^/\\\\.\\u0000-\\u0020\\u007f]{1,80}\\.md)$"
+                },
+                "revision": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "sha256": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{64}$"
+                }
+              },
+              "required": [
+                "bot_id",
+                "path",
+                "revision",
+                "sha256"
+              ]
+            },
+            "operation_key": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160,
+              "pattern": "^[^\\u0000-\\u001f\\u007f]+$"
+            },
+            "history_id": {
+              "type": "string",
+              "pattern": "^bothome_[0-9a-f-]{36}$"
+            }
+          },
+          "required": [
+            "method",
+            "expected_ref",
+            "expected_file_ref",
+            "operation_key",
+            "history_id"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "method": {
+              "const": "memory_apply"
+            },
+            "expected_ref": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "bot_id": {
+                  "type": "string",
+                  "pattern": "^bot_[0-9a-f-]{36}$"
+                },
+                "revision": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 9007199254740991
+                },
+                "sha256": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{64}$"
+                }
+              },
+              "required": [
+                "bot_id",
+                "revision",
+                "sha256"
+              ]
+            },
+            "operation_key": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160,
+              "pattern": "^[^\\u0000-\\u001f\\u007f]+$"
+            },
+            "expected_home_revision": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            },
+            "changes": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 16,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "expected_file_ref": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "bot_id": {
+                        "type": "string",
+                        "pattern": "^bot_[0-9a-f-]{36}$"
+                      },
+                      "path": {
+                        "type": "string",
+                        "pattern": "^(SOUL\\.md|MEMORY\\.md|memory/[^/\\\\.\\u0000-\\u0020\\u007f]{1,80}\\.md)$"
+                      },
+                      "revision": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991
+                      },
+                      "sha256": {
+                        "type": "string",
+                        "pattern": "^[a-f0-9]{64}$"
+                      }
+                    },
+                    "required": [
+                      "bot_id",
+                      "path",
+                      "revision",
+                      "sha256"
+                    ]
+                  },
+                  "content": {
+                    "type": "string",
+                    "maxLength": 65536
+                  }
+                },
+                "required": [
+                  "expected_file_ref",
+                  "content"
+                ]
+              }
+            }
+          },
+          "required": [
+            "method",
+            "expected_ref",
+            "expected_home_revision",
+            "changes",
             "operation_key"
           ]
         }

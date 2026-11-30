@@ -1,0 +1,148 @@
+{
+  "date": "2026-11-29",
+  "status": "implemented_and_locally_installed",
+  "overall_goal": "active",
+  "source_sha256": "d30bd1348bdd057f78f7b1c438c6e0acab1d1207078e9cbfea2dd21e17eb4b2f",
+  "previous_installed_source_sha256": "9a5073dc457c7a0060099d340b93a74d6528670f99e11b363175c3fb0cac2e89",
+  "craft_reference": [
+    "ev_20157c1718ac4df187637605ec63d713ecf7db92dc276d1de702acfc4fe62cc1",
+    "ev_5931788631a7146bb11e1ab59c210c2861d3a9fd5ef02e870d14b7d3b4966ec6",
+    "ev_ec98ac283bd001849a70d08140ee5fafb3b78d2c095a4526976a70a60f6c6b0d",
+    "ev_9a95490192ef1b7c1ad59867b6dbb4de9496aa45717779095cc6b54dfbf6b21b"
+  ],
+  "proof": "output/verification/orca-conversation-runtime-2026-11-29/final-proof.json",
+  "package_manifest": "output/verification/orca-conversation-runtime-2026-11-29/package-final/hetu-dev-DwMQg3/manifest.json",
+  "implementation": [
+    "Codex GUI clear/compact use the original session ledger, not ordinary model text.",
+    "clear commits the preserved context/thread archive after the old runtime exits; reopening creates no thread until explicit start.",
+    "compact acceptance, native turn and contextCompaction completion remain separate; unknown results query only the original operation.",
+    "Bot role snapshots persist with the original session; model catalog reads do not start cleared contexts.",
+    "Empty library refresh returns an empty list when no original management directory exists; damaged management data still fails closed."
+  ],
+  "verification": {
+    "source_unit_passed": 141,
+    "external_unit_passed": 40,
+    "core_regression": {
+      "external_execution": 29,
+      "collaboration_library": 3,
+      "execution_modes": 10
+    },
+    "source_gui": {
+      "startTime": "2026-11-29T08:39:33.777Z",
+      "duration": 26915.75,
+      "expected": 4,
+      "skipped": 0,
+      "unexpected": 0,
+      "flaky": 0
+    },
+    "packaged_desktop": {
+      "startTime": "2026-11-29T08:47:54.381Z",
+      "duration": 473332.27,
+      "expected": 60,
+      "skipped": 0,
+      "unexpected": 0,
+      "flaky": 0
+    },
+    "independent_mcp_app": {
+      "startTime": "2026-11-29T08:47:54.399Z",
+      "duration": 468321.38399999996,
+      "expected": 3,
+      "skipped": 0,
+      "unexpected": 0,
+      "flaky": 0
+    },
+    "installed_desktop": {
+      "startTime": "2026-11-29T08:59:11.660Z",
+      "duration": 258303.04200000002,
+      "expected": 37,
+      "skipped": 0,
+      "unexpected": 0,
+      "flaky": 0
+    }
+  },
+  "real_model": {
+    "model": "gpt-6.1-sol",
+    "reasoning_effort": "xhigh",
+    "original_candidate_source_sha256": "4c4b315316b9ad64e87ad25330e85ad6e4720fd0daaf57bb277c8a68a7a2d691",
+    "ordinary_model_turns": 1,
+    "native_compaction_turns": 1,
+    "unknown_resubmissions": 0,
+    "final_package_extra_model_turns": 0,
+    "final_package_compact_reuse": {
+      "source_sha256": "d30bd1348bdd057f78f7b1c438c6e0acab1d1207078e9cbfea2dd21e17eb4b2f",
+      "original_source_sha256": "4c4b315316b9ad64e87ad25330e85ad6e4720fd0daaf57bb277c8a68a7a2d691",
+      "exact_agent_host_bytes_preserved": true,
+      "host_files_and_links": 341,
+      "changed_agent_host_files": [],
+      "original_compaction_succeeded": true,
+      "original_provider_compaction_observed": true,
+      "final_package_restored_original_compaction": true,
+      "same_original_thread": true,
+      "model": "gpt-6.1-sol",
+      "reasoning_effort": "xhigh",
+      "empty_library_refresh_passed": true,
+      "no_directory_error": true,
+      "additional_model_turns": 0,
+      "unknown_results_resubmitted": 0,
+      "original_model_turns": 1,
+      "original_native_compaction_turns": 1,
+      "normal_exit_code": 0
+    },
+    "package_and_installed_navigation_bots_skills_clear_reopen": "passed with zero additional model turns",
+    "full_receipts": "output/verification/orca-conversation-runtime-2026-11-29/final-proof.json"
+  },
+  "installation": {
+    "application": "/Applications/Hetu.app",
+    "source_inputs": 3217,
+    "application_files_and_links": 3159,
+    "atomic_swap": true,
+    "previous_application_retained": true,
+    "signature_and_icon_verified": true,
+    "registered_work_cards": 20,
+    "normal_author_home_exit": 0,
+    "author_app_reopened": true,
+    "readable_user_json_unchanged": 10200,
+    "unreadable_recovery": {
+      "files": 1,
+      "error": "EPERM",
+      "metadata_unchanged": true,
+      "content_verified": false,
+      "permissions_changed": false
+    },
+    "isolated_services_stopped": 32
+  },
+  "negative_evidence": {
+    "old_clear_text_dispatch": "output/verification/orca-conversation-commands-2026-11-29/baseline-clear.json",
+    "model_read_restarted_cleared_context": "output/verification/orca-conversation-commands-2026-11-29/source-first.json",
+    "bot_role_missing_on_reload": "output/verification/orca-conversation-commands-2026-11-29/bot-role-negative.log",
+    "empty_library_package": "output/verification/orca-conversation-commands-2026-11-29/baseline-empty-refresh.json",
+    "empty_library_core": "output/verification/orca-conversation-commands-2026-11-29/core-empty-negative-selected.log",
+    "empty_library_first_filter": "core-empty-negative.log ran zero tests and is not credited",
+    "prior_candidate_tests": "58 of 59 initially passed; skill count assertion was updated from 71 to 73 after clear/compact were added. The first accessible-name assertion assumed a space across visual line breaks; both failures and subsequent three passing skill cases are retained.",
+    "docs_runner": "Direct python3 lacked markdown_it; uv run tools/verify-docs.py uses the declared pinned script dependencies."
+  },
+  "native_verification": {
+    "source_sha256": "d30bd1348bdd057f78f7b1c438c6e0acab1d1207078e9cbfea2dd21e17eb4b2f",
+    "session_locked": true,
+    "computer_helper_identical_to_verified_baseline": true,
+    "previous_source_sha256": "9a5073dc457c7a0060099d340b93a74d6528670f99e11b363175c3fb0cac2e89",
+    "native_input_ax": "pending_unlock",
+    "native_ime_and_voiceover": "pending_unlock",
+    "system_permission_changes": false
+  },
+  "remaining": [
+    "native goal UI and complete GUI/PTY commands",
+    "all-GUI same viewport visual review",
+    "native MCP host and system input/VoiceOver after unlock",
+    "Windows/Linux"
+  ],
+  "next_native_goal": {
+    "plan": "output/verification/orca-thread-goal-2026-11-29/plan.json",
+    "craft_findings": [
+      "fnd_46",
+      "fnd_47",
+      "fnd_49"
+    ],
+    "ui_and_active_lifecycle": "not implemented by this package"
+  }
+}

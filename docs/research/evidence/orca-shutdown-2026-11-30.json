@@ -1,0 +1,192 @@
+{
+  "schema_version": 1,
+  "date": "2026-11-30",
+  "status": "verified_and_installed_incremental_scope",
+  "scope": "Orca应用退出阶段、聚焦草稿保存与连续安装生命周期",
+  "source_sha256": "bbdec93ae564ea501e164087ea517516fa8629c6bce0b118d412a58f2c507035",
+  "package_manifest": "/Users/coso/.codex/verification/hetu-orca-shutdown-2026-11-30/package/hetu-dev-Ucr7yM/manifest.json",
+  "reference": {
+    "source_repository": "/Users/coso/Documents/dev/js/orca",
+    "files": [
+      "src/main/startup/quit/main-process-quit.ts"
+    ],
+    "craft_project": "/Users/coso/.codex/projects/hetu-orca-parity-2026-11-29.cany",
+    "evidence_ids": [
+      "ev_d5f56e21ded1776bcf95b22562ebc08495851d2cd15a7d5408d64b27c17d96e5",
+      "ev_0b558f8bd70c03c69df9b7c3bd20177b47ee7b774bcc5912450bd2b178c34911",
+      "ev_55ef8837135d12ba95357072de84d40f22d3a0b345ff50c4b3d490236b066b94",
+      "ev_99ea1c1519ca8fd252d91a1ab3dd980608c0a1e20470d1508d777b8ac4ac65e7"
+    ]
+  },
+  "implementation": [
+    "关窗向全部窗格请求保存宿主已知的聚焦草稿，等待恢复稿完成；保存失败保留窗口，重试沿原稿。",
+    "首次will-quit封闭新工作台/插件请求，等待在途请求、会话、插件、媒体和Core回收；第二次只正常退出。",
+    "Core异常或连接已失败时仍等原ChildProcess.close，未回收明确失败，不将已发送停止信号当作完成。",
+    "macOS验收在测试端等待Node与浏览器两条调试传输关闭，再向确切PID或窗口请求正常退出。",
+    "Bot夹具先经侧栏会话入口保存草稿并回读，再停止其独立执行端，不让旧代次保存失败被误算正常退出。"
+  ],
+  "validation": {
+    "agent_unit": {
+      "passed": 179,
+      "failed": 0,
+      "skipped": 0,
+      "log": "/Users/coso/.codex/verification/hetu-orca-shutdown-2026-11-30/agent-unit-sequential.log"
+    },
+    "package_desktop": {
+      "startTime": "2026-11-30T01:01:07.990Z",
+      "duration": 145974.214,
+      "expected": 18,
+      "skipped": 0,
+      "unexpected": 0,
+      "flaky": 0
+    },
+    "installed_desktop": {
+      "startTime": "2026-11-30T01:18:24.391Z",
+      "duration": 124523.118,
+      "expected": 18,
+      "skipped": 0,
+      "unexpected": 0,
+      "flaky": 0
+    },
+    "standalone_mcp_app": {
+      "startTime": "2026-11-30T01:04:41.228Z",
+      "duration": 765895.4739999999,
+      "expected": 4,
+      "skipped": 0,
+      "unexpected": 0,
+      "flaky": 0
+    },
+    "real_codex": {
+      "package": {
+        "stage": "package",
+        "real_codex": true,
+        "model": "gpt-6.1-sol",
+        "reasoning_effort": "xhigh",
+        "real_fork_new_tab": true,
+        "source_running_and_draft_preserved": true,
+        "fork_gui_tui_same_thread": true,
+        "fork_draft_and_focus_preserved": true,
+        "light_dark_widths": [
+          1440,
+          480
+        ],
+        "new_model_turns": 0,
+        "seed_model_turns": 1,
+        "qa_seed_registration": "previous real QA reply copied to isolated profile; no native global history discovery",
+        "normal_exit_code": 0
+      },
+      "installed": {
+        "stage": "installed",
+        "real_codex": true,
+        "model": "gpt-6.1-sol",
+        "reasoning_effort": "xhigh",
+        "real_fork_new_tab": true,
+        "source_running_and_draft_preserved": true,
+        "fork_gui_tui_same_thread": true,
+        "fork_draft_and_focus_preserved": true,
+        "light_dark_widths": [
+          1440,
+          480
+        ],
+        "new_model_turns": 0,
+        "seed_model_turns": 1,
+        "qa_seed_registration": "previous real QA reply copied to isolated profile; no native global history discovery",
+        "normal_exit_code": 0
+      }
+    },
+    "shutdown_final_state": {
+      "package-matrix": {
+        "cases": 18,
+        "running_managed_children_at_final_quit": 0,
+        "artifact": "/Users/coso/.codex/verification/hetu-orca-shutdown-2026-11-30/package-matrix-lifecycle-proof.json"
+      },
+      "installed-matrix": {
+        "cases": 18,
+        "running_managed_children_at_final_quit": 0,
+        "artifact": "/Users/coso/.codex/verification/hetu-orca-shutdown-2026-11-30/installed-matrix-lifecycle-proof.json"
+      }
+    },
+    "documentation": {
+      "verify_docs": true,
+      "capability_map_check": true,
+      "git_diff_check": true
+    }
+  },
+  "integrity": {
+    "package": {
+      "source_sha256": "bbdec93ae564ea501e164087ea517516fa8629c6bce0b118d412a58f2c507035",
+      "source_inputs": 3232,
+      "app_artifacts": 3159,
+      "all_files_match": true,
+      "signature_verified": true,
+      "source_mismatches": [],
+      "app": "/Users/coso/.codex/verification/hetu-orca-shutdown-2026-11-30/package/hetu-dev-Ucr7yM/package/Hetu-darwin-arm64/Hetu.app"
+    },
+    "installed": {
+      "source_sha256": "bbdec93ae564ea501e164087ea517516fa8629c6bce0b118d412a58f2c507035",
+      "source_inputs": 3232,
+      "app_artifacts": 3159,
+      "all_files_match": true,
+      "signature_verified": true,
+      "source_mismatches": [],
+      "app": "/Applications/Hetu.app"
+    },
+    "installation": {
+      "state": "installed",
+      "source_sha256": "bbdec93ae564ea501e164087ea517516fa8629c6bce0b118d412a58f2c507035",
+      "target": "/Applications/Hetu.app",
+      "previous_application": "/Applications/.Hetu.previous-6f34acc5120b4eccb7c5a7019bfafc15.app",
+      "atomic_swap": true,
+      "previous_retained": true,
+      "artifacts": 3159,
+      "protected_json": 10202,
+      "user_json_unchanged": true
+    }
+  },
+  "author_data": {
+    "protected_json": 10202,
+    "changed_json": 0,
+    "new_json": 0,
+    "registered_work_cards": 20,
+    "normal_home_exit_code": 0
+  },
+  "retained_failures": [
+    {
+      "artifact": "/Users/coso/.codex/verification/hetu-orca-shutdown-2026-11-30/old-lifecycle-negative-final.json",
+      "meaning": "旧安装quit时仍有受管子进程。"
+    },
+    {
+      "artifact": "/Users/coso/.codex/verification/hetu-orca-shutdown-2026-11-30/rpc-before.log",
+      "meaning": "旧Core关闭异常/已失败路径提前返回，未回收仍假报完成。"
+    },
+    {
+      "artifact": "/Users/coso/.codex/verification/hetu-orca-shutdown-2026-11-30/source-final-matrix-interrupted.json",
+      "meaning": "原生诊断介入的中断矩阵不计验收通过。"
+    },
+    {
+      "artifact": "/Users/coso/.codex/verification/hetu-orca-shutdown-2026-11-30/source-matrix-all-debuggers-closed.json",
+      "meaning": "17通过1失败；Bot夹具先停止后保存触发真实保护。最终改为可见导航保存、回读再停止。"
+    },
+    {
+      "artifact": "/Users/coso/.codex/verification/hetu-orca-shutdown-2026-11-30/package-build.log",
+      "meaning": "资源摘要门禁拒绝旧MCP产物，已通过独立构建入口重建并验证。"
+    }
+  ],
+  "limits": [
+    "仅关闭本轮macOS arm64同制品连续安装生命周期门槛，不宣称所有自动化环境或跨平台退出均已验证。",
+    "完整Orca GUI清单、提供方原生全局历史、更多Bot工作面、原生MCP App宿主及跨平台仍分别接续。"
+  ],
+  "all_orca_gui_complete": false,
+  "production_release": false,
+  "new_model_turns": 0,
+  "author_window": {
+    "normal_launch_requested": true,
+    "application": "/Applications/Hetu.app",
+    "pid": [
+      38623
+    ],
+    "existing_before": [],
+    "source_sha256": "bbdec93ae564ea501e164087ea517516fa8629c6bce0b118d412a58f2c507035",
+    "debugger_added": false
+  }
+}

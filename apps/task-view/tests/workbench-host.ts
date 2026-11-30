@@ -1,4 +1,4 @@
-import {expect,_electron as electron,type ElectronApplication,type Page,type FrameLocator} from "@playwright/test";
+import {test,expect,_electron as electron,type ElectronApplication,type Page,type FrameLocator} from "@playwright/test";
 import {Client} from "@modelcontextprotocol/client";
 import {StdioClientTransport} from "@modelcontextprotocol/client/stdio";
 import {build} from "esbuild";
@@ -11,7 +11,7 @@ import {machineBinary} from "../../desktop/tests/acceptance-paths.ts";
 export type WorkbenchSurface="desktop"|"stdio"|"codex";
 export type WorkbenchObserver=(method:string,args:any[],run:()=>Promise<any>)=>Promise<any>;
 
-/** 三入口共用实际工作台，观察器仅控制测试边界，不替代业务执行。 */
+/** 分别装配桌面与MCP的真实工作面，观察器只控制测试边界，不替代业务执行。 */
 export async function openWorkbenchHost(surface:WorkbenchSurface,page:Page,environment:NodeJS.ProcessEnv,observe:WorkbenchObserver=(_method,_args,run)=>run()) {
   const root=path.resolve("../..");
   const env=Object.fromEntries(Object.entries(environment).filter((entry):entry is [string,string]=>entry[1]!==undefined));
@@ -27,11 +27,15 @@ export async function openWorkbenchHost(surface:WorkbenchSurface,page:Page,envir
     if(client) {
       try {
         // 宿主先请求资源保存与释放，再移除页面，最后断开仍供清理使用的MCP。
-        if(!page.isClosed())await page.evaluate(async()=>{if(window.harness)await window.harness.teardown();});
+        if(!page.isClosed())await test.step("释放MCP工作台页面",()=>page.evaluate(async()=>{if(window.harness)await window.harness.teardown();}),{timeout:15000});
       } finally {
-        try {if(!page.isClosed())await page.goto("about:blank");}
-        finally {try {await client.close();} finally {
-          if(server)await new Promise<void>((resolve,reject)=>server!.close(error=>error?reject(error):resolve()));
+        try {if(!page.isClosed())await test.step("离开MCP工作台页面",()=>page.goto("about:blank"),{timeout:15000});}
+        finally {try {await test.step("断开MCP测试传输",()=>client.close(),{timeout:15000});} finally {
+          if(server)await test.step("关闭MCP测试HTTP服务",()=>new Promise<void>((resolve,reject)=>{
+            server!.close(error=>error?reject(error):resolve());
+            // 页面和MCP均已释放，关闭浏览器未发送请求的预连接，避免HTTP服务一直等待请求头。
+            server!.closeAllConnections();
+          }),{timeout:15000});
         }}
       }
     }

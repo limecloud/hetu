@@ -1,0 +1,435 @@
+{
+  "schema_version": 1,
+  "date": "2026-11-30",
+  "status": "installed_incremental_scope_verified_complete_installed_lifecycle_not_passed",
+  "scope": "Orca结构化Codex已完成回复的原生分叉、新标签和原键恢复",
+  "all_gui_complete": false,
+  "craft_project": "/Users/coso/.codex/projects/hetu-orca-parity-2026-11-29.cany",
+  "evidence_directory": "/Users/coso/.codex/verification/hetu-orca-fork-2026-11-30",
+  "reference": {
+    "source": "/Users/coso/Documents/dev/js/orca",
+    "source_version": "1.4.214",
+    "installed_version": "1.4.280",
+    "records": [
+      {
+        "path": "/Users/coso/.codex/verification/hetu-orca-fork-2026-11-30/craft-fork-actions.json",
+        "evidence_id": "ev_ddd16e3e34bb26eaa1bc65a3b65427c5edc56da5218729a9d7bc8d313597da98",
+        "summary": "use-native-chat-fork.ts: lines 56–245 of 265 (UTF-8)."
+      },
+      {
+        "path": "/Users/coso/.codex/verification/hetu-orca-fork-2026-11-30/craft-fork-boundary.json",
+        "evidence_id": "ev_5a1fd3aaac4a18be206f0fab92ec547ec05b4a1016451916862e0fa37ab6417d",
+        "summary": "structured-agent-session-fork-boundary.ts: lines 1–87 of 87 (UTF-8)."
+      },
+      {
+        "path": "/Users/coso/.codex/verification/hetu-orca-fork-2026-11-30/craft-fork-model.json",
+        "evidence_id": "ev_14ba0eba600a0b4f95cdf7627950c2cd15eb5d0e471e1bd1160fb1a7f57994bc",
+        "summary": "codex-fork-model-overrides.ts: lines 1–13 of 13 (UTF-8)."
+      },
+      {
+        "path": "/Users/coso/.codex/verification/hetu-orca-fork-2026-11-30/craft-fork-history.json",
+        "evidence_id": "ev_11f812e76a2b535c9fe5533c34d1adc8e792c6652ba349c706f564e62ac7427c",
+        "summary": "codex-fork-history.ts: lines 1–101 of 101 (UTF-8)."
+      },
+      {
+        "path": "/Users/coso/.codex/verification/hetu-orca-fork-2026-11-30/craft-fork-independent-server.json",
+        "evidence_id": "ev_73f91c5b830ab16bea25c5ba865e133d310ce06299e63ce44c1d1832fb67f6d8",
+        "summary": "codex-conversation-copy.ts: lines 114–141 of 305 (UTF-8)."
+      },
+      {
+        "path": "/Users/coso/.codex/verification/hetu-orca-fork-2026-11-30/craft-fork-server-lifecycle.json",
+        "evidence_id": "ev_353a9b1e018d325944102ae682e92a8320cf9a98ca14f2b113388f23c17c4317",
+        "summary": "codex-provider-session-rename.ts: lines 118–156 of 156 (UTF-8)."
+      },
+      {
+        "path": "/Users/coso/.codex/verification/hetu-orca-fork-2026-11-30/craft-writer-unsubscribe.json",
+        "evidence_id": "ev_d2dfbda7e32f63f6d1f50fc3f4a88e1b96af3930652f0c40d0fcae2ce803583b",
+        "summary": "codex-shared-server-chat-workload.ts: lines 55–74 of 146 (UTF-8)."
+      }
+    ]
+  },
+  "implementation": [
+    "从已完成回复与/fork创建同WorkRef的新线程及新标签",
+    "固定原模型、modelProvider、强度、速度与完整轮次前缀，deferGoalContinuation不自动继续",
+    "独立临时App Server复用守护进程和SessionLease，核验进程组退出后才发布目标",
+    "原操作键在派发前持久保存；未知、回读或关闭失败沿同一原线程恢复，不重复fork",
+    "来源会话、草稿、阅读位置和选区保持，Bot未接入前拒绝普通会话绕过",
+    "公开CLI/MCP与GUI共享确定性分叉实现，MCP App不装配私有AI工作区",
+    "终端input与resize迟到失败核对原实例/代次/可见性；当前终端失败仍提示"
+  ],
+  "validation": {
+    "agent_unit": {
+      "passed": 175,
+      "failed": 0,
+      "skipped": 0,
+      "node": "25.0.0",
+      "log": "/Users/coso/.codex/verification/hetu-orca-fork-2026-11-30/agent-unit-supported-node.log"
+    },
+    "source_ui": {
+      "startTime": "2026-11-29T22:35:06.759Z",
+      "duration": 62680.543000000005,
+      "expected": 7,
+      "skipped": 0,
+      "unexpected": 0,
+      "flaky": 0
+    },
+    "real_native_handoff": {
+      "real_codex": true,
+      "model": "gpt-6.1-sol",
+      "model_provider": "custom",
+      "reasoning_effort": "xhigh",
+      "source_thread_preserved": true,
+      "source_draft_preserved": true,
+      "new_thread_restored": true,
+      "fixed_prefix": true,
+      "fork_model_turns": 0,
+      "verification_seed_model_turns": 1,
+      "original_fork_recovered_without_resend": true,
+      "native_writer_handoff_verified": true,
+      "observed": [
+        {
+          "kind": "open",
+          "pid": 50865
+        },
+        {
+          "kind": "thread/unsubscribe",
+          "pid": 50865,
+          "thread": "01a22966-4b32-7681-83a8-bc8d3141dbb7",
+          "status": "notLoaded"
+        },
+        {
+          "kind": "closed",
+          "pid": 50865,
+          "running": false
+        },
+        {
+          "kind": "open",
+          "pid": 50943
+        },
+        {
+          "kind": "thread/resume",
+          "pid": 50943,
+          "thread": "01a22966-2e92-75d3-bdf5-ee54c657f03b"
+        },
+        {
+          "kind": "open",
+          "pid": 51034
+        },
+        {
+          "kind": "thread/fork",
+          "pid": 51034,
+          "thread": "01a2296e-0cc9-7510-b89a-99de252e190c"
+        },
+        {
+          "kind": "thread/unsubscribe",
+          "pid": 51034,
+          "thread": "01a2296e-0cc9-7510-b89a-99de252e190c",
+          "status": "unsubscribed"
+        },
+        {
+          "kind": "closed",
+          "pid": 51034,
+          "running": false
+        },
+        {
+          "kind": "open",
+          "pid": 51121
+        },
+        {
+          "kind": "thread/resume",
+          "pid": 51121,
+          "thread": "01a2296e-0cc9-7510-b89a-99de252e190c"
+        }
+      ]
+    },
+    "packaged": {
+      "stats": {
+        "startTime": "2026-11-29T23:15:54.489Z",
+        "duration": 133470.046,
+        "expected": 15,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      },
+      "report": "/Users/coso/.codex/verification/hetu-orca-fork-2026-11-30/package-ui-verified.json",
+      "normal_exit_verified": true
+    },
+    "installed": {
+      "new_feature_real_codex_and_public_cli_mcp": "passed",
+      "complete_ui_lifecycle_matrix": "not_passed",
+      "reason": "功能断言后正常退出间歇停顿，包含quit事件已出现但退出码仍为空；未将信号清理算通过。"
+    },
+    "package_integrity": {
+      "source_sha256": "7d095b9456261b1138aa126ba2c0eb0fa52fd4d5e1eeb94efb98837956900910",
+      "source_inputs": 3232,
+      "app_artifacts": 3159,
+      "all_files_match": true,
+      "signature_verified": true,
+      "source_mismatches": [],
+      "app": "/Users/coso/.codex/verification/hetu-orca-fork-2026-11-30/package-runtime-final/hetu-dev-FJ1n2X/package/Hetu-darwin-arm64/Hetu.app"
+    },
+    "package_public_cli_mcp": {
+      "stage": "package",
+      "public_cli": true,
+      "stdio_mcp": true,
+      "same_operation_and_fork": true,
+      "fixed_prefix_and_models": true,
+      "source_and_target_ready": true,
+      "native_forks": 1,
+      "model_turns": 0
+    },
+    "package_real_ui": {
+      "stage": "package",
+      "real_codex": true,
+      "model": "gpt-6.1-sol",
+      "reasoning_effort": "xhigh",
+      "real_fork_new_tab": true,
+      "source_running_and_draft_preserved": true,
+      "fork_gui_tui_same_thread": true,
+      "fork_draft_and_focus_preserved": true,
+      "light_dark_widths": [
+        1440,
+        480
+      ],
+      "new_model_turns": 0,
+      "seed_model_turns": 1,
+      "qa_seed_registration": "previous real QA reply copied to isolated profile; no native global history discovery",
+      "source_thread": "01a22966-2e92-75d3-bdf5-ee54c657f03b",
+      "fork_thread": "01a22994-a1f0-72b2-8913-897fa9c6b2b5",
+      "normal_exit_code": 0
+    },
+    "mcp_byte_reuse": {
+      "old_source": "4b2ce7537c7f69db3fdf4bd7b4307f17c98994ad70415a3531c2faa1b87cfdce",
+      "new_source": "7d095b9456261b1138aa126ba2c0eb0fa52fd4d5e1eeb94efb98837956900910",
+      "identical_app_artifacts": 3155,
+      "changed": [
+        "Hetu.app/Contents/MacOS/Hetu",
+        "Hetu.app/Contents/Resources/app/dist/renderer/app.js",
+        "Hetu.app/Contents/Resources/app/dist/renderer/app.js.map",
+        "Hetu.app/Contents/_CodeSignature/CodeResources"
+      ],
+      "mcp_backend_and_resources_identical": true,
+      "coverage": "本轮MCP四条旅程以同字节后端与资源复用至终端反馈修正包，未替换运行中的测试制品。"
+    },
+    "before_feedback_package_ui": {
+      "startTime": "2026-11-29T22:49:31.208Z",
+      "duration": 75020.166,
+      "expected": 14,
+      "skipped": 0,
+      "unexpected": 0,
+      "flaky": 0,
+      "source_sha256": "4b2ce7537c7f69db3fdf4bd7b4307f17c98994ad70415a3531c2faa1b87cfdce"
+    },
+    "source_terminal_feedback": {
+      "startTime": "2026-11-29T23:07:59.869Z",
+      "duration": 7266.244,
+      "expected": 1,
+      "skipped": 0,
+      "unexpected": 0,
+      "flaky": 0
+    },
+    "mcp_app": {
+      "startTime": "2026-11-29T22:51:34.042Z",
+      "duration": 703347.2760000001,
+      "expected": 4,
+      "skipped": 0,
+      "unexpected": 0,
+      "flaky": 0,
+      "desktop_main_processes_before_and_after": 0,
+      "transports": [
+        "stdio",
+        "official_codex_tool_forwarding"
+      ]
+    },
+    "source_real_ui": {
+      "stage": "source",
+      "real_codex": true,
+      "model": "gpt-6.1-sol",
+      "reasoning_effort": "xhigh",
+      "real_fork_new_tab": true,
+      "source_running_and_draft_preserved": true,
+      "fork_gui_tui_same_thread": true,
+      "fork_draft_and_focus_preserved": true,
+      "light_dark_widths": [
+        1440,
+        480
+      ],
+      "new_model_turns": 0,
+      "seed_model_turns": 1,
+      "qa_seed_registration": "previous real QA reply copied to isolated profile; no native global history discovery",
+      "source_thread": "01a22966-2e92-75d3-bdf5-ee54c657f03b",
+      "fork_thread": "01a2298f-f47e-7fd2-877a-83de594b66f6",
+      "normal_exit_code": 0
+    },
+    "final_package_behavior_before_shutdown_retry": {
+      "stats": {
+        "startTime": "2026-11-29T23:12:10.947Z",
+        "duration": 177098.279,
+        "expected": 14,
+        "skipped": 0,
+        "unexpected": 1,
+        "flaky": 0
+      },
+      "terminal_behavior": {
+        "late_resize_rejection_not_shown_on_gui": true,
+        "late_input_rejection_not_shown_on_gui": true,
+        "current_resize_failure_visible": true,
+        "draft_preserved": true,
+        "model_turns": 0
+      },
+      "limitation": "最后一项正常退出超时；不将此轮声明为完整通过。"
+    },
+    "installation": {
+      "state": "installed",
+      "source_sha256": "7d095b9456261b1138aa126ba2c0eb0fa52fd4d5e1eeb94efb98837956900910",
+      "target": "/Applications/Hetu.app",
+      "previous_application": "/Applications/.Hetu.previous-dbf0f188815d4e80ac40ac2165603856.app",
+      "atomic_swap": true,
+      "previous_retained": true,
+      "artifacts": 3159,
+      "protected_json": 10201,
+      "user_json_unchanged": true
+    },
+    "installed_integrity": {
+      "source_sha256": "7d095b9456261b1138aa126ba2c0eb0fa52fd4d5e1eeb94efb98837956900910",
+      "source_inputs": 3232,
+      "app_artifacts": 3159,
+      "all_files_match": true,
+      "signature_verified": true,
+      "source_mismatches": [],
+      "app": "/Applications/Hetu.app"
+    },
+    "installed_real_ui": {
+      "stage": "installed",
+      "real_codex": true,
+      "model": "gpt-6.1-sol",
+      "reasoning_effort": "xhigh",
+      "real_fork_new_tab": true,
+      "source_running_and_draft_preserved": true,
+      "fork_gui_tui_same_thread": true,
+      "fork_draft_and_focus_preserved": true,
+      "light_dark_widths": [
+        1440,
+        480
+      ],
+      "new_model_turns": 0,
+      "seed_model_turns": 1,
+      "qa_seed_registration": "previous real QA reply copied to isolated profile; no native global history discovery",
+      "source_thread": "01a22966-2e92-75d3-bdf5-ee54c657f03b",
+      "fork_thread": "01a2299b-acba-7702-9a6b-f17053e489a3",
+      "normal_exit_code": 0
+    },
+    "installed_public_cli_mcp": {
+      "stage": "installed",
+      "public_cli": true,
+      "stdio_mcp": true,
+      "same_operation_and_fork": true,
+      "fixed_prefix_and_models": true,
+      "source_and_target_ready": true,
+      "native_forks": 1,
+      "model_turns": 0
+    },
+    "author_home": {
+      "version": "0.16.0",
+      "registered_work_cards": 20,
+      "library_visible": true,
+      "author_messages_sent": 0,
+      "normal_exit_code": 0
+    },
+    "author_profile_after": {
+      "protected_json": 10201,
+      "changed": [],
+      "new_json": [],
+      "unreadable": []
+    },
+    "shutdown_observation": {
+      "sample": "NSPersistentUIManager / NSPersistentUIArchiver / Objective-C lock wait",
+      "scope": "安装并发测试退出时点的系统栈，不能证明所有退出停顿首因，也未修改系统设置。",
+      "author_sequential_native_quit": {
+        "normal_exit": 0,
+        "works": 20
+      },
+      "full_installed_sequential_recheck": "not_passed",
+      "complete_installed_sequential_recheck": "failed_after_some_functional_successes; retained"
+    },
+    "shutdown_test_harness": {
+      "experiments": [
+        "sequential test run",
+        "independent Playwright process per test",
+        "native window close",
+        "await Node and Renderer WebSocket close",
+        "inspector.close on native before-quit"
+      ],
+      "some_individual_cases_passed": true,
+      "stable_fix_proven": false,
+      "experimental_hooks_retained_in_source": false,
+      "system_preferences_changed": false,
+      "timeouts_increased": false,
+      "original_quit_timeout_preserved": true,
+      "phase_evidence": "/Users/coso/.codex/verification/hetu-orca-fork-2026-11-30/installed-isolated-01-shutdown/99681-events.jsonl"
+    },
+    "installed_isolated_matrix": {
+      "stage": "installed",
+      "source_sha256": "7d095b9456261b1138aa126ba2c0eb0fa52fd4d5e1eeb94efb98837956900910",
+      "execution": "one independent Playwright process per case, sequential",
+      "expected": 15,
+      "passed": 0,
+      "failed": 1,
+      "complete": false,
+      "continuous_worker_suite_status": "separate failure retained; not overwritten by this matrix"
+    },
+    "installed_continuous_matrix": {
+      "startTime": "2026-11-29T23:37:00.842Z",
+      "duration": 183093.92700000003,
+      "expected": 5,
+      "skipped": 9,
+      "unexpected": 1,
+      "flaky": 0
+    },
+    "author_reopened": {
+      "app": "/Applications/Hetu.app",
+      "pid": 23267,
+      "launchservices_reopened": true,
+      "debugger_arguments_present": false,
+      "author_messages_sent": 0
+    },
+    "test_service_cleanup": {
+      "applied": true,
+      "roots": 133,
+      "normal_exits": 5,
+      "pending": []
+    },
+    "final_proof": "/Users/coso/.codex/verification/hetu-orca-fork-2026-11-30/final-proof.json"
+  },
+  "failures_retained": {
+    "initial_real_active_writer": "/Users/coso/.codex/verification/hetu-orca-fork-2026-11-30/real-fork-failure.json",
+    "unsubscribe_receipt_insufficient": "/Users/coso/.codex/verification/hetu-orca-fork-2026-11-30/real-fork-writer-final-failure.json",
+    "test_fixture_source_transform": "/Users/coso/.codex/verification/hetu-orca-fork-2026-11-30/source-fork-writer-final.json",
+    "unit_initial_cwd_and_startup_budget": "/Users/coso/.codex/verification/hetu-orca-fork-2026-11-30/agent-unit-fork-final.log",
+    "package_mcp_resource_stale_and_node23": "/Users/coso/.codex/verification/hetu-orca-fork-2026-11-30/package-build.log",
+    "package_keyboard_before_ui_ready": "/Users/coso/.codex/verification/hetu-orca-fork-2026-11-30/package-ui.json",
+    "real_gui_late_terminal_input_notice": "/Users/coso/.codex/verification/hetu-orca-fork-2026-11-30/before-feedback/package-real-fork-dark-1440.png",
+    "late_feedback_negative_test": "/Users/coso/.codex/verification/hetu-orca-fork-2026-11-30/package-feedback-negative.json",
+    "current_resize_test_requires_stable_terminal": "/Users/coso/.codex/verification/hetu-orca-fork-2026-11-30/source-feedback-final.json",
+    "late_input_during_surface_start_before_readonly": "/Users/coso/.codex/verification/hetu-orca-fork-2026-11-30/package-real-fork-ui-final.log",
+    "final_package_terminal_test_normal_quit_timeout": "/Users/coso/.codex/verification/hetu-orca-fork-2026-11-30/package-ui-final-accepted.json",
+    "installed_parallel_normal_quit_timeout": "/Users/coso/.codex/verification/hetu-orca-fork-2026-11-30/installed-ui.json",
+    "installed_shutdown_sample": "/Users/coso/.codex/verification/hetu-orca-fork-2026-11-30/installed-ui-shutdown/86355.sample.txt",
+    "installed_sequential_quit_timeout": "/Users/coso/.codex/verification/hetu-orca-fork-2026-11-30/installed-ui-verified.json",
+    "installed_native_window_quit_timeout": "/Users/coso/.codex/verification/hetu-orca-fork-2026-11-30/installed-close-window.json",
+    "installed_disconnect_only_quit_timeout": "/Users/coso/.codex/verification/hetu-orca-fork-2026-11-30/installed-detached-close.json",
+    "aborted_test_cleanup_forced_not_counted_as_pass": "/Users/coso/.codex/verification/hetu-orca-fork-2026-11-30/aborted-fixture-cleanup-forced.json",
+    "continuous_installed_worker_after_inspector_change": "/Users/coso/.codex/verification/hetu-orca-fork-2026-11-30/installed-ui-final.json",
+    "isolated_process_quit_failure": "/Users/coso/.codex/verification/hetu-orca-fork-2026-11-30/installed-isolated-01.json"
+  },
+  "remaining": [
+    "安装版完整自动化生命周期：正常退出间歇停顿，尚未定位稳定修复",
+    "引擎原生全局历史发现",
+    "其他引擎与固定Bot目录的原生分叉",
+    "完整Orca全部GUI同视口及全部状态验收",
+    "原生MCP App宿主",
+    "Windows/Linux与真实系统输入/读屏"
+  ],
+  "source_sha256": "7d095b9456261b1138aa126ba2c0eb0fa52fd4d5e1eeb94efb98837956900910",
+  "final_craft_evidence_id": "ev_f80fc1efb833df119158a7c217cac7c80703939f86d132300eadb16416c4bda0"
+}

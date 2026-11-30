@@ -1,0 +1,262 @@
+{
+  "schema_version": "1.0.0",
+  "status": "verified_and_installed_increment",
+  "scope": [
+    "Ctrl+Tab最近标签与顺序设置",
+    "活动窗格同类型、跨类型、终端及数字快捷键",
+    "原会话、文稿和资料重开与关闭历史",
+    "Bot共享导航及停止会话零自动重启"
+  ],
+  "reference": {
+    "source": "/Users/coso/Documents/dev/js/orca",
+    "source_evidence": [
+      {
+        "evidence_id": "ev_5a416e650a728103205c1db011e04541598df2cb54ad75ebeb75fee7bfd97102",
+        "receipt": "output/verification/orca-tab-navigation-2026-11-29/recent-model.json",
+        "path": "/Users/coso/Documents/dev/js/orca/src/renderer/src/components/tab-bar/recent-switcher/recent-tab-switching.ts",
+        "coverage": {
+          "examined": 205,
+          "status": "complete",
+          "total": 205
+        }
+      },
+      {
+        "evidence_id": "ev_45d6c9842236bd0cfeaa74bad7f13d5bce3bf475e2c4f1abe2abd1a383d5313c",
+        "receipt": "output/verification/orca-tab-navigation-2026-11-29/recent-view.json",
+        "path": "/Users/coso/Documents/dev/js/orca/src/renderer/src/components/tab-bar/recent-switcher/RecentTabSwitcher.tsx",
+        "coverage": {
+          "examined": 208,
+          "status": "complete",
+          "total": 208
+        }
+      },
+      {
+        "evidence_id": "ev_0229a45e10473ec3400890a3d859e3024af3e0a77edcad2a05ead7bdf7a2ab1d",
+        "receipt": "output/verification/orca-tab-navigation-2026-11-29/closed-owner.json",
+        "path": "/Users/coso/Documents/dev/js/orca/src/renderer/src/store/slices/tabs/recently-closed-tabs.ts",
+        "coverage": {
+          "examined": 76,
+          "status": "complete",
+          "total": 76
+        }
+      },
+      {
+        "evidence_id": "ev_592d9a974c0316703d9413d517d5efb9cfa81c6611b3c2a6aa79eeeae027d5a7",
+        "receipt": "output/verification/orca-tab-navigation-2026-11-29/cycle-types.json",
+        "path": "/Users/coso/Documents/dev/js/orca/src/renderer/src/lib/workspace/tabs/tab-type-cycle.ts",
+        "coverage": {
+          "examined": 165,
+          "status": "complete",
+          "total": 165
+        }
+      },
+      {
+        "evidence_id": "ev_1f5e2c740808c2a37504724b410edaf2d365b7a3d2d81c68772af7ab0860c089",
+        "receipt": "output/verification/orca-tab-navigation-2026-11-29/recent-setting.json",
+        "path": "/Users/coso/Documents/dev/js/orca/src/renderer/src/components/settings/appearance/RecentTabOrderControl.tsx",
+        "coverage": {
+          "examined": 53,
+          "status": "complete",
+          "total": 53
+        }
+      },
+      {
+        "evidence_id": "ev_c1f98d62ee6e01131ebc5ee7cc7572fa7fdf7e62c9abd666ff3a612564112e39",
+        "receipt": "output/verification/orca-tab-navigation-2026-11-29/release-policy.json",
+        "path": "/Users/coso/Documents/dev/js/orca/src/shared/keybindings/window-shortcut-policy.ts",
+        "coverage": {
+          "examined": 27,
+          "next_offset": 127,
+          "status": "partial",
+          "total": 322
+        }
+      }
+    ],
+    "craft_project": "output/verification/homepage-navigation-2026-11-28/craft/homepage-parity.cany",
+    "craft_findings": [
+      "fnd_18",
+      "fnd_19"
+    ],
+    "runtime_result_evidence": "ev_18b9fa7cd706cc035ec7a580dd80314857f25d9f554f87088f30632bb5072e77"
+  },
+  "implementation": {
+    "owner": "既有执行标签Owner和原文稿读取／编辑Owner",
+    "ctrl_tab_order": [
+      "mru",
+      "sequential"
+    ],
+    "settings_migration": "v6→v7保存原字节并只增加默认偏好和设置修订",
+    "work_and_bot_scope_isolated": true,
+    "native_blur": "使用Electron原生blur事件通知，不以周期未聚焦状态反复关闭",
+    "test_core_isolation": "tests/fixtures/execution-workspace.ts:openExecutionCore"
+  },
+  "verification": {
+    "rust_settings": {
+      "passed": 21,
+      "failed": 0,
+      "report": "output/verification/orca-tab-navigation-2026-11-29/rust-settings.log"
+    },
+    "source_desktop": {
+      "passed": 21,
+      "failed": 0,
+      "skipped": 0,
+      "flaky": 0,
+      "report": "output/verification/orca-tab-navigation-2026-11-29/source-frozen.json",
+      "system_focus_verified": false,
+      "native_blur_fixture_only": true,
+      "screenshot_review": [
+        "recent-light-1200.png",
+        "recent-dark-360.png"
+      ]
+    },
+    "agent_unit": {
+      "passed": 121,
+      "failed": 0,
+      "skipped": 0,
+      "report": "output/verification/orca-tab-navigation-2026-11-29/agent-unit-final.log"
+    },
+    "package": {
+      "source_sha256": "9c4c5cb9c89b30e21af38887c947e3dc66b1539442743638865346dd8b885caa",
+      "manifest": "output/verification/orca-tab-navigation-2026-11-29/package-final/hetu-dev-iIkioX/manifest.json",
+      "integrity": "output/verification/orca-tab-navigation-2026-11-29/package-integrity.json",
+      "tests": {
+        "passed": 21,
+        "failed": 0,
+        "skipped": 0,
+        "flaky": 0,
+        "report": "output/verification/orca-tab-navigation-2026-11-29/packaged-final.json"
+      },
+      "source_inputs": 3200,
+      "artifacts": 3159
+    },
+    "mcp_app": {
+      "passed": 3,
+      "failed": 0,
+      "skipped": 0,
+      "flaky": 0,
+      "report": "output/verification/orca-tab-navigation-2026-11-29/packaged-mcp.json",
+      "separate_shell": true,
+      "private_execution_calls": 0,
+      "shared_workbench_business_and_light_dark_320_480": true
+    },
+    "real_codex": {
+      "evidence": "output/verification/orca-tab-navigation-2026-11-29/actual-codex-navigation-surface.json",
+      "model": "gpt-6.1-sol",
+      "reasoning_effort": "xhigh",
+      "same_thread_and_generation": true,
+      "same_shell_process": true,
+      "menu_reopen_focus": true,
+      "model_turns": 0,
+      "normal_exit_code": 0
+    },
+    "installed": {
+      "passed": 6,
+      "failed": 0,
+      "skipped": 0,
+      "flaky": 0,
+      "report": "output/verification/orca-tab-navigation-2026-11-29/installed-final.json"
+    },
+    "final_summary": "output/verification/orca-tab-navigation-2026-11-29/final-verification.json",
+    "installed_real_codex": {
+      "evidence": "output/verification/orca-tab-navigation-2026-11-29/actual-installed-codex-navigation-surface.json",
+      "closed_codex_reopens_same_session_thread_generation_and_draft": true,
+      "model_turns": 0,
+      "normal_exit_code": 0
+    }
+  },
+  "limits": [
+    "完整OrcaGUI、真实原生MCP宿主、完整AX与Windows/Linux继续独立验收。",
+    "隔离系统原生窗口均报告未聚焦且无focus/blur；本轮Electron blur事件夹具仅证明接线，原生焦点实机仍开放。",
+    "静态源码参数及河图截图不构成Orca安装版像素比对。"
+  ],
+  "failures_retained": [
+    {
+      "report": "output/verification/orca-tab-navigation-2026-11-29/source-initial.json",
+      "reason": "首次快捷键发于异步连接期间，已等待实际标签启用；其他两条通过。"
+    },
+    {
+      "report": "output/verification/orca-tab-navigation-2026-11-29/source-mru.json",
+      "reason": "尝试系统blur时未观察到原生焦点事件。"
+    },
+    {
+      "report": "output/verification/orca-tab-navigation-2026-11-29/source-round2.json",
+      "reason": "原生失焦缺口及CLI输入参数把JSON误当文件路径，已修正后者。"
+    },
+    {
+      "report": "output/verification/orca-tab-navigation-2026-11-29/source-round3.json",
+      "reason": "原生窗口无焦点；Bot列表按当前返回顺序映射，测试已核对原session而非猜排序。"
+    },
+    {
+      "report": "output/verification/orca-tab-navigation-2026-11-29/source-round4.json",
+      "reason": "四条通过；慢start夹具在重载时再次阻塞，已限定首次。"
+    },
+    {
+      "report": "output/verification/orca-tab-navigation-2026-11-29/source-mru-final.json",
+      "reason": "顺序与MRU行为通过；原生未聚焦状态导致周期取消，已改为实际blur事件。"
+    },
+    {
+      "report": "output/verification/orca-tab-navigation-2026-11-29/source-final.json",
+      "reason": "18项通过；原生焦点未授予和未保存稿离页确认未处理，后者沿真实确认保留恢复稿。"
+    },
+    {
+      "report": "output/verification/orca-tab-navigation-2026-11-29/source-round5.json",
+      "reason": "文稿／恢复通过；真实焦点仍不可用。"
+    },
+    {
+      "report": "output/verification/orca-tab-navigation-2026-11-29/source-mru-transition.json",
+      "reason": "系统不发focus/blur，不能用周期未聚焦替代真实事件。"
+    },
+    {
+      "report": "output/verification/orca-tab-navigation-2026-11-29/source-mru-native.json",
+      "reason": "绑定确切BrowserWindow仍无focus/blur，原始窗口记录保留。"
+    },
+    {
+      "report": "output/verification/orca-tab-navigation-2026-11-29/source-round6.json",
+      "reason": "5条通过；资料旧修订关闭按钮名称误用了文稿固定标识，已按实际按钮定位。"
+    },
+    {
+      "report": "output/verification/orca-tab-navigation-2026-11-29/package.log",
+      "reason": "私有桥接类型变化后资源输入清单过期，装配检查拒绝；重新生成共享资源后完整装配通过。"
+    },
+    {
+      "report": "output/verification/orca-tab-navigation-2026-11-29/packaged.json",
+      "reason": "20项通过；验收运行器把一份辅助设置目录继承给多个隔离Electron，前一测试的Enter换行偏好影响后项。修正测试进程环境隔离，辅助Core沿各自profile启动；应用代码未改。"
+    },
+    {
+      "report": "output/verification/orca-tab-navigation-2026-11-29/installation.log",
+      "reason": "安装准备缺少完整资料快照，前置拒绝且未复制／交换。正常退出后原拒读恢复稿变为可读；与上一轮原摘要一致，重新固定全部10193记录后原子安装通过。"
+    },
+    {
+      "report": "output/verification/orca-tab-navigation-2026-11-29/installed.json",
+      "reason": "5项通过；Bot测试错误假定Core会话列表的UUID顺序等于创建先后。改为读取该Owner返回的原session身份并核对对应原草稿，未改运行时或放宽身份／草稿断言。"
+    }
+  ],
+  "user_settings_migration": {
+    "evidence": "output/verification/orca-tab-navigation-2026-11-29/author-settings-migration.json",
+    "only_default_order_schema_and_revision_changed": true,
+    "old_bytes_match_previous_record": true,
+    "execution_policy_preserved": true,
+    "test_side_AppServer_isolated_after_detection": true
+  },
+  "installation": {
+    "state": "installed_and_reopened",
+    "evidence": "output/verification/orca-tab-navigation-2026-11-29/installation.json",
+    "source_sha256": "9c4c5cb9c89b30e21af38887c947e3dc66b1539442743638865346dd8b885caa",
+    "atomic_swap": true,
+    "previous_application_retained": true,
+    "all_artifacts_match": 3159,
+    "protected_json": 10193,
+    "all_protected_unchanged_after_migration": true,
+    "unreadable": 0,
+    "final_integrity": "output/verification/orca-tab-navigation-2026-11-29/final-installed-integrity.json",
+    "author_home": "output/verification/orca-tab-navigation-2026-11-29/author-home-smoke.json",
+    "registered_work_cards": 20,
+    "normal_exit_code": 0,
+    "author_application_reopened": true
+  },
+  "resolved_permission_record": {
+    "evidence": "output/verification/orca-tab-navigation-2026-11-29/author-normal-quit.json",
+    "normal_quit_released_recovery_file": true,
+    "recovery_matches_previous_original": true
+  }
+}

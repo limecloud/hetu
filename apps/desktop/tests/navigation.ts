@@ -1,14 +1,25 @@
 import { expect, type Page, type FrameLocator, type ElectronApplication } from "@playwright/test";
 import {execFile} from "node:child_process";
+import {mkdir,writeFile} from "node:fs/promises";
+import path from "node:path";
 
 export async function createTerminal(page:Page){
   const dialog=page.getByRole("dialog",{name:"创建会话",exact:true});await expect(dialog).toBeVisible();
   await dialog.getByRole("button",{name:"创建",exact:true}).click();await expect(dialog).toHaveCount(0,{timeout:45000});
 }
 export async function switchAgentSurface(page:Page,surface:"gui"|"tui"){
-  const menu=page.getByLabel("会话操作",{exact:true});await menu.click();
   await page.getByRole("button",{name:surface==="gui"?"切换到聊天":"切换到终端",exact:true}).click();
-  if(await menu.evaluate(element=>(element.closest("details") as HTMLDetailsElement).open))await menu.click();
+}
+/** 先沿可见入口保存Bot草稿，再由夹具停止独立机器执行端。 */
+export async function closeExternalWorkspace(page:Page) {
+  const bots=page.getByRole("region",{name:"Bots",exact:true});
+  if(await bots.isVisible()){
+    const sessions=bots.getByRole("button",{name:"会话",exact:true});
+    if(!await sessions.isVisible())await bots.getByRole("button",{name:"展开左侧栏",exact:true}).first().click();
+    await sessions.click();await expect(bots).toBeHidden();return;
+  }
+  const close=page.getByRole("button",{name:"关闭外部工作面",exact:true});
+  if(await close.isVisible()){await close.click();await expect(close).toHaveCount(0);}
 }
 export async function workspaceAction(page:Page,name:string) {
   const menu=page.getByLabel("工作区布局",{exact:true});
@@ -47,11 +58,11 @@ export async function captureAgentDraft(application: ElectronApplication, page: 
 export async function observeApplicationShutdown(application:ElectronApplication,file:string){
   await application.evaluate(({app,BrowserWindow},file)=>{
     const fs=process.getBuiltinModule("node:fs");
-    const record=(event:string)=>fs.appendFileSync(file,JSON.stringify({event,at:Date.now(),pid:process.pid,windows:BrowserWindow.getAllWindows().length,active_handles:(process as any)._getActiveHandles().map((handle:any)=>({type:handle.constructor?.name??"unknown",...(handle.constructor?.name==="ChildProcess"?{pid:handle.pid,exit_code:handle.exitCode,signal:handle.signalCode,killed:handle.killed}: {})}))})+"\n");
+    const record=(event:string,prevented?:boolean)=>fs.appendFileSync(file,JSON.stringify({event,at:Date.now(),pid:process.pid,windows:BrowserWindow.getAllWindows().length,...(prevented!==undefined?{default_prevented:prevented}:{}),active_handles:(process as any)._getActiveHandles().map((handle:any)=>({type:handle.constructor?.name??"unknown",...(handle.constructor?.name==="ChildProcess"?{pid:handle.pid,exit_code:handle.exitCode,signal:handle.signalCode,killed:handle.killed}: {})}))})+"\n");
     record("observing");
     let timer:ReturnType<typeof setInterval>|undefined;
     app.once("before-quit",()=>{timer=setInterval(()=>record("shutdown-pending"),1000);timer.unref();});
-    app.on("before-quit",()=>record("before-quit"));app.on("will-quit",()=>record("will-quit"));app.on("quit",()=>record("quit"));app.on("window-all-closed",()=>record("window-all-closed"));
+    app.on("before-quit",event=>record("before-quit",event.defaultPrevented));app.on("will-quit",event=>record("will-quit",event.defaultPrevented));app.on("quit",()=>record("quit"));app.on("window-all-closed",()=>record("window-all-closed"));
     for(const window of BrowserWindow.getAllWindows())window.once("closed",()=>record("window-closed"));
   },file);
 }
@@ -71,14 +82,35 @@ export async function closeApplication(application: ElectronApplication, via: "w
     await expect.poll(()=>child.exitCode,{timeout:30000}).toBe(0);
   });
   if(exitCode()!==null){expect(exitCode()).toBe(0);return;}
+  let probe:Promise<void>|undefined;
+  const probeDirectory=process.env.HETU_SHUTDOWN_PROBE_DIRECTORY;
+  if(probeDirectory){await mkdir(probeDirectory,{recursive:true});await observeApplicationShutdown(application,path.join(probeDirectory,`${child.pid}-events.jsonl`));}
+  const probeTimer=probeDirectory&&process.platform==="darwin"?setTimeout(()=>{
+    if(child.exitCode!==null)return;
+    probe=(async()=>{
+      await mkdir(probeDirectory,{recursive:true});
+      const command=(file:string,args:string[],timeout=6000)=>new Promise<{stdout:string;stderr:string;error?:string}>(resolve=>execFile(file,args,{timeout},(error,stdout,stderr)=>resolve({stdout,stderr,...(error?{error:String(error)}:{})})));
+      const state=await command("/bin/ps",["-p",String(child.pid),"-o","pid=,ppid=,state=,etime=,comm="]);
+      const processes=await command("/bin/ps",["-axo","pid=,ppid=,state=,etime=,comm="]);
+      const rows=processes.stdout.trim().split("\n").map(line=>({line,fields:line.trim().split(/\s+/)})),family=new Set([String(child.pid)]);
+      for(let depth=0;depth<16;depth++)for(const row of rows)if(family.has(row.fields[1]))family.add(row.fields[0]);
+      await writeFile(path.join(probeDirectory,`${child.pid}-children.txt`),rows.filter(row=>family.has(row.fields[0])).map(row=>row.line).join("\n"));
+      await writeFile(path.join(probeDirectory,`${child.pid}-process.json`),JSON.stringify({pid:child.pid,exit_code:child.exitCode,signal:child.signalCode,killed:child.killed,process:state},null,2));
+      if(state.stdout.trim())await command("/usr/bin/sample",[String(child.pid),"1","1","-file",path.join(probeDirectory,`${child.pid}.sample.txt`)]);
+    })();
+  },2500):undefined;
   let requestError:unknown;
   let nativeState:unknown;
   if(process.env.HETU_TEST_NATIVE_CLOSE==="1"){
     if(process.platform!=="darwin"||!Number.isSafeInteger(child.pid)||child.pid!<2)throw Error("原生窗口关闭专项需要macOS及确切的隔离应用PID。");
     const title=await application.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows().find(window=>!window.webContents.getURL().includes("?view=settings"))?.getTitle());
     nativeState={via,pid:child.pid,main_window:title};
-    // 本机调试器可能妨碍退出；先断开，再向确切PID请求正常退出或关闭主窗口。
-    await application.evaluate(()=>{setImmediate(()=>process.getBuiltinModule("node:inspector").close());}).catch(error=>{if(!String(error).includes("closed"))throw error;});
+    // 从测试端断开现有Inspector客户端，避免让应用在自己的调试回调内关闭Inspector服务。
+    const implementation=(application as any)._connection.toImpl?.(application);
+    if(typeof implementation?._nodeConnection?.close!=="function")throw Error("当前Playwright未提供可释放的Electron调试连接。");
+    const transports=[implementation._nodeConnection?._transport,implementation._browserContext?._browser?._connection?._transport];
+    if(transports.some(transport=>typeof transport?.closeAndWait!=="function"))throw Error("当前Playwright未提供可等待的调试连接。");
+    await Promise.all(transports.map(transport=>transport.closeAndWait()));
     const script=via==="app"?`ObjC.import("AppKit");
 function run(argv){
 const target=$.NSRunningApplication.runningApplicationWithProcessIdentifier(Number(argv[0]));
@@ -98,16 +130,17 @@ end run`;
   }else{
   await application.evaluate(({BrowserWindow,app},via) => {
     const window = BrowserWindow.getAllWindows().find(window => !window.webContents.getURL().includes("?view=settings"));
-    // will-quit在恢复稿与引擎清理完成后触发；此后不保证再运行setImmediate。
-    app.once("will-quit",()=>process.getBuiltinModule("node:inspector").close());
-    if(via==="app")app.quit();else window?.close();
+    // 先回传本次调试请求，再启动退出，避免will-quit提前阻断evaluate回包。
+    setImmediate(()=>{if(via==="app")app.quit();else window?.close();});
   },via).catch(error => {requestError=error;});
+  const implementation=(application as any)._connection.toImpl?.(application);
+  implementation?._nodeConnection?.close();
   }
   try {await expect.poll(() => child.exitCode, {timeout: 30000}).toBe(0);}
   catch (error) {
     const state = nativeState??await application.evaluate(({BrowserWindow, app}) => ({ready: app.isReady(), windows: BrowserWindow.getAllWindows().map(window => ({url: window.webContents.getURL(), visible: window.isVisible(), modal: window.isModal(), destroyed: window.isDestroyed()}))})).catch(() => ({disconnected: true}));
     throw new Error(`${(error as Error).message}\n关闭状态：${JSON.stringify({state,pid:child.pid,exit_code:child.exitCode,signal:child.signalCode,killed:child.killed,...(requestError?{request_error:(requestError as Error).message}:{})})}`);
-  }
+  }finally{if(probeTimer)clearTimeout(probeTimer);await probe;}
 }
 
 /** 设置使用独立窗口，重复打开复用同一窗口。 */
@@ -115,7 +148,7 @@ export async function openSettings(application: ElectronApplication, page: Page)
   let trigger=page.getByRole("button",{name:"本机设置",exact:true}).first();
   const menu=page.getByLabel("会话操作",{exact:true});
   await expect.poll(async()=>await trigger.isVisible()||await menu.isVisible(),{timeout:30000}).toBe(true);
-  if(!await trigger.isVisible()){await menu.click();trigger=page.getByRole("button",{name:"本机设置",exact:true}).first();}
+  if(!await trigger.isVisible()){await menu.click();trigger=page.getByRole("menuitem",{name:"本机设置",exact:true}).first();}
   await trigger.click();
   await expect.poll(() => application.windows().some(window => window.url().endsWith("?view=settings"))).toBe(true);
   const settings = application.windows().find(window => window.url().endsWith("?view=settings"))!;
@@ -133,6 +166,10 @@ export async function closeSettings(page: Page) {
 
 /** 窄窗口会自动收起目录，沿作者可见的入口重新打开。 */
 export async function openDirectory(page: Page) {
+  const current=page.getByRole("button",{name:"显示当前作品",exact:true}).filter({visible:true});
+  if(await current.count()&&await page.getByRole("main",{name:"AI 工作区",exact:true}).isVisible()){
+    await current.click();await expect(page.getByRole("complementary",{name:"作品目录",exact:true})).toBeVisible();return;
+  }
   await expect(page.locator("main:not([hidden])")).not.toHaveAttribute("aria-busy", "true");
   let toggle = page.getByRole("button", { name: /^(卷章目录|分集目录)$/ });
   // 作品入口固定先到资料页；正文目录必须由项目导航明确进入对应工作面。
@@ -157,12 +194,20 @@ export async function navigate(page: Page | FrameLocator, label: string) {
     await back.click();
     await expect(back).toHaveCount(0);
   }
+  const execution=page.getByRole("complementary",{name:"会话导航",exact:true});
+  if(await execution.isVisible()){
+    await execution.getByRole("button",{name:"显示项目导航",exact:true}).click();
+    if(label==="Agent 协作"){await execution.getByRole("button",{name:"会话",exact:true}).click();return;}
+    if(label==="小说"||label==="剧本"){await execution.getByRole("button",{name:label,exact:true}).click();await expect(page.getByRole("region",{name:"正文工作区",exact:true})).toBeVisible();return;}
+    await execution.getByRole("button",{name:"作品资料",exact:true}).click();
+  }
   const navigation = page.getByRole("complementary", { name: /^(创作库导航|项目导航)$/ });
   await expect(navigation).toBeVisible();
   const projectLayer = navigation.getByRole("button", {name: "显示项目导航", exact: true});
   const options = { name: label, exact: true, includeHidden: true };
   const scope = page.locator('.project-navigation .sidebar-project, .project-navigation[aria-label="创作库导航"]');
-  const button = scope.getByRole("button", options);
+  const readerSurface=label==="小说"?"novel.reader":label==="剧本"?"drama.reader":undefined;
+  const button = readerSurface?scope.locator(`button[data-work-surface="${readerSurface}"]`):scope.getByRole("button", options);
   await expect(button).toBeAttached();
   if (await projectLayer.count()) {
     await projectLayer.click();
@@ -174,12 +219,12 @@ export async function navigate(page: Page | FrameLocator, label: string) {
     await group.locator(":scope > summary").click();
   await button.click();
   await expect(page.locator("main:not([hidden])")).not.toHaveAttribute("aria-busy", "true");
-  if (label === "Agent 协作") await expect(page.getByRole("main", {name: "终端工作区", exact: true})).toBeVisible();
+  if (label === "Agent 协作" || readerSurface&&await page.getByRole("main",{name:"AI 工作区",exact:true}).isVisible()) await expect(page.getByRole("main", {name: "AI 工作区", exact: true})).toBeVisible();
   else await expect(page.locator(".layout > main:not([hidden])")).toBeVisible();
 }
 
 export async function documentAction(page: Page, label: string) {
-  const menu = page.locator("details").filter({ has: page.locator('summary[aria-label="文稿操作"]') });
+  const menu = page.locator("details:visible").filter({ has: page.locator('summary[aria-label="文稿操作"]') });
   if (!(await menu.evaluate(element => (element as HTMLDetailsElement).open))) await menu.locator("summary").click();
   await menu.getByRole("button", { name: label, exact: true }).click();
 }

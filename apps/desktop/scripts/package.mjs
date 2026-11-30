@@ -102,6 +102,7 @@ const sourceRoots = [
   "contracts",
   "assets/localization",
   "integrations/codex",
+  "integrations/computer-use",
 ];
 async function sourceSnapshot() {
   const inputs = [
@@ -126,8 +127,11 @@ async function sourceSnapshot() {
     "assets/styles/radix-workbench.css",
     "assets/licenses/radix-colors-MIT.txt",
     "assets/licenses/orca-MIT.txt",
+    "assets/licenses/lucide-ISC.txt",
     "assets/fonts/HetuExportSansSC-Regular.ttf",
     "assets/fonts/OFL-NotoSansSC.txt",
+    "assets/fonts/Geist-Variable.woff2",
+    "assets/fonts/OFL-Geist.txt",
     "assets/fonts/NotoSansSC-source.json",
     "LICENSE",
     "assets/brand/app-icon-1024.png",
@@ -249,7 +253,15 @@ await copyFile(runtime, path.join(bin, "node" + extension));
 binaries["node" + extension] = digest(await readFile(runtime));
 await cp(path.join(desktop, "dist"), path.join(stageApp, "dist"), {
   recursive: true,
+  filter: source => source !== path.join(desktop, "dist/native/hetu-computer"),
 });
+if (process.platform === "darwin") {
+  const {macos}=JSON.parse(await readFile(path.join(root,"contracts/computer-helper.json"),"utf8"));
+  const file=path.join(stageApp,"dist/native",macos.bundle_name,"Contents/Info.plist");
+  const info=await readFile(file,"utf8");
+  if(!info.includes(`<string>${macos.development_bundle_id}</string>`))throw new Error("电脑适配器的开发身份与合同不一致。");
+  if(installedIdentity)await writeFile(file,info.replace(`<string>${macos.development_bundle_id}</string>`,`<string>${macos.bundle_id}</string>`));
+}
 // 按桌面实际解析位置复制依赖，保留node-pty原生模块及spawn-helper的相对布局。
 const runtimeRequire = createRequire(path.join(desktop, "package.json"));
 for (const name of ["node-pty", "ws"]) {
@@ -263,6 +275,7 @@ const integrations = path.join(stage, "integrations");
 await mkdir(integrations);
 await copyFile(path.join(root, "integrations/catalog.json"), path.join(integrations, "catalog.json"));
 await cp(path.join(root, "integrations/codex"), path.join(integrations, "codex"), { recursive: true });
+await cp(path.join(root, "integrations/computer-use"), path.join(integrations, "computer-use"), { recursive: true });
 await writeFile(
   path.join(stageApp, "package.json"),
   JSON.stringify({
@@ -290,6 +303,8 @@ await copyFile(
   path.join(licenses, "Radix-Colors-MIT.txt"),
 );
 await copyFile(path.join(root, "assets/licenses/orca-MIT.txt"), path.join(licenses, "Orca-MIT.txt"));
+await copyFile(path.join(root, "assets/licenses/lucide-ISC.txt"), path.join(licenses, "Lucide-ISC.txt"));
+await copyFile(path.join(root, "assets/fonts/OFL-Geist.txt"), path.join(licenses, "OFL-Geist.txt"));
 let runtimeLicense;
 for (const candidate of [
   path.join(path.dirname(runtime), "LICENSE"),

@@ -1,0 +1,124 @@
+{
+  "schema_version": 1,
+  "status": "source_verified_schedule_ui_and_package_pending",
+  "scope": "Codex仅回复适配与Core固定手动记忆运行，不含自动时段或计划设置",
+  "reference": {
+    "craft_project": "/Users/coso/.codex/verification/hetu-orca-bot-access-2026-11-30/craft.cany",
+    "native_record_evidence": "ev_1a9a4db6add96051e62ce3b0c7c7543a3d189d58fa85beb19d26772aae18eecd",
+    "deadline_record_evidence": "ev_1c67d54a3ba824950bab2620476d7ea5e9a13401bbfd68e4757849676e403727",
+    "clock_source_evidence": "ev_052d19d7b88d59327c43298c5944a37d632146632a9825f2a5d1530f78ab6643"
+  },
+  "implementation": {
+    "core": "core/src/external_execution/bot_memory_runs.rs",
+    "native_policy": "apps/desktop/src/main/agent/codex-background.ts",
+    "owner": "hetu.bots.request",
+    "methods": [
+      "memory_run_prepare",
+      "memory_run_advance",
+      "memory_run_read",
+      "memory_run_stop"
+    ],
+    "private_result": "background_result",
+    "memory_owner": "memory_apply/home_history/memory_undo",
+    "ui_controls_added": false
+  },
+  "validation": {
+    "directory": "/Users/coso/.codex/verification/hetu-orca-background-2026-12-01",
+    "core": {
+      "passed": 77,
+      "record": "core-external-busy-verified.log"
+    },
+    "agent": {
+      "passed": 223,
+      "record": "agent-deadline-final.log"
+    },
+    "external": {
+      "passed": 51,
+      "record": "external-current-final.log"
+    },
+    "headless": {
+      "passed": 93,
+      "record": "headless-full.log",
+      "source_components": true,
+      "native_electron": false,
+      "runtime_boundary": "开发中组件回归，执行期间Core产物有更新；冻结后完整机器正负例单独取证，不作为同版安装矩阵"
+    },
+    "official_mcp": {
+      "checks": 12,
+      "record": "public-memory-run.json",
+      "protocol_fixture": true,
+      "actual_model_inputs": 0,
+      "explicit_background_protocol_inputs": 2
+    },
+    "native_policy": {
+      "model": "gpt-6.1-sol",
+      "effort": "xhigh",
+      "actual_inputs": 1,
+      "tool_calls": 0,
+      "canary_started": false,
+      "record": "real-native-model.json",
+      "source_boundary": "仅回复原生策略的实际模型证据；随后增加的时限和Core完整业务分别验证"
+    },
+    "deadline": {
+      "actual_elapsed_ms": 120095,
+      "model_inputs": 0,
+      "record": "deadline-live.json"
+    },
+    "mcp_app": {
+      "state": "passed",
+      "tests": 4,
+      "record": "mcp-app.log",
+      "desktop": false,
+      "new_model_inputs": 0
+    },
+    "source_proof": "source-validation.json",
+    "installed": false,
+    "native_desktop": false,
+    "upkeep_clock": {
+      "tests": 5,
+      "record": "upkeep-clock.log",
+      "runtime_connected": false
+    },
+    "installed_markers": "installed-markers.json"
+  },
+  "installed_baseline_from_prior_delivery": "d45d7a798963ec4419c6af64e268afbd1ef9286e87b0f9df6de5892f106ce66b",
+  "failure_history": [
+    {
+      "record": "agent-final.log",
+      "cause": "原MCP拒绝回复后立即终止连接，完整组221/222；有界关闭握手与150ms延迟接收回归后通过。"
+    },
+    {
+      "record": "core-memory-runs-second.log",
+      "cause": "不完整投影被错误标为完整，已保留原完整标记并核验全结果摘要。"
+    },
+    {
+      "record": "background-result-units.log",
+      "cause": "后台新建误用普通草稿修改路径，被自身限制拒绝；改为只持久化固定后台记录。"
+    },
+    {
+      "record": "public-memory-run-failure-envelope.json",
+      "cause": "拒绝及未知外部结果混入data，违反既有错误信封；修复后官方MCP返回领域错误及原键。"
+    },
+    {
+      "record": "public-memory-run-failure-stop-status.json",
+      "cause": "停止回执误沿整个运行失败状态返回拒绝；按所属阶段区分停止成功与原失败，原失败继续保留。"
+    },
+    {
+      "record": "core-external-envelope-final.log",
+      "cause": "测试宿主的accept连接继承非阻塞，读请求出现WouldBlock；显式恢复阻塞后核验，运行时未增加重试。"
+    },
+    {
+      "record": "core-external-busy-final.log",
+      "cause": "未派发的准备阻塞应返回workspace_busy，不能指向不存在的新操作键；首次编译动态提示缺少字符串借用，修正后Core77与MCP12通过。"
+    }
+  ],
+  "remaining": [
+    "自动时段与首次启用范围",
+    "新聊天水位、休眠和用量限制",
+    "两设置宿主计划内页与立即运行",
+    "新候选和安装验收",
+    "原生同视口、IME、读屏、MCP宿主及跨平台",
+    "其他Orca GUI领域"
+  ],
+  "whole_orca_gui_completed": false
+}

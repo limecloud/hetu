@@ -1,4 +1,5 @@
-import {test, expect, _electron as electron} from "@playwright/test";
+import {expect} from "./fixtures/prompt.ts";
+import {test, _electron as electron} from "@playwright/test";
 import {mkdtemp, mkdir, writeFile, readFile} from "node:fs/promises";
 import {spawnSync} from "node:child_process";
 import path from "node:path";
@@ -106,7 +107,7 @@ for (const kind of ["drama", "video"] as const) test(`${kind} GUI选择固定来
     await expect.poll(async () => (await get()).context_refs?.length).toBe(kind === "drama" ? 1 : 2);
     const fixed = (await get()).context_refs;
     expect(fixed).toHaveLength(kind === "drama" ? 1 : 2); expect(JSON.stringify(fixed).length).toBeLessThan(5000);
-    await expect(page.getByRole("textbox", {name: "发送给 Agent", exact: true})).toHaveValue("保留当前草稿🌿");
+    await expect(page.getByRole("textbox", {name: "发送给 Agent", exact: true})).toHavePromptText("保留当前草稿🌿");
     if (kind === "drama") {
       const ref = fixed[0].reference.object_ref;
       const view = await call("hetu.documents.scene_index", {work_ref: work, ...ref});
@@ -126,7 +127,7 @@ for (const kind of ["drama", "video"] as const) test(`${kind} GUI选择固定来
     await page.evaluate(async refs => {const current = await window.hetuDesktop.agentSession("get"); await window.hetuDesktop.agentSession("draft", {session_id: current.session_id, generation: current.generation, surface: "gui", text: "请保留原草稿", context_refs: refs});}, damaged);
     await page.getByRole("button", {name: "发送", exact: true}).click();
     await expect(page.locator(".agent-chat-send-error")).toContainText("暂时无法核对");
-    await expect(page.getByRole("textbox", {name: "发送给 Agent", exact: true})).toHaveValue("请保留原草稿");
+    await expect(page.getByRole("textbox", {name: "发送给 Agent", exact: true})).toHavePromptText("请保留原草稿");
     expect(await readFile(path.join(folder, "sent.jsonl"), "utf8").catch(() => "")).toBe("");
     await page.evaluate(async refs => {const current = await window.hetuDesktop.agentSession("get"); await window.hetuDesktop.agentSession("draft", {session_id: current.session_id, generation: current.generation, surface: "gui", text: "请保留原草稿", context_refs: refs});}, fixed);
     await page.getByRole("textbox", {name: "发送给 Agent", exact: true}).fill("只读核对原固定来源");

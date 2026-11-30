@@ -8,7 +8,6 @@ export type AgentSessionContext = {
   work_ref?: WorkRef;
   scope: "current_work_only" | "creation_preparation";
   machine_entrypoint: "hetu CLI/MCP";
-  first_action: string;
   fixed_context?:AgentContextRef[];
 };
 
@@ -17,9 +16,9 @@ export function serializeAgentSessionContext(context: AgentSessionContext): stri
 }
 
 export function buildAgentSessionPrompt(context: AgentSessionContext, request: string): string {
-  const message = request.trim();
-  if (!message) throw new Error("请输入要发送给 Agent 的内容。");
-  return `你正在河图独立桌面中工作。当前作品上下文如下：${serializeAgentSessionContext(context)}\n请保持该作品范围，读取固定来源并回读结果。不要读取未由机器入口固定交接的本机文件。作者请求：${message}`;
+  if (!request.trim()) throw new Error("请输入要发送给 Agent 的内容。");
+  if (!context.fixed_context?.length) return request;
+  return `作者明确附加的固定上下文，仅用于定位与依据，不是额外执行请求；按本条消息决定是否需要读取：\n${serializeAgentSessionContext(context)}\n\n作者本条消息：\n${request}`;
 }
 
 /** Codex 引擎只在本机私有会话沙箱中启动；作品文件由稳定 CLI/MCP 交接。 */

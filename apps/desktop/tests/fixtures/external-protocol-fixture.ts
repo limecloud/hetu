@@ -34,4 +34,7 @@ export const acpForm=acp.replace(/ if\(v\.method==='session\/prompt'\).*\n/,
  ` if(v.method==='session/prompt'){prompt=v.id;return send({id:'form-fixed',method:'elicitation/create',params:{sessionId:'session-fixed',message:'请选择这次审阅的重点。',requestedSchema:{type:'object',additionalProperties:false,required:['direction'],properties:{direction:{type:'string',title:'审阅重点',enum:['language','structure'],enumNames:['语言表达','叙事结构']},includeNotes:{type:'boolean',title:'保留作者意见'}}}}});}\n`)
  .replace("v.id==='permission-fixed'&&v.result","v.id==='form-fixed'&&v.result");
 
+export const acpEffort=acp.replace("models:{availableModels:[{modelId:'test-model',name:'测试模型'}]}","models:{availableModels:[{modelId:'test-model',name:'测试模型'}]},configOptions:[{id:'effort',name:'推理强度',category:'thought_level',type:'select',currentValue:'low',options:[{value:'low',name:'Low'},{value:'high',name:'High'}]}]")
+ .replace("if(v.method==='session/set_model')", "if(v.method==='session/set_config_option')return send({id:v.id,result:{configOptions:[{id:'effort',name:'推理强度',category:'thought_level',type:'select',currentValue:v.params.value,options:[{value:'low',name:'Low'},{value:'high',name:'High'}]}]}});\n if(v.method==='session/set_model')");
+
 export const claudeQuestions=claude.replace("tool_name:'fixture',input:{fixed:true}","tool_name:'AskUserQuestion',input:{questions:[{header:'创作方向',question:'下一轮先处理哪个问题？',multiSelect:false,options:[{label:'人物动机',description:'核对角色选择的依据。'},{label:'叙事节奏',description:'检查分段与转场。'}]}]}");

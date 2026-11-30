@@ -913,7 +913,7 @@ fn codex_terminal_preferences_merge_and_migrate_without_changing_execution_polic
     assert_eq!(service.host(json!({"method":"get","input":{}})).unwrap()["execution_policy_revision"], policy);
     assert_eq!(std::fs::read(directory.path().join("migrations/v3/settings.json")).unwrap(), original);
     let stored: Value = serde_json::from_slice(&std::fs::read(&file).unwrap()).unwrap();
-    assert_eq!(stored["schema_version"], 5);
+    assert_eq!(stored["schema_version"], 7);
     drop(service);
     LocalSettings::open(directory.path()).unwrap();
     assert_eq!(serde_json::from_slice::<Value>(&std::fs::read(&file).unwrap()).unwrap(), stored);
@@ -930,15 +930,19 @@ fn terminal_hover_migration_preserves_preferences_policy_and_original_bytes() {
     let mut legacy: Value = serde_json::from_slice(&std::fs::read(&file).unwrap()).unwrap();
     legacy["schema_version"] = json!(4);
     legacy["preferences"]["agent_session"].as_object_mut().unwrap().remove("terminal_focus_on_hover");
+        for key in ["bots_enabled", "confirm_new_bot_chat", "ctrl_tab_order"] { legacy["preferences"]["agent_session"].as_object_mut().unwrap().remove(key); }
     let original = serde_json::to_vec(&legacy).unwrap();
     drop(service);
     std::fs::write(&file, &original).unwrap();
     let service = LocalSettings::open(directory.path()).unwrap();
     let migrated: Value = serde_json::from_slice(&std::fs::read(&file).unwrap()).unwrap();
     let mut expected = legacy.clone();
-    expected["schema_version"] = json!(5);
+    expected["schema_version"] = json!(7);
     expected["revision"] = json!(legacy["revision"].as_u64().unwrap() + 1);
     expected["preferences"]["agent_session"]["terminal_focus_on_hover"] = json!(false);
+    expected["preferences"]["agent_session"]["bots_enabled"] = json!(true);
+    expected["preferences"]["agent_session"]["confirm_new_bot_chat"] = json!(true);
+    expected["preferences"]["agent_session"]["ctrl_tab_order"] = json!("mru");
     assert_eq!(migrated, expected);
     assert_eq!(std::fs::read(directory.path().join("migrations/v4/settings.json")).unwrap(), original);
     assert!(service.host(json!({"method":"update","input":{"expected_revision":legacy["revision"],"patch":{"agent_session":{"terminal_focus_on_hover":true}},"operation_key":"hover-stale"}})).is_err());
@@ -960,6 +964,7 @@ fn invalid_terminal_hover_migration_preserves_the_old_settings() {
         let mut legacy: Value = serde_json::from_slice(&std::fs::read(&file).unwrap()).unwrap();
         legacy["schema_version"] = json!(4);
         legacy["preferences"]["agent_session"].as_object_mut().unwrap().remove("terminal_focus_on_hover");
+        for key in ["bots_enabled", "confirm_new_bot_chat", "ctrl_tab_order"] { legacy["preferences"]["agent_session"].as_object_mut().unwrap().remove(key); }
         if case == "missing-field" { legacy["preferences"]["agent_session"].as_object_mut().unwrap().remove("terminal_font_size"); }
         if case == "invalid-value" { legacy["preferences"]["agent_session"]["terminal_font_size"] = json!("wrong"); }
         if case == "conflicting-original" {
@@ -970,5 +975,171 @@ fn invalid_terminal_hover_migration_preserves_the_old_settings() {
         std::fs::write(&file, &original).unwrap();
         assert!(LocalSettings::open(directory.path()).is_err(), "{case}");
         assert_eq!(std::fs::read(&file).unwrap(), original, "{case}");
+    }
+}
+
+#[test]
+fn bot_settings_migration_keeps_original_bytes_preferences_and_policy() {
+    let directory = tempfile::tempdir().unwrap();
+    let service = LocalSettings::open(directory.path()).unwrap();
+    let initial = service.host(json!({"method":"get","input":{}})).unwrap();
+    service.host(json!({"method":"update","input":{"expected_revision":initial["revision"],"patch":{"execution_mode":"confirm","agent_session":{"chat_width":"wide","terminal_focus_on_hover":true}},"operation_key":"original-bot-preferences"}})).unwrap();
+    let file = directory.path().join("settings.json");
+    let mut legacy: Value = serde_json::from_slice(&std::fs::read(&file).unwrap()).unwrap();
+    legacy["schema_version"] = json!(5);
+    for key in ["bots_enabled", "confirm_new_bot_chat", "ctrl_tab_order"] { legacy["preferences"]["agent_session"].as_object_mut().unwrap().remove(key); }
+    let original = serde_json::to_string_pretty(&legacy).unwrap().replace('\n', "\r\n").into_bytes();
+    drop(service);
+    std::fs::write(&file, &original).unwrap();
+    let service = LocalSettings::open(directory.path()).unwrap();
+    let mut expected = legacy.clone();
+    expected["schema_version"] = json!(7);
+    expected["revision"] = json!(legacy["revision"].as_u64().unwrap() + 1);
+    expected["preferences"]["agent_session"]["bots_enabled"] = json!(true);
+    expected["preferences"]["agent_session"]["confirm_new_bot_chat"] = json!(true);
+    expected["preferences"]["agent_session"]["ctrl_tab_order"] = json!("mru");
+    assert_eq!(serde_json::from_slice::<Value>(&std::fs::read(&file).unwrap()).unwrap(), expected);
+    assert_eq!(std::fs::read(directory.path().join("migrations/v5/settings.json")).unwrap(), original);
+    assert!(service.host(json!({"method":"update","input":{"expected_revision":legacy["revision"],"patch":{"agent_session":{"bots_enabled":false}},"operation_key":"stale-bots"}})).is_err());
+    let changed = service.host(json!({"method":"update","input":{"expected_revision":expected["revision"],"patch":{"agent_session":{"bots_enabled":false,"confirm_new_bot_chat":false}},"operation_key":"disable-bots"}})).unwrap();
+    assert_eq!(changed["preferences"]["agent_session"]["chat_width"], "wide");
+    assert_eq!(changed["preferences"]["agent_session"]["terminal_focus_on_hover"], true);
+    drop(service);
+    let reopened = LocalSettings::open(directory.path()).unwrap();
+    let current = data(call(&reopened, "codex", "get", json!({})));
+    assert_eq!(current["preferences"]["agent_session"]["bots_enabled"], false);
+    assert_eq!(current["preferences"]["agent_session"]["confirm_new_bot_chat"], false);
+    assert_eq!(std::fs::read(directory.path().join("migrations/v5/settings.json")).unwrap(), original);
+}
+
+#[test]
+fn invalid_bot_settings_migration_does_not_replace_the_old_file() {
+    for case in ["missing-field", "invalid-value", "conflicting-original", "future-field"] {
+        let directory = tempfile::tempdir().unwrap();
+        let service = LocalSettings::open(directory.path()).unwrap();
+        let file = directory.path().join("settings.json");
+        let mut legacy: Value = serde_json::from_slice(&std::fs::read(&file).unwrap()).unwrap();
+        legacy["schema_version"] = json!(5);
+        for key in ["bots_enabled", "confirm_new_bot_chat", "ctrl_tab_order"] { legacy["preferences"]["agent_session"].as_object_mut().unwrap().remove(key); }
+        if case == "missing-field" { legacy["preferences"]["agent_session"].as_object_mut().unwrap().remove("terminal_focus_on_hover"); }
+        if case == "invalid-value" { legacy["preferences"]["agent_session"]["terminal_font_size"] = json!("invalid"); }
+        if case == "future-field" { legacy["preferences"]["agent_session"]["bots_enabled"] = json!(true); }
+        if case == "conflicting-original" {
+            std::fs::create_dir_all(directory.path().join("migrations/v5")).unwrap();
+            std::fs::write(directory.path().join("migrations/v5/settings.json"), b"different-original").unwrap();
+        }
+        let original = serde_json::to_vec(&legacy).unwrap();
+        drop(service); std::fs::write(&file, &original).unwrap();
+        assert!(LocalSettings::open(directory.path()).is_err(), "{case}");
+        assert_eq!(std::fs::read(&file).unwrap(), original, "{case}");
+    }
+}
+
+#[test]
+fn shortcut_settings_preserve_legacy_bytes_and_share_cas_and_original_operations() {
+    let directory = tempfile::tempdir().unwrap();
+    let service = LocalSettings::open(directory.path()).unwrap();
+    let file = directory.path().join("settings.json");
+    let original = std::fs::read(&file).unwrap();
+    drop(service);
+    let service = LocalSettings::open(directory.path()).unwrap();
+    assert_eq!(std::fs::read(&file).unwrap(), original);
+    let before = service.host(json!({"method":"get","input":{}})).unwrap();
+    let preferences = json!({"bindings":{"tabs.previous":[{"code":"KeyJ","ctrl":true,"alt":true}],"tabs.close":[]},"terminal_policy":"terminal-first"});
+    let input = json!({"expected_revision":before["revision"],"patch":{"shortcuts":preferences},"operation_key":"original-shortcuts"});
+    let saved = service.host(json!({"method":"update","input":input})).unwrap();
+    assert_eq!(saved["preferences"]["shortcuts"], preferences);
+    assert_eq!(saved["execution_policy_revision"], before["execution_policy_revision"]);
+    assert_eq!(service.host(json!({"method":"update","input":input})).unwrap(), saved);
+    assert!(service.host(json!({"method":"update","input":{"expected_revision":before["revision"],"patch":{"shortcuts":preferences},"operation_key":"stale-shortcuts"}})).is_err());
+    drop(service);
+    let service = LocalSettings::open(directory.path()).unwrap();
+    assert_eq!(service.host(json!({"method":"get","input":{}})).unwrap()["preferences"]["shortcuts"], preferences);
+    let plan = prepare(&service, "shortcut-machine-plan", json!({"shortcuts":{"bindings":{},"terminal_policy":"app-first"}}));
+    data(execute(&service, &plan, "shortcut-machine-execute"));
+    assert_eq!(data(call(&service, "codex", "get", json!({})))["preferences"]["shortcuts"]["bindings"], json!({}));
+}
+
+#[test]
+fn invalid_shortcuts_never_replace_the_original_settings() {
+    let directory = tempfile::tempdir().unwrap();
+    let service = LocalSettings::open(directory.path()).unwrap();
+    let before = service.host(json!({"method":"get","input":{}})).unwrap();
+    let original = std::fs::read(directory.path().join("settings.json")).unwrap();
+    for bindings in [
+        json!({"invented.action":[]}),
+        json!({"tabs.close":[{"code":"KeyQ","primary":true}]}),
+        json!({"tabs.close":[{"code":"KeyJ"}]}),
+        json!({"tabs.close":[{"code":"KeyJ","ctrl":true},{"code":"KeyJ","ctrl":true}]}),
+        json!({"tabs.close":[{"code":"KeyJ","ctrl":true},{"code":"KeyJ","primary":true}]}),
+        json!({"tabs.close":[{"code":"KeyP","primary":true}]}),
+        json!({"tabs.number":[{"code":"Digit2","alt":true}]}),
+        json!({"tabs.close":[{"code":"Digit1-9","ctrl":true}]}),
+    ] {
+        assert!(service.host(json!({"method":"update","input":{"expected_revision":before["revision"],"patch":{"shortcuts":{"bindings":bindings,"terminal_policy":"app-first"}},"operation_key":"invalid-shortcut"}})).is_err(), "{bindings}");
+        assert_eq!(std::fs::read(directory.path().join("settings.json")).unwrap(), original);
+    }
+}
+
+#[test]
+fn tab_order_migration_preserves_original_bytes_policy_and_cas() {
+    let directory = tempfile::tempdir().unwrap();
+    let service = LocalSettings::open(directory.path()).unwrap();
+    let initial = service.host(json!({"method":"get","input":{}})).unwrap();
+    service.host(json!({"method":"update","input":{"expected_revision":initial["revision"],"patch":{"execution_mode":"confirm","agent_session":{"bots_enabled":false,"terminal_font_size":19}},"operation_key":"tab-order-original"}})).unwrap();
+    let file = directory.path().join("settings.json");
+    let mut legacy: Value = serde_json::from_slice(&std::fs::read(&file).unwrap()).unwrap();
+    legacy["schema_version"] = json!(6);
+    legacy["preferences"]["agent_session"].as_object_mut().unwrap().remove("ctrl_tab_order");
+    let original = serde_json::to_string_pretty(&legacy).unwrap().replace('\n', "\r\n").into_bytes();
+    drop(service);
+    std::fs::write(&file, &original).unwrap();
+    let service = LocalSettings::open(directory.path()).unwrap();
+    let mut expected = legacy.clone();
+    expected["schema_version"] = json!(7);
+    expected["revision"] = json!(legacy["revision"].as_u64().unwrap() + 1);
+    expected["preferences"]["agent_session"]["ctrl_tab_order"] = json!("mru");
+    assert_eq!(serde_json::from_slice::<Value>(&std::fs::read(&file).unwrap()).unwrap(), expected);
+    assert_eq!(std::fs::read(directory.path().join("migrations/v6/settings.json")).unwrap(), original);
+    assert!(service.host(json!({"method":"update","input":{"expected_revision":legacy["revision"],"patch":{"agent_session":{"ctrl_tab_order":"sequential"}},"operation_key":"tab-order-stale"}})).is_err());
+    for invalid in [json!("random"), json!(true), json!(null)] {
+        assert!(service.host(json!({"method":"update","input":{"expected_revision":expected["revision"],"patch":{"agent_session":{"ctrl_tab_order":invalid}},"operation_key":"tab-order-invalid"}})).is_err());
+    }
+    drop(service);
+    let service = LocalSettings::open(directory.path()).unwrap();
+    assert_eq!(serde_json::from_slice::<Value>(&std::fs::read(&file).unwrap()).unwrap(), expected);
+    service.host(json!({"method":"update","input":{"expected_revision":expected["revision"],"patch":{"execution_mode":"auto"},"operation_key":"tab-order-auto"}})).unwrap();
+    let plan = prepare(&service, "tab-order-plan", json!({"agent_session":{"ctrl_tab_order":"sequential"}}));
+    data(execute(&service, &plan, "tab-order-execute"));
+    let current = data(call(&service, "codex", "get", json!({})));
+    assert_eq!(current["preferences"]["agent_session"]["ctrl_tab_order"], "sequential");
+    assert_eq!(current["preferences"]["agent_session"]["terminal_font_size"], 19);
+    assert_eq!(current["preferences"]["agent_session"]["bots_enabled"], false);
+    assert_eq!(std::fs::read(directory.path().join("migrations/v6/settings.json")).unwrap(), original);
+}
+
+#[test]
+fn invalid_tab_order_migration_retains_the_old_file_and_backup() {
+    for case in ["missing-field", "invalid-value", "conflicting-original", "future-field"] {
+        let directory = tempfile::tempdir().unwrap();
+        let service = LocalSettings::open(directory.path()).unwrap();
+        let file = directory.path().join("settings.json");
+        let mut legacy: Value = serde_json::from_slice(&std::fs::read(&file).unwrap()).unwrap();
+        legacy["schema_version"] = json!(6);
+        legacy["preferences"]["agent_session"].as_object_mut().unwrap().remove("ctrl_tab_order");
+        if case == "missing-field" { legacy["preferences"]["agent_session"].as_object_mut().unwrap().remove("bots_enabled"); }
+        if case == "invalid-value" { legacy["preferences"]["agent_session"]["confirm_new_bot_chat"] = json!("invalid"); }
+        if case == "future-field" { legacy["preferences"]["agent_session"]["ctrl_tab_order"] = json!("mru"); }
+        let backup = directory.path().join("migrations/v6/settings.json");
+        if case == "conflicting-original" {
+            std::fs::create_dir_all(backup.parent().unwrap()).unwrap();
+            std::fs::write(&backup, b"different-original").unwrap();
+        }
+        let original = serde_json::to_vec(&legacy).unwrap();
+        drop(service); std::fs::write(&file, &original).unwrap();
+        assert!(LocalSettings::open(directory.path()).is_err(), "{case}");
+        assert_eq!(std::fs::read(&file).unwrap(), original, "{case}");
+        if case == "conflicting-original" { assert_eq!(std::fs::read(&backup).unwrap(), b"different-original"); }
+        else { assert!(!backup.exists(), "{case}"); }
     }
 }

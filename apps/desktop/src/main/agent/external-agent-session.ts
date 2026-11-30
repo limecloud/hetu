@@ -3,6 +3,7 @@ import {mkdir} from "node:fs/promises";
 import {createHash,randomUUID} from "node:crypto";
 import type {WorkRef} from "@hetu/plugin-sdk";
 import type {AgentContextRef,AgentSessionEvent,AgentSurface,SessionLaunch,SessionSnapshot} from "../../agent-session-contract.ts";
+import {validateLaunchChoices} from "../../shared/agent-model.ts";
 import type {TerminalBinding,TerminalMethod,TerminalSnapshot} from "../../shared/codex-terminal.ts";
 import type {ExternalSessionState} from "../../shared/external-session.ts";
 import {externalProvider} from "../../shared/external-ai.ts";
@@ -15,6 +16,7 @@ import {resolveEngine,engineName} from "./engines.ts";
 import {isDeepStrictEqual} from "node:util";
 import {readSessionToolReceipts} from "./session-tool-receipts.ts";
 import {externalSessionDirectory} from "./terminal-workspace-state.ts";
+import {externalCommandText} from "../../shared/external-command.ts";
 
 type Options={id:string;launch:SessionLaunch;work?:WorkRef;cwd:string;profile:string;machineDirectory?:string;machineMcpBinary?:string;machineNodeBinary?:string;machineRelay?:string;emit(event:AgentSessionEvent):void};
 
@@ -29,6 +31,7 @@ export class ExternalAgentSession {
   #held=false;
   private options:Options;
   constructor(options:Options){this.options=options;
+    validateLaunchChoices(options.launch);
     if(!externalProvider(options.launch.client).structured)throw Error("此引擎没有结构化协议。");
     this.#lease=new SessionLease(options.profile,recordPath(options.profile,options.work,options.id));
     this.#record={session_id:options.id,client:options.launch.client,title:options.launch.title??engineName(options.launch.client),work_ref:options.work,bot_context:options.launch.bot_context,surface:"gui",state:"idle",messages:[],updated_at:new Date().toISOString(),model:options.launch.model,reasoning_effort:options.launch.reasoning_effort,capabilities:{terminal:false,chat:true,steer:false,models:false}};
@@ -75,8 +78,9 @@ export class ExternalAgentSession {
       const persistent=this.#session!.persistent();
       await this.#session!.request(persistent.has_started?"reconnect":"start",{},this.#binding());
       await this.#lease.update(this.#session!.persistent().process_id);
-      if(this.#record.model)await this.requestExternal("model",{model_id:this.#record.model});
-      if(this.#record.reasoning_effort)await this.requestExternal("effort",{effort_id:this.#record.reasoning_effort});
+      const fixed={model:this.#record.model,effort:this.#record.reasoning_effort};
+      if(fixed.model)await this.requestExternal("model",{model_id:fixed.model});
+      if(fixed.effort)await this.requestExternal("effort",{effort_id:fixed.effort});
       await this.#save();return this.snapshot();
     }catch(error){await this.#session!.close();await this.#lease.release();this.#held=false;this.#record.error=(error as Error).message;await this.#save();throw error;}
   }
@@ -89,11 +93,25 @@ export class ExternalAgentSession {
     if(method==="effort")this.#record.reasoning_effort=String(input.effort_id);
     await this.#save();return value;
   }
-  async send(text:string,displayText=text,options:{attempt_id?:string;model?:string;reasoning_effort?:string;context_refs?:AgentContextRef[];draft_version?:number}={}){
+  async command(input:{command_name:string;command_arguments:string;command_revision:number;generation:number;attempt_id:string;draft_version?:number}){
+    await this.load();
+    const current=this.snapshot(),catalog=current.external?.command_catalog,command=catalog?.commands.find(command=>command.name===input.command_name);
+    if(current.generation!==input.generation)throw Error("原会话代次已变化，原命令未发送。");
+    if(!catalog?.reported||catalog.revision!==input.command_revision||!command)throw Error("提供方命令目录已变化，原命令未发送，请重新选择。");
+    const text=externalCommandText(command,input.command_arguments);
+    return this.send(text,text,{attempt_id:input.attempt_id,draft_version:input.draft_version,command:{command_name:input.command_name,command_arguments:input.command_arguments,command_revision:input.command_revision,generation:input.generation}});
+  }
+  async commandOperation(attempt:string){
+    await this.load();if(typeof attempt!=="string"||!attempt||attempt.length>160)throw Error("原命令投递身份无效。");
+    const record=((this.#record as any).delivery_records??[]).find((record:any)=>record.id===attempt);
+    return {state:record?.state??"not_found",snapshot:this.snapshot()};
+  }
+  async send(text:string,displayText=text,options:{attempt_id?:string;model?:string;reasoning_effort?:string;context_refs?:AgentContextRef[];draft_version?:number;command?:{command_name:string;command_arguments:string;command_revision:number;generation:number}}={}){
     await this.start();if(!text.trim()||Buffer.byteLength(text)>65536)throw Error("发送内容为空或超过预算。");
+    if(options.command&&options.command.generation!==this.snapshot(false).generation)throw Error("原命令执行端已变化，未发送。");
     if(options.draft_version!==undefined&&options.draft_version!==this.#record.draft_version)throw Error("草稿已变化，旧请求未发送。");
     const sentDraftVersion=this.#record.draft_version??0;
-    const attempt=options.attempt_id??randomUUID(),digest=createHash("sha256").update(JSON.stringify({text,model:options.model??this.#record.model,effort:options.reasoning_effort??this.#record.reasoning_effort,refs:options.context_refs??this.#record.context_refs})).digest("hex");
+    const attempt=options.attempt_id??randomUUID(),digest=createHash("sha256").update(JSON.stringify({text,model:options.model??this.#record.model,effort:options.reasoning_effort??this.#record.reasoning_effort,refs:options.context_refs??this.#record.context_refs,...(options.command?{command:options.command}:{})})).digest("hex");
     const deliveries=((this.#record as any).delivery_records??=[]) as {id:string;sha256:string;state:string}[];
     const prior=deliveries.find(value=>value.id===attempt);
     if(prior){if(prior.sha256!==digest)throw Error("原发送身份不能更换内容或配置。");return this.snapshot();}
@@ -104,7 +122,7 @@ export class ExternalAgentSession {
     try{
       if(options.model)await this.requestExternal("model",{model_id:options.model});
       if(options.reasoning_effort)await this.requestExternal("effort",{effort_id:options.reasoning_effort});
-      await this.requestExternal("send",{data:text});pending.state="accepted";await this.#save();
+      if(options.command)await this.requestExternal("command",options.command);else await this.requestExternal("send",{data:text});pending.state="accepted";await this.#save();
       if((this.#record.draft_version??0)===sentDraftVersion)await this.updateDraft("",[]);return this.snapshot();
     }catch(error){pending.state="unknown";await this.#save();throw error;}
   }
@@ -125,7 +143,7 @@ export class ExternalAgentSession {
   }
   async models(){return {data:(this.snapshot().external?.models??[]).map(model=>({model:model.id,displayName:model.label,supportedReasoningEfforts:(model.efforts??[]).map(effort=>({reasoningEffort:effort.id}))}))};}
   async readTools(){await this.load();return readSessionToolReceipts(externalSessionDirectory(this.options.profile,this.#binding(),this.#session!.persistent().id,this.options.launch.client));}
-  async rename(title:string){if(!title.trim()||title.length>100)throw Error("会话名称需为1～100字。");this.#record.title=title.trim();await this.#save();return this.snapshot();}
+  async rename(title:string){if(typeof title!=="string"||title.length>100||!title.trim()&&!this.#record.original_title)throw Error("会话名称需为1～100字。");if(title.trim()){this.#record.original_title??=this.#record.title;this.#record.title=title.trim();}else{this.#record.title=this.#record.original_title;delete this.#record.original_title;}await this.#save();return this.snapshot();}
   async switchSurface(surface:AgentSurface){if(surface!=="gui")throw Error("此协议未提供共享PTY连接，请创建独立终端会话。");return this.snapshot();}
   terminalInput():never{throw Error("当前会话没有PTY输入。");}
   terminalResize():never{throw Error("当前会话没有PTY尺寸。");}

@@ -1,9 +1,9 @@
 import React,{memo,useEffect,useLayoutEffect,useMemo,useRef,useState} from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
-import {agentPreferences,Icon} from "@hetu/workbench-ui";
-import type {AgentTool,SessionSnapshot,AgentContextRef} from "../agent-session-contract.ts";
-import {sessionTranscript,toolDuration,shouldSendKey} from "../session-transcript.ts";
+import {agentPreferences,Icon,SurfaceErrorBoundary} from "@hetu/workbench-ui";
+import type {SessionSnapshot,AgentContextRef} from "../agent-session-contract.ts";
+import {sessionTranscript,transcriptToolRuns,shouldSendKey} from "../session-transcript.ts";
 import {desktop} from "./bridge.ts";
 import {CodexRequest} from "./codex-request.tsx";
 import {CodexResults,type SessionResultsReader} from "./codex-results.tsx";
@@ -12,9 +12,30 @@ import "./agent-chat.css";
 import {ExternalSessionControls} from "./external-session-controls.tsx";
 import {externalProviders} from "../shared/external-ai.ts";
 import {AgentModelControl} from "./agent-model-control.tsx";
+import {AgentToolRun} from "./agent-tool-run.tsx";
+import {useAgentChatFind} from "./agent-chat-find.tsx";
+import {useAgentComposer,type ComposerCommand,type ComposerCatalog} from "./agent-composer.tsx";
+import {AgentModelPickerRequests,type AgentModelPickerRequest} from "./agent-launch-picker.tsx";
+import {useAgentComposerFocus,useAgentComposerRevealFocus} from "./agent-composer-focus.ts";
+import type {ExternalCommandCatalog} from "../shared/external-command.ts";
+import {useAgentSkills,type ReadAgentSkills} from "./agent-skills.ts";
+import type {AgentSkillRef} from "../shared/agent-skills.ts";
+import {AgentPromptEditor} from "./agent-prompt-editor.tsx";
+import type {AgentPromptInput} from "./agent-prompt-input.ts";
+import {CODEX_COMMAND_REVISION,codexComposerCommands} from "../shared/codex-conversation.ts";
+import {AgentGoalBanner} from "./agent-goal-banner.tsx";
+import {AgentMcpTray} from "./agent-mcp-tray.tsx";
+import type {AgentMcpClient} from "../shared/agent-mcp.ts";
+import {useSessionView} from "./session-view.tsx";
+import type {AgentHistoryTrigger} from "./agent-session-history.tsx";
+import {forkableMessages} from "../shared/agent-fork.ts";
+import {useAgentFork,type AgentForkClient} from "./agent-fork.tsx";
+import {AgentChatEmpty,type AgentChatPersona} from "./agent-chat-empty.tsx";
+import {AgentChatRail,type AgentChatRailItem} from "./agent-chat-rail.tsx";
 
 type View={count:number;key?:string;end?:string;offset:number;bottom:boolean};
 const views=new Map<string,View>();
+const goalModes=new Map<string,boolean>();
 const PAGE=60,MAX_WINDOW=240;
 async function copy(text:string,notify:(message:string)=>void){try{await desktop.copy(text);notify("已复制");}catch(error){notify((error as Error).message);}}
 const MessageBody=memo(function MessageBody({text,notify}:{text:string;notify:(message:string)=>void}){
@@ -27,34 +48,72 @@ const MessageBody=memo(function MessageBody({text,notify}:{text:string;notify:(m
 });
 function CodeBlock({children,notify}:{children:React.ReactNode;notify:(message:string)=>void}){
  const node=useRef<HTMLPreElement>(null);
- return <div className="agent-chat-code"><button onClick={()=>void copy(node.current?.textContent??"",notify)}>复制代码</button><pre ref={node}>{children}</pre></div>;
+ return <div className="agent-chat-code"><button onClick={()=>void copy(node.current?.textContent??"",notify)}>复制代码</button><pre ref={node} tabIndex={0} data-chat-code>{children}</pre></div>;
 }
-function ToolItem({tool,notify}:{tool:AgentTool;notify:(message:string)=>void}){
- const duration=toolDuration(tool),labels={running:"进行中",completed:"已完成",failed:"失败",unknown:"待核对"};
- let failure=tool.output||"执行失败，请展开查看具体过程。";
- try{const value=JSON.parse(failure);failure=value.error?.message??value.message??value.structuredContent?.error?.message??failure;}catch{/* 普通命令输出保留可读摘要。 */}
- failure=String(failure).slice(0,600);
- return <div className="agent-chat-tool" data-state={tool.state}>
-  <details><summary><span className="agent-chat-tool-state">{labels[tool.state]}</span><span className="agent-chat-tool-title">{tool.title}</span>{duration&&<span className="agent-chat-duration">{duration}</span>}</summary>
-   <div>{tool.input&&<><strong>输入</strong><pre>{tool.input}</pre></>}{tool.output&&<><strong>输出</strong><pre>{tool.output}</pre></>}<button onClick={()=>void copy([tool.title,tool.input,tool.output].filter(Boolean).join("\n\n"),notify)}>复制过程</button></div>
-  </details>
-  {tool.state==="failed"&&<p role="alert">{failure}</p>}
-  {tool.state==="unknown"&&<p>执行结果待核对，请通过“核对原线程”恢复。</p>}
- </div>;
+function UserMessage({text}:{text:string}){
+ if(text.length<=1200)return <p className="agent-chat-user-text">{text}</p>;
+ return <div className="agent-chat-user-request"><p className="agent-chat-user-preview">{text.trim().split(/\r?\n/)[0].slice(0,180)}</p><details><summary>展开完整请求</summary><p className="agent-chat-user-text">{text}</p></details></div>;
 }
-type Props={snapshot:SessionSnapshot;preferences:any;draft:string;busy:boolean;error?:string;controls?:React.ReactNode;toolbar?:React.ReactNode;footer?:React.ReactNode;location?:React.ReactNode;inputActions?:React.ReactNode;inputLabel?:string;allowAttach?:boolean;showResults?:boolean;readResults?:SessionResultsReader;resultsDisabled?:boolean;onInterrupt?():void;onDraft(text:string):void;onSave():Promise<void>;onSend():Promise<void>;onAttach(page:string):void;onRemove(reference:AgentContextRef):void;onAnswer(request:NonNullable<SessionSnapshot["pending_request"]>,result:unknown):void;notify(message:string):void};
+type Props={snapshot:SessionSnapshot;fork?:AgentForkClient;persona?:AgentChatPersona;inputVisible?:boolean;paneActive?:boolean;preferences:any;draft:string;busy:boolean;error?:string;controls?:React.ReactNode;toolbar?:React.ReactNode;footer?:React.ReactNode;location?:React.ReactNode;inputActions?:React.ReactNode;inputLabel?:string;allowAttach?:boolean;showResults?:boolean;readResults?:SessionResultsReader;resultsDisabled?:boolean;commands?:ExternalCommandCatalog;history?:AgentHistoryTrigger;onMcpVisible?(visible:boolean):void;mcpClient?:AgentMcpClient;skillRefs?:AgentSkillRef[];readSkills?:ReadAgentSkills;awaiting?:boolean;onCommand?(command:ComposerCommand):Promise<void>;onCommandRecover?(key:string):Promise<void>;onInterrupt?():void;onRecover?():void;onDraft(text:string,skills?:AgentSkillRef[]):void;onSave():Promise<void>;onSend():Promise<void>;onAttach(page:string):void;onRemove(reference:AgentContextRef):void;onAnswer(request:NonNullable<SessionSnapshot["pending_request"]>,result:unknown):void;notify(message:string):void};
 /** 消息、原生工具与待答共用阅读流；作品成果仍由Core回读。 */
-export function AgentChat({snapshot,preferences,draft,busy,error,controls,toolbar,footer,location,inputActions,inputLabel="发送给 Agent",allowAttach=true,showResults=true,readResults,resultsDisabled=false,onInterrupt,onDraft,onSave,onSend,onAttach,onRemove,onAnswer,notify}:Props){
+export function AgentChat(props:Props){
+ return <SurfaceErrorBoundary resetKey={JSON.stringify([props.snapshot.session_id,props.snapshot.thread_id])} active={props.paneActive!==false&&props.inputVisible!==false} title="聊天暂时无法显示"><AgentChatSurface {...props}/></SurfaceErrorBoundary>;
+}
+function AgentChatSurface({snapshot,fork:forkClient,persona,inputVisible=true,paneActive=true,preferences,draft,busy,error,controls,toolbar,footer,location,inputActions,inputLabel="发送给 Agent",allowAttach=true,showResults=true,readResults,resultsDisabled=false,commands,history,onMcpVisible,mcpClient,skillRefs,readSkills,awaiting:providedAwaiting=false,onCommand,onCommandRecover,onInterrupt,onRecover,onDraft,onSave,onSend,onAttach,onRemove,onAnswer,notify}:Props){
  const settings=agentPreferences(preferences),key=JSON.stringify([snapshot.session_id,snapshot.thread_id]);
- const entries=useMemo(()=>sessionTranscript(snapshot),[snapshot.messages,snapshot.tools]);
+ const [goalEntered,setGoalEntered]=useState(()=>goalModes.get(key)??false);
+ const goalMode=goalEntered&&snapshot.capabilities?.goal===true;
+ const setGoalMode=(value:boolean)=>{goalModes.delete(key);goalModes.set(key,value);while(goalModes.size>50)goalModes.delete(goalModes.keys().next().value!);setGoalEntered(value);};
+ const entries=useMemo(()=>transcriptToolRuns(sessionTranscript(snapshot)),[snapshot.messages,snapshot.tools]);
+ const railItems=useMemo(()=>{
+  const items:AgentChatRailItem[]=[];let current:AgentChatRailItem|undefined;
+  for(const [index,entry] of entries.entries())if(entry.kind==="message"&&!entry.message.presentation){if(entry.message.role==="user"){current={id:entry.key,text:entry.message.text,reply:"",index};items.push(current);}else if(entry.message.role==="assistant"&&current)current.reply+=entry.message.text+"\n";}
+  return items;
+ },[entries]);
+ const railTarget=useRef<string>();
  const [count,setCount]=useState(()=>views.get(key)?.count??PAGE),[newMessages,setNewMessages]=useState(false);
  const [,redrawHistory]=useState(0);
  const [engineTools,setEngineTools]=useState<HTMLDivElement|null>(null);
- const scroll=useRef<HTMLDivElement>(null),input=useRef<HTMLTextAreaElement>(null),bottom=useRef(views.get(key)?.bottom??true),restoring=useRef(false),composing=useRef(false),sending=useRef(false);
+ const [modelPickerRequest,setModelPickerRequest]=useState<AgentModelPickerRequest>();
+ const [mcpOpens,setMcpOpens]=useState(0),sessionCall=useSessionView();
+ const mcp=useMemo<AgentMcpClient>(()=>mcpClient??{
+  read:()=>sessionCall("mcp",{work_ref:snapshot.work_ref,session_id:snapshot.session_id,generation:snapshot.generation}),
+  act:change=>sessionCall("mcp_action",{work_ref:snapshot.work_ref,session_id:snapshot.session_id,...change}),
+  recover:async operation_key=>{const value=await sessionCall("command_operation",{work_ref:snapshot.work_ref,session_id:snapshot.session_id,generation:snapshot.generation,operation_key});return value.mcp_operation??{operation_key,state:value.state,error:value.error,completion:value.completion};},
+  login:operation_key=>sessionCall("mcp_login",{work_ref:snapshot.work_ref,session_id:snapshot.session_id,generation:snapshot.generation,operation_key}),
+ },[mcpClient,sessionCall,snapshot.session_id,snapshot.generation,snapshot.work_ref]);
+ const closeMcp=()=>{setMcpOpens(0);input.current?.focus({preventScroll:true});};
+ useEffect(()=>{onMcpVisible?.(inputVisible&&mcpOpens>0);return()=>onMcpVisible?.(false);},[inputVisible,mcpOpens>0,onMcpVisible]);
+ const scroll=useRef<HTMLDivElement>(null),input=useRef<AgentPromptInput>(null),bottom=useRef(views.get(key)?.bottom??true),restoring=useRef(false),composing=useRef(false),sending=useRef(false);
+ const root=useRef<HTMLDivElement>(null);
+ const awaiting=providedAwaiting||!!(snapshot.requests?.length||snapshot.pending_request||snapshot.external?.approvals.length||snapshot.external?.questions?.length||snapshot.external?.elicitations?.length);
+ const fork=useAgentFork(snapshot,forkClient,()=>{if(input.current?.text()==="/fork")onDraft("");}),forkable=forkableMessages(snapshot),forkReady=!!forkClient&&!busy&&!awaiting&&!fork.busy&&["ready","idle","stopped"].includes(snapshot.state)&&snapshot.thread_goal?.status!=="active";
+ const hostCommands=[...codexComposerCommands(snapshot),...(forkClient&&snapshot.capabilities?.fork?[{name:"fork",description:"从最新回复分叉"}]:[]),...(snapshot.client==="codex"&&history?[{name:"resume",description:"打开会话历史",argument_hint:"[搜索文字]"}]:[])],modelCommands=hostCommands.filter(command=>["model","effort"].includes(command.name));
+ const commandCatalog:ComposerCatalog|undefined=hostCommands.length?{host:true,revision:CODEX_COMMAND_REVISION,commands:hostCommands}:commands??snapshot.external?.command_catalog;
+ const modelCommand=async(command:ComposerCommand)=>{
+  const reject=(message:string)=>Object.assign(Error(message),{notSent:true});
+  if(!modelCommands.some(item=>item.name===command.command_name)||command.command_arguments.trim())throw reject("此界面命令不接受参数，请从模型弹层选择。");
+  const trigger=root.current?.querySelector<HTMLButtonElement>('.agent-composer-settings .agent-engine-trigger');
+  if(busy||awaiting||snapshot.state!=="ready"||!trigger||trigger.disabled)throw reject("模型选择暂不可用，输入已保留。");
+  const id=crypto.randomUUID();setModelPickerRequest({id,consume:()=>setModelPickerRequest(current=>current?.id===id?undefined:current)});onDraft("");
+ };
+ const hostCommand=async(command:ComposerCommand)=>{if(command.command_name==="fork"){const latest=forkable.at(-1);if(command.command_revision!==CODEX_COMMAND_REVISION||command.command_arguments.trim()||!forkReady||!latest?.id)throw Object.assign(Error("当前没有可分叉的已完成回复，输入已保留。"),{notSent:true});await fork.run(latest.id,command.operation_key,true);return;}if(["model","effort"].includes(command.command_name))return modelCommand(command);if(command.command_name==="resume"){
+  if(!history||snapshot.client!=="codex"||command.command_revision!==CODEX_COMMAND_REVISION)throw Object.assign(Error("当前会话历史暂不可用，输入已保留。"),{notSent:true});
+  input.current?.focus({preventScroll:true});history.show(command.command_arguments.trim(),input.current?.element??null);onDraft("");return;
+ }if(command.command_name==="mcp"){if(command.command_revision!==CODEX_COMMAND_REVISION||command.command_arguments.trim()||!snapshot.capabilities?.mcp)throw Object.assign(Error("当前MCP面板不可用或命令含有参数，输入已保留。"),{notSent:true});setMcpOpens(value=>value+1);onDraft("");return;}if(command.command_name==="goal"&&!command.command_arguments.trim()&&snapshot.capabilities?.goal){setGoalMode(true);onDraft("");return;}if(!onCommand)throw Object.assign(Error("当前会话命令暂不可用，输入已保留。"),{notSent:true});return onCommand(command);};
+ const skills=useAgentSkills(JSON.stringify([key,snapshot.generation]),snapshot.client==="codex"&&snapshot.surface==="gui"&&!!readSkills,readSkills);
+ const composer=useAgentComposer({input,draft,skills,onDraft,messages:snapshot.messages,catalog:commandCatalog,onCommand:hostCommands.length?hostCommand:onCommand,onRecover:onCommandRecover,hasAttachments:!!snapshot.context_refs?.length,enabled:inputVisible,claimedCommands:snapshot.client==="codex"?["clear","compact","goal","mcp","resume","fork"]:[],onGoalMode:snapshot.capabilities?.goal?()=>setGoalMode(true):undefined});
+ const focus=useAgentComposerFocus(root,input,awaiting,inputVisible);
+ useAgentComposerRevealFocus(root,input,inputVisible,paneActive);
+ useEffect(()=>{if(!inputVisible){composing.current=false;setModelPickerRequest(undefined);}},[inputVisible]);
  const windowEnd=useRef(views.get(key)?.end?entries.findIndex(entry=>entry.key===views.get(key)?.end)+1:entries.length);
  if(!windowEnd.current&&entries.length){const index=entries.findIndex(entry=>entry.key===views.get(key)?.end);windowEnd.current=index<0?entries.length:index+1;}
  if(bottom.current&&!restoring.current)windowEnd.current=entries.length;
  const end=Math.min(entries.length,Math.max(windowEnd.current,0)),start=Math.max(0,end-count);
+ const jumpTo=(item:AgentChatRailItem)=>{
+  bottom.current=false;setNewMessages(false);railTarget.current=item.id;
+  windowEnd.current=Math.min(entries.length,Math.max(PAGE,item.index+PAGE));setCount(PAGE);redrawHistory(value=>value+1);
+ };
  const saveView=()=>{
   const element=scroll.current;if(!element||!element.clientHeight)return;
   const top=element.getBoundingClientRect().top,anchor=[...element.querySelectorAll<HTMLElement>("[data-entry]")].find(node=>node.getBoundingClientRect().bottom>top);
@@ -62,6 +121,12 @@ export function AgentChat({snapshot,preferences,draft,busy,error,controls,toolba
   while(views.size>50)views.delete(views.keys().next().value!);
  };
  const saveCurrent=useRef(saveView);saveCurrent.current=saveView;
+ useLayoutEffect(()=>{
+  const id=railTarget.current,element=scroll.current;if(!id||!element)return;
+  const row=[...element.querySelectorAll<HTMLElement>("[data-entry]")].find(node=>node.dataset.entry===id);if(!row)return;
+  railTarget.current=undefined;element.scrollTop+=row.getBoundingClientRect().top-element.getBoundingClientRect().top-12;saveCurrent.current();
+ });
+ const find=useAgentChatFind({sessionKey:key,root,scroll,composer:input,onInspect:()=>{bottom.current=false;saveCurrent.current();}});
  const revision=JSON.stringify([entries.length,snapshot.messages.at(-1)?.text,(snapshot.tools??[]).slice(-8).map(tool=>[tool.id,tool.state,tool.output])]);
  const seenRevision=useRef(revision);
  useLayoutEffect(()=>{
@@ -81,7 +146,6 @@ export function AgentChat({snapshot,preferences,draft,busy,error,controls,toolba
   const observer=new ResizeObserver(()=>{if(bottom.current&&element.clientHeight)element.scrollTop=element.scrollHeight;});observer.observe(element);
   return()=>observer.disconnect();
  },[]);
- useEffect(()=>{const element=input.current;if(element){element.style.height="auto";element.style.height=Math.min(200,Math.max(48,element.scrollHeight))+"px";}},[draft]);
  const latest=()=>{const element=scroll.current;if(element){bottom.current=true;windowEnd.current=entries.length;setNewMessages(false);requestAnimationFrame(()=>{element.scrollTop=element.scrollHeight;saveCurrent.current();});}};
  const earlier=()=>{
   const element=scroll.current;if(!element)return;
@@ -92,35 +156,55 @@ export function AgentChat({snapshot,preferences,draft,busy,error,controls,toolba
   requestAnimationFrame(()=>{const target=[...element.querySelectorAll<HTMLElement>("[data-entry]")].find(node=>node.dataset.entry===anchorKey);if(target)element.scrollTop+=target.getBoundingClientRect().top-element.getBoundingClientRect().top-offset;restoring.current=false;saveCurrent.current();});
  };
  const running=["starting","running","stopping","switching"].includes(snapshot.state),blocked=snapshot.state!=="ready";
- async function send(){if(sending.current||busy||blocked||!draft.trim()||composing.current)return;sending.current=true;try{await onSend();if(settings.scroll_on_send)latest();}finally{sending.current=false;}}
+ const opensReadCommand=(text:string)=>snapshot.client==="codex"&&(snapshot.capabilities?.mcp===true&&/^\/mcp\s*$/.test(text)||!!history&&/^\/resume(?:[ \t][\s\S]*)?$/.test(text));
+ async function send(){const text=input.current?.text()??draft;if(!inputVisible||sending.current||busy||blocked&&!opensReadCommand(text)||composer.unresolved||!text.trim()||composing.current)return;if(text!==draft)onDraft(text,input.current?.skills());sending.current=true;try{const command=composer.commandFor(text);if(command){try{await composer.dispatch(command);}catch{return;}}else if(goalMode){const submitted=text;try{await composer.dispatch({command_name:"goal",command_arguments:submitted,command_revision:CODEX_COMMAND_REVISION,operation_key:crypto.randomUUID()});if(!input.current?.text().trim()){setGoalMode(false);}else if(input.current?.text()===submitted){onDraft("");setGoalMode(false);}}catch{return;}}else await onSend();if(settings.scroll_on_send)latest();}finally{sending.current=false;}}
  const size=settings.match_terminal?settings.terminal_font_size:settings.chat_font_size;
- const style={colorScheme:settings.match_terminal&&settings.terminal_theme!=="system"?settings.terminal_theme:undefined,"--agent-chat-font":settings.match_terminal?settings.terminal_font_family||"ui-monospace, monospace":settings.chat_font_family||"system-ui, sans-serif","--agent-chat-size":`${size}px`,"--agent-chat-leading":`${Math.round(size*20/13)}px`,"--agent-code-size":`${settings.code_font_size}px`,"--agent-chat-width":settings.chat_width==="wide"?"960px":settings.chat_width==="full"?"100%":"736px","--agent-chat-ink":`color-mix(in srgb, var(--ink) ${Math.min(100,Math.max(85,85+(settings.chat_contrast-50)*.3))}%, var(--page))`,"--agent-chat-muted":`color-mix(in srgb, var(--ink) ${Math.min(90,Math.max(65,settings.chat_contrast*.65))}%, var(--page))`} as React.CSSProperties;
- return <div className="agent-chat" style={style} data-follow-terminal={settings.match_terminal}>
-  {(toolbar||controls===undefined&&snapshot.external)&&<div className="agent-chat-toolbar">{toolbar}{controls===undefined&&snapshot.external&&<div className="agent-chat-engine-tools" ref={setEngineTools}/>}</div>}
-  <div ref={scroll} className="codex-messages agent-chat-scroll" role="region" aria-label="会话记录" tabIndex={0} onScroll={()=>{if(restoring.current)return;const element=scroll.current!;if(!element.clientHeight)return;bottom.current=element.scrollHeight-element.scrollTop-element.clientHeight<48;if(bottom.current)setNewMessages(false);saveView();}}>
+ const style={colorScheme:settings.match_terminal&&settings.terminal_theme!=="system"?settings.terminal_theme:undefined,"--agent-chat-font":settings.match_terminal?settings.terminal_font_family||"ui-monospace, monospace":settings.chat_font_family||"var(--ui-font, system-ui, sans-serif)","--agent-chat-size":`${size}px`,"--agent-chat-leading":`${Math.round(size*20/13)}px`,"--agent-code-size":`${settings.code_font_size}px`,"--agent-chat-width":settings.chat_width==="wide"?"960px":settings.chat_width==="full"?"100%":"736px","--agent-chat-ink":`color-mix(in srgb, var(--ink) ${Math.min(100,Math.max(85,85+(settings.chat_contrast-50)*.3))}%, var(--page))`,"--agent-chat-muted":`color-mix(in srgb, var(--ink) ${Math.min(90,Math.max(65,settings.chat_contrast*.65))}%, var(--page))`} as React.CSSProperties;
+ return <div ref={root} tabIndex={-1} className="agent-chat" style={style} data-follow-terminal={settings.match_terminal} onPointerDownCapture={focus.onPointerDownCapture} onKeyDownCapture={event=>{find.onKeyDownCapture(event);focus.onKeyDownCapture(event);}}>
+  <div className="agent-chat-toolbar">{find.button}{toolbar}{controls===undefined&&snapshot.external&&<div className="agent-chat-engine-tools" ref={setEngineTools}/>}</div>
+  {find.bar}
+  <div className="agent-chat-transcript">
+  <div ref={scroll} data-chat-scroll data-empty={!entries.length} className="codex-messages agent-chat-scroll" role="region" aria-label="会话记录" tabIndex={0} onScroll={()=>{if(restoring.current)return;const element=scroll.current!;if(!element.clientHeight)return;bottom.current=element.scrollHeight-element.scrollTop-element.clientHeight<48;if(bottom.current)setNewMessages(false);saveView();}}>
    <div className="agent-chat-column">
     {controls!==undefined?controls:<ExternalSessionControls key={JSON.stringify([snapshot.session_id,snapshot.generation])} snapshot={snapshot} notify={notify} settingsTarget={engineTools}/>}
+    {snapshot.forked_from&&forkClient&&<div className="agent-fork-origin"><span>分叉自</span><button type="button" onClick={()=>void forkClient.open(snapshot.forked_from!.session_id).catch(error=>notify(error.message))}>{snapshot.forked_from.title}</button></div>}
+    {fork.notice}
     {start>0&&<button className="agent-chat-earlier" onClick={earlier}>加载更早记录（{start}）</button>}
-    {!entries.length&&<p className="agent-chat-empty">从一个想法开始，或从目录插入固定引用。</p>}
-    {entries.slice(start,end).map(entry=><div key={entry.key} data-entry={entry.key}>{entry.kind==="tool"?<ToolItem tool={entry.tool} notify={notify}/>:<article className="agent-chat-message" data-role={entry.message.role} aria-label={entry.message.role==="user"?"你的消息":entry.message.role==="assistant"?(externalProviders.find(provider=>provider.id===snapshot.client)?.label??"Agent")+"的消息":"系统消息"}>
-     {entry.message.role==="user"?<p className="agent-chat-user-text">{entry.message.text}</p>:<MessageBody text={entry.message.text} notify={notify}/>}
+    {!entries.length&&<AgentChatEmpty name={persona?.name??externalProviders.find(provider=>provider.id===snapshot.client)?.label??"Agent"} subtitle={persona?.subtitle??"围绕作品讨论、整理资料或准备参考稿。"} icon={persona?.icon}/>}
+    {entries.slice(start,end).map(entry=><div key={entry.key} data-entry={entry.key}>{entry.kind==="tool_run"?<AgentToolRun id={key+":"+entry.key} tools={entry.tools} active={running&&entry.turn===snapshot.turn_id} live={running&&!snapshot.requests?.length&&entry.turn===snapshot.turn_id&&(entry.key===entries.at(-1)?.key||entry.tools.some(tool=>tool.state==="running"))} onCopy={text=>void copy(text,notify)} onInspect={()=>{bottom.current=false;saveView();}}/>:entry.message.presentation?<div className="agent-chat-context-boundary" role="separator" aria-label={entry.message.text} data-kind={entry.message.presentation}><span>{entry.message.text}</span></div>:<article className="agent-chat-message" data-role={entry.message.role} aria-label={entry.message.role==="user"?"你的消息":entry.message.role==="assistant"?(externalProviders.find(provider=>provider.id===snapshot.client)?.label??"Agent")+"的消息":"系统消息"}>
+     {entry.message.role==="user"?<UserMessage text={entry.message.text}/>:<MessageBody text={entry.message.text} notify={notify}/>}
      {entry.message.context_refs&&<AgentContextList references={entry.message.context_refs}/>}
      {entry.message.delivery==="unknown"&&<p className="agent-chat-delivery" role="status">投递结果待核对，请先核对原线程。</p>}
      {entry.message.delivery==="rejected"&&<p className="agent-chat-delivery" role="alert">{entry.message.error||"消息未被受理，草稿已保留。"}</p>}
-     <header><button onClick={()=>void copy(entry.message.text,notify)}>复制消息</button></header>
+     <header><button onClick={()=>void copy(entry.message.text,notify)}>复制消息</button>{forkClient&&forkable.some(message=>message.id===entry.message.id)&&<button type="button" disabled={!forkReady} onClick={()=>void fork.run(entry.message.id!)}>从此回复分叉</button>}</header>
     </article>}</div>)}
     {(snapshot.requests??(snapshot.pending_request?[snapshot.pending_request]:[])).map(request=><CodexRequest key={request.generation+":"+request.id} request={request} busy={busy||["failed","disconnected","stopped","uncertain"].includes(snapshot.state)} notify={notify} onAnswer={result=>onAnswer(request,result)}/>)}
-    {running&&<p className="agent-chat-progress" role="status">{snapshot.requests?.length?"等待答复":"正在处理…"}</p>}
+    {snapshot.turn_error&&<div className="agent-chat-turn-error" role={snapshot.turn_error.retrying?"status":"alert"}><p>{snapshot.turn_error.message}</p><span>{snapshot.turn_error.retrying?"引擎正在重试，可停止本轮。":running?"正在核对本轮结果。":"本轮已结束，原请求与记录已保留。"}</span>{onRecover&&<button type="button" disabled={busy} onClick={onRecover}>核对进展</button>}</div>}
+    {running&&!snapshot.turn_error&&snapshot.service_notice&&<div className="agent-chat-turn-error" role="status"><p>{snapshot.service_notice.message}</p><span>{snapshot.service_notice.retry_after_seconds!==undefined?`服务端建议 ${snapshot.service_notice.retry_after_seconds} 秒后重试，本轮尚未结束。`:"本轮尚未结束，可停止或核对原线程。"}</span>{onRecover&&<button type="button" disabled={busy} onClick={onRecover}>核对进展</button>}</div>}
+    {running&&!snapshot.turn_error&&!snapshot.service_notice&&(snapshot.requests?.length||entries.at(-1)?.kind!=="tool_run")&&<p className="agent-chat-progress" role="status">{snapshot.requests?.length?"等待答复":snapshot.conversation_command?.name==="compact"&&snapshot.conversation_command.completion==="pending"?"正在压缩上下文…":"正在处理…"}</p>}
     {showResults&&settings.show_changes&&<CodexResults snapshot={snapshot} inline readResults={readResults} disabled={resultsDisabled}/>}
    </div>
   </div>
-  {newMessages&&<button className="agent-chat-latest" onClick={latest}>{settings.mark_new_messages?"有新记录，回到最新":"回到最新"}</button>}
-  <div className="agent-chat-input"><AgentContextList references={snapshot.context_refs??[]} disabled={busy} onRemove={onRemove}/>{error&&<p className="agent-chat-send-error" role="alert">{error}</p>}<div className="codex-composer">
-   <textarea ref={input} aria-label={inputLabel} placeholder="描述创作目标" value={draft} onChange={event=>onDraft(event.target.value)} onBlur={()=>void onSave().catch(error=>notify(error.message))} onCompositionStart={()=>{composing.current=true;}} onCompositionEnd={()=>{composing.current=false;}} onKeyDown={event=>{if(shouldSendKey({...event,isComposing:event.nativeEvent.isComposing||composing.current},settings.enter_sends)){event.preventDefault();void send();}}}/>
+  <AgentChatRail items={railItems} scroll={scroll} onSelect={jumpTo} onRead={()=>{bottom.current=false;saveCurrent.current();}}/>
+  </div>
+  {inputVisible&&<div className="agent-chat-input">{composer.menu}{newMessages&&<button className="agent-chat-latest" onClick={latest}>{settings.mark_new_messages?"有新记录，回到最新":"回到最新"}</button>}{mcpOpens>0&&<AgentMcpTray client={mcp} refreshKey={`${mcpOpens}:${["ready","switching"].includes(snapshot.state)?"connected":snapshot.state}:${snapshot.mcp_revision??0}`} disabled={busy||awaiting||!["ready","idle","stopped"].includes(snapshot.state)} onClose={closeMcp}/>}<AgentGoalBanner snapshot={snapshot} visible={inputVisible} pending={busy} unresolved={composer.unresolved} onCommand={argument=>void composer.dispatch({command_name:"goal",command_arguments:argument,command_revision:CODEX_COMMAND_REVISION,operation_key:crypto.randomUUID()}).catch(()=>{})}/><AgentContextList references={snapshot.context_refs??[]} disabled={busy} onRemove={onRemove}/>{(error||composer.error)&&<p className="agent-chat-send-error" role="alert">{error||composer.error}{composer.recovery}</p>}<div className="codex-composer">
+   {goalMode&&<button type="button" className="agent-goal-mode" aria-label="退出目标模式" title="退出目标模式" onClick={()=>{setGoalMode(false);input.current?.focus();}}><Icon name="goal" size={14}/>目标<Icon name="close" size={12}/></button>}
+   <AgentPromptEditor key={key} ref={input} scope={key} {...composer.inputProps} label={inputLabel} placeholder={goalMode?"描述要持续完成的目标":"描述创作目标"} value={draft} skills={skillRefs} onChange={composer.edit} onError={notify} onBlur={()=>{composer.inputProps.onBlur();void onSave().catch(error=>notify(error.message));}} onCompositionStart={()=>{composing.current=true;}} onCompositionEnd={()=>{composing.current=false;}} onKeyDown={event=>{
+    if(event.defaultPrevented||event.nativeEvent.isComposing||composing.current||event.keyCode===229)return;
+    if(composer.key(event,!busy&&(!blocked||opensReadCommand(input.current?.text()??draft))&&!awaiting&&!composer.unresolved))return;
+    if(event.key==="Escape"){
+     event.preventDefault();event.stopPropagation();
+     if(mcpOpens){closeMcp();return;}
+     if(goalMode){setGoalMode(false);return;}
+     if(!event.repeat&&!busy&&snapshot.state==="running"&&!awaiting)onInterrupt?.();
+     return;
+    }
+    if(shouldSendKey({...event,isComposing:false},settings.enter_sends)){event.preventDefault();void send();}
+   }}/>
    <div className="agent-composer-actions">{allowAttach&&snapshot.work_ref&&<details className="popover-menu agent-chat-attach"><summary aria-label="附加上下文" title="附加上下文"><Icon name="plus"/></summary><div className="menu-panel">{[["work.profile","作品资料"],["work.canon","人物与设定"],...(snapshot.work_ref.kind==="novel"?[["novel.outlines","正式大纲"]]:snapshot.work_ref.kind==="drama"?[["drama.scenes","剧本场次"]]:[["video.sources","视频分集与成果"]]),["work.tasks","参考稿与公开意见"],["plugin.results","专业成果"]].map(([page,label])=><button key={page} disabled={busy} onClick={event=>{event.currentTarget.closest("details")!.open=false;onAttach(page);}}>{label}</button>)}</div></details>}
-   {inputActions}<div className="agent-composer-settings">{footer!==undefined?footer:<AgentModelControl snapshot={snapshot} notify={notify}/>}</div>
-   {running&&onInterrupt?<button className="primary agent-chat-send" aria-label="停止" disabled={busy} onClick={onInterrupt}><svg width="14" height="14" viewBox="0 0 24 24" aria-hidden><rect x="6" y="6" width="12" height="12" rx="1" fill="currentColor"/></svg></button>:<button className="primary agent-chat-send" aria-label="发送" title="发送" disabled={busy||blocked||!draft.trim()} onClick={()=>void send()}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden><path d="M12 19V5m-6 6 6-6 6 6"/></svg></button>}
+   {inputActions}<div className="agent-composer-settings"><AgentModelPickerRequests.Provider value={modelPickerRequest}>{footer!==undefined?footer:<AgentModelControl snapshot={snapshot} notify={notify}/>}</AgentModelPickerRequests.Provider></div>
+   {running&&onInterrupt?<button type="button" className="primary agent-chat-send" aria-label="停止" disabled={busy} onMouseDown={event=>event.preventDefault()} onClick={event=>{if(event.detail<2)onInterrupt();}}><svg width="14" height="14" viewBox="0 0 24 24" aria-hidden><rect x="6" y="6" width="12" height="12" rx="1" fill="currentColor"/></svg></button>:<button type="button" className="primary agent-chat-send" aria-label={goalMode?"设置目标":"发送"} title={goalMode?"设置目标":"发送"} disabled={busy||blocked&&!opensReadCommand(draft)||composer.unresolved||!draft.trim()} onMouseDown={event=>event.preventDefault()} onClick={event=>{if(event.detail<2)void send();}}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden><path d="M12 19V5m-6 6 6-6 6 6"/></svg></button>}
    </div>
-  </div>{location&&<footer className="agent-session-location">{location}</footer>}</div>
+  </div>{location&&<footer className="agent-session-location">{location}</footer>}</div>}
  </div>;
 }

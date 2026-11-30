@@ -2,6 +2,9 @@
   "schema_version": 1,
   "preferences": {
     "default_surface": "tui",
+    "bots_enabled": true,
+    "confirm_new_bot_chat": true,
+    "ctrl_tab_order": "mru",
     "chat_font_family": "",
     "chat_font_size": 13,
     "code_font_size": 12,

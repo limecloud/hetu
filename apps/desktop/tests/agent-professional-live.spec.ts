@@ -1,4 +1,5 @@
-import {test,expect,_electron as electron,type ElectronApplication,type Page} from "@playwright/test";
+import {expect,readPrompt} from "./fixtures/prompt.ts";
+import {test,_electron as electron,type ElectronApplication,type Page} from "@playwright/test";
 import {mkdir,mkdtemp,readFile,writeFile,rename} from "node:fs/promises";
 import {spawnSync} from "node:child_process";
 import {createHash} from "node:crypto";
@@ -109,7 +110,7 @@ test("真实安装GUI组合文风与审校，原任务局部返工后停用插�
    await workspaceAction(page,"关闭终端面板");await navigate(page,"参考稿审核");await page.getByRole("combobox",{name:"当前审阅任务",exact:true}).selectOption(state.task_ref.task_id);
    const frame=page.frameLocator('iframe[title="任务候选审阅"]');await expect(frame.getByLabel("补充要求或意见",{exact:true})).toBeVisible();
    await frame.getByLabel("补充要求或意见",{exact:true}).fill("隔离QA意见：沿这份参考稿再改一次，只在原许可中段增加一次‘江岚将信推到灯下，封蜡擦过桌面的盐粒’的具体动作。删去为这次动作解释心理的句子，保持原开头、结尾、日期悬念和其他范围字节；不采纳或定稿。");await frame.getByRole("button",{name:"按此修改",exact:true}).click();
-   const prompt=frame.getByLabel("继续提示词",{exact:true});await expect(prompt).toHaveValue(/feedback_/);state.feedback_prompt=await prompt.inputValue();await save();await frame.getByRole("button",{name:"放入当前草稿",exact:true}).click();await expect(page.locator(".agent-chat")).toBeVisible({timeout:60000});
+   const prompt=frame.getByLabel("继续提示词",{exact:true});await expect(prompt).toHavePromptText(/feedback_/);state.feedback_prompt=await readPrompt(prompt);await save();await frame.getByRole("button",{name:"放入当前草稿",exact:true}).click();await expect(page.locator(".agent-chat")).toBeVisible({timeout:60000});
   }
   const revised=await round("revise",boundary+"\n"+state.feedback_prompt+"\n只沿原任务和原working_copy返工，引用真实feedback_refs提交第二批候选。保持原文许可选区外字节，保留第一批和旧专业报告；实际调用文风工坊对新候选verify_refinement并保存新专业修订；小说审校对新固定候选核对具体动作及范围，保留旧报告版本，记录缺失覆盖。操作键professional-gui-revise-前缀。不要新建同义任务、工作副本或把一次QA意见变成长期规则。回读两批候选、公开意见及专业对象后停止。");
   const latest=await taskView(),second=latest.submission.candidates[0];expect(latest.submission.submission_id).not.toBe(state.original_submission.submission_id);expect(second.content).toContain("江岚将信推到灯下，封蜡擦过桌面的盐粒");expect(second.content.startsWith(opening)).toBe(true);expect(second.content.endsWith(ending)).toBe(true);expect(second.working_copy_ref.working_copy_id).toBe(first.working_copy_ref.working_copy_id);expect(latest.submission.feedback_refs.length).toBeGreaterThan(0);expect((await taskView(state.original_submission.submission_id)).submission.candidates[0].content).toBe(first.content);expect(success(revised,`plugin:${ids[0]}:verify_refinement`)).toBeTruthy();state.latest_submission=latest.submission.submission_id;await save();

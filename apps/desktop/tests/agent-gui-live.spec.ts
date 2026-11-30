@@ -1,4 +1,5 @@
-import {test,expect,_electron as electron} from "@playwright/test";
+import {expect,readPrompt} from "./fixtures/prompt.ts";
+import {test,_electron as electron} from "@playwright/test";
 import {mkdtemp,mkdir,readFile,writeFile} from "node:fs/promises";
 import {spawnSync} from "node:child_process";
 import {createHash} from "node:crypto";
@@ -86,7 +87,7 @@ test("真实GUI沿原任务反馈返工、比较采纳并交付固定文稿",asy
   let frame=page.frameLocator('iframe[title="任务候选审阅"]');await expect(frame.getByLabel("补充要求或意见",{exact:true})).toBeVisible();
   if(!progress.feedback_prompt){
    await frame.getByLabel("补充要求或意见",{exact:true}).fill("保留灯塔和来信，将‘潮声三下’改为‘钟声三下’，保留其他叙述，只返工同一个参考稿。不要修改作者正文。");await frame.getByRole("button",{name:"按此修改",exact:true}).click();
-   const prompt=frame.getByLabel("继续提示词",{exact:true});await expect(prompt).toHaveValue(/feedback_/);progress.feedback_prompt=await prompt.inputValue();progress.original_submission=state.submission_ref;await save();
+   const prompt=frame.getByLabel("继续提示词",{exact:true});await expect(prompt).toHavePromptText(/feedback_/);progress.feedback_prompt=await readPrompt(prompt);progress.original_submission=state.submission_ref;await save();
    await frame.getByRole("button",{name:"放入当前草稿",exact:true}).click();await expect(page.locator(".agent-chat")).toBeVisible({timeout:45000});
   }else await navigate(page,"Agent 协作");
   const get=()=>page.evaluate(()=>window.hetuDesktop.agentSession("get"));await expect.poll(async()=>(await get()).state,{timeout:45000}).toBe("ready");

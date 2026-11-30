@@ -1,0 +1,496 @@
+{
+  "schema_version": 1,
+  "date": "2026-11-30",
+  "status": "installed_headless_and_machine_verified_native_desktop_pending",
+  "scope": "Orca Bot名称原位编辑、设置密度和主页原活动状态；独立GUI与MCP App分别验收",
+  "reference": {
+    "repository": "/Users/coso/Documents/dev/js/orca",
+    "craft_project": "/Users/coso/.codex/projects/hetu-orca-parity-2026-11-29.cany",
+    "evidence_ids": [
+      "ev_6174741b6972e6acf7c196a427472043c9e98c069364f72552fe3b090a677794",
+      "ev_07abffd6c0f5a4021e7ce3a231249c9814087ee68fb567fd6d680f7431b1d867",
+      "ev_95c5cb99467a9270490751e9519f5a51e7a7fa530120ab4c2783362cdbc8e443",
+      "ev_c94c82c64e9734b4dd19d2afa21b3a0302e44de3ce02bd1bd4f68545954e0087",
+      "ev_b349d31a7f3cbfc87a0022f2087c2e0691f36d7f21df4c98f643589c96a7cc11"
+    ],
+    "authority": "指定源码静态证据；本轮无头截图为真实组件渲染，不代表原生应用或同视口Orca像素认证",
+    "installed_version": "1.4.280",
+    "status_colors": {
+      "archive": "/Applications/Orca.app/Contents/Resources/app.asar",
+      "asar_sha256": "d31765857e93329a0d23fa63d0bced93ed1f94f3283a2e1f19fe5cf8e8102d5c",
+      "member": "out/renderer/assets/client-D3z1UOJ9.css",
+      "css_sha256": "908744500e76fe1f98b3f3722974e99d9308cb53023509ce55e50f7011115d4d",
+      "declarations": [
+        {
+          "property": "color-orange-500",
+          "value": "#fe6e00",
+          "offset": 7141
+        },
+        {
+          "property": "color-orange-600",
+          "value": "#f05100",
+          "offset": 7168
+        },
+        {
+          "property": "color-yellow-500",
+          "value": "#edb200",
+          "offset": 7484
+        },
+        {
+          "property": "color-orange-500",
+          "value": "color(display-p3 .946589 .449788 .0757345)",
+          "offset": 11864
+        },
+        {
+          "property": "color-orange-600",
+          "value": "color(display-p3 .887467 .341665 .0219962)",
+          "offset": 11926
+        },
+        {
+          "property": "color-yellow-500",
+          "value": "color(display-p3 .903651 .703062 .0745389)",
+          "offset": 12650
+        },
+        {
+          "property": "color-orange-500",
+          "value": "lab(64.272% 57.1788 90.3583)",
+          "offset": 16581
+        },
+        {
+          "property": "color-orange-600",
+          "value": "lab(57.1026% 64.2584 89.8886)",
+          "offset": 16629
+        },
+        {
+          "property": "color-yellow-500",
+          "value": "lab(76.3898% 14.5258 98.4589)",
+          "offset": 17210
+        },
+        {
+          "property": "agent-question",
+          "value": "var(--color-orange-600)",
+          "offset": 749232
+        },
+        {
+          "property": "agent-working",
+          "value": "var(--color-yellow-500)",
+          "offset": 749273
+        },
+        {
+          "property": "agent-question",
+          "value": "var(--color-orange-500)",
+          "offset": 754197
+        }
+      ]
+    }
+  },
+  "implementation": [
+    "侧栏与全局设置共用原位名称：点击全选、Enter/失焦保存、Escape取消、IME、原引用与原操作守卫；关闭和离开失败保留输入。",
+    "拆开新建名称与原位输入的CSS作用域；原位14px/20px、创建20px/64px头像、36px设置行及38px分隔起点保持。",
+    "Bot主页从已有原聊天回读状态，显示待答、运行、空闲、停止、连接失败、中断和待核对；停用/归档不清除原待答。",
+    "复用Lucide与共享Orca状态色，待答问号、工作环、虚线待核对与中性空闲各有明确语义。",
+    "独立无头回归入口禁止headed/UI/debug覆盖，不启动Electron或系统输入；原桌面入口保持本次占用门禁。"
+  ],
+  "validation": {
+    "agent_unit": {
+      "tests": 187,
+      "pass": 187,
+      "fail": 0,
+      "skipped": 0
+    },
+    "external_unit": {
+      "tests": 41,
+      "pass": 41,
+      "fail": 0,
+      "skipped": 0
+    },
+    "headless_component": {
+      "startTime": "2026-11-30T04:04:41.407Z",
+      "duration": 5320.616,
+      "expected": 7,
+      "skipped": 0,
+      "unexpected": 0,
+      "flaky": 0
+    },
+    "desktop_policy": {
+      "passed": 4,
+      "failed": 0,
+      "skipped": 0
+    },
+    "typescript": {
+      "passed": true
+    },
+    "docs": {
+      "runner": "uv run --script tools/verify-docs.py",
+      "passed": true
+    },
+    "capability_map_check": {
+      "passed": true
+    },
+    "desktop_current": {
+      "state": "not_run",
+      "reason": "等待作者安排本次桌面占用；7条既有Electron用例只收集未执行"
+    },
+    "headless_report": "/Users/coso/.codex/verification/hetu-orca-bot-inline-2026-11-30/headless-components-final.json",
+    "intermediate_package_integrity": {
+      "source_sha256": "80d404edc47e22508cfca20f570161438fc88a1648b26311eb95371fb811a0aa",
+      "source_inputs": 3237,
+      "app_artifacts": 3159,
+      "all_files_match": true,
+      "signature_verified": true,
+      "source_mismatches": [],
+      "app": "/Users/coso/.codex/verification/hetu-orca-bot-inline-2026-11-30/package-current/hetu-dev-y4yG0j/package/Hetu-darwin-arm64/Hetu.app"
+    },
+    "intermediate_package_machine": {
+      "passed": 9,
+      "not_run": [
+        "public native computer journey"
+      ],
+      "error": null,
+      "report": "/Users/coso/.codex/verification/hetu-orca-bot-inline-2026-11-30/current-package-machine-final/machine-acceptance.json",
+      "scope": "80d404ed中间候选；最终状态色候选另验"
+    },
+    "intermediate_mcp_app": {
+      "stats": {
+        "startTime": "2026-11-30T03:47:48.589Z",
+        "duration": 466483.582,
+        "expected": 3,
+        "skipped": 0,
+        "unexpected": 1,
+        "flaky": 0
+      },
+      "report": "/Users/coso/.codex/verification/hetu-orca-bot-inline-2026-11-30/current-package-mcp.json",
+      "failure": "旧80d404ed候选的官方Codex旅程对照到本轮颜色重建后的工作区manifest，新旧资源URI不一致；stdio完整业务与浅暗两条通过，最终包独立重跑四条。"
+    },
+    "final_package_machine": {
+      "passed": 9,
+      "not_run": [
+        {
+          "name": "public native computer journey",
+          "passed": false,
+          "not_run": "desktop use was not explicitly enabled with HETU_TEST_DESKTOP=1"
+        }
+      ],
+      "error": null,
+      "report": "/Users/coso/.codex/verification/hetu-orca-bot-inline-2026-11-30/final-package-machine-final/machine-acceptance.json"
+    },
+    "real_codex_package": {
+      "stage": "package",
+      "real_codex": "codex-cli 0.172.0",
+      "source_sha256": "f14a45bd8e98ab1c417370f24ac60b7f579b24302dc9c16121d75a66ed38a81a",
+      "surfaces": [
+        {
+          "surface": "gui",
+          "session_id": "terminal-0d9a3814-9e3f-4d15-9def-2816a6161a90",
+          "thread_id": "01a22a99-e94a-7013-96b9-c491bd0f9a3f",
+          "model": "gpt-6.1-sol",
+          "reasoning_effort": "xhigh",
+          "old_bot_ref_thread_generation_draft_kept": true,
+          "new_name_cli_mcp_verified": true,
+          "original_operation_verified": true,
+          "state_after": "stopped",
+          "new_model_turns": 0
+        },
+        {
+          "surface": "tui",
+          "session_id": "terminal-410895c0-019f-43bd-81f6-ea02828af998",
+          "thread_id": "01a22a99-f970-7083-bc16-bd6f3988784c",
+          "model": "gpt-6.1-sol",
+          "reasoning_effort": "xhigh",
+          "old_bot_ref_thread_generation_draft_kept": true,
+          "new_name_cli_mcp_verified": true,
+          "original_operation_verified": true,
+          "state_after": "stopped",
+          "new_model_turns": 0
+        }
+      ],
+      "new_model_turns": 0,
+      "no_send_action_issued": true,
+      "author_native_history_listed": false,
+      "collaboration": "/Users/coso/.codex/verification/hetu-orca-bot-inline-2026-11-30/real-bot-collaboration-package"
+    },
+    "ci_configuration": {
+      "headless_added_to_browser_ci": true,
+      "headless_added_to_electron_release_checks": true,
+      "yaml_parsed": true,
+      "remote_ci_triggered": false
+    },
+    "standalone_mcp_app": {
+      "stats": {
+        "startTime": "2026-11-30T03:57:37.311Z",
+        "duration": 728823.568,
+        "expected": 4,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      },
+      "report": "/Users/coso/.codex/verification/hetu-orca-bot-inline-2026-11-30/final-package-mcp.json",
+      "transports": [
+        "stdio",
+        "official Codex app-server"
+      ],
+      "widths": [
+        320,
+        480
+      ],
+      "private_execution_requests": 0,
+      "installed_reuse": "安装位置完整3159项与包体清单核对相同，MCP程序与资源复用此确切制品结果；不伪记安装后重跑四条。"
+    },
+    "installed_machine": {
+      "passed": 9,
+      "not_run": [
+        {
+          "name": "public native computer journey",
+          "passed": false,
+          "not_run": "desktop use was not explicitly enabled with HETU_TEST_DESKTOP=1"
+        }
+      ],
+      "error": null,
+      "report": "/Users/coso/.codex/verification/hetu-orca-bot-inline-2026-11-30/final-installed-machine-final/machine-acceptance.json"
+    },
+    "real_codex_installed": {
+      "stage": "installed",
+      "real_codex": "codex-cli 0.172.0",
+      "source_sha256": "f14a45bd8e98ab1c417370f24ac60b7f579b24302dc9c16121d75a66ed38a81a",
+      "surfaces": [
+        {
+          "surface": "gui",
+          "session_id": "terminal-9e0dafaf-7b5e-42f6-990b-64fb1e6015af",
+          "thread_id": "01a22aa6-0543-78e1-b9cc-68420ccc4a86",
+          "model": "gpt-6.1-sol",
+          "reasoning_effort": "xhigh",
+          "old_bot_ref_thread_generation_draft_kept": true,
+          "new_name_cli_mcp_verified": true,
+          "original_operation_verified": true,
+          "state_after": "stopped",
+          "new_model_turns": 0
+        },
+        {
+          "surface": "tui",
+          "session_id": "terminal-e8ab8866-5208-4372-ad2c-e5cca9ef1ebf",
+          "thread_id": "01a22aa6-0b3d-7620-8f47-89c99c261592",
+          "model": "gpt-6.1-sol",
+          "reasoning_effort": "xhigh",
+          "old_bot_ref_thread_generation_draft_kept": true,
+          "new_name_cli_mcp_verified": true,
+          "original_operation_verified": true,
+          "state_after": "stopped",
+          "new_model_turns": 0
+        }
+      ],
+      "new_model_turns": 0,
+      "no_send_action_issued": true,
+      "author_native_history_listed": false,
+      "collaboration": "/Users/coso/.codex/verification/hetu-orca-bot-inline-2026-11-30/real-bot-collaboration-installed"
+    }
+  },
+  "retained_failures": [
+    {
+      "path": "/Users/coso/.codex/verification/hetu-orca-bot-inline-2026-11-30/source-real-bot-failure.json",
+      "cause": "前轮真实引擎启动选择器未发现指定模型，未发送新轮次。"
+    },
+    {
+      "path": "/Users/coso/.codex/verification/hetu-orca-bot-inline-2026-11-30/headless-before",
+      "cause": "新增测试夹具引用不存在的CSS；修正为实际样式入口。"
+    },
+    {
+      "path": "/Users/coso/.codex/verification/hetu-orca-bot-inline-2026-11-30/headless-css-negative",
+      "cause": "实际原位输入被创建表单样式覆盖为20px，已定向修复。"
+    },
+    {
+      "path": "/Users/coso/.codex/verification/hetu-orca-bot-inline-2026-11-30/headless-picker-error",
+      "cause": "新增模型夹具字段与AgentModel不符；按实际类型修正，运行时弹层无需修改。"
+    },
+    {
+      "path": "/Users/coso/.codex/verification/hetu-orca-bot-inline-2026-11-30/headless-activity.json",
+      "cause": "新主页夹具缺少实际execution-workspace基础样式，补入后原36px头像通过。"
+    },
+    {
+      "path": "/Users/coso/.codex/verification/hetu-orca-bot-inline-2026-11-30/current-package-machine/machine-acceptance.json",
+      "cause": "新增验收把Core配置操作回执误当作会话操作的result包装；按实际顶层bot_ref回读后同制品9项通过。"
+    },
+    {
+      "path": "/Users/coso/.codex/verification/hetu-orca-bot-inline-2026-11-30/current-package-integrity.json",
+      "cause": "中间候选使用近似RGB状态色；安装ASAR复核确认Lab覆盖，最终候选沿确切色值重建。"
+    },
+    {
+      "path": "/Users/coso/.codex/verification/hetu-orca-bot-inline-2026-11-30/current-package-mcp.json",
+      "cause": "最终状态色资源重建期间继续运行中间包测试，官方Codex旅程读到新manifest，与旧包URI不一致；固定最终制品后复验。"
+    },
+    {
+      "path": "/Users/coso/.codex/verification/hetu-orca-bot-inline-2026-11-30/craft-orca-extracted.json",
+      "cause": "Craft限定500文件只提取到main，renderer未覆盖；不据此推断CSS。"
+    },
+    {
+      "path": "/Users/coso/.codex/verification/hetu-orca-bot-inline-2026-11-30/craft-orca-extracted-complete.json",
+      "cause": "Craft扩大文件数后总字节预算仍先被其他成员消耗；改用只读ASAR成员提取，按成员SHA和Craft固定声明取证。"
+    }
+  ],
+  "current_installed_source_sha256": "f14a45bd8e98ab1c417370f24ac60b7f579b24302dc9c16121d75a66ed38a81a",
+  "author_window_preserved": {
+    "pid": 38623,
+    "restart_requested": false
+  },
+  "limits": [
+    "本轮Electron原生工作面尚未执行，等待作者安排本次桌面占用；安装位置已经通过完整字节、公开CLI/MCP和真实Codex后台验证。前轮三条源码旅程不替代本轮原生工作面。",
+    "输入法为无头组合事件，不代替真实系统输入法或VoiceOver。",
+    "无头夹具只控制宿主边界；CLI/MCP实际事务及MCP App业务另验。",
+    "Bots权限、连接器、独立记忆和调度仍按领域接入，未放置占位开关。",
+    "完整Orca全部GUI、原生MCP宿主及Windows/Linux继续分别实施与验收。"
+  ],
+  "all_orca_gui_complete": false,
+  "production_release": false,
+  "package_integrity": {
+    "source_sha256": "f14a45bd8e98ab1c417370f24ac60b7f579b24302dc9c16121d75a66ed38a81a",
+    "source_inputs": 3237,
+    "app_artifacts": 3159,
+    "all_files_match": true,
+    "signature_verified": true,
+    "source_mismatches": [],
+    "app": "/Users/coso/.codex/verification/hetu-orca-bot-inline-2026-11-30/package-final/hetu-dev-IZ0yQe/package/Hetu-darwin-arm64/Hetu.app"
+  },
+  "source_sha256": "f14a45bd8e98ab1c417370f24ac60b7f579b24302dc9c16121d75a66ed38a81a",
+  "author_activity_during_turn": {
+    "profile": "/Users/coso/Library/Application Support/Hetu",
+    "baseline_json": 10203,
+    "current_json": 10206,
+    "changed_paths": [
+      "reading-state/47740c2194242493a2c21d9d4010ca450d2d3a3c22d42cbe1efda517c6b7a752.json",
+      "agent-sessions/codex-c6b26689-0165-4427-abf3-ee4a1603dfb4.json",
+      "agent-sessions/index/selection.json"
+    ],
+    "new_paths": [
+      "agent-sessions/codex-6cdc56b7-639d-48dc-a12b-66c49572c1f6.json",
+      "agent-sessions/locks/d76436ddcbebae4cc52cf6185967653ff82ccefd9c0aad93fba101ef7b199871/owner.json",
+      "agent-sessions/locks/1235308bec59577e4753e3245189c12985429159b53d5eb8f4ea1a27d467bcc2/owner.json"
+    ],
+    "current_author_pid": 38623,
+    "current_author_window_retained": true,
+    "interpretation": "作者保留窗口期间有独立阅读和会话变化，不回滚或覆盖；安装交换使用当时的新保护快照，不能声称整轮所有JSON未变化。",
+    "install_window_json_unchanged": true
+  },
+  "installation": {
+    "state": "installed",
+    "source_sha256": "f14a45bd8e98ab1c417370f24ac60b7f579b24302dc9c16121d75a66ed38a81a",
+    "target": "/Applications/Hetu.app",
+    "previous_application": "/Applications/.Hetu.previous-e5436980098e46b99fd23a56198c3da7.app",
+    "author_pid": 38623,
+    "desktop_validation": "not_run_pending_current_desktop_arrangement",
+    "validation_scope": "headless_component_and_packaged_cli_mcp_real_codex",
+    "atomic_swap": true,
+    "previous_retained": true,
+    "artifacts": 3159,
+    "protected_json": 10206,
+    "user_json_unchanged": true,
+    "author_window_retained": true,
+    "author_restart_requested": false
+  },
+  "previous_installed_source_sha256": "3f57a0340e8090a272d0a607c4c692749a5c697f6d6b48cf39610ee09474348a",
+  "installed_integrity": {
+    "source_sha256": "f14a45bd8e98ab1c417370f24ac60b7f579b24302dc9c16121d75a66ed38a81a",
+    "source_inputs": 3237,
+    "app_artifacts": 3159,
+    "all_files_match": true,
+    "signature_verified": true,
+    "source_mismatches": [],
+    "app": "/Applications/Hetu.app"
+  },
+  "test_service_cleanup": {
+    "applied": true,
+    "roots": 21,
+    "services": [
+      {
+        "root": "/var/folders/87/s6cpr7hd1_v43cs833x4s_900000gn/T/hetu-external-accept-sg4joy00/collaboration",
+        "pid": 35212,
+        "port": 60400,
+        "state": "already_exited"
+      },
+      {
+        "root": "/var/folders/87/s6cpr7hd1_v43cs833x4s_900000gn/T/hetu-external-ui-V5I52n/collaboration",
+        "pid": 50580,
+        "port": 55334,
+        "state": "already_exited"
+      },
+      {
+        "root": "/var/folders/87/s6cpr7hd1_v43cs833x4s_900000gn/T/hetu-external-ui-O4KWTv/collaboration",
+        "pid": 42595,
+        "port": 54562,
+        "state": "already_exited"
+      },
+      {
+        "root": "/Users/coso/.codex/verification/hetu-orca-bot-inline-2026-11-30/real-bot-collaboration-installed",
+        "pid": 64188,
+        "port": 59404,
+        "state": "normal_exit"
+      },
+      {
+        "root": "/Users/coso/.codex/verification/hetu-orca-bot-inline-2026-11-30/real-bot-collaboration-package",
+        "pid": 56178,
+        "port": 57702,
+        "state": "already_exited"
+      },
+      {
+        "root": "/var/folders/87/s6cpr7hd1_v43cs833x4s_900000gn/T/hetu-external-accept-3fnn6bzh/collaboration",
+        "pid": 56184,
+        "port": 57706,
+        "state": "already_exited"
+      },
+      {
+        "root": "/var/folders/87/s6cpr7hd1_v43cs833x4s_900000gn/T/hetu-external-accept-eof6451z/collaboration",
+        "pid": 64189,
+        "port": 59405,
+        "state": "normal_exit"
+      },
+      {
+        "root": "/var/folders/87/s6cpr7hd1_v43cs833x4s_900000gn/T/hetu-external-accept-5o9q73wi/collaboration",
+        "pid": 38005,
+        "port": 49547,
+        "state": "already_exited"
+      },
+      {
+        "root": "/var/folders/87/s6cpr7hd1_v43cs833x4s_900000gn/T/hetu-external-ui-OK8tT1/collaboration",
+        "pid": 54736,
+        "port": 55691,
+        "state": "already_exited"
+      },
+      {
+        "root": "/var/folders/87/s6cpr7hd1_v43cs833x4s_900000gn/T/hetu-external-ui-IFhR1k/collaboration",
+        "pid": 56512,
+        "port": 55961,
+        "state": "already_exited"
+      },
+      {
+        "root": "/var/folders/87/s6cpr7hd1_v43cs833x4s_900000gn/T/hetu-external-ui-AnfrDX/collaboration",
+        "pid": 39241,
+        "port": 53807,
+        "state": "already_exited"
+      },
+      {
+        "root": "/var/folders/87/s6cpr7hd1_v43cs833x4s_900000gn/T/hetu-external-ui-bDXx9g/collaboration",
+        "pid": 40547,
+        "port": 54325,
+        "state": "already_exited"
+      },
+      {
+        "root": "/var/folders/87/s6cpr7hd1_v43cs833x4s_900000gn/T/hetu-external-ui-LiAZJD/collaboration",
+        "pid": 47916,
+        "port": 55058,
+        "state": "already_exited"
+      },
+      {
+        "root": "/var/folders/87/s6cpr7hd1_v43cs833x4s_900000gn/T/hetu-external-ui-iOtNUl/collaboration",
+        "pid": 44263,
+        "port": 54744,
+        "state": "already_exited"
+      },
+      {
+        "root": "/var/folders/87/s6cpr7hd1_v43cs833x4s_900000gn/T/hetu-external-ui-hmhpKg/collaboration",
+        "pid": 45764,
+        "port": 54862,
+        "state": "already_exited"
+      }
+    ],
+    "normal_exits": 2,
+    "pending": []
+  }
+}

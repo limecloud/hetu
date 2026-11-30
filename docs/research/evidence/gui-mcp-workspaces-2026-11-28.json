@@ -1,0 +1,302 @@
+{
+  "schema_version": 1,
+  "date": "2026-11-28",
+  "scope": "Independent GUI and MCP App shell separation, view/connection recovery, Bot request coordination, and actual local installation",
+  "reference": {
+    "source": "docs/research/evidence/orca-global-settings-2026-11-28.json",
+    "scope": "Existing Orca evidence retained for its original slice; no new full-product visual certification."
+  },
+  "implementation": {
+    "gui": [
+      "persistent AI workspace from library and current work",
+      "narrow header entry",
+      "type/search/status/layout retained",
+      "original thread and separate GUI/TUI drafts preserved",
+      "single recovery display after late failure snapshots",
+      "Computer Use and Bots global settings"
+    ],
+    "mcp": [
+      "host conversation",
+      "shared work/review pages",
+      "desktop-private execution settings hidden",
+      "zero private execution calls"
+    ],
+    "runtime": "Same work/domain status reads, connection preparation and writes share existing dispatch; immediate stop/interrupt/takeover and unknown-operation barriers remain."
+  },
+  "artifact": {
+    "manifest": "output/verification/gui-mcp-workspaces-2026-11-28/package-final/hetu-dev-woRUgZ/manifest.json",
+    "source_sha256": "a070a4aa98be51e9f449803a0108be026b87accfb78aa67dfc7d9fba97f38c41",
+    "source_files": 3171,
+    "application_files_and_symlinks": 3158,
+    "signing": "ad-hoc-development",
+    "version": "0.16.0",
+    "production_verified": false,
+    "integrity": "output/verification/gui-mcp-workspaces-2026-11-28/installed-final-integrity.json"
+  },
+  "validation": {
+    "node_agent": {
+      "passed": 110,
+      "failed": 0,
+      "skipped": 0,
+      "report": "output/verification/gui-mcp-workspaces-2026-11-28/node-agent-round2.tap"
+    },
+    "node_external": {
+      "passed": 38,
+      "failed": 0,
+      "skipped": 0,
+      "report": "output/verification/gui-mcp-workspaces-2026-11-28/node-external-queue.tap"
+    },
+    "source_desktop": {
+      "navigation_and_bot_workspace": {
+        "report": "output/verification/gui-mcp-workspaces-2026-11-28/desktop-queue-source/results.json",
+        "stats": {
+          "startTime": "2026-11-28T04:16:56.215Z",
+          "duration": 62601.626000000004,
+          "expected": 2,
+          "skipped": 0,
+          "unexpected": 0,
+          "flaky": 0
+        },
+        "sha256": "1003475aede7cc6019f7b384cc6249847c44e9aa1884ecf63ccbe8d13e7743e8"
+      },
+      "connection_and_identity_report": "output/verification/gui-mcp-workspaces-2026-11-28/desktop-execution-round2/results.json",
+      "settings_native_report": "output/verification/gui-mcp-workspaces-2026-11-28/desktop-native-round3/results.json",
+      "boundary": "Other runs contain retained failures; only individually passed cases are claimed."
+    },
+    "source_mcp": {
+      "report": "output/verification/gui-mcp-workspaces-2026-11-28/mcp-workbench-source-round3/results.json",
+      "stats": {
+        "startTime": "2026-11-28T04:19:38.952Z",
+        "duration": 151134.587,
+        "expected": 2,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      },
+      "sha256": "ba7a3c5a3f656278b65a8eae3ce0bc442ab4507bdabb6d5e2019a88ba29048e6"
+    },
+    "packaged_desktop": {
+      "passed_unique": 11,
+      "round": {
+        "report": "output/verification/gui-mcp-workspaces-2026-11-28/packaged-current/results.json",
+        "stats": {
+          "startTime": "2026-11-28T04:29:05.661Z",
+          "duration": 177835.128,
+          "expected": 9,
+          "skipped": 0,
+          "unexpected": 2,
+          "flaky": 0
+        },
+        "sha256": "6b70cddb9ea5ad5bfa8a1e8da4d1cd1451bbf1893c3b290d6fbc5e5b725d8603"
+      },
+      "recheck": {
+        "report": "output/verification/gui-mcp-workspaces-2026-11-28/packaged-input-recheck/results.json",
+        "stats": {
+          "startTime": "2026-11-28T04:36:57.555Z",
+          "duration": 30806.397,
+          "expected": 2,
+          "skipped": 0,
+          "unexpected": 0,
+          "flaky": 0
+        },
+        "sha256": "d23c6d5ebc0d7ace38e1344b0f0925b1f1c7237cf11dc81343c0cfae96955e53"
+      },
+      "first_failures_retained": 2
+    },
+    "packaged_mcp": {
+      "report": "output/verification/gui-mcp-workspaces-2026-11-28/mcp-workbench-packaged/results.json",
+      "stats": {
+        "startTime": "2026-11-28T04:29:05.677Z",
+        "duration": 144867.38400000002,
+        "expected": 2,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      },
+      "sha256": "5ad445fd3b8b72c39b03560bd145bad378958ec734ef3f814854e17429fd57b9"
+    },
+    "installed_desktop": {
+      "passed_unique": 11,
+      "round": {
+        "report": "output/verification/gui-mcp-workspaces-2026-11-28/installed/results.json",
+        "stats": {
+          "startTime": "2026-11-28T04:44:13.896Z",
+          "duration": 180235.125,
+          "expected": 10,
+          "skipped": 0,
+          "unexpected": 1,
+          "flaky": 0
+        },
+        "sha256": "20a4fb3d64fecb537fd5b7b8bb110b2737e613d6b03196273c64db3b52e987fe"
+      },
+      "bots_recheck": {
+        "report": "output/verification/gui-mcp-workspaces-2026-11-28/installed-bots-background/results.json",
+        "stats": {
+          "startTime": "2026-11-28T04:50:32.694Z",
+          "duration": 12822.744999999999,
+          "expected": 1,
+          "skipped": 0,
+          "unexpected": 0,
+          "flaky": 0
+        },
+        "sha256": "f74b755c72b117cdfe0aec5c15537d3d6a7e51016a03c9157fdce516174c1ec8"
+      },
+      "first_failures_retained": 1,
+      "background_recheck_reason": "Native key input arrived in an isolated foreground field before scripted replacement; hidden-window protocol recheck passed. No system input settings changed."
+    },
+    "installed_mcp": {
+      "report": "output/verification/gui-mcp-workspaces-2026-11-28/mcp-workbench-installed/results.json",
+      "stats": {
+        "startTime": "2026-11-28T04:44:13.892Z",
+        "duration": 158209.34399999998,
+        "expected": 2,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      },
+      "sha256": "ff2e63cb9cc4d26d7345104428eb3c9652537042560e60c5b6649f49626f7fbd"
+    },
+    "private_mcp_execution_calls": 0,
+    "paid_model_requests": 0
+  },
+  "installation": {
+    "target": "/Applications/Hetu.app",
+    "version": "0.16.0",
+    "source_sha256": "a070a4aa98be51e9f449803a0108be026b87accfb78aa67dfc7d9fba97f38c41",
+    "atomic_swap": true,
+    "backup_retained": false,
+    "old_bundle_removed": true,
+    "user_indexes_unchanged_during_install": true,
+    "user_indexes_unchanged_since_start": false,
+    "old_mcp_processes_not_restarted": true
+  },
+  "settings_migration": {
+    "original_snapshot_matches_initial_hash": true,
+    "schema": [
+      5,
+      6
+    ],
+    "revision": [
+      25,
+      26
+    ],
+    "changed_existing_preferences": [],
+    "added_preferences": [
+      "preferences.agent_session.bots_enabled",
+      "preferences.agent_session.confirm_new_bot_chat"
+    ]
+  },
+  "native_launch": {
+    "executable": "/Applications/Hetu.app/Contents/MacOS/Hetu",
+    "library_visible": true,
+    "ai_workspace_entry_visible": true,
+    "registered_works": 20,
+    "normal_start_indexes_unchanged": true,
+    "left_running": true,
+    "private_report": "output/verification/gui-mcp-workspaces-2026-11-28/native-installed-launch.json",
+    "private_screenshot": "output/verification/gui-mcp-workspaces-2026-11-28/installed-native-library.png",
+    "screenshot_not_committed": true
+  },
+  "craft": {
+    "cli": "/tmp/hetu-craft-anything-20261128/debug/craft-anything-cli",
+    "version": "0.6.1",
+    "project": "output/verification/gui-mcp-workspaces-2026-11-28/craft/gui-mcp-workspaces.cany",
+    "registration": "Old configured release path missing; doctor and setup dry-run performed, user configuration not changed; valid local CLI reused.",
+    "evidence": [
+      {
+        "id": "ev_3b578ba8aab72163cf0e4fa3243b7c41dd3eeb48b4bad6c41c044e6375faca34",
+        "operation": "core_archives_compare",
+        "file": "output/verification/gui-mcp-workspaces-2026-11-28/craft/installed-renderer-versus-current.json",
+        "sha256": "8f162732c413ce0a7e49ff6f5b7615c1953a9ea40a35fddd01e58357c9566f10"
+      },
+      {
+        "id": "ev_e1851c74e8b7ced01c5e022c3218f6be3b42dc9bc37e6fef26b1a80aace6ef9b",
+        "operation": "core_text_read",
+        "file": "output/verification/gui-mcp-workspaces-2026-11-28/craft/desktop-connection-evidence.json",
+        "sha256": "e75ea41d28825b52b67e919a676c3865d30e29da566fabcd45d4f6cc91e45a40"
+      },
+      {
+        "id": "ev_01801b07dcad55994a2a9bf8c9022eb805d9bcbd784ece6212c7aed46f3d2d17",
+        "operation": "core_text_read",
+        "file": "output/verification/gui-mcp-workspaces-2026-11-28/craft/node-agent-evidence.json",
+        "sha256": "d7cb6e47d0c30552aecda3ea30667761ebeff77aeda0e1439c2860dd524eeec0"
+      },
+      {
+        "id": "ev_0a6fbfd1f7644e792f1c6777bd85e6bdd1e9dac8b229fe3852280120625760b6",
+        "operation": "core_text_read",
+        "file": "output/verification/gui-mcp-workspaces-2026-11-28/craft/blocked-bot-response.json",
+        "sha256": "ddd2afb969bf492426eca9447685630f4a2098223521d6fe075fe3f27b3b1af3"
+      },
+      {
+        "id": "ev_f0df79e7804c295d0eb471867a66f4e8558fd24ae470720160cf76daa32d7d91",
+        "operation": "core_text_read",
+        "file": "output/verification/gui-mcp-workspaces-2026-11-28/craft/verification-summary-evidence.json",
+        "sha256": "9e6df8d277442ee188c29dd9464cadf88d5a4892248738158a60f3c5c5a4281b"
+      },
+      {
+        "id": "ev_788a201513fd8e70f500b7b4aec48e4f955e03edd283a706f7c9275005fda753",
+        "operation": "core_text_read",
+        "file": "output/verification/gui-mcp-workspaces-2026-11-28/craft/installed-final-integrity-evidence.json",
+        "sha256": "f0141bd5b42bd82a9a8d37c41b9f3c0274b8b058e32776d2e4adcf11d5188170"
+      },
+      {
+        "id": "ev_08a8f78da6bdbcc8b075a0ef64827ef56d94eac902cd0f68fbbca6f95392bc37",
+        "operation": "core_text_read",
+        "file": "output/verification/gui-mcp-workspaces-2026-11-28/craft/installation-evidence.json",
+        "sha256": "2c4bfd2c313fce1375dd2dba15d3f2cee548ae4ce43e6ca4f5e4158a11692dd0"
+      },
+      {
+        "id": "ev_8af5b463bb1f80d07b75ff31b6bf45bae6986ff7ffc2e90b14a128b0dafa66ea",
+        "operation": "core_text_read",
+        "file": "output/verification/gui-mcp-workspaces-2026-11-28/craft/settings-migration-evidence.json",
+        "sha256": "5a95421840d55d53304829d83ed37921e0f7c4b683bfde647e6dcc582f30c155"
+      },
+      {
+        "id": "ev_612c7ed387ab8d66396fae087101c64cc268f8451bf65dcf542deb17f694a1c2",
+        "operation": "core_text_read",
+        "file": "output/verification/gui-mcp-workspaces-2026-11-28/craft/native-installed-launch-evidence.json",
+        "sha256": "e5745c4b8ce28e402199498598858a50a2dd54853b1eb23b7242eb1b08e9d301"
+      },
+      {
+        "id": "ev_7afdcf6438a8dd99a52e0efbc54ee5a5550f1a1ebee9ab07ec5c2693e28fd094",
+        "operation": "core_text_read",
+        "file": "output/verification/gui-mcp-workspaces-2026-11-28/craft/node-external-queue-evidence.json",
+        "sha256": "1b9691da42c296c00114e40b9959c6123c689b82fe3dc13f65e9317c83948308"
+      }
+    ]
+  },
+  "earlier_failures": [
+    {
+      "report": "output/verification/gui-mcp-workspaces-2026-11-28/desktop-recovery-round1/results.json",
+      "reason": "Default five-second authentication expectation reached before full initialization; bounded initialization/receipt synchronization and isolated engine home passed."
+    },
+    {
+      "reports": [
+        "output/verification/gui-mcp-workspaces-2026-11-28/desktop-execution-round2/results.json",
+        "output/verification/gui-mcp-workspaces-2026-11-28/desktop-native-round3/results.json",
+        "output/verification/gui-mcp-workspaces-2026-11-28/desktop-window-round4/results.json"
+      ],
+      "reason": "Development debugger exit timeouts; current packaged cases passed, broad intermittent exit root cause remains open."
+    },
+    {
+      "reports": [
+        "output/verification/gui-mcp-workspaces-2026-11-28/mcp-workbench-source/results.json",
+        "output/verification/gui-mcp-workspaces-2026-11-28/mcp-workbench-source-round2/results.json"
+      ],
+      "reason": "Missing locked browser, then test working-directory precondition; exact matching browser and workspace directory used in successful runs."
+    },
+    {
+      "report": "output/verification/gui-mcp-workspaces-2026-11-28/packaged-final/results.json",
+      "reason": "Navigation state checked before readiness; Bot status polling raced response; missing plugin fixture. Runtime dispatch fixed and fixture built before current package."
+    }
+  ],
+  "limits": [
+    "No new release, Git commit/push or version bump.",
+    "No real model quality or paid generation validation.",
+    "No real system permission grant/reset, connector accounts, independent Bot memory or scheduling validation.",
+    "No actual VoiceOver, Windows/Linux runtime or full Orca reproduction claim.",
+    "Already running external MCP processes were not restarted; existing host panel needs connection reload and reopen to load new embedded resources.",
+    "Native CUA tool kernel assets unavailable; normal installed window verified with existing macOS read-only AX and window capture.",
+    "Settings v5-to-v6 migration occurred during earlier local validation, before application swap; original bytes match migration snapshot and all existing preferences remained identical."
+  ]
+}

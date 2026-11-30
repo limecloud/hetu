@@ -1,4 +1,5 @@
-import {test,expect,_electron as electron} from "@playwright/test";
+import {expect,readPrompt} from "./fixtures/prompt.ts";
+import {test,_electron as electron} from "@playwright/test";
 import {readFile,writeFile,mkdir} from "node:fs/promises";
 import {createHash} from "node:crypto";
 import path from "node:path";
@@ -39,8 +40,8 @@ test("真实TUI接续原作品的反馈、返工、比较、确切采纳与固�
   if(!progress.prompt){
    await frame.getByLabel("补充要求或意见",{exact:true}).fill("保留灯塔与明天的来信，加入‘钟声三下’，保持约三十字。只返工原参考稿，不修改作者正文。");
    await frame.getByRole("button",{name:"按此修改",exact:true}).click();
-   const prompt=frame.getByLabel("继续提示词",{exact:true});await expect(prompt).toHaveValue(/feedback_/);
-   progress.prompt=await prompt.inputValue();progress.original_submission=submitted.submission_ref;await save();
+   const prompt=frame.getByLabel("继续提示词",{exact:true});await expect(prompt).toHavePromptText(/feedback_/);
+   progress.prompt=await readPrompt(prompt);progress.original_submission=submitted.submission_ref;await save();
    await expect(frame.getByRole("button",{name:"发送给当前 Agent",exact:true})).toHaveCount(0);
    await frame.getByRole("button",{name:"放入当前草稿",exact:true}).click();
    await expect(page.getByRole("region",{name:"独立 Agent 会话",exact:true})).toBeVisible({timeout:45000});

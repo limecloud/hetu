@@ -111,10 +111,13 @@ jobs:
           npx playwright install --with-deps chromium
       - name: Build website
         run: npm run build
+      - name: Build headless session workspace host
+        run: cargo build --locked -p hetu-app-server --bin hetu-app-server --example external_execution_fixture --jobs 2
       - name: Test website and task view
         run: |
           npm run test:cli
           npm run test --workspace @hetu/website
+          npm run test:e2e:headless --workspace @hetu/desktop
           xvfb-run -a npm run test:task-view
       - name: Retain failure evidence
         if: failure()
@@ -124,5 +127,6 @@ jobs:
           path: |
             apps/website/test-results/
             apps/website/playwright-report/
+            apps/desktop/test-results/headless/
             build/task-view/test-results/
           retention-days: 7

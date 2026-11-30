@@ -5,6 +5,7 @@ import {lstat} from "node:fs/promises";
 import type {WorkRef} from "@hetu/plugin-sdk";
 import {RecoveryStore} from "./recovery.ts";
 const immediateMethods=new Set(["stop","interrupt","session_stop","session_interrupt","takeover"]);
+export const externalRequestWrites=(input:Record<string,unknown>)=>typeof input.operation_key==="string"&&!["operation","mcp_login","session_mcp_login"].includes(String(input.method));
 
 export class ExternalExecutionJournal {
   #store=new RecoveryStore();
@@ -12,6 +13,7 @@ export class ExternalExecutionJournal {
   #dispatches=new Map<string,Promise<void>>();
   private profile:string;
   constructor(profile:string){this.profile=profile;}
+  /** 状态读取与写入共用调度；停止、中断和接管不等待轮询。 */
   dispatch<T>(work:WorkRef|undefined,domain:string,input:Record<string,any>,run:()=>Promise<T>):Promise<T>{
     if(immediateMethods.has(input.method))return run();
     const key=JSON.stringify([work?[work.workspace_id,work.kind,work.object_id]:null,domain]);
@@ -67,7 +69,7 @@ export class ExternalExecutionJournal {
 /** 桌面组装固定机器请求；配置、电脑操作及原键由共享Rust用例拥有。 */
 export function externalExecution(binary:string,directory:string,action:string,input:Record<string,unknown>,client="generic"):Promise<any>{
   return new Promise((resolve,reject)=>{
-    const writing=typeof input.operation_key==="string"&&input.method!=="operation";
+    const writing=externalRequestWrites(input);
     const child=spawn(binary,["--client",client,"--collaboration-dir",directory,"call",action,"--input","-"],{stdio:["pipe","pipe","pipe"],windowsHide:true,shell:false});
     const output:Buffer[]=[];let size=0,finished=false;
     const finish=(error?:Error,value?:unknown)=>{if(finished)return;finished=true;clearTimeout(timer);error?reject(error):resolve(value);};

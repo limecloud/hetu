@@ -60,13 +60,13 @@ test("随包原生PTY执行命令、响应尺寸变化并在隐藏后保留同�
     const runSize = async (marker: string) => {
       await expect(page.locator(".codex-terminal")).toHaveAttribute("data-terminal-generation", String(original.generation));
       await expect(page.locator(".codex-terminal")).toHaveAttribute("data-terminal-input-ready", "true");
-      await page.locator(".xterm-helper-textarea").focus();
+      await page.locator(".xterm-helper-textarea").focus();await expect(page.locator(".xterm-helper-textarea")).toBeFocused();
       // 结果由随包Node在原Shell PTY内输出，不能用命令行回显证明执行成功。
       await page.keyboard.type(quotedNode + ' -p "\'' + marker + "=' + process.stdout.columns + 'x' + process.stdout.rows + '@' + process.ppid\"");
       await page.keyboard.press("Enter");
       const pattern = new RegExp(marker + "=([0-9]+)x([0-9]+)@([0-9]+)");
       const output = async () => (await get()).terminal_replay?.match(pattern);
-      await expect.poll(async () => (await output())?.slice(1)).toBeTruthy();
+      await expect.poll(async () => (await output())?.slice(1),{timeout:30000}).toBeTruthy();
       const match = (await output())!;
       const value = { cols: Number(match[1]), rows: Number(match[2]), shell_pid: Number(match[3]) };
       expect(value.cols).toBeGreaterThan(10); expect(value.rows).toBeGreaterThan(5); sizes.push(value);

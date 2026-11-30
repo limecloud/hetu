@@ -1,4 +1,5 @@
-import {test,expect,_electron as electron,type Locator} from "@playwright/test";
+import {expect} from "./fixtures/prompt.ts";
+import {test,_electron as electron,type Locator} from "@playwright/test";
 import {mkdtemp,writeFile} from "node:fs/promises";
 import {execFileSync} from "node:child_process";
 import path from "node:path";
@@ -35,7 +36,7 @@ test("系统拼音确认不发送，GUI与原生TUI切换保持中文草稿和�
    const events:any[]=[];(window as any).__nativeImeEvents=events;
    for(const type of ["compositionstart","compositionupdate","compositionend","keydown","input"])document.addEventListener(type,event=>{
     const target=event.target as HTMLElement;
-    if(!target.matches('.xterm-helper-textarea, textarea[aria-label="发送给 Agent"]'))return;
+    if(!target.matches('.xterm-helper-textarea, .agent-prompt-editor[aria-label="发送给 Agent"]'))return;
     const value=event as KeyboardEvent&CompositionEvent&InputEvent;
     events.push({type:document.querySelector('.agent-content-terminal:not([hidden]) .agent-chat')?"gui":"tui",event:type,key:value.key,keyCode:value.keyCode,isComposing:value.isComposing,data:type.startsWith("composition")?value.data:undefined});
    },true);
@@ -74,16 +75,16 @@ test("系统拼音确认不发送，GUI与原生TUI切换保持中文草稿和�
   await expect(page.locator(".xterm-accessibility-tree")).toContainText("中文");
   await page.screenshot({path:info.outputPath("tui-chinese-unsubmitted.png")});
   await switchAgentSurface(page,"gui");
-  const chat=page.getByRole("textbox",{name:"发送给 Agent",exact:true});await expect(chat).toHaveValue("");await compose(chat,"enter","gui-enter");await expect(chat).toHaveValue("zhongwen");
+  const chat=page.getByRole("textbox",{name:"发送给 Agent",exact:true});await expect(chat).toHavePromptText("");await compose(chat,"enter","gui-enter");await expect(chat).toHavePromptText("zhongwen");
   // 空格遵循输入法实际选词；明确数字选词用于中文链路，两种确认都不能触发发送。
-  await chat.fill("");const spaceCommit=await compose(chat,"space","gui-space-native");await expect(chat).toHaveValue(spaceCommit);
-  await chat.fill("");expect(await compose(chat,"candidate","gui-candidate-first")).toBe("中文");await expect(chat).toHaveValue("中文");
+  await chat.fill("");const spaceCommit=await compose(chat,"space","gui-space-native");await expect(chat).toHavePromptText(spaceCommit);
+  await chat.fill("");expect(await compose(chat,"candidate","gui-candidate-first")).toBe("中文");await expect(chat).toHavePromptText("中文");
   // 换行使用浏览器键盘链；真实Shift松开会触发部分Sogou配置的中英切换。
-  await chat.press("Shift+Enter");await expect(chat).toHaveValue("中文\n");
-  expect(await compose(chat,"candidate","gui-candidate")).toBe("中文");await expect(chat).toHaveValue("中文\n中文");await chat.blur();
+  await chat.press("Shift+Enter");await expect(chat).toHavePromptText("中文\n");
+  expect(await compose(chat,"candidate","gui-candidate")).toBe("中文");await expect(chat).toHavePromptText("中文\n中文");await chat.blur();
   await expect.poll(async()=>(await get()).gui_draft).toBe("中文\n中文");
   await switchAgentSurface(page,"tui");await expect(page.locator(".xterm-accessibility-tree")).toContainText("中文");
-  await switchAgentSurface(page,"gui");await expect(chat).toHaveValue("中文\n中文");
+  await switchAgentSurface(page,"gui");await expect(chat).toHavePromptText("中文\n中文");
   const after=await get();expect(after.thread_id).toBe(before.thread_id);expect(after.messages).toHaveLength(0);expect(after.tools??[]).toHaveLength(0);
   const events=await page.evaluate(()=>(window as any).__nativeImeEvents);
   report={...report,thread_preserved:true,gui_draft:"中文\n中文",terminal_chinese_retained:true,model_requests:0,confirmations,candidateChecks,events};

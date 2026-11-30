@@ -1,6 +1,6 @@
 import {restoreReadingState, useReadingPersistence} from "./reading-state.ts";
 import { documentSelectionKey, viewStorage } from "./view-storage.ts";
-import { ManuscriptComparison, ManuscriptText, ScreenplayText, ScreenplayMetadata, parseFountain, selectedScreenplaySource, readingProfile, readingStyle, documentZooms, readingText } from "@hetu/workbench-ui";
+import { ManuscriptComparison, ManuscriptText, ScreenplayText, ScreenplayMetadata, parseFountain, selectedScreenplaySource, readingProfile, readingStyle, documentZooms, readingText,SurfaceErrorBoundary } from "@hetu/workbench-ui";
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {flushSync} from "react-dom";
 import {createPortal} from "react-dom";
@@ -35,11 +35,12 @@ import {documentTitleInSource} from "./document-title.ts";
 import {WritingTools} from "./writing-tools.tsx";
 import {SavedDocument} from "./saved-document.tsx";
 
-export function Documents(props:SurfaceContext) {
-  return props.documentResult ? <SavedDocument {...props} reference={props.documentResult}/> : <CurrentDocuments {...props}/>;
+export type DocumentsHost={active:boolean;initialRevisionId?:string;dirty(value:boolean):Promise<void>;saved(value:any):void;openDocument?(id:string):void};
+export function Documents(props:SurfaceContext&{host?:DocumentsHost}) {
+  return <SurfaceErrorBoundary resetKey={JSON.stringify([props.work.workspace_id,props.work.kind,props.work.object_id,props.documentId,props.documentResult])} active={props.host?.active!==false} title="文稿暂时无法显示" description="重新显示后，请核对原文稿和本机恢复稿。">{props.documentResult ? <SavedDocument {...props} embedded={!!props.host} reference={props.documentResult}/> : <CurrentDocuments {...props}/>}</SurfaceErrorBoundary>;
 }
 
-function CurrentDocuments({ work, documentId, notify, ai, reviewTask }: SurfaceContext) {
+function CurrentDocuments({ work, documentId, notify, ai, reviewTask,host }: SurfaceContext&{host?:DocumentsHost}) {
   const showMenu = useContextMenu();
   const [renaming, setRenaming] = useState<any>(), [structureOpen, setStructureOpen] = useState(false);
   const [moving, setMoving] = useState<DocumentMoveSource>(), [moveRevision, setMoveRevision] = useState(0);
@@ -56,6 +57,7 @@ function CurrentDocuments({ work, documentId, notify, ai, reviewTask }: SurfaceC
   const scroll = useRef<HTMLDivElement>(null);
   const workspace = useRef<HTMLElement>(null), editorSurface = useRef<AuthorEditorHandle>(null);
   const saving = useRef(false);
+  const initialLoad=useRef(true);
   const [annotationList, setAnnotationList] = useState(0);
   const [annotationError, setAnnotationError] = useState("");
   const [commentRequest, setCommentRequest] = useState<{documentId: string; revision: string; quote: SourceQuote; nonce: number}>();
@@ -120,7 +122,7 @@ function CurrentDocuments({ work, documentId, notify, ai, reviewTask }: SurfaceC
       void restored.then(()=>{
         if(!active||generation.current!==selectionGeneration||work.kind!=="novel"||current.current||requested.current)return;
         const chapters=snapshot.record.chapters,previous=documentId??viewStorage.getItem(selectionKey);
-        const chapter=chapters.find((item:any)=>item.document_id===previous)??chapters[0];
+        const chapter=chapters.find((item:any)=>item.document_id===previous)??(!documentId?chapters[0]:undefined);
         if(chapter)void load({document_id:chapter.document_id});
       });
     }}), restored])
@@ -128,8 +130,8 @@ function CurrentDocuments({ work, documentId, notify, ai, reviewTask }: SurfaceC
         if (active) {
           setDocuments(result.documents);
           setGroups(result.groups);
-          const previous = viewStorage.getItem(selectionKey);
-          const document = result.documents.find((item) => item.document_id === previous) ?? result.groups[0]?.documents[0] ?? result.documents[0];
+          const previous = documentId??viewStorage.getItem(selectionKey);
+          const document = result.documents.find((item) => item.document_id === previous) ?? (!documentId?(result.groups[0]?.documents[0] ?? result.documents[0]):undefined);
           // 当前文稿仍在目录中时只更新目录，避免刷新回包重新加载正文并短暂锁住编辑器。
           const currentId = current.current?.document.document_id;
           if (document && currentId !== document.document_id && requested.current?.document_id!==document.document_id && generation.current === selectionGeneration) void load(document);
@@ -149,6 +151,7 @@ function CurrentDocuments({ work, documentId, notify, ai, reviewTask }: SurfaceC
     };
   }, [work, reload]);
   async function load(document: any, selectedByAuthor = false, expectedRevision?: string) {
+    if(host?.openDocument&&documentId&&document.document_id!==documentId){host.openDocument(document.document_id);return;}
     if (current.current && text.current !== current.current.content) {
       notify("请先保存当前修改。");
       return;
@@ -164,7 +167,8 @@ function CurrentDocuments({ work, documentId, notify, ai, reviewTask }: SurfaceC
           document_id: document.document_id,
         }),
       );
-      if (expectedRevision && result.revision.revision_id !== expectedRevision) throw new Error("搜索命中的修订已有变化，请重新查询；原编辑内容已保留。");
+      const requiredRevision=expectedRevision??(initialLoad.current?host?.initialRevisionId:undefined);initialLoad.current=false;
+      if (requiredRevision && result.revision.revision_id !== requiredRevision) throw new Error("所选修订已有变化，请核对当前修订；原编辑内容已保留。");
       const [annotations, saved, historyResult, noteBuffer, authorOperation, episode] = await Promise.all(
         [
           desktop.read("hetu.annotations.list", {
@@ -249,7 +253,7 @@ function CurrentDocuments({ work, documentId, notify, ai, reviewTask }: SurfaceC
     setQuote(null);
     text.current = value;
     setContent(value);
-    await desktop.dirty(value !== current.current?.content);
+    await (host?.dirty??desktop.dirty)(value !== current.current?.content);
     if (current.current)
       await desktop.buffer(current.current.document.document_id, {
         content: value,
@@ -285,13 +289,14 @@ function CurrentDocuments({ work, documentId, notify, ai, reviewTask }: SurfaceC
       setSelected({ ...current.current, episode_id: selected.episode_id });
       setQuote(null);
       pending.current = undefined;
-      await desktop.dirty(text.current !== fixed.content);
+      await (host?.dirty??desktop.dirty)(text.current !== fixed.content);
       await desktop.buffer(
         fixed.document_id,
         text.current === fixed.content
           ? null
           : { content: text.current, base: current.current, work_ref: work },
       );
+      host?.saved(result);
       notify("已保存新修订。");
       void desktop.read("hetu.documents.history", { document_id: fixed.document_id })
         .then((result) => setHistory(data(result).revisions ?? []))
@@ -350,7 +355,9 @@ function CurrentDocuments({ work, documentId, notify, ai, reviewTask }: SurfaceC
       readOnly: !!reference,
       dirty: !reference && (content !== selected.content || !!pending.current),
       busy, composing,
-      save: () => void save(),
+      save,
+      preserve:async()=>{if(current.current)await desktop.buffer(current.current.document.document_id,{content:text.current,base:current.current,pending:pending.current,work_ref:work});},
+      reload:()=>selected&&load({...selected.document,episode_id:selected.episode_id}),
       ai: () => reference && reviewTask ? reviewTask(reference.task_ref.task_id) : ai({ document_id: selected.document.document_id, revision_id: selected.revision.revision_id, ...(quote ?? {}) }),
     } : undefined);
   }, [selected, content, busy, composing, quote, recovery, reference]);
@@ -360,7 +367,7 @@ function CurrentDocuments({ work, documentId, notify, ai, reviewTask }: SurfaceC
   useEffect(() => () => shell.setDocumentTools(undefined), []);
   useEffect(() => {
     const close = (event: KeyboardEvent) => {
-      if (event.key !== "Escape" || event.defaultPrevented || event.isComposing || event.keyCode === 229 || document.querySelector("dialog[open]")) return;
+      if (host?.active===false || !workspace.current?.checkVisibility({visibilityProperty:true}) || event.key !== "Escape" || event.defaultPrevented || event.isComposing || event.keyCode === 229 || document.querySelector("dialog[open]")) return;
       if (shell.directoryTarget && shell.navigationVisible && window.matchMedia("(max-width: 760px)").matches) shell.setNavigationVisible(false);
       else if (shell.inspector) shell.setInspector(false);
       else if (searchVisible) closeSearch();
@@ -368,7 +375,7 @@ function CurrentDocuments({ work, documentId, notify, ai, reviewTask }: SurfaceC
     };
     window.addEventListener("keydown", close);
     return () => window.removeEventListener("keydown", close);
-  }, [shell.inspector, searchVisible, shell.focus, shell.directoryTarget, shell.navigationVisible]);
+  }, [shell.inspector, searchVisible, shell.focus, shell.directoryTarget, shell.navigationVisible,host?.active]);
   const displayedContent = reference ? referenceContent : content;
   const positionIdentity = selected ? JSON.stringify([selected.document.document_id, reference ? manuscriptKey(reference) : selected.revision.revision_id]) : "";
   const capturePosition = useReadingPosition({ storageKey: positionKey, identity: positionIdentity, source: displayedContent,
@@ -400,10 +407,11 @@ function CurrentDocuments({ work, documentId, notify, ai, reviewTask }: SurfaceC
     };
   }
   useLayoutEffect(() => {
+    if(host?.active===false)return;
     const ranges = !editing && reader.current ? currentNotes.flatMap(note => readerRange(reader.current!, content, note.source_ref) ?? []) : [];
     CSS.highlights.set("hetu-annotations", new Highlight(...ranges));
     return () => { CSS.highlights.delete("hetu-annotations"); };
-  }, [notes, selected, content, editing, reference, sourceMode]);
+  }, [notes, selected, content, editing, reference, sourceMode,host?.active]);
   function jumpScene(offset:number){
     setSceneJump({offset,request:Date.now()});
     if(editing&&!reference)return;
@@ -421,12 +429,12 @@ function CurrentDocuments({ work, documentId, notify, ai, reviewTask }: SurfaceC
     setEditing(false); setReference(undefined); setSourceMode(false); setWorkJump(match);
   }
   useLayoutEffect(() => {
-    if (!workJump || workJump.document_id !== selected?.document.document_id || workJump.revision_id !== selected?.revision.revision_id || editing) return;
+    if (host?.active===false || !workJump || workJump.document_id !== selected?.document.document_id || workJump.revision_id !== selected?.revision.revision_id || editing) return;
     const frame = requestAnimationFrame(() => { const element = reader.current, stage = scroll.current; if (!element || !stage) return;
       const ranges = readerRange(element, displayedContent, workJump.quote, true) ?? [];
       if (ranges[0]) {stage.scrollTop += ranges[0].getBoundingClientRect().top - stage.getBoundingClientRect().top - 24; CSS.highlights.set("hetu-work-search", new Highlight(...ranges));} });
     return () => {cancelAnimationFrame(frame); CSS.highlights.delete("hetu-work-search");};
-  }, [workJump, selected, editing, displayedContent]);
+  }, [workJump, selected, editing, displayedContent,host?.active]);
   function openSearch() {
     shell.setSidebarLayer("document"); shell.setSidebarPanel("search");
     if (shell.searchTarget) {
@@ -454,9 +462,9 @@ function CurrentDocuments({ work, documentId, notify, ai, reviewTask }: SurfaceC
       if (rect) stage.scrollTop += rect.top - stage.getBoundingClientRect().top - position.inset; else stage.scrollTop = position.top; });
   }
   useEffect(() => {
-    const find = (event: KeyboardEvent) => { if (workspace.current?.clientHeight && (event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "f" && !event.isComposing && !document.querySelector("dialog[open]")) {event.preventDefault(); if (!searchVisible) openSearch(); else {shell.setNavigationVisible(true); shell.setFocus(false); (shell.searchTarget ?? workspace.current)?.querySelector<HTMLInputElement>(".search-main input")?.focus();}} };
+    const find = (event: KeyboardEvent) => { if (host?.active!==false && workspace.current?.clientHeight && !event.defaultPrevented && (event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "f" && !event.isComposing && !document.querySelector("dialog[open]")) {event.preventDefault(); if (!searchVisible) openSearch(); else {shell.setNavigationVisible(true); shell.setFocus(false); (shell.searchTarget ?? workspace.current)?.querySelector<HTMLInputElement>(".search-main input")?.focus();}} };
     window.addEventListener("keydown", find); return () => window.removeEventListener("keydown", find);
-  }, [displayedContent, editing, reference, searchVisible, shell.searchTarget, shell.navigationVisible, shell.focus]);
+  }, [displayedContent, editing, reference, searchVisible, shell.searchTarget, shell.navigationVisible, shell.focus,host?.active]);
   const statistics = useManuscriptStatistics(displayedContent);
   async function duplicate(doc: any) {
     restoreReady.current = false; setBusy("loading");
@@ -486,7 +494,7 @@ function CurrentDocuments({ work, documentId, notify, ai, reviewTask }: SurfaceC
     const source = {...result.source, content: data(await desktop.read("hetu.documents.get", {document_id: result.source.document.document_id, revision_id: result.source.revision.revision_id})).content};
     if (current.current?.document.document_id !== source.document.document_id || text.current !== current.current.content)
       throw new Error("移动已提交，当前文稿上下文发生变化，请刷新两端核对。");
-    await desktop.buffer(source.document.document_id, null); await desktop.dirty(false);
+    await desktop.buffer(source.document.document_id, null); await (host?.dirty??desktop.dirty)(false);
     current.current = source; text.current = source.content; pending.current = undefined;
     setContent(source.content); setSelected({...source, episode_id: selected?.episode_id}); setMoveRevision(value => value + 1);
     setQuote(null); setCommentRequest(undefined); setTextSelection(null);

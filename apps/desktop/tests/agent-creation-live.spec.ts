@@ -1,4 +1,5 @@
-import {test,expect,_electron as electron,type ElectronApplication,type Page} from "@playwright/test";
+import {expect,readPrompt} from "./fixtures/prompt.ts";
+import {test,_electron as electron,type ElectronApplication,type Page} from "@playwright/test";
 import {mkdir,mkdtemp,readFile,writeFile,rename,access} from "node:fs/promises";
 import {spawnSync} from "node:child_process";
 import {createHash} from "node:crypto";
@@ -102,7 +103,7 @@ test("真实GUI从空创作库讨论、创建作品、原任务返工、确切QA
   if(!state.feedback_prompt){
    await navigate(page,"参考稿审核");await page.getByRole("combobox",{name:"当前审阅任务",exact:true}).selectOption(state.task_ref.task_id);
    const frame=page.frameLocator('iframe[title="任务候选审阅"]');await frame.getByLabel("补充要求或意见",{exact:true}).fill("隔离QA意见：将‘潮声三下’改为‘钟声三下’，除此之外逐字保留本版参考稿；沿同一任务同一工作副本返工，不修改正式正文。");
-   await frame.getByRole("button",{name:"按此修改",exact:true}).click();const prompt=frame.getByLabel("继续提示词",{exact:true});await expect(prompt).toHaveValue(/feedback_/);state.feedback_prompt=await prompt.inputValue();await save();
+   await frame.getByRole("button",{name:"按此修改",exact:true}).click();const prompt=frame.getByLabel("继续提示词",{exact:true});await expect(prompt).toHavePromptText(/feedback_/);state.feedback_prompt=await readPrompt(prompt);await save();
   }
   await openLibraryChat();
   const revisedRound=await round("revise",boundary+"\n"+state.feedback_prompt+"\n当前创作库原线程继续我刚才创建的确切作品，不创建新会话或任务。沿实际公开反馈、原task_locator和working_copy保存第二版并提交feedback_refs；只将‘潮声三下’换为‘钟声三下’，其余逐字保持。操作键gui-empty-revise-前缀，完成后回读两批候选、原工作副本和正式正文。");

@@ -1,15 +1,78 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {mkdtemp,mkdir,readFile,writeFile,symlink} from "node:fs/promises";
+import {mkdtemp,mkdir,readFile,writeFile,symlink,open,link} from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import {SessionMachine} from "../src/main/agent/agent-machine-service.ts";
+import {SessionMachine,readMachineRecord} from "../src/main/agent/agent-machine-service.ts";
 import {ProcessSession} from "../src/main/agent/process-session.ts";
 import {ExternalExecutionJournal} from "../src/main/external-execution.ts";
-import {acp} from "./fixtures/external-protocol-fixture.ts";
+import {acp,acpEffort} from "./fixtures/external-protocol-fixture.ts";
 import {TerminalWriteQueue} from "../src/renderer/external-terminal-write-queue.ts";
 import {readSessionToolReceipts} from "../src/main/agent/session-tool-receipts.ts";
-import {recordPath} from "../src/main/agent/session-storage.ts";
+import {recordPath,atomicJson} from "../src/main/agent/session-storage.ts";
+import {createHash} from "node:crypto";
+
+test("后台固定结果按摘要分页，不回显原输入，普通会话目录和读取不能解除限制",async()=>{
+ const folder=await mkdtemp(path.join(os.tmpdir(),"hetu-background-result-")),profile=path.join(folder,"profile");
+ const context={bot_ref:{bot_id:"bot_00000000-0000-4000-8000-000000000001",revision:1,sha256:"a".repeat(64)},name:"原助手",purpose:"只回复固定输入",background_run:{run_id:"botrun_00000000-0000-4000-8000-000000000001",kind:"memory-upkeep"}};
+ let machine=new SessionMachine({profile,bin:folder,directory:folder,client:"generic"});
+ const created=await machine.request({method:"create",launch:{client:"codex",surface:"gui",model:"gpt-6.1-sol",bot_context:context},operation_key:"create"});await machine.close();
+ const file=recordPath(profile,undefined,created.session_id),saved=JSON.parse(await readFile(file,"utf8")),prompt="PRIVATE_FIXED_INPUT_"+"🌿".repeat(50000),answer=JSON.stringify({changes:[{path:"MEMORY.md",content:"🌿作者偏好\n".repeat(8000)}]});
+ saved.thread_id="original-background-thread";saved.messages=[{id:"original-input",role:"user",text:prompt,input_sha256:createHash("sha256").update(prompt).digest("hex"),delivery:"accepted",at:new Date().toISOString()},{id:"original-answer",role:"assistant",text:answer,at:new Date().toISOString()}];await writeFile(file,JSON.stringify(saved));
+ machine=new SessionMachine({profile,bin:folder,directory:folder,client:"generic"});
+ try{
+  assert.equal((await machine.request({method:"list"})).total,0);
+  let output="",offset:number|null=0,sha:string|undefined;
+  do{const page=await machine.request({method:"background_result",session_id:created.session_id,run_id:context.background_run.run_id,offset,limit:12000,...(sha?{expected_result_sha256:sha}:{})});assert(!JSON.stringify(page).includes("PRIVATE_FIXED_INPUT_"));assert(Buffer.byteLength(JSON.stringify(page))<64000);assert.equal(page.conversation.messages[0].input_sha256,saved.messages[0].input_sha256);assert.equal(page.execution_restriction,"reply-only");output+=page.conversation.messages[1].text;offset=page.next_offset;sha=page.result_sha256;}while(offset!==null);
+  assert.equal(output,answer);assert.equal(sha,createHash("sha256").update(answer).digest("hex"));
+  await assert.rejects(machine.request({method:"background_result",session_id:created.session_id,run_id:"other"}),/不属于/);
+  await assert.rejects(machine.request({method:"background_result",session_id:created.session_id,run_id:context.background_run.run_id,expected_result_sha256:"a".repeat(64)}),/已变化/);
+  assert.equal((await machine.request({method:"describe",session_id:created.session_id})).thread_id,saved.thread_id);
+  const {background_run,...ordinaryContext}=context;
+  const ordinary=await machine.request({method:"create",launch:{client:"codex",surface:"gui",model:"gpt-6.1-sol",bot_context:ordinaryContext},operation_key:"ordinary"});await machine.close();
+  const ordinaryFile=recordPath(profile,undefined,ordinary.session_id),original=JSON.parse(await readFile(ordinaryFile,"utf8"));original.messages=[{id:"unknown-author-input",role:"user",text:"原请求",delivery:"unknown",at:new Date().toISOString()}];await writeFile(ordinaryFile,JSON.stringify(original));
+  machine=new SessionMachine({profile,bin:folder,directory:folder,client:"generic"});await machine.request({method:"read",session_id:ordinary.session_id});
+  await assert.rejects(machine.request({method:"start",session_id:created.session_id,operation_key:"blocked-background-start"}),/原Bot聊天仍忙碌/);
+  assert.equal((await machine.request({method:"list"})).total,1);
+ }finally{await machine.close();}
+});
+
+test("已打开的恢复快照原子替换后仍可读取，原路径只返回新快照",async()=>{
+  const folder=await mkdtemp(path.join(os.tmpdir(),"hetu-machine-record-")),file=path.join(folder,"original.json"),previous={session_id:"original",draft:"旧稿🌿"},next={session_id:"original",draft:"新稿🌱"};
+  await atomicJson(file,previous);const snapshot=await open(file,"r");
+  try{
+    await atomicJson(file,next);
+    if(process.platform!=="win32")assert.equal((await snapshot.stat()).nlink,0);
+    assert.deepEqual(await readMachineRecord(snapshot,4096),previous);
+    const current=await open(file,"r");try{assert.deepEqual(await readMachineRecord(current,4096),next);}finally{await current.close();}
+  }finally{await snapshot.close();}
+});
+
+test("流式原子保存与机器读取并发时保留完整身份和代次",{timeout:20000},async()=>{
+  const profile=await mkdtemp(path.join(os.tmpdir(),"hetu-machine-record-stream-")),id="terminal-11111111-1111-4111-8111-111111111111",file=recordPath(profile,undefined,id);
+  const record={client:"codex",session_id:id,surface:"gui",input_generation:7,model:"fixed-model",messages:[],tools:[]},machine=new SessionMachine({profile,bin:profile,directory:profile,client:"generic"});
+  await atomicJson(file,record);let finished=false,written=0;
+  const writer=(async()=>{while(!finished&&written<2000)await atomicJson(file,{...record,draft_version:written++});})();
+  try{
+    for(let index=0;index<2000;index++){const read=await machine.request({method:"describe",session_id:id});assert.equal(read.session_id,id);assert.equal(read.generation,7);assert.equal(read.model,"fixed-model");}
+    assert(written>0);
+  }finally{finished=true;await writer;await machine.close();}
+});
+
+test("机器恢复读取拒绝链接、目录、超预算和无效JSON",{skip:process.platform==="win32"},async()=>{
+  const profile=await mkdtemp(path.join(os.tmpdir(),"hetu-machine-record-invalid-")),machine=new SessionMachine({profile,bin:profile,directory:profile,client:"generic"});
+  const original=path.join(profile,"source.json"),record={client:"codex",session_id:"terminal-11111111-1111-4111-8111-111111111111",surface:"gui",input_generation:1};await atomicJson(original,record);
+  try{
+    for(const kind of ["symlink","hardlink","directory","oversize","invalid"]){
+      const id="terminal-"+kind.padEnd(20,"x"),file=recordPath(profile,undefined,id);await mkdir(path.dirname(file),{recursive:true});
+      if(kind==="symlink")await symlink(original,file);
+      else if(kind==="hardlink")await link(original,file);
+      else if(kind==="directory")await mkdir(file);
+      else await writeFile(file,kind==="oversize"?" ".repeat(8*1024*1024+1):"{broken");
+      await assert.rejects(machine.request({method:"describe",session_id:id}));
+    }
+  }finally{await machine.close();}
+});
 import {externalSessionDirectory} from "../src/main/agent/terminal-workspace-state.ts";
 
 test("原会话中继回执必须完整、有界且来自普通文件，不沿符号链接读取",async()=>{
@@ -22,7 +85,7 @@ test("原会话中继回执必须完整、有界且来自普通文件，不沿�
 
 test("会话读取保留工具来源，完整回执按条省略；原Bot范围和代次仍核对",async()=>{
  const folder=await mkdtemp(path.join(os.tmpdir(),"hetu-receipt-projection-")),profile=path.join(folder,"profile");
- const context={bot_ref:{bot_id:"bot_00000000-0000-4000-8000-000000000001",revision:1,sha256:"a".repeat(64)},name:"固定助手",purpose:"只验证有界投影，不发送模型。"};
+ const context={bot_ref:{bot_id:"bot_00000000-0000-4000-8000-000000000001",revision:1,sha256:"a".repeat(64)},name:"固定助手",purpose:"界".repeat(8000)};
  let machine=new SessionMachine({profile,bin:path.join(root,"target/debug"),directory:folder,client:"generic"});
  const created=await machine.request({method:"create",launch:{client:"shell",surface:"tui",bot_context:context},operation_key:"create"});await machine.close();
  // 隔离投影夹具；真实MCP回执及Core保存由公开入口与GUI旅程另验。
@@ -32,7 +95,7 @@ test("会话读取保留工具来源，完整回执按条省略；原Bot范围�
  machine=new SessionMachine({profile,bin:path.join(root,"target/debug"),directory:folder,client:"generic"});
  try{
   const read={method:"read",session_id:created.session_id,work_ref:null,expected_bot_context:context,format:"conversation"},first=await machine.request(read);
-  assert.equal(first.conversation.tools[0].server,"hetu");assert.equal(first.conversation.tools[0].name,"hetu_call_action");assert.equal(first.conversation.receipts_complete,true);
+  assert.deepEqual(first.bot_context,context);assert.equal(first.conversation.tools[0].server,"hetu");assert.equal(first.conversation.tools[0].name,"hetu_call_action");assert.equal(first.conversation.receipts_complete,true);
   const receipts=Array.from({length:4},(_,index)=>({...tool,id:"receipt-"+index,output:JSON.stringify({structuredContent:{action:"hetu.documents.create",status:"succeeded",data:{text:"x".repeat(30000)}}})}));
   await writeFile(path.join(sandbox,"receipts.json"),JSON.stringify(receipts));const bounded=await machine.request(read);
   assert(Buffer.byteLength(JSON.stringify(bounded))<64000);assert.equal(bounded.conversation.total_receipts,4);assert.equal(bounded.conversation.receipts_complete,false);assert(bounded.conversation.receipts.length>0);for(const receipt of bounded.conversation.receipts)assert.equal(JSON.parse(receipt.output).structuredContent.data.text.length,30000);
@@ -87,6 +150,23 @@ test("GUI投影保留原消息，长草稿按原版本分页并在重开后回�
     assert.deepEqual(await machine.request(write),JSON.parse(JSON.stringify(original)),"原草稿键回读不派发新输入");
     assert.equal((await readFile(log,"utf8")).split("\n").filter(line=>line.includes('"method":"session/prompt"')).length,0);
   }finally{await machine.close();if(previousBinary===undefined)delete process.env.HETU_OPENCODE_BIN;else process.env.HETU_OPENCODE_BIN=previousBinary;if(previousLog===undefined)delete process.env.TEST_PROTOCOL_LOG;else process.env.TEST_PROTOCOL_LOG=previousLog;}
+});
+
+test("结构化引擎启动固定模型后仍应用原强度，未适配的速度不创建替代会话",{skip:process.platform==="win32",timeout:20000},async()=>{
+ const folder=await mkdtemp(path.join(os.tmpdir(),"hetu-fixed-model-effort-")),profile=path.join(folder,"profile"),binary=path.join(folder,"opencode"),wire=path.join(folder,"wire.jsonl");
+ await writeFile(wire,"");await writeFile(binary,acpEffort.replace("NODE",process.execPath).replace("FIXTURE_VERSION","2.0.14"),{mode:0o700});
+ const before={HETU_OPENCODE_BIN:process.env.HETU_OPENCODE_BIN,TEST_PROTOCOL_LOG:process.env.TEST_PROTOCOL_LOG};process.env.HETU_OPENCODE_BIN=binary;process.env.TEST_PROTOCOL_LOG=wire;
+ const machine=new SessionMachine({profile,bin:path.join(root,"target/debug"),directory:folder,client:"generic"});
+ try{
+  await assert.rejects(machine.request({method:"create",launch:{client:"opencode",surface:"gui",model:"test-model",service_tier:"fast"},operation_key:"unsupported-speed"}),/速度启动适配/);
+  assert.equal((await machine.request({method:"list"})).total,0);
+  const created=await machine.request({method:"create",launch:{client:"opencode",surface:"gui",model:"test-model",reasoning_effort:"high"},operation_key:"fixed-choice"});
+  const started=await machine.request({method:"start",session_id:created.session_id,generation:created.generation,operation_key:"fixed-start"});assert.equal(started.reasoning_effort,"high");
+  await machine.request({method:"send",session_id:started.session_id,generation:started.generation,data:"固定协议请求",operation_key:"fixed-send"});
+  await until(async()=>(await readFile(wire,"utf8")).split("\n").filter(Boolean).some(line=>JSON.parse(line).method==="session/prompt"));
+  const frames=(await readFile(wire,"utf8")).split("\n").filter(Boolean).map(line=>JSON.parse(line));
+  assert(frames.some(row=>row.method==="session/set_model"&&row.params.modelId==="test-model"));assert(frames.some(row=>row.method==="session/set_config_option"&&row.params.value==="high"));assert.equal(frames.filter(row=>row.method==="session/prompt").length,1);
+ }finally{await machine.close();for(const [key,value] of Object.entries(before)){if(value===undefined)delete process.env[key];else process.env[key]=value;}}
 });
 
 test("无窗口PTY保持原身份与代次；restore不以新Shell冒充线程恢复",{skip:process.platform==="win32",timeout:15000},async()=>{
@@ -162,4 +242,33 @@ test("宿主跨工作面的同范围写入等待原回执，其他领域独立�
  await journal.dispatch(undefined,"computer",{method:"act"},async()=>{order.push("computer");});assert.deepEqual(order,["first","stop","computer"]);gate.resolve();await Promise.all([first,second]);assert.deepEqual(order,["first","stop","computer","second"]);
  await journal.dispatch(undefined,"bots",write("unknown"),async()=>{await journal.before(undefined,"bots",write("unknown"));await journal.after(undefined,"bots","unknown",{status:"unknown"});});
  await assert.rejects(journal.dispatch(undefined,"bots",write("new"),()=>journal.before(undefined,"bots",write("new"))),/待核对/);assert.equal((await journal.read()).find(row=>row.operation_key==="unknown").state,"unknown");
+});
+
+test("状态轮询完成前不投递待答写入，读取失败后原操作仍只执行一次",async()=>{
+ const folder=await mkdtemp(path.join(os.tmpdir(),"hetu-poll-response-")),journal=new ExternalExecutionJournal(folder),started=Promise.withResolvers<void>(),release=Promise.withResolvers<void>(),order:string[]=[];
+ const read=journal.dispatch(undefined,"bots",{method:"session_get",session_id:"original"},async()=>{order.push("read");started.resolve();await release.promise;throw Error("读取回执丢失");});
+ const failedRead=assert.rejects(read,/读取回执丢失/);await started.promise;
+ const input={method:"session_respond",session_id:"original",request_id:"fixed-request",operation_key:"answer"};
+ const answer=journal.dispatch(undefined,"bots",input,async()=>{await journal.before(undefined,"bots",input);order.push("answer");await journal.after(undefined,"bots","answer",{status:"succeeded"});});
+ assert.deepEqual(order,["read"]);release.resolve();await Promise.all([failedRead,answer]);assert.deepEqual(order,["read","answer"]);
+ const recovered=await new ExternalExecutionJournal(folder).read();assert.equal(recovered.length,1);assert.equal(recovered[0].operation_key,"answer");assert.equal(recovered[0].state,"succeeded");
+});
+
+test("MCP原登录链接读取保留原操作键，不能误入写入账本或改变原结果",async()=>{
+ const {externalRequestWrites}=await import("../src/main/external-execution.ts");
+ for(const method of ["operation","mcp_login","session_mcp_login"])assert.equal(externalRequestWrites({method,operation_key:"original"}),false);
+ for(const method of ["mcp_action","session_mcp_action","draft"])assert.equal(externalRequestWrites({method,operation_key:"original"}),true);
+});
+
+test("明确未派发的尺寸变化不冻结离开，未知尺寸和真实输入仍沿原键阻断",async()=>{
+ for(const kind of ["unsent-resize","unknown-resize","unsent-input"]){
+  const calls:any[]=[],errors:Error[]=[];
+  const queue=new TerminalWriteQueue(async input=>{calls.push(input);if(calls.length===1)throw Object.assign(Error("尺寸或输入未完成。"),{notSent:kind!=="unknown-resize"});return {state:"succeeded"};},error=>errors.push(error));
+  const target={session_id:"original",generation:1};
+  const input=kind==="unsent-input"?{method:"session_input" as const,...target,data:"保留原输入"}:{method:"session_resize" as const,...target,cols:80,rows:24};
+  await assert.rejects(queue.enqueue(input),/未完成/);
+  if(kind==="unsent-resize"){
+   await queue.flush();assert.equal(errors.length,0);await queue.enqueue({method:"session_input",...target,data:"继续原聊天"});await queue.flush();assert.equal(calls.length,2);assert.notEqual(calls[0].operation_key,calls[1].operation_key);
+  }else{await assert.rejects(queue.flush(),/未完成/);await assert.rejects(queue.enqueue({method:"session_input",...target,data:"不能自动重发"}),/未完成/);assert.equal(calls.length,1);assert.equal(errors.length,1);}
+ }
 });

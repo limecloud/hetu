@@ -2,6 +2,7 @@ import {mkdir} from "node:fs/promises";
 import path from "node:path";
 import type {WorkRef} from "@hetu/plugin-sdk";
 import type {AgentContextRef,AgentSessionEvent,AgentSurface,SessionLaunch,SessionSnapshot} from "../../agent-session-contract.ts";
+import {validateLaunchChoices} from "../../shared/agent-model.ts";
 import {CodexTerminal as PtyProcess} from "./codex-terminal.ts";
 import {atomicJson,loadRecord,recordPath,validateContextRefs} from "./session-storage.ts";
 import {SessionLease} from "./session-lease.ts";
@@ -18,6 +19,7 @@ export class ProcessSession {
   #terminal=new PtyProcess();#snapshot:SessionSnapshot;#generation=0;#loaded=false;#lease:SessionLease;#held=false;#starting?:Promise<SessionSnapshot>;#saving=Promise.resolve();
   private options:{id:string;launch:SessionLaunch;work?:WorkRef;cwd:string;profile:string;machineDirectory?:string;machineMcpBinary?:string;machineNodeBinary?:string;machineRelay?:string;emit(event:AgentSessionEvent):void};
   constructor(options:ProcessSession["options"]){
+    validateLaunchChoices(options.launch);
     this.options=options;
     this.#lease=new SessionLease(options.profile,recordPath(options.profile,options.work,options.id));
     this.#snapshot={session_id:options.id,client:options.launch.client,title:options.launch.title??engineName(options.launch.client),model:options.launch.model,bot_context:options.launch.bot_context,work_ref:options.work,surface:"tui",state:"idle",messages:[],updated_at:new Date().toISOString(),capabilities:{terminal:true,steer:false,models:false,chat:false}};
@@ -72,7 +74,7 @@ export class ProcessSession {
     this.#terminal.write("\u001b[200~"+text+"\u001b[201~");return this.updateDraft("");
   }
   async updateDraft(text:string,refs?:AgentContextRef[],expected?:{surface?:AgentSurface;generation?:number}){if(typeof text!=="string"||text.length>512_000)throw Error("草稿超过保存预算。");if(expected?.generation!==undefined&&expected.generation!==this.#generation)throw Error("旧终端草稿未覆盖当前输入。");const contexts=refs===undefined?undefined:validateContextRefs(refs);this.#set({draft:text,tui_draft:text,draft_version:(this.#snapshot.draft_version??0)+1,...(contexts?{context_refs:contexts}:{})});await this.#save();return this.snapshot();}
-  async rename(title:string){if(typeof title!=="string"||!title.trim()||title.length>100)throw Error("会话名称需为1～100字。");this.#set({title:title.trim()});await this.#save();return this.snapshot();}
+  async rename(title:string){if(typeof title!=="string"||title.length>100||!title.trim()&&!this.#snapshot.original_title)throw Error("会话名称需为1～100字。");this.#set(title.trim()?{title:title.trim(),original_title:this.#snapshot.original_title??this.#snapshot.title}:{title:this.#snapshot.original_title,original_title:undefined});await this.#save();return this.snapshot();}
   async switchSurface(surface:AgentSurface){if(surface!=="tui")throw Error("此引擎使用原生终端。");return this.snapshot();}
   async interrupt(){this.#terminal.write("\u0003");return this.snapshot();}
   async stop(){if(this.#starting)await this.#starting.catch(()=>{});if(!this.#held&&!this.#terminal.connected&&this.#snapshot.state==="stopped")return this.snapshot();await this.#terminal.close();if(Number.isSafeInteger(this.#generation+1))++this.#generation;this.#set({state:"stopped"});await this.#save();if(this.#held){await this.#lease.release();this.#held=false;}return this.snapshot();}

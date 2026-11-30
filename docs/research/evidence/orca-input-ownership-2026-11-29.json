@@ -1,0 +1,209 @@
+{
+  "schema_version": "1.0.0",
+  "status": "verified_and_installed_for_current_scope",
+  "scope": [
+    "GUI原轮次Escape中断及IME、重复、待答和草稿保护",
+    "Bot完整工作面不消费原生PTY的Escape",
+    "电脑权限与技能保留在设置，真实窗口操作通过公开CLI验收"
+  ],
+  "reference": {
+    "path": "/Users/coso/Documents/dev/js/orca",
+    "method": "Craft Anything固定源码；行为另由隔离Electron、真实PTY与AppKit窗口验证。",
+    "source_evidence": [
+      {
+        "receipt": "output/verification/orca-bot-workspace-2026-11-29/composer-interrupt-reference.json",
+        "evidence_id": "ev_4d3895b3f0389585d898c038e471aa676c8bdc27c6108ddc31e3ed794f21884b",
+        "source": "/Users/coso/Documents/dev/js/orca/src/renderer/src/components/native-chat/composer/submit/use-native-chat-composer-interrupt.ts",
+        "sha256": "35055d5205547c3ae4ed46a6a04aa68c0b6933b38976dcdac00c028d4b03e2ec",
+        "coverage": {
+          "examined": 32,
+          "status": "complete",
+          "total": 32
+        }
+      },
+      {
+        "receipt": "output/verification/orca-bot-workspace-2026-11-29/composer-key-routing-reference.json",
+        "evidence_id": "ev_0cd725d24be095caec863eb4c9e4d9d72a7ff3c1d6ffcb82d8d3a24ace1113f9",
+        "source": "/Users/coso/Documents/dev/js/orca/src/renderer/src/components/native-chat/composer/focus/use-native-chat-root-input-routing.ts",
+        "sha256": "950a4d111846aa49da411360508110a4b9e17769e226245b0f796040ebf9e6bb",
+        "coverage": {
+          "examined": 114,
+          "status": "complete",
+          "total": 114
+        }
+      },
+      {
+        "receipt": "output/verification/orca-bot-workspace-2026-11-29/composer-keydown-reference.json",
+        "evidence_id": "ev_b00e5e1135bfeab1fa0e2fe52877433128f3762e73267c7252141af3ed50df57",
+        "source": "/Users/coso/Documents/dev/js/orca/src/renderer/src/components/native-chat/composer/editor/use-native-chat-composer-keydown.ts",
+        "sha256": "a9e75a8051ee4f18292145ba6846bf9bd5cbcabd1e1dd3b4e75ca350ff3be60e",
+        "coverage": {
+          "examined": 100,
+          "next_offset": 165,
+          "status": "partial",
+          "total": 211
+        }
+      }
+    ]
+  },
+  "verification_directory": "output/verification/orca-input-ownership-2026-11-29",
+  "source_keyboard": {
+    "report": "output/verification/orca-input-ownership-2026-11-29/source.json",
+    "stats": {
+      "startTime": "2026-11-28T22:55:32.653Z",
+      "duration": 19102.182,
+      "expected": 2,
+      "skipped": 0,
+      "unexpected": 0,
+      "flaky": 0
+    },
+    "additional_repeat_key_verification": "安装位置8项回归使用更新后的重复按键断言并通过；最初源码报告保留原测试范围。"
+  },
+  "preserved_failures": [
+    {
+      "report": "output/verification/orca-input-ownership-2026-11-29/before.json",
+      "expected": 0,
+      "unexpected": 2,
+      "cause": [
+        "普通GUI没有Escape中断处理",
+        "Bot外层在保存后消费Escape关闭工作面"
+      ]
+    },
+    {
+      "report": "output/verification/orca-input-ownership-2026-11-29/package-keyboard-computer.json",
+      "expected": 2,
+      "unexpected": 2,
+      "cause": [
+        "两条输入验证通过；新电脑测试把Page用于Locator文字断言，已修正测试。"
+      ]
+    },
+    {
+      "phase": "typescript",
+      "cause": "React.KeyboardEvent没有顶层isComposing；组合状态先核对nativeEvent及本机组合标记，发送判定传入已核对的false。",
+      "fixed": true
+    }
+  ],
+  "computer_runtime": {
+    "report": "output/verification/orca-input-ownership-2026-11-29/package-computer-2.json",
+    "stats": {
+      "startTime": "2026-11-28T22:59:17.371Z",
+      "duration": 12774.902,
+      "expected": 2,
+      "skipped": 0,
+      "unexpected": 0,
+      "flaky": 0
+    },
+    "native_fixture": "带独立应用身份的实际AppKit窗口，明确导出AX窗口；仅截图模式明确不导出。",
+    "verified": [
+      "设置与公开CLI读取相同权限，零权限请求",
+      "固定PNG及原应用/窗口身份",
+      "真实AX文字写入、原操作键查询与新观察核对",
+      "仅截图窗口拒绝AX元素写入",
+      "接管期间写入拒绝、关闭重开设置与原窗口恢复"
+    ],
+    "model_calls": 0
+  },
+  "package": {
+    "source_sha256": "1bdd0e970b93b726cb2db180fcfa27f35c807b4dfc49dc995741dc8d491e06b7",
+    "integrity_report": "output/verification/orca-input-ownership-2026-11-29/package-integrity.json",
+    "manifest": "output/verification/orca-input-ownership-2026-11-29/package/hetu-dev-DP2xQN/manifest.json",
+    "source_inputs": 3203,
+    "source_mismatches": [],
+    "app_artifacts": 3159,
+    "all_files_and_symlinks_match": true,
+    "signature_verified": true,
+    "icon_matches": true,
+    "icon_file": "electron.icns",
+    "app": "/Users/coso/Documents/dev/ai/limecloud/hetu/output/verification/orca-input-ownership-2026-11-29/package/hetu-dev-DP2xQN/package/Hetu-darwin-arm64/Hetu.app",
+    "desktop_report": "output/verification/orca-input-ownership-2026-11-29/packaged-final.json",
+    "desktop_stats": {
+      "startTime": "2026-11-28T23:00:20.058Z",
+      "duration": 276294.68700000003,
+      "expected": 34,
+      "skipped": 0,
+      "unexpected": 0,
+      "flaky": 0
+    }
+  },
+  "mcp_app": {
+    "validation": "reused_only_identical_resources_and_programs",
+    "byte_equivalence_report": "output/verification/orca-input-ownership-2026-11-29/mcp-byte-equivalence.json",
+    "source_report": "output/verification/orca-bot-workspace-2026-11-29/packaged-mcp.json",
+    "passed": 3,
+    "private_execution_requests": 0
+  },
+  "installation": {
+    "status": "installed_and_verified",
+    "source_sha256": "1bdd0e970b93b726cb2db180fcfa27f35c807b4dfc49dc995741dc8d491e06b7",
+    "report": "output/verification/orca-input-ownership-2026-11-29/installation.json",
+    "atomic_swap": true,
+    "previous_application_retained": true,
+    "desktop_report": "output/verification/orca-input-ownership-2026-11-29/installed-final.json",
+    "desktop_stats": {
+      "startTime": "2026-11-28T23:06:37.694Z",
+      "duration": 68815.808,
+      "expected": 8,
+      "skipped": 0,
+      "unexpected": 0,
+      "flaky": 0
+    },
+    "integrity_report": "output/verification/orca-input-ownership-2026-11-29/installed-integrity.json",
+    "all_files_and_symlinks_match": true,
+    "signature_verified": true,
+    "author_home_report": "output/verification/orca-input-ownership-2026-11-29/author-home-smoke.json",
+    "registered_work_cards": 20,
+    "normal_exit_code": 0,
+    "profile_report": "output/verification/orca-input-ownership-2026-11-29/author-profile-after-install.json",
+    "readable_protected_json": 10193,
+    "protected_json_changed": 0,
+    "new_json": 0
+  },
+  "remaining": [
+    "全部Orca GUI仍逐面实施，本切片不声称像素一致。",
+    "AX目前验证隔离AppKit窗口，其他应用、系统UI及平台单独验收。",
+    "原生Codex Desktop MCP宿主、完整系统AX、真实失焦及Windows/Linux继续开放。"
+  ],
+  "all_gui_complete": false,
+  "real_codex": {
+    "ordinary_gui_tui_and_shell": {
+      "report": "output/verification/orca-input-ownership-2026-11-29/actual-codex-navigation-surface.json",
+      "model": "gpt-6.1-sol",
+      "reasoning_effort": "xhigh",
+      "model_turns": 0,
+      "normal_exit_code": 0
+    },
+    "bot_packaged": {
+      "report": "output/verification/orca-input-ownership-2026-11-29/actual-package-codex-bot.json",
+      "model_turns": 0,
+      "all_fixture_sessions_stopped": true
+    },
+    "bot_installed": {
+      "report": "output/verification/orca-input-ownership-2026-11-29/actual-installed-codex-bot.json",
+      "model_turns": 0,
+      "all_fixture_sessions_stopped": true
+    }
+  },
+  "fixture_cleanup": {
+    "report": "output/verification/orca-input-ownership-2026-11-29/fixture-services-stopped.json",
+    "stopped": 22,
+    "skipped": 0,
+    "author_profile_touched": false,
+    "normal_shutdown_verified": true
+  },
+  "visual_review": {
+    "screenshots": [
+      "packaged-final/bot-workspace-Bot主聊天稳定固定，旁支改名和分屏复用原线程、草稿及唯一输入者/bot-split-light.png",
+      "packaged-final/bot-workspace-Bot主聊天稳定固定，旁支改名和分屏复用原线程、草稿及唯一输入者/bot-narrow-dark.png",
+      "packaged-final/computer-settings-runtime-计算机设置与公开CLI核对原窗口AX动作、接管与恢复/computer-settings.png"
+    ],
+    "observed": "共享分屏标签、底部模型/输入和右侧主页可见；480px暗色工作面及计算机权限/技能分组可读。",
+    "limit": "本轮没有重拍同视口Orca原生窗口，不作像素一致或全GUI评分。"
+  },
+  "checks": {
+    "documentation_report": "output/verification/orca-input-ownership-2026-11-29/docs-final.log",
+    "documentation_errors": [],
+    "capability_map_check": "passed",
+    "git_diff_check": "passed",
+    "typescript": "passed_during_final_package_assembly"
+  }
+}

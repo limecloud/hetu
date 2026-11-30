@@ -2,7 +2,37 @@
 
 ## 外部执行记录
 
+计划配置使用Bot的可选`memory_upkeep:{enabled,every,since_ms?}`，`every`仅为`night|week`。缺省字段按关闭读取，不补写旧配置；`since_ms`由Core在明确开启时固定，公开创建和更新只接受`enabled/every`，不能自报开始时间。启用中的频率更新保留原开始时间，关闭后重新开启固定新的范围起点。配置仍参与原Bot修订和CAS，不获得其他聊天、作品或费用范围。
+
+Bot资料保存于受管`homes/<bot_id>/`，目录头持有独立`home_revision`，SOUL.md、MEMORY.md及`memory/<topic>.md`各自具有`file_ref:{bot_id,path,revision,sha256}`。未显式保存的SOUL以当前简介为初始文本、其余以空文本呈现，不为读取创建资料；首次写入同时保存原始版本。正文、目录头、不可变版本、历史和原操作回执在同一Core事务落盘。路径只能是固定文件或安全主题名（Unicode字母、数字、下划线及连字符，最多80字符），不接收任意本机路径；主题归档保留旧版。
+
+记忆事实由MEMORY.md解析，引用固定原文件、行及原文摘要；改写或忘记按原事实定位，保留其他文本与真实来源。历史固定前后文件引用、执行客户端、时间、增加／移除与可选`undo_of`，撤销不覆盖后续无关事实，无法核对时冲突。每份资料最多64KiB、主题最多32项、历史最多1024项；正文读取按固定版本和Unicode字符偏移分页，事实和历史按条目及字节预算分页，截断另标完整性；历史后续页固定目录修订。聊天保存不可变资料快照、完整引用及实际加载的省略范围；旧聊天没有该字段时保持原身份与摘要。
+
+原子记忆整理固定`expected_home_revision`及最多16份`changes:[{expected_file_ref,content}]`，必须包含MEMORY.md，仅接受记忆和安全主题路径，总正文不超过512KiB。分组历史保留MEMORY前后锚点及`documents`内各份真实变化的原引用、差异和归档状态；目录只推进一次，原操作返回各份最终引用。所有旧事实的规范文本须出现在本组结果中，重复事实可合并；已存在文稿的非事实结构保持原序。分组撤销一次核对并提交全部文稿，新建主题撤销为空时归档而不删除旧版；旧单文稿历史保持原格式及语义。
+
+受限后台会话在Core交付的Bot上下文中保存`background_run:{run_id,kind}`，`run_id`为固定`botrun_`身份，首个适配的`kind`为`memory-upkeep`。该字段与原线程、输入代次和角色快照一同持久化，不能从恢复界面的表面状态推断。`background_failure`记录原生工具或请求违反限制的持久失败；只读恢复、停止与原回执继续可用，不把轮次随后结束当作成功，也不清除此记录后重发。
+
+会话的`background_deadline_ms`在首次固定投递前保存，表示同一输入的两分钟绝对截止时间；停止和重启不能重置。原轮次明确结束后清除，超时写入持久失败并停止原执行端。Core运行的资料应用和引擎停止分别记录，停止成功不清除先前失败或未知派发状态。
+
+记忆运行由Core保存固定`run_ref:{run_id,revision,sha256}`、客户端、Bot快照、资料目录与原文件引用、聊天来源及摘要、单轮输入、预定`session_id`和创建／启动／投递／应用／停止的原操作键。运行阶段与外部派发回执分开：原派发未知时不推进下一阶段，不换键或把已写入管道当作受理。准备不创建聊天标签或替换Bot主聊天，后台会话不登记为普通聊天。公开投影提供来源身份、阶段、原会话、失败及资料结果引用；冻结正文留在受管运行记录。单轮输入最多384KiB、单次运行最多16份记忆文稿、16个原聊天；正文或来源不完整时明确拒绝，不静默截断后应用。资料应用沿固定原键恢复，旧运行和分组历史保持。
+
+Bot专属工具使用独立`tools_ref:{bot_id,revision,sha256}`，与角色`bot_ref`分别执行CAS；工具变更不改写原聊天角色快照。受管`tool-profiles/<bot_id>.json`保存工具名、传输、启动配置及不可变credential_ref，环境变量和HTTP头原值只进入独立0600凭据文件。公开工具配置投影仅含名称、传输及私密字段掩码，URL／命令／参数仅由可信作者设置读取，原操作账本仅存摘要和结果，不存输入或凭据。缺省空目录具有稳定初始引用，凭据变化推进工具目录修订；旧凭据为原操作恢复保留。`tools_put.previous_name`可选，提供时固定要编辑的原项，`name`为目标名称；原项必须存在，目标不可占用另一项，替换及凭据保留在一次目录CAS和事务中完成，仅推进一次目录修订。`server.args`始终保存精确字符串数组，空字符串、空格及反斜杠不重新解释。
+
+Bot技能来源使用独立`skills_ref:{bot_id,revision,sha256}`，保存在`skill-profiles/<bot_id>.json`，不推进角色修订。自身来源保存不可变技能包身份、文件摘要及数量；受管包只接收安全相对路径、固定base64字节与逐文件摘要，保留旧包供原操作恢复。项目来源仅由可信作者设置从已登记项目选择固定路径，公共动作不接收本机路径。公开投影去除路径，原生宿主只读取确切Bot的获选来源，实际内容摘要与配置引用分别记录。Bot专属聚合技能根按Bot及内容摘要隔离，不写共同cwd或引擎全局目录；来源文件本身保持只读。
+
 以下记录归本机外部执行应用服务，独立于作品文件和提供方历史；精确输入归 `contracts/schemas/external-execution.schema.json`，实现与验收归38及20。
+
+Codex GUI的`skill_refs`为确切`name/path`数组，最多32项且合计12KB，不保存技能正文。名称、路径与引擎加载目录分别验证；草稿保存在原线程的`gui_skill_refs`，已发送消息保留原`skill_refs`与包含引用的`payload_sha256`。`commands`／`session_commands`以`catalog_revision`固定分页目录，返回`state`、`skills`、`errors`、`total`与`next_offset`，目录读取不产生模型轮次或作品事实。
+
+Codex私有会话的`command_operations`保存原命令键、请求摘要、目录修订、输入代次、原线程、草稿版本与投递状态；compact另存投递前轮次集合、实际轮次与独立完成状态。clear将旧线程投影和已登记线程集合保存在`context_archives`，与原操作成功和当前上下文边界同一次原子写入；旧记录缺少这些字段时保持原义，不因只读而补写。记录有界，达到预算时保留历史并拒绝新命令，不回收未决操作。它们属于原会话宿主，不是作品、作者决定或第二套推理循环。
+
+Codex分叉保存`fork_operations`的原键、请求摘要、源线程／轮次前缀、固定模型提供方、预分配新会话身份和实际新线程身份；未完成登记时保留固定准备投影，成功后释放准备投影。`forked_from`保存源会话、线程、轮次、原键和显示标题，新会话沿原`WorkRef`，`model_provider`随原模型持久化。来源链接不增加作品权限；未知操作保留且阻止换键分叉或移除源记录。
+
+原生历史登记使用`native_origin`保存提供方、原`thread_id`、原目录引用摘要和原`operation_key`，与`engine_identity`一起保持原配置及账号绑定。原工作目录仅供目录显示，不作为恢复执行路径或WorkRef。目标会话身份由配置位置和原线程确定；记录仍使用河图沙箱cwd，正文历史通过原生协议恢复，不另存全局聊天索引。目录引用与分页缓存不进入作品；过期引用和跨范围已有目标拒绝。
+
+原生持续目标使用同一线程的`thread_goal`投影，固定线程、目标原文、提供方状态、预算及用量、原生创建与更新时间；明确清除与尚未发现能力分别表达。目标命令仍存入`command_operations`，补充目标变更、原目标及设置／清除／设置目标阶段；不建立第二份会话或推理账本。停止待核对标志随原会话保存，恢复前核验原目标；计数更新不重复追加聊天行。旧目录的确切操作仍可按原摘要恢复，新操作只使用当前可执行目录修订。
+
+MCP变更在同一`command_operations`中使用`command:mcp`，保存原`name/environment_id`、动作、配置CAS版本、确切用户层及派发阶段；不保存原始配置、环境变量、工具Schema或OAuth URL。登录仅保存非凭据的尝试身份与到期时间，URL由原宿主内存按确切原键临时读取。面板读取投影含服务器状态、工具数、来源、可用操作和可编辑配置版本；注册身份不以显示名称合并。MCP通知修订仅用于已打开面板刷新，不是会话或作品修订。
 
 | 记录 | 固定字段与不变量 |
 | --- | --- |
@@ -11,8 +41,9 @@
 | 外部交互投影 | 原消息/轮次/工具身份、状态、计划与思考通道、请求版本、配置/命令目录修订；不作为作品完成或计费事实 |
 | 会话回执投影 | `conversation.receipts`保留原会话MCP中继的完整有界响应；`total_receipts/receipts_complete`标明省略。协议工具保留`server/name`，成果仍由Core重验，不截断JSON制造回执 |
 | 会话操作 | 客户端、原键、请求摘要、固定会话/代次、dispatching/succeeded/rejected/unknown与有界回执；输入正文不入账本 |
-| Bot配置 | bot_id、revision、status、WorkRef、config及bot_ref摘要；配置与目录同事务保存。模板只提供角色文本，选择后的完整文本归config，不另建模板修订 |
-| Bot会话 | 独立session_id、完整原Bot配置及bot_ref；配置变化不改写历史，停止不依赖Bot仍启用 |
+| Bot配置 | bot_id、revision、status、WorkRef、config及bot_ref摘要；execution固定provider_id、surface、model_id及可选reasoning_effort、service_tier；config可选permission_mode固定原生引擎权限，缺省沿原启动合同。缺省选项不写入序列化，明确标准速度保留null，旧引用摘要保持；配置与目录同事务保存。模板只提供角色文本，选择后的完整文本归config，不另建模板修订 |
+| Bot会话 | 独立session_id、完整原Bot配置及bot_ref；配置变化不改写历史。已有会话按原快照继续核验，当前同一Bot须启用、WorkRef相同且修订不早于原快照；停止不依赖Bot仍启用。读取投影的bot_context从原快照生成，包含bot_ref、name、purpose及可选permission_mode，不另存身份副本 |
+| Bot工具／技能目录 | 只读投影固定当前bot_ref、原主聊天chat_bot_ref、session_id、generation和provider_id；技能以catalog_revision固定分页。状态区分ready、no-chat、not-connected及unsupported，不持久化第二份工具或技能配置。工具仅返回注册身份、来源、状态与数量；原配置、凭据及工具Schema不进入目录 |
 | 电脑快照 | 客户端/session_id、id/sha256、创建/过期时间、原应用启动与窗口身份、有界树/OCR、accessibility_status；截图像素不入短期缓存 |
 | 电脑操作 | 原键/请求摘要、目标摘要、意图与交付状态、独立观察引用；跨客户端未知围栏，不保存输入正文 |
 | 人工接管 | 原电脑会话与窗口、冻结状态、代次；恢复推进代次并重新观察，旧引用不取得新动作资格 |
@@ -20,6 +51,8 @@
 所有目录使用私密受管存储，链接、摘要损坏和超预算记录拒绝覆盖。原键摘要包括固定范围，同键改输入拒绝；结果未知保留原记录，不自动清除或换键重发。系统权限、机器资格、业务模式、作者采纳/定稿仍分别核验。
 
 电脑观察的`accessibility_status.state`为`available|unavailable`。仅截图时`elements`为空，记录原窗口、真实图片状态及缺失原因；OCR和图片不补出可操作元素。未请求截图而AX不可用时仍返回读取失败。
+
+电脑`permissions.session_locked`为当前系统会话锁屏状态，与辅助功能、截图和输入权限分别回读，不持久化为权限决定。锁屏时窗口观察、截图、应用启动及动作返回`screen_locked`，不返回缓存像素或把窗口隐藏误报为权限丢失；原操作查询与已冻结的快照查询保持原语义。
 
 ## 字段与定位边界
 
@@ -31,9 +64,11 @@
 
 跨文稿移动记录保存在`.hetu/document-moves/<move_id>.json`，包含确切WorkRef、来源及目标的移动前后document_id／revision_id／sha256、原来源字节范围、引句摘要和原操作键；新目标另外记录`target_created`及目录或项目的前后修订摘要。`move_ref`固定move_id与整条记录摘要。正文继续属于原不可变修订，不在记录中另存全文。恢复只消费记录内的前后修订；已有目标或新目标的当前基线任一变化均整体拒绝，新目标撤销时从目录移除并归档目标，历史文件保留。不接受调用方提交任意回滚正文。该记录不是作者采纳或定稿，批注、任务及历史决定仍指向原修订。
 
-## 本机设置第五版
+## 本机设置
 
-本机设置存储`schema_version=5`，由`local_settings`唯一拥有。`preferences.reading_profiles.novel/screenplay`分别保存完整的`font_family`、`font_name`、`font_size`、`line_height`、`paragraph_spacing`、`line_width`及`first_line_indent`；`document_theme`为跟随／清纸／暖纸／夜墨，`focus_paragraph`、`typewriter_scroll`及`smart_pairs`是独立开关。`preferences.agent_session`保存独立会话偏好，默认值唯一来自`contracts/agent-session-defaults.json`。具体枚举、长度和数值约束以`contracts/actions.json`为准，不将字体、滚动或主题写入作品。
+本机设置存储`schema_version=7`，由`local_settings`唯一拥有。`preferences.reading_profiles.novel/screenplay`分别保存完整的`font_family`、`font_name`、`font_size`、`line_height`、`paragraph_spacing`、`line_width`及`first_line_indent`；`document_theme`为跟随／清纸／暖纸／夜墨，`focus_paragraph`、`typewriter_scroll`及`smart_pairs`是独立开关。`preferences.agent_session`保存独立会话偏好，默认值唯一来自`contracts/agent-session-defaults.json`。具体枚举、长度和数值约束以`contracts/actions.json`为准，不将字体、滚动或主题写入作品。
+
+`preferences.shortcuts`是可选的独立输入偏好，包含`bindings`与`terminal_policy`，并可用`remembered`保留被停用的原组合；缺失时按`contracts/shortcut-defaults.json`解析默认，不自动改写旧文件。`bindings`按确切动作ID保存按键组合列表，空列表表示停用，缺失动作表示继承默认；每个组合固定物理按键`code`及实际启用的`primary/ctrl/alt/shift/meta`修饰项。数字标签使用`Digit1-9`整组。`terminal_policy`为`app-first|terminal-first`。配置只改变输入派发，不修改执行模式、作品授权、线程或历史；动作ID、组合格式、重复、数量及原生保留组合均在保存前核验。实际配置、用户编辑稿与最后已知配置分开，失败和未知结果不能以默认值覆盖。
 
 `hetu.local_settings.prepare`按`kind`使用互斥、闭合的输入分支：偏好要求`patch`，套件要求`agent_client/suite_id`并按需设置`install`及单一作品范围，机器连接只接收`agent_client`，存储清理要求`selected_ids/storage_snapshot`；各分支共用`summary/operation_key`。字段定义仍由同一Schema拥有，未指定必需项或混入其他类型字段在准备前拒绝，不创建方案、不占用原准备键或改变设置。客户端是否实际支持安装由运行时能力核验，不因Schema参数有效就保证安装可用；已有固定方案、存储版本和恢复身份不变。
 
@@ -560,6 +595,8 @@ TaskGrant、CheckoutRecord 和 ContinuationReceipt 留在本机私有存储或�
 
 现有本机会话记录保存可选安全整数`input_generation`与`request_generation`，分别作为输入和待答请求代次的高水位。新进程、执行端及输入表面交接前先推进并原子保存，再公开新代次或启动引擎；重启不从零复用旧值。旧记录缺字段时保留原线程和内容，用本机时点起始的新代次迁入，不改历史消息或作品摘要；非法或溢出拒绝继续。进程内协议连接代次仍与这两个对外代次分离。
 
+私有会话快照的`placeholder=true`仅表示当前输入占位尚未进入保留记录，不写入持久会话或作品。默认读取和移除实际记录后的独立占位均适用；目录、标签和自动恢复不将它视为已创建会话，首次实际保留或执行后移除此标记。停止未使用占位只在内存撤销旧输入，首次启动仍先持久化新代次；已有记录无论内容是否为空都不因该标记被重新分类。
+
 原生`/new`、`/resume`及分叉改变thread身份时也属于输入权交接。进入交接即冻结输入、草稿与其他表面切换，先推进并保存高水位，再核对目标线程及其占用，保存双方投影后公布目标可输入状态；不能仅在重建PTY或切换GUI时推进。接管失败恢复原线程和独立草稿，已失效代次保持失效并落盘，不通过回退计数恢复旧页面。相同线程的只读恢复不因名称或重复响应另推进代次。
 
 Codex认证状态只来自公开`account/read`，有效渠道只从`config/read`取必要的非凭据投影。`requiresOpenaiAuth=false`且无账号表示使用渠道自身配置，不强制ChatGPT登录。私有会话可保存带随机盐的配置目录、渠道及可识别账号摘要；账号稳定标识优先，接口仅提供类型时不能宣称核验了同一账号。摘要不进入renderer、Prompt或作品；不保存邮箱、原账号对象、完整配置及任何凭据。旧会话首次建立摘要只固定本次观察，不能补证历史账号。恢复及新投递前核对，变化或读取失败保留原线程与草稿并阻止新投递；原账号／配置恢复后沿原线程继续，不静默绑定新身份。登录委托引擎公开流程，浏览器地址和login ID仅在内存中使用。
@@ -750,7 +787,7 @@ erDiagram
 
 ### 终端会话创建配置
 
-会话投影增加client（shell／codex／claude-code／gemini／opencode）、capabilities.chat与launch选项。创建配置包含client、surface、title、model和reasoning_effort；模型值和推理档位只接受实际发现集合。旧Codex记录缺client时保持codex，原session_id、thread_id、输入代次和恢复规则不变；新原生终端使用独立terminal身份。原生PTY重开属于新进程，不能把旧屏幕回放标为原生模型线程恢复。
+会话投影增加client（shell／codex／claude-code／gemini／opencode）、capabilities.chat与launch选项。创建配置包含client、surface、title、model、reasoning_effort及可选service_tier；模型值、推理与速度档位只接受实际发现集合，明确标准速度保留null，省略字段保留原生默认语义。旧Codex记录缺client时保持codex，原session_id、thread_id、输入代次和恢复规则不变；新原生终端使用独立terminal身份。原生PTY重开属于新进程，不能把旧屏幕回放标为原生模型线程恢复。
 
 
 ### 终端业务投影

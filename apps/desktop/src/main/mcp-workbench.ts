@@ -25,6 +25,7 @@ import { createWorkSession, type WorkSession } from "./work-session.ts";
 import { SettingsReview } from "./settings.ts";
 import { workAgentRequest, workAssociation } from "./work-agent.ts";
 import { AgentConnectionInstall } from "./agent-connection-install.ts";
+import {assertMcpAppMethod} from "../shared/mcp-app-methods.ts";
 import { scopedCli } from "./cli.ts";
 import { sameWork, supportsWork, type WorkRef } from "@hetu/plugin-sdk";
 import { PluginInstallations, PluginPackage, BackendSupervisor, PluginHost, pluginSummaries, type InstallationState } from "@hetu/plugin-host";
@@ -166,6 +167,7 @@ async function applyPlugin(input:any){
  return overview();
 }
 async function dispatch(method:string,args:any[]){
+ assertMcpAppMethod(method,args);
  if(method!=="state"&&await refreshPlugins())events.push({name:"onPluginsChanged",value:await overview()});
  if(method==="readingState") {
   const [action,input={}]=args;check();if(!sameWork(input.work_ref,selected!))throw new Error("阅读位置不属于当前作品。");

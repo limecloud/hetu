@@ -60,10 +60,13 @@ jobs:
           npm run check --workspace @hetu/task-view
       - name: Test Rust workspace
         run: cargo test --locked --workspace --jobs 2 -- --test-threads=2
+      - name: Build headless session workspace host
+        run: cargo build --locked -p hetu-app-server --bin hetu-app-server --example external_execution_fixture --jobs 2
       - name: Test CLI launcher, plugins and Electron workbench
         run: |
           npm run test:cli
           npm run test:task-view
+          npm run test:e2e:headless --workspace @hetu/desktop
           npm run test:plugins
           npm run test:e2e --workspace @hetu/desktop -- --grep-invert '独立开发应用'
       - name: Sign, notarize and package Electron

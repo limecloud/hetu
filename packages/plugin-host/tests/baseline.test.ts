@@ -20,6 +20,10 @@ test("基础贡献缺失或作品类型错误必须拒绝，清单无需用户�
     const row = rows.get(surface.id) ?? { id: surface.id, kinds: [] }; row.kinds.push(module.work_kind); rows.set(surface.id, row);
   }
   assert.doesNotThrow(() => verifyBaselineSurfaces([...rows.values()]));
+  const agent = rows.get("work.agent")!; rows.delete("work.agent");
+  assert.doesNotThrow(() => verifyBaselineSurfaces([...rows.values()], "mcp-app"));
+  assert.throws(() => verifyBaselineSurfaces([...rows.values()], "desktop"), /work.agent/);
+  rows.set(agent.id, agent);
   rows.delete("video.review"); assert.throws(() => verifyBaselineSurfaces([...rows.values()]), /video.review/);
   rows.set("video.review", { id: "video.review", kinds: ["novel"] }); assert.throws(() => verifyBaselineSurfaces([...rows.values()]), /video.review/);
 });

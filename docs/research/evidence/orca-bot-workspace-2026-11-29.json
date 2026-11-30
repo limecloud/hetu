@@ -1,0 +1,222 @@
+{
+  "schema_version": "1.0.0",
+  "status": "verified_and_installed_for_current_scope",
+  "scope": [
+    "Bot持久主聊天、稳定旁支标题及CAS",
+    "新主聊天与旁支菜单、搜索、键盘和窄窗避让",
+    "各窗格独立草稿、原线程、原PTY和唯一输入绑定",
+    "旁支固定引擎启动与MCP成果回读",
+    "固定历史与当前稿比较后返回原Bot"
+  ],
+  "reference": {
+    "path": "/Users/coso/Documents/dev/js/orca",
+    "commit": "34e4ec6f5a723c1998f98a897880b90a86369954",
+    "source_evidence": [
+      {
+        "receipt": "output/verification/orca-bot-workspace-2026-11-29/home-session.json",
+        "evidence_id": "ev_de2924edf0ea390821f6a7c14bfc88883fd2b990f0ad234ffa717fab606feaa4",
+        "coverage": {
+          "examined": 260,
+          "next_offset": 260,
+          "status": "partial",
+          "total": 364
+        },
+        "source": "/Users/coso/Documents/dev/js/orca/src/main/bots/bot-chat-session.ts",
+        "sha256": "d5a86a4cbe34fa5e3cfd54ffefeaa6264335e91210254f8b3cc37f6a7d883a88"
+      },
+      {
+        "receipt": "output/verification/orca-bot-workspace-2026-11-29/home-name.json",
+        "evidence_id": "ev_69ec4d88a7762ff62c9248e8e4e277d3a40083687b2224e9ddaa49ead2a80ffb",
+        "coverage": {
+          "examined": 72,
+          "status": "complete",
+          "total": 72
+        },
+        "source": "/Users/coso/Documents/dev/js/orca/src/main/bots/bot-home-chat-name.ts",
+        "sha256": "579a44c93de001ff3c10d2c395cb388e2152af4de2b78bec21920b693f0fd9d0"
+      },
+      {
+        "receipt": "output/verification/orca-bot-workspace-2026-11-29/new-menu.json",
+        "evidence_id": "ev_7aa67ad590378f38fd8d1d437f80ca5c4ef53d8a4c48d3f2e235d82dae855df0",
+        "coverage": {
+          "examined": 100,
+          "status": "complete",
+          "total": 100
+        },
+        "source": "/Users/coso/Documents/dev/js/orca/src/renderer/src/components/bots/BotNewChatMenuItems.tsx",
+        "sha256": "7d7bb6b15ec533ebf911dc744d76cca1840e58330cc21e30b525fa4416f666ce"
+      },
+      {
+        "receipt": "output/verification/orca-bot-workspace-2026-11-29/home-tab.json",
+        "evidence_id": "ev_bc65126750009a97e205d06b5d0a4b9552c1f025c6a4f4dc6e1ac453de9ba756",
+        "coverage": {
+          "examined": 55,
+          "status": "complete",
+          "total": 55
+        },
+        "source": "/Users/coso/Documents/dev/js/orca/src/shared/bots/bot-home-tab.ts",
+        "sha256": "d730452a144168af9b56e670c789487111e6dadb89895bdc1359d1eb7139a1a6"
+      },
+      {
+        "receipt": "output/verification/orca-bot-workspace-2026-11-29/home-placement.json",
+        "evidence_id": "ev_77801ce2ba2ba2c215a1439c2414bd71605f798a7e07c5f6469f4cd70cefed2a",
+        "coverage": {
+          "examined": 166,
+          "status": "complete",
+          "total": 166
+        },
+        "source": "/Users/coso/Documents/dev/js/orca/src/renderer/src/components/bots/bot-home-tab-placement.ts",
+        "sha256": "76b7362565af9773e433a19d32dfa193b709705cb62f581e87c02a3e64a01d87"
+      },
+      {
+        "receipt": "output/verification/orca-bot-workspace-2026-11-29/new-menu-geometry.json",
+        "evidence_id": "ev_d6d277331a72cb2b96221fd9d4c657cbc3f7cb06aaa25e36ac20d4138c9af9f2",
+        "coverage": {
+          "examined": 85,
+          "next_offset": 331,
+          "status": "partial",
+          "total": 362
+        },
+        "source": "/Users/coso/Documents/dev/js/orca/src/renderer/src/components/tab-bar/strip/tab-bar-surface.tsx",
+        "sha256": "96183aeca9300b8fe6223f8c813262f7d099be7830e9200f21df07a4b41be49f"
+      }
+    ],
+    "method": "Craft Anything静态源码；运行行为与截图分别验证，不由源码推断像素一致。"
+  },
+  "verification_directory": "output/verification/orca-bot-workspace-2026-11-29",
+  "core_tests": {
+    "report": "output/verification/orca-bot-workspace-2026-11-29/core-external-tests-final-2.log",
+    "passed": 26,
+    "failed": 0
+  },
+  "session_tests": {
+    "report": "output/verification/orca-bot-workspace-2026-11-29/agent-tests-mount-final.log",
+    "passed": 59,
+    "failed": 0
+  },
+  "external_execution_tests": {
+    "report": "output/verification/orca-bot-workspace-2026-11-29/session-tests.log",
+    "passed": 13,
+    "failed": 0
+  },
+  "source_tests": {
+    "history": [
+      "output/verification/orca-bot-workspace-2026-11-29/source-bot-1.json",
+      "output/verification/orca-bot-workspace-2026-11-29/source-bot-2.json",
+      "output/verification/orca-bot-workspace-2026-11-29/source-bot-3.json",
+      "output/verification/orca-bot-workspace-2026-11-29/source-regression-1.json",
+      "output/verification/orca-bot-workspace-2026-11-29/source-bot-final-1.json",
+      "output/verification/orca-bot-workspace-2026-11-29/source-bot-final-2.json",
+      "output/verification/orca-bot-workspace-2026-11-29/source-results-final.json",
+      "output/verification/orca-bot-workspace-2026-11-29/source-results-final-2.json",
+      "output/verification/orca-bot-workspace-2026-11-29/source-menu-final.json"
+    ],
+    "final_history_and_comparison": "output/verification/orca-bot-workspace-2026-11-29/source-results-final-2.json",
+    "final_narrow_menu_and_cross_engine_mcp": "output/verification/orca-bot-workspace-2026-11-29/source-menu-final.json",
+    "view_mount_race": "output/verification/orca-bot-workspace-2026-11-29/source-mount-fixed.json"
+  },
+  "failures_and_corrections": [
+    "Rust借用编译错误已修复，Core外部执行25项通过。",
+    "新建第二个Bot时的旧主页引用已改为从确切Bot读取。",
+    "新会话启动与草稿的代次竞态、双击改名误触选择已修正。",
+    "嵌套Bot窗格快捷键不再落到普通会话窗格。",
+    "原Bot默认引擎与旁支固定执行引擎在启动和成果读取时分别核对。",
+    "成果回读期间阻止过早选择，打开文稿先保存各窗格草稿并收起Bot覆盖层。",
+    "旧测试导航与菜单定位按实际底部层级切换及所属区域修正；不使用force点击。",
+    "错误模型负例保留；跨引擎实测使用夹具实际公开的模型。",
+    "首轮装配检测到Core恢复修正期间源码变化，按摘要门禁退出，未安装。固定修正源码后重新装配，首轮source-changes.json保留。",
+    "首个完整包29条中27通过2失败：旧测试仍要求主页可取消固定，按新主页Owner合同修正；另捕获初次加载重选时旧绑定释放新绑定及空布局覆盖主页，增加实例意图与确定性扣住回执的回归并通过。旧包9c77及失败完整保留，不安装。"
+  ],
+  "remaining": [
+    "完整Orca GUI清单继续实施与逐面验收。",
+    "旧计算机工作面两项GUI测试仍指向已移除的独立入口，本切片没有把它们计为通过；应随设置内实际入口接续核验。",
+    "原生Codex Desktop MCP宿主、完整系统AX、真实系统失焦、Windows和Linux另验。",
+    "没有同视口的本轮Orca原生截图，不作像素一致或满分复刻声明。"
+  ],
+  "mcp_app": {
+    "design": "独立业务根，不装配Agent/PTY/Bots/电脑执行端。",
+    "packaged_validation": "passed",
+    "report": "output/verification/orca-bot-workspace-2026-11-29/packaged-mcp.json",
+    "stats": {
+      "startTime": "2026-11-28T22:42:22.514Z",
+      "duration": 442645.294,
+      "expected": 3,
+      "skipped": 0,
+      "unexpected": 0,
+      "flaky": 0
+    },
+    "private_execution_requests": 0,
+    "requires_desktop_process": false
+  },
+  "installation": {
+    "status": "installed_and_verified",
+    "baseline_source_sha256": "9c4c5cb9c89b30e21af38887c947e3dc66b1539442743638865346dd8b885caa",
+    "source_sha256": "038700afb611bf171c61b0862456a5d111c3d5bd17d0a4e4820e54a1fec28aff",
+    "report": "output/verification/orca-bot-workspace-2026-11-29/installation.json",
+    "atomic_swap": true,
+    "previous_application_retained": true,
+    "all_files_and_symlinks_match": true,
+    "signature_verified": true,
+    "readable_protected_json": 10193,
+    "profile_report": "output/verification/orca-bot-workspace-2026-11-29/author-profile-after-install.json",
+    "protected_json_changed": 0,
+    "desktop_report": "output/verification/orca-bot-workspace-2026-11-29/installed-final.json",
+    "desktop_stats": {
+      "startTime": "2026-11-28T22:50:50.687Z",
+      "duration": 47540.277,
+      "expected": 4,
+      "skipped": 0,
+      "unexpected": 0,
+      "flaky": 0
+    },
+    "author_home_report": "output/verification/orca-bot-workspace-2026-11-29/author-home-smoke.json",
+    "registered_work_cards": 20,
+    "normal_exit_code": 0
+  },
+  "all_gui_complete": false,
+  "package": {
+    "manifest": "output/verification/orca-bot-workspace-2026-11-29/package-fixed/hetu-dev-43Dge3/manifest.json",
+    "source_sha256": "038700afb611bf171c61b0862456a5d111c3d5bd17d0a4e4820e54a1fec28aff",
+    "source_inputs": 3203,
+    "source_mismatches": [],
+    "app_artifacts": 3159,
+    "all_files_and_symlinks_match": true,
+    "signature_verified": true,
+    "icon_matches": true,
+    "icon_file": "electron.icns",
+    "app": "/Users/coso/Documents/dev/ai/limecloud/hetu/output/verification/orca-bot-workspace-2026-11-29/package-fixed/hetu-dev-43Dge3/package/Hetu-darwin-arm64/Hetu.app",
+    "desktop_report": "output/verification/orca-bot-workspace-2026-11-29/packaged-fixed.json",
+    "desktop_stats": {
+      "startTime": "2026-11-28T22:36:23.635Z",
+      "duration": 236728.436,
+      "expected": 30,
+      "skipped": 0,
+      "unexpected": 0,
+      "flaky": 0
+    },
+    "unsent_creation_report": "output/verification/orca-bot-workspace-2026-11-29/packaged-unsent-creation.json"
+  },
+  "real_codex": {
+    "ordinary_gui_tui_and_shell": {
+      "report": "output/verification/orca-bot-workspace-2026-11-29/actual-codex-navigation-surface.json",
+      "model": "gpt-6.1-sol",
+      "reasoning_effort": "xhigh",
+      "model_turns": 0,
+      "normal_exit_code": 0
+    },
+    "bot_packaged": {
+      "report": "output/verification/orca-bot-workspace-2026-11-29/actual-package-codex-bot.json",
+      "model": "gpt-6.1-sol",
+      "model_turns": 0,
+      "independent_native_threads": 3,
+      "all_fixture_sessions_stopped": true
+    },
+    "bot_installed": {
+      "report": "output/verification/orca-bot-workspace-2026-11-29/actual-installed-codex-bot.json",
+      "model": "gpt-6.1-sol",
+      "model_turns": 0,
+      "independent_native_threads": 3,
+      "all_fixture_sessions_stopped": true
+    }
+  }
+}

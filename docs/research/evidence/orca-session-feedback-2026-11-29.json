@@ -1,0 +1,87 @@
+{
+  "date": "2026-11-29",
+  "status": "verified_and_installed_incremental_scope",
+  "overall_goal": "active",
+  "source_sha256": "3003aa54c66851af93773c7c1dea01042b6c55b19b72f71029961b9a2ed4cb8c",
+  "reference": {
+    "source": "/Users/coso/Documents/dev/js/orca",
+    "craft_evidence": [
+      "ev_097e46a7c3502f161f9478306f3f6e415a13e0917b1a8d43d77cea6c2880cee1",
+      "ev_15d7c62e563d0d4b4507610c376104e00b684766ec43ccf50258061c2247f738",
+      "ev_e54e632cda88a1ef6539d6c68b806e722f957d4ffc078ab998c4518b3851b8d4"
+    ]
+  },
+  "implementation": [
+    "普通GUI/Bot的MCP动作失败按确切服务器环境保持，读取错误独立",
+    "实际移除保存原稿及恢复记录，不创建新空会话，不接管另一窗格",
+    "主进程推进绑定，移除回执丢失只读恢复，旧绑定拒绝",
+    "正常退出/重开、浅暗窄窗、原草稿与焦点验证"
+  ],
+  "validation": {
+    "agent_unit_passed": 166,
+    "source_ui": {
+      "startTime": "2026-11-29T13:22:28.764Z",
+      "duration": 131815.33800000002,
+      "expected": 16,
+      "skipped": 0,
+      "unexpected": 0,
+      "flaky": 0
+    },
+    "packaged_ui": {
+      "startTime": "2026-11-29T13:24:53.914Z",
+      "duration": 232270.166,
+      "expected": 32,
+      "skipped": 0,
+      "unexpected": 0,
+      "flaky": 0
+    },
+    "installed_ui": {
+      "startTime": "2026-11-29T13:32:59.854Z",
+      "duration": 220721.968,
+      "expected": 32,
+      "skipped": 0,
+      "unexpected": 0,
+      "flaky": 0
+    },
+    "real_codex": {
+      "stages": [
+        "package",
+        "installed"
+      ],
+      "model": "gpt-6.1-sol",
+      "reasoning_effort": "xhigh",
+      "model_turns": 0,
+      "gui_tui_and_removal_survive_reopen": true,
+      "native_mcp_and_packaged_machine": true
+    },
+    "mcp_app": {
+      "baseline_cases": 4,
+      "rerun": false,
+      "byte_reuse": "output/verification/orca-session-feedback-2026-11-29/mcp-resource-byte-reuse.json"
+    },
+    "author_works": 20,
+    "protected_json": 10201,
+    "changed_json": 0,
+    "new_json": 0,
+    "isolated_services_normal_exit": 20
+  },
+  "proof": "output/verification/orca-session-feedback-2026-11-29/final-proof.json",
+  "failures_retained": {
+    "installed_baseline": "installed-negative/",
+    "original_test_timing": "source-expanded/",
+    "deterministic_reply_order": "source-unknown-ordered/",
+    "native_reopen_expectation": "package-real-gui-first-failure.log"
+  },
+  "visual_scope": "实际包体浅暗520px及常规窗口检查失败行、溢出与输入；不证明全部Orca同视口复刻。",
+  "visual_score": null,
+  "remaining": [
+    "resume/fork与原生历史恢复路由",
+    "全部GUI同视口视觉与交互验收",
+    "原生MCP App宿主",
+    "Windows/Linux"
+  ],
+  "next_plan": "output/verification/orca-session-feedback-2026-11-29/next-resume-fork-plan.json",
+  "raw_artifacts_status": "removed_by_observed_external_workspace_cleanup",
+  "cleanup_record": "docs/research/evidence/orca-workspace-cleanup-2026-11-29.json",
+  "observation_recovery": "/Users/coso/.codex/verification/hetu-orca-session-history-2026-11-29/prior-increment-observations.json"
+}

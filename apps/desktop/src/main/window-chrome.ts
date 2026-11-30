@@ -40,13 +40,13 @@ export async function setWindowFullscreen(window:BrowserWindow,enabled:boolean){
   try{return await transition;}finally{if(fullscreenTransitions.get(window)===transition)fullscreenTransitions.delete(window);}
 }
 
-export function updateWindowChrome(window: BrowserWindow, fullscreen = isWindowFullscreen(window)) {
+export function updateWindowChrome(window: BrowserWindow, fullscreen = isWindowFullscreen(window), blurred = false) {
   if (window.isDestroyed()) return;
   const inset = process.platform === "darwin" && !fullscreen;
   const scale = window.webContents.getZoomFactor();
   const height=titlebarHeights.get(window)??52;
   if (inset) window.setWindowButtonPosition({x: height===36?16:20, y: Math.round((height * scale - 14) / 2)});
-  window.webContents.send("desktop:window-chrome", {inset, scale,fullscreen});
+  window.webContents.send("desktop:window-chrome", {inset, scale,fullscreen,...(blurred?{blurred:true}:{})});
 }
 
 export function trackWindowChrome(window: BrowserWindow) {
@@ -61,6 +61,8 @@ export function trackWindowChrome(window: BrowserWindow) {
   };
   window.webContents.on("did-finish-load", update);
   window.on("resize", update);
+  window.on("focus", update);
+  window.on("blur", () => updateWindowChrome(window,undefined,true));
   window.on("enter-full-screen", () => updateWindowChrome(window, true));
   window.on("leave-full-screen", settle);
   // Native fullscreen APIs can complete without emitting a transition event

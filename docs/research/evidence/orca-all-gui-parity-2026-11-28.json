@@ -1,0 +1,3014 @@
+{
+  "schema_version": 1,
+  "status": "in_progress",
+  "scope": "作者要求Orca全部GUI复刻；每个源码分类、设置入口及fixture变体均纳入审查，不以组件数量代替界面完成。",
+  "reference": {
+    "source_root": "/Users/coso/Documents/dev/js/orca",
+    "source_version": "1.4.214",
+    "installed_version": "1.4.280",
+    "asar_sha256": "d31765857e93329a0d23fa63d0bced93ed1f94f3283a2e1f19fe5cf8e8102d5c",
+    "runtime": {
+      "profile_isolated": true,
+      "version": "1.4.280",
+      "viewport": {
+        "width": 1440,
+        "height": 960
+      },
+      "settings_surfaces": [
+        "agents",
+        "computer-use",
+        "bots",
+        "terminal",
+        "appearance",
+        "chat",
+        "input",
+        "shortcuts"
+      ],
+      "evidence": "output/verification/greeting-alignment-2026-11-28/orca-settings-surfaces-reference.json",
+      "sha256": "129ca36c6c5c574ff5dc34b421269c50872ef37811a4cd53a3febd607f3789c7",
+      "command_surfaces": {
+        "profile_isolated": true,
+        "version": "1.4.280",
+        "viewport": {
+          "width": 1440,
+          "height": 960
+        },
+        "evidence": "output/verification/greeting-alignment-2026-11-28/orca-palette-direct-reference-round3.json",
+        "trigger": "隔离制品模块store打开模态；等待自身有限动画结束后读实际尺寸",
+        "limitations": [
+          "未通过此采集证明快捷键与实际文件搜索"
+        ]
+      }
+    }
+  },
+  "inventory": {
+    "path": "output/verification/greeting-alignment-2026-11-28/orca-all-gui-inventory.json",
+    "sha256": "bc4176ad8952622464e6379fd1348d85fa250e1ac74bbcdeac811b786cb727dc",
+    "tsx_sources": 3447,
+    "fixture_variants": 1584
+  },
+  "surface_groups": [
+    {
+      "id": "App.tsx",
+      "source_files": 1,
+      "source_entrypoints": [
+        "src/renderer/src/App.tsx"
+      ],
+      "hetu_entrypoints": [],
+      "state": "mapping_required",
+      "runtime_evidence": [],
+      "visual_score": null
+    },
+    {
+      "id": "ConnectorAvatar.tsx",
+      "source_files": 1,
+      "source_entrypoints": [
+        "src/renderer/src/components/ConnectorAvatar.tsx"
+      ],
+      "hetu_entrypoints": [],
+      "state": "mapping_required",
+      "runtime_evidence": [],
+      "visual_score": null
+    },
+    {
+      "id": "IconStack.tsx",
+      "source_files": 1,
+      "source_entrypoints": [
+        "src/renderer/src/components/IconStack.tsx"
+      ],
+      "hetu_entrypoints": [],
+      "state": "mapping_required",
+      "runtime_evidence": [],
+      "visual_score": null
+    },
+    {
+      "id": "__mocks__",
+      "source_files": 1,
+      "source_entrypoints": [
+        "src/renderer/src/components/__mocks__/jira-issue-workspace-edit-fixture.tsx"
+      ],
+      "hetu_entrypoints": [],
+      "state": "mapping_required",
+      "runtime_evidence": [],
+      "visual_score": null
+    },
+    {
+      "id": "activity",
+      "source_files": 18,
+      "source_entrypoints": [
+        "src/renderer/src/components/activity/ActivityPrototypePage.tsx",
+        "src/renderer/src/components/activity/ActivityTitlebarControls.tsx",
+        "src/renderer/src/components/activity/sidebar/SidebarAgentsList.tsx"
+      ],
+      "hetu_entrypoints": [],
+      "state": "mapping_required",
+      "runtime_evidence": [],
+      "visual_score": null
+    },
+    {
+      "id": "agent",
+      "source_files": 53,
+      "source_entrypoints": [
+        "src/renderer/src/components/agent/AgentCombobox.tsx",
+        "src/renderer/src/components/agent/AgentLaunchDefaultsFields.tsx",
+        "src/renderer/src/components/agent/AgentLaunchInstallPrompt.tsx"
+      ],
+      "hetu_entrypoints": [
+        "apps/desktop/src/renderer/agent-launch-dialog.tsx",
+        "apps/desktop/src/renderer/agent-launch-picker.tsx",
+        "apps/desktop/src/renderer/agent-model-control.tsx",
+        "apps/desktop/src/shared/agent-skills.ts",
+        "apps/desktop/src/main/agent/codex-skills.ts",
+        "apps/desktop/src/renderer/agent-skills.ts"
+      ],
+      "state": "partial_existing_requires_review",
+      "runtime_evidence": [
+        "docs/research/evidence/orca-gui-iteration-2026-11-28.json#execution_controls_increment",
+        "docs/research/evidence/orca-codex-commands-2026-11-29.json",
+        "docs/research/evidence/orca-codex-skills-2026-11-29.json"
+      ],
+      "visual_score": null,
+      "note": "TUI/GUI切换、身份图标、选择器搜索及共享输入增量已实现；单项包体与视觉结果按execution_controls_increment取证，整体分类仍未全量完成。"
+    },
+    {
+      "id": "agent-cli-update",
+      "source_files": 10,
+      "source_entrypoints": [
+        "src/renderer/src/components/agent-cli-update/AgentCliUpdateButton.fixture.tsx",
+        "src/renderer/src/components/agent-cli-update/AgentCliUpdateButton.tsx",
+        "src/renderer/src/components/agent-cli-update/AgentCliUpdateCard.tsx"
+      ],
+      "hetu_entrypoints": [],
+      "state": "mapping_required",
+      "runtime_evidence": [],
+      "visual_score": null
+    },
+    {
+      "id": "agent-command-failure",
+      "source_files": 2,
+      "source_entrypoints": [
+        "src/renderer/src/components/agent-command-failure/AgentCommandFailedChip.tsx",
+        "src/renderer/src/components/agent-command-failure/AgentCommandFailedDialog.tsx"
+      ],
+      "hetu_entrypoints": [],
+      "state": "mapping_required",
+      "runtime_evidence": [],
+      "visual_score": null
+    },
+    {
+      "id": "agent-session-continuation",
+      "source_files": 3,
+      "source_entrypoints": [
+        "src/renderer/src/components/agent-session-continuation/AgentSessionContinuationDialog.fixture.tsx",
+        "src/renderer/src/components/agent-session-continuation/AgentSessionContinuationDialog.tsx",
+        "src/renderer/src/components/agent-session-continuation/AgentSessionContinuationMenuItem.tsx"
+      ],
+      "hetu_entrypoints": [],
+      "state": "mapping_required",
+      "runtime_evidence": [],
+      "visual_score": null
+    },
+    {
+      "id": "app-rail",
+      "source_files": 8,
+      "source_entrypoints": [
+        "src/renderer/src/components/app-rail/AppRail.fixture.tsx",
+        "src/renderer/src/components/app-rail/AppRail.tsx",
+        "src/renderer/src/components/app-rail/AppRailAccountMenu.fixture.tsx"
+      ],
+      "hetu_entrypoints": [],
+      "state": "mapping_required",
+      "runtime_evidence": [],
+      "visual_score": null
+    },
+    {
+      "id": "app-shell",
+      "source_files": 12,
+      "source_entrypoints": [
+        "src/renderer/src/app-shell/ActiveWorkspaceSyncGate.tsx",
+        "src/renderer/src/app-shell/AppBackgroundServices.tsx",
+        "src/renderer/src/app-shell/AppRootSurfaces.tsx"
+      ],
+      "hetu_entrypoints": [
+        "apps/desktop/src/renderer/index.tsx"
+      ],
+      "state": "partial_existing_requires_review",
+      "runtime_evidence": [],
+      "visual_score": null
+    },
+    {
+      "id": "artifacts",
+      "source_files": 15,
+      "source_entrypoints": [
+        "src/renderer/src/components/artifacts/ArtifactActions.tsx",
+        "src/renderer/src/components/artifacts/ArtifactCollection.tsx",
+        "src/renderer/src/components/artifacts/ArtifactDetailDrawer.tsx"
+      ],
+      "hetu_entrypoints": [],
+      "state": "mapping_required",
+      "runtime_evidence": [],
+      "visual_score": null
+    },
+    {
+      "id": "automations",
+      "source_files": 80,
+      "source_entrypoints": [
+        "src/renderer/src/components/automations/AutomationsPage.tsx",
+        "src/renderer/src/components/automations/AutomationsPageBreadcrumb.tsx",
+        "src/renderer/src/components/automations/AutomationsPageDeleteDialogs.tsx"
+      ],
+      "hetu_entrypoints": [],
+      "state": "mapping_required",
+      "runtime_evidence": [],
+      "visual_score": null
+    },
+    {
+      "id": "bots",
+      "source_files": 398,
+      "source_entrypoints": [
+        "src/renderer/src/components/bots/AccessGrant.fixture.tsx",
+        "src/renderer/src/components/bots/ActivityRowButton.tsx",
+        "src/renderer/src/components/bots/ActivitySection.tsx"
+      ],
+      "hetu_entrypoints": [
+        "apps/desktop/src/renderer/external-bot-workspace.tsx",
+        "apps/desktop/src/renderer/bots-settings.tsx",
+        "apps/desktop/src/renderer/bot-chat-pane.tsx",
+        "apps/desktop/src/renderer/bot-session-view.ts",
+        "core/src/external_execution/bot_chats.rs",
+        "apps/desktop/src/renderer/agent-composer.tsx",
+        "apps/desktop/src/renderer/agent-composer-focus.ts",
+        "apps/desktop/src/renderer/composer-history.ts",
+        "apps/desktop/src/renderer/bot-execution-choice.ts",
+        "apps/desktop/src/renderer/bot-execution-picker.tsx",
+        "apps/desktop/src/shared/agent-model.ts",
+        "apps/desktop/src/shared/agent-skills.ts",
+        "apps/desktop/src/main/agent/codex-skills.ts",
+        "apps/desktop/src/renderer/agent-skills.ts",
+        "apps/desktop/src/renderer/agent-goal-banner.tsx",
+        "apps/desktop/src/renderer/bot-name-inline.tsx",
+        "apps/desktop/src/renderer/bot-settings-content.tsx",
+        "apps/desktop/src/renderer/bot-configuration.tsx",
+        "contracts/agent-permissions.json",
+        "core/src/domain/bots.rs",
+        "core/src/external_execution/bots.rs",
+        "apps/desktop/src/shared/agent-permissions.ts",
+        "apps/desktop/src/main/agent/codex-permissions.ts",
+        "apps/desktop/src/renderer/bot-permission-settings.tsx",
+        "apps/desktop/src/renderer/bot-tool-editor.tsx",
+        "apps/desktop/src/renderer/bot-tools-settings.tsx",
+        "apps/desktop/src/shared/bot-tools.ts",
+        "core/src/external_execution/bot_tools.rs",
+        "apps/desktop/src/renderer/bot-skills-settings.tsx",
+        "apps/desktop/src/main/agent/bot-skills.ts",
+        "apps/desktop/src/shared/bot-skills.ts",
+        "core/src/external_execution/bot_skills.rs",
+        "apps/desktop/src/main/agent/agent-machine-service.ts",
+        "apps/desktop/src/renderer/bot-home-document.tsx",
+        "apps/desktop/src/renderer/bot-memory-settings.tsx",
+        "apps/desktop/src/renderer/bot-home-tabs.tsx",
+        "core/src/external_execution/bot_home.rs",
+        "apps/desktop/src/shared/bot-home.ts",
+        "core/src/external_execution/bot_home_batch.rs"
+      ],
+      "state": "partial_existing_requires_review",
+      "runtime_evidence": [
+        "docs/research/evidence/orca-gui-iteration-2026-11-28.json#execution_controls_increment",
+        "docs/research/evidence/orca-tab-navigation-2026-11-29.json",
+        "docs/research/evidence/orca-bot-workspace-2026-11-29.json",
+        "docs/research/evidence/orca-input-ownership-2026-11-29.json",
+        "docs/research/evidence/orca-composer-2026-11-29.json",
+        "docs/research/evidence/orca-bot-model-2026-11-29.json",
+        "docs/research/evidence/orca-codex-commands-2026-11-29.json",
+        "docs/research/evidence/orca-codex-skills-2026-11-29.json",
+        "docs/research/evidence/orca-thread-goal-2026-11-29.json",
+        "docs/research/evidence/orca-session-feedback-2026-11-29.json",
+        "docs/research/evidence/orca-chat-surface-2026-11-30.json",
+        "docs/research/evidence/orca-bot-inline-2026-11-30.json",
+        "docs/research/evidence/orca-bot-permissions-2026-11-30.json",
+        "docs/research/evidence/orca-bot-continuation-2026-11-30.json",
+        "docs/research/evidence/orca-bot-access-2026-11-30.json",
+        "docs/research/evidence/orca-bot-editor-2026-11-30.json",
+        "docs/research/evidence/orca-bot-skills-2026-12-01.json",
+        "docs/research/evidence/orca-session-record-2026-12-01.json",
+        "docs/research/evidence/orca-tool-paste-2026-12-01.json",
+        "docs/research/evidence/orca-bot-home-2026-12-01.json",
+        "docs/research/evidence/orca-memory-plan-2026-12-01.json"
+      ],
+      "visual_score": null,
+      "note": "持久主聊天、稳定旁支、标题CAS、菜单、跨引擎与GUI/TUI分屏及成果比较通过源码、包体、MCP与安装专项；398个源码所属全部界面仍逐面审查。；共享输入的原历史、命令、焦点及草稿竞态经源码、修正版包体与安装验证，整体分类仍未全量完成；Bot固定模型、明确强度／速度、异步目录与CAS弹层焦点已通过源码、真实Codex、同包及安装专项，整体分类继续逐面复核。；旧Bot配置接续、停止后原线程重开、TUI尺寸与未知状态、全局权限保存已按真实Core与工作面验证；安装和原生范围见本轮证据，整体GUI仍未完成。；Bot自身与项目技能来源、同线程动态加载及停止后原线程恢复已在395fdbe5安装核验，原生视觉、其他引擎和其余领域继续开放。"
+    },
+    {
+      "id": "browser-pane",
+      "source_files": 108,
+      "source_entrypoints": [
+        "src/renderer/src/components/browser-pane/agent-cursor/agent-cursor-glyph.tsx",
+        "src/renderer/src/components/browser-pane/annotate/MarkupOverlay.tsx",
+        "src/renderer/src/components/browser-pane/annotate/browser-guest-annotate-overlays.tsx"
+      ],
+      "hetu_entrypoints": [],
+      "state": "mapping_required",
+      "runtime_evidence": [],
+      "visual_score": null
+    },
+    {
+      "id": "clipboard",
+      "source_files": 2,
+      "source_entrypoints": [
+        "src/renderer/src/components/clipboard/CopyTextButton.tsx",
+        "src/renderer/src/components/clipboard/SelectedTextCopyMenu.tsx"
+      ],
+      "hetu_entrypoints": [],
+      "state": "mapping_required",
+      "runtime_evidence": [],
+      "visual_score": null
+    },
+    {
+      "id": "cmd-j",
+      "source_files": 5,
+      "source_entrypoints": [
+        "src/renderer/src/components/cmd-j/PaletteCreateWorktreeRow.tsx",
+        "src/renderer/src/components/cmd-j/PaletteFilterChips.tsx",
+        "src/renderer/src/components/cmd-j/PaletteFilterFieldOptions.tsx"
+      ],
+      "hetu_entrypoints": [],
+      "state": "mapping_required",
+      "runtime_evidence": [],
+      "visual_score": null
+    },
+    {
+      "id": "comment-markdown",
+      "source_files": 11,
+      "source_entrypoints": [
+        "src/renderer/src/components/comment-markdown/CommentMarkdown.tsx",
+        "src/renderer/src/components/comment-markdown/CommentMarkdownWords.tsx",
+        "src/renderer/src/components/comment-markdown/CommentMermaidBlock.tsx"
+      ],
+      "hetu_entrypoints": [],
+      "state": "mapping_required",
+      "runtime_evidence": [],
+      "visual_score": null
+    },
+    {
+      "id": "component-fixtures",
+      "source_files": 5,
+      "source_entrypoints": [
+        "src/renderer/src/component-fixtures/ComponentFixtureFrame.tsx",
+        "src/renderer/src/component-fixtures/FixtureCodeBackdrop.tsx",
+        "src/renderer/src/component-fixtures/component-fixture-explorer.tsx"
+      ],
+      "hetu_entrypoints": [],
+      "state": "mapping_required",
+      "runtime_evidence": [],
+      "visual_score": null
+    },
+    {
+      "id": "contextual-tours",
+      "source_files": 6,
+      "source_entrypoints": [
+        "src/renderer/src/components/contextual-tours/ContextualTourArrow.tsx",
+        "src/renderer/src/components/contextual-tours/ContextualTourControl.tsx",
+        "src/renderer/src/components/contextual-tours/ContextualTourOverlay.tsx"
+      ],
+      "hetu_entrypoints": [],
+      "state": "mapping_required",
+      "runtime_evidence": [],
+      "visual_score": null
+    },
+    {
+      "id": "crash-report",
+      "source_files": 3,
+      "source_entrypoints": [
+        "src/renderer/src/components/crash-report/CrashReportDialog.tsx",
+        "src/renderer/src/components/crash-report/CrashReportDialogSurface.fixture.tsx",
+        "src/renderer/src/components/crash-report/CrashReportDialogSurface.tsx"
+      ],
+      "hetu_entrypoints": [],
+      "state": "mapping_required",
+      "runtime_evidence": [],
+      "visual_score": null
+    },
+    {
+      "id": "dashboard",
+      "source_files": 21,
+      "source_entrypoints": [
+        "src/renderer/src/components/dashboard/AgentDashboardDrawer.tsx",
+        "src/renderer/src/components/dashboard/DashboardAgentRow.tsx",
+        "src/renderer/src/components/dashboard/board/AgentCardLastMessages.tsx"
+      ],
+      "hetu_entrypoints": [],
+      "state": "mapping_required",
+      "runtime_evidence": [],
+      "visual_score": null
+    },
+    {
+      "id": "dashboard-popout",
+      "source_files": 1,
+      "source_entrypoints": [
+        "src/renderer/src/components/dashboard-popout/DashboardPopoutRoot.tsx"
+      ],
+      "hetu_entrypoints": [],
+      "state": "mapping_required",
+      "runtime_evidence": [],
+      "visual_score": null
+    },
+    {
+      "id": "dictation",
+      "source_files": 8,
+      "source_entrypoints": [
+        "src/renderer/src/components/dictation/DictationCleanupNoticePill.tsx",
+        "src/renderer/src/components/dictation/DictationController.tsx",
+        "src/renderer/src/components/dictation/DictationGrapes.tsx"
+      ],
+      "hetu_entrypoints": [],
+      "state": "mapping_required",
+      "runtime_evidence": [],
+      "visual_score": null
+    },
+    {
+      "id": "diff-comments",
+      "source_files": 5,
+      "source_entrypoints": [
+        "src/renderer/src/components/diff-comments/DiffCommentCard.tsx",
+        "src/renderer/src/components/diff-comments/DiffCommentDraftCard.tsx",
+        "src/renderer/src/components/diff-comments/DiffCommentPopover.tsx"
+      ],
+      "hetu_entrypoints": [],
+      "state": "mapping_required",
+      "runtime_evidence": [],
+      "visual_score": null
+    },
+    {
+      "id": "dismiss",
+      "source_files": 2,
+      "source_entrypoints": [
+        "src/renderer/src/components/dismiss/EyeOffDismissButton.tsx",
+        "src/renderer/src/components/dismiss/confirmation/confirmation-dialog.tsx"
+      ],
+      "hetu_entrypoints": [],
+      "state": "mapping_required",
+      "runtime_evidence": [],
+      "visual_score": null
+    },
+    {
+      "id": "editor",
+      "source_files": 123,
+      "source_entrypoints": [
+        "src/renderer/src/components/editor/EditorContent.tsx",
+        "src/renderer/src/components/editor/EditorPanel.tsx",
+        "src/renderer/src/components/editor/autosave/EditorAutosaveController.tsx"
+      ],
+      "hetu_entrypoints": [
+        "apps/desktop/src/renderer/editor.tsx"
+      ],
+      "state": "partial_existing_requires_review",
+      "runtime_evidence": [],
+      "visual_score": null
+    },
+    {
+      "id": "emulator-pane",
+      "source_files": 14,
+      "source_entrypoints": [
+        "src/renderer/src/components/emulator-pane/EmulatorPane.tsx",
+        "src/renderer/src/components/emulator-pane/EmulatorPaneOverlayLayer.tsx",
+        "src/renderer/src/components/emulator-pane/agent-setup/MobileEmulatorAgentSetupGuide.tsx"
+      ],
+      "hetu_entrypoints": [],
+      "state": "mapping_required",
+      "runtime_evidence": [],
+      "visual_score": null
+    },
+    {
+      "id": "error-boundaries",
+      "source_files": 1,
+      "source_entrypoints": [
+        "src/renderer/src/components/error-boundaries/RecoverableRenderErrorBoundary.tsx"
+      ],
+      "hetu_entrypoints": [
+        "packages/workbench-ui/src/surface-error-boundary.tsx",
+        "apps/desktop/src/renderer/agent-chat.tsx",
+        "apps/desktop/src/renderer/codex-terminal.tsx",
+        "apps/desktop/src/renderer/documents.tsx",
+        "apps/desktop/src/renderer/settings.tsx"
+      ],
+      "state": "implemented_headless_verified_native_pending",
+      "runtime_evidence": [
+        "docs/research/evidence/orca-surface-recovery-shortcuts-2026-11-30.json"
+      ],
+      "visual_score": null,
+      "note": "当前聊天/终端/文稿/设置与业务页面局部边界已实现；不将渲染恢复当作业务或引擎恢复。"
+    },
+    {
+      "id": "feature-tips",
+      "source_files": 40,
+      "source_entrypoints": [
+        "src/renderer/src/components/feature-tips/BotsTeammateTipDialog.fixture.tsx",
+        "src/renderer/src/components/feature-tips/BotsTeammateTipDialog.tsx",
+        "src/renderer/src/components/feature-tips/BotsTipGroupVisual.tsx"
+      ],
+      "hetu_entrypoints": [],
+      "state": "mapping_required",
+      "runtime_evidence": [],
+      "visual_score": null
+    },
+    {
+      "id": "feature-wall",
+      "source_files": 51,
+      "source_entrypoints": [
+        "src/renderer/src/components/feature-wall/FeatureWallModal.tsx",
+        "src/renderer/src/components/feature-wall/FeatureWallTourSurface.tsx",
+        "src/renderer/src/components/feature-wall/agents-orchestration/AgentsOrchestrationVisual.tsx"
+      ],
+      "hetu_entrypoints": [],
+      "state": "mapping_required",
+      "runtime_evidence": [],
+      "visual_score": null
+    },
+    {
+      "id": "file-actions",
+      "source_files": 4,
+      "source_entrypoints": [
+        "src/renderer/src/components/file-actions/OpenInContextSubmenu.tsx",
+        "src/renderer/src/components/file-actions/file-path-cursor-tooltip.tsx",
+        "src/renderer/src/components/file-actions/quick-open/QuickOpen.tsx"
+      ],
+      "hetu_entrypoints": [
+        "apps/desktop/src/renderer/documents.tsx"
+      ],
+      "state": "partial_existing_requires_review",
+      "runtime_evidence": [],
+      "visual_score": null
+    },
+    {
+      "id": "floating-terminal",
+      "source_files": 10,
+      "source_entrypoints": [
+        "src/renderer/src/components/floating-terminal/FloatingTerminalEmptyState.tsx",
+        "src/renderer/src/components/floating-terminal/FloatingTerminalPanel.tsx",
+        "src/renderer/src/components/floating-terminal/FloatingTerminalPanelSurface.tsx"
+      ],
+      "hetu_entrypoints": [],
+      "state": "mapping_required",
+      "runtime_evidence": [],
+      "visual_score": null
+    },
+    {
+      "id": "github",
+      "source_files": 22,
+      "source_entrypoints": [
+        "src/renderer/src/components/github/CommentCodeContext.tsx",
+        "src/renderer/src/components/github/CommentReactions.tsx",
+        "src/renderer/src/components/github/GitHubImageTextarea.tsx"
+      ],
+      "hetu_entrypoints": [],
+      "state": "mapping_required",
+      "runtime_evidence": [],
+      "visual_score": null
+    },
+    {
+      "id": "github-item-dialog",
+      "source_files": 35,
+      "source_entrypoints": [
+        "src/renderer/src/components/github-item-dialog/discuss-item/comment-reply-form.tsx",
+        "src/renderer/src/components/github-item-dialog/discuss-item/conversation-tab-activity.tsx",
+        "src/renderer/src/components/github-item-dialog/discuss-item/conversation-tab-comment-card.tsx"
+      ],
+      "hetu_entrypoints": [],
+      "state": "mapping_required",
+      "runtime_evidence": [],
+      "visual_score": null
+    },
+    {
+      "id": "github-project",
+      "source_files": 29,
+      "source_entrypoints": [
+        "src/renderer/src/components/github-project/ProjectGroupHeader.tsx",
+        "src/renderer/src/components/github-project/ProjectViewWrapper.tsx",
+        "src/renderer/src/components/github-project/auth-errors/GhAuthErrorHelp.tsx"
+      ],
+      "hetu_entrypoints": [],
+      "state": "mapping_required",
+      "runtime_evidence": [],
+      "visual_score": null
+    },
+    {
+      "id": "gitlab",
+      "source_files": 1,
+      "source_entrypoints": [
+        "src/renderer/src/components/gitlab/gitlab-rate-limit-display.tsx"
+      ],
+      "hetu_entrypoints": [],
+      "state": "mapping_required",
+      "runtime_evidence": [],
+      "visual_score": null
+    },
+    {
+      "id": "gitlab-item-dialog",
+      "source_files": 7,
+      "source_entrypoints": [
+        "src/renderer/src/components/gitlab-item-dialog/GitLabItemDialog.tsx",
+        "src/renderer/src/components/gitlab-item-dialog/gitlab-conversation-tab.tsx",
+        "src/renderer/src/components/gitlab-item-dialog/gitlab-description-tab.tsx"
+      ],
+      "hetu_entrypoints": [],
+      "state": "mapping_required",
+      "runtime_evidence": [],
+      "visual_score": null
+    },
+    {
+      "id": "hooks",
+      "source_files": 1,
+      "source_entrypoints": [
+        "src/renderer/src/hooks/MacosTccPromptNoticeHost.tsx"
+      ],
+      "hetu_entrypoints": [],
+      "state": "mapping_required",
+      "runtime_evidence": [],
+      "visual_score": null
+    },
+    {
+      "id": "host-picker",
+      "source_files": 4,
+      "source_entrypoints": [
+        "src/renderer/src/components/host-picker/HostCombobox.tsx",
+        "src/renderer/src/components/host-picker/HostListOverflowNote.tsx",
+        "src/renderer/src/components/host-picker/HostListSearchField.tsx"
+      ],
+      "hetu_entrypoints": [],
+      "state": "mapping_required",
+      "runtime_evidence": [],
+      "visual_score": null
+    },
+    {
+      "id": "hover-scroll-text.tsx",
+      "source_files": 1,
+      "source_entrypoints": [
+        "src/renderer/src/components/hover-scroll-text.tsx"
+      ],
+      "hetu_entrypoints": [],
+      "state": "mapping_required",
+      "runtime_evidence": [],
+      "visual_score": null
+    },
+    {
+      "id": "i18n",
+      "source_files": 2,
+      "source_entrypoints": [
+        "src/renderer/src/i18n/I18nProvider.tsx",
+        "src/renderer/src/i18n/translation-scope-provider.tsx"
+      ],
+      "hetu_entrypoints": [],
+      "state": "mapping_required",
+      "runtime_evidence": [],
+      "visual_score": null
+    },
+    {
+      "id": "icons",
+      "source_files": 13,
+      "source_entrypoints": [
+        "src/renderer/src/components/icons/DiscordIcon.tsx",
+        "src/renderer/src/components/icons/FileTypeIcon.tsx",
+        "src/renderer/src/components/icons/GaugeMaxIcon.tsx"
+      ],
+      "hetu_entrypoints": [],
+      "state": "mapping_required",
+      "runtime_evidence": [],
+      "visual_score": null
+    },
+    {
+      "id": "integrations",
+      "source_files": 14,
+      "source_entrypoints": [
+        "src/renderer/src/components/integrations/presentation/integration-card-presentation.tsx",
+        "src/renderer/src/components/integrations/presentation/integration-card-shell.tsx",
+        "src/renderer/src/components/integrations/presentation/integration-status-pill.tsx"
+      ],
+      "hetu_entrypoints": [],
+      "state": "mapping_required",
+      "runtime_evidence": [],
+      "visual_score": null
+    },
+    {
+      "id": "languages",
+      "source_files": 12,
+      "source_entrypoints": [
+        "src/renderer/src/components/languages/LanguageBrowser.tsx",
+        "src/renderer/src/components/languages/LanguageList.tsx",
+        "src/renderer/src/components/languages/LanguagePackDiscoveryHost.tsx"
+      ],
+      "hetu_entrypoints": [],
+      "state": "mapping_required",
+      "runtime_evidence": [],
+      "visual_score": null
+    },
+    {
+      "id": "lib",
+      "source_files": 11,
+      "source_entrypoints": [
+        "src/renderer/src/lib/agent-session/hibernation/AgentHibernationGate.tsx",
+        "src/renderer/src/lib/agent-session/history/session-names/TerminalSessionNameSyncGate.tsx",
+        "src/renderer/src/lib/agent-session/history/title-sync/AiVaultTabTitleSyncGate.tsx"
+      ],
+      "hetu_entrypoints": [],
+      "state": "mapping_required",
+      "runtime_evidence": [],
+      "visual_score": null
+    },
+    {
+      "id": "link-actions",
+      "source_files": 3,
+      "source_entrypoints": [
+        "src/renderer/src/components/link-actions/LinkActionPopover.tsx",
+        "src/renderer/src/components/link-actions/link-routing-preference-dialog.fixture.tsx",
+        "src/renderer/src/components/link-actions/link-routing-preference-dialog.tsx"
+      ],
+      "hetu_entrypoints": [],
+      "state": "mapping_required",
+      "runtime_evidence": [],
+      "visual_score": null
+    },
+    {
+      "id": "machine-identity",
+      "source_files": 1,
+      "source_entrypoints": [
+        "src/renderer/src/components/machine-identity/MachineNameField.tsx"
+      ],
+      "hetu_entrypoints": [],
+      "state": "mapping_required",
+      "runtime_evidence": [],
+      "visual_score": null
+    },
+    {
+      "id": "macos-permissions",
+      "source_files": 3,
+      "source_entrypoints": [
+        "src/renderer/src/components/macos-permissions/FullDiskAccessNudgeToast.fixture.tsx",
+        "src/renderer/src/components/macos-permissions/FullDiskAccessNudgeToast.tsx",
+        "src/renderer/src/components/macos-permissions/useMacosTccPromptNotice.tsx"
+      ],
+      "hetu_entrypoints": [
+        "apps/desktop/src/renderer/computer-use-settings.tsx"
+      ],
+      "state": "partial_existing_requires_review",
+      "runtime_evidence": [
+        "docs/research/evidence/orca-input-ownership-2026-11-29.json",
+        "docs/research/evidence/orca-codex-commands-2026-11-29.json"
+      ],
+      "visual_score": null
+    },
+    {
+      "id": "macos-update-requirement",
+      "source_files": 4,
+      "source_entrypoints": [
+        "src/renderer/src/components/macos-update-requirement/MacosUpdateRequirementDialog.fixture.tsx",
+        "src/renderer/src/components/macos-update-requirement/MacosUpdateRequirementDialog.tsx",
+        "src/renderer/src/components/macos-update-requirement/MacosUpdateRequirementHost.tsx"
+      ],
+      "hetu_entrypoints": [],
+      "state": "mapping_required",
+      "runtime_evidence": [],
+      "visual_score": null
+    },
+    {
+      "id": "main.tsx",
+      "source_files": 1,
+      "source_entrypoints": [
+        "src/renderer/src/main.tsx"
+      ],
+      "hetu_entrypoints": [],
+      "state": "mapping_required",
+      "runtime_evidence": [],
+      "visual_score": null
+    },
+    {
+      "id": "maintenance",
+      "source_files": 11,
+      "source_entrypoints": [
+        "src/renderer/src/components/maintenance/terminal-daemon/SeveredTerminalDaemonBanner.tsx",
+        "src/renderer/src/components/maintenance/terminal-daemon/StalledTerminalDaemonBanner.tsx",
+        "src/renderer/src/components/maintenance/update-card/LinuxPackageInstallRecoveryCard.tsx"
+      ],
+      "hetu_entrypoints": [],
+      "state": "mapping_required",
+      "runtime_evidence": [],
+      "visual_score": null
+    },
+    {
+      "id": "managed-runtime",
+      "source_files": 5,
+      "source_entrypoints": [
+        "src/renderer/src/components/managed-runtime/ManagedRuntimeActionsMenu.tsx",
+        "src/renderer/src/components/managed-runtime/ManagedRuntimeInstallRow.fixture.tsx",
+        "src/renderer/src/components/managed-runtime/ManagedRuntimeInstallRow.tsx"
+      ],
+      "hetu_entrypoints": [],
+      "state": "mapping_required",
+      "runtime_evidence": [],
+      "visual_score": null
+    },
+    {
+      "id": "mobile",
+      "source_files": 21,
+      "source_entrypoints": [
+        "src/renderer/src/components/mobile/MobileAndroidInstallHelp.tsx",
+        "src/renderer/src/components/mobile/MobileBrandIcons.tsx",
+        "src/renderer/src/components/mobile/MobileHero.tsx"
+      ],
+      "hetu_entrypoints": [],
+      "state": "mapping_required",
+      "runtime_evidence": [],
+      "visual_score": null
+    },
+    {
+      "id": "native-chat",
+      "source_files": 375,
+      "source_entrypoints": [
+        "src/renderer/src/components/native-chat/NativeChatAutomationCardDetails.tsx",
+        "src/renderer/src/components/native-chat/NativeChatBotCreateOfferCard.fixture.tsx",
+        "src/renderer/src/components/native-chat/NativeChatBotCreateOfferCard.tsx"
+      ],
+      "hetu_entrypoints": [
+        "apps/desktop/src/renderer/agent-chat.tsx",
+        "apps/desktop/src/renderer/agent-tool-run.tsx",
+        "apps/desktop/src/renderer/agent-chat.css",
+        "apps/desktop/src/renderer/agent-chat-find.tsx",
+        "apps/desktop/src/renderer/agent-composer.tsx",
+        "apps/desktop/src/renderer/agent-composer-focus.ts",
+        "apps/desktop/src/renderer/composer-history.ts",
+        "apps/desktop/src/shared/agent-skills.ts",
+        "apps/desktop/src/main/agent/codex-skills.ts",
+        "apps/desktop/src/renderer/agent-skills.ts",
+        "apps/desktop/src/renderer/agent-goal-banner.tsx",
+        "apps/desktop/src/renderer/agent-chat-empty.tsx",
+        "apps/desktop/src/renderer/agent-chat-rail.tsx"
+      ],
+      "state": "partial_existing_requires_review",
+      "runtime_evidence": [
+        "docs/research/evidence/orca-gui-iteration-2026-11-28.json#execution_controls_increment",
+        "docs/research/evidence/orca-chat-find-and-mcp-shell-2026-11-29.json",
+        "docs/research/evidence/orca-tab-navigation-2026-11-29.json",
+        "docs/research/evidence/orca-input-ownership-2026-11-29.json",
+        "docs/research/evidence/orca-composer-2026-11-29.json",
+        "docs/research/evidence/orca-bot-model-2026-11-29.json",
+        "docs/research/evidence/orca-codex-commands-2026-11-29.json",
+        "docs/research/evidence/orca-codex-skills-2026-11-29.json",
+        "docs/research/evidence/orca-thread-goal-2026-11-29.json",
+        "docs/research/evidence/orca-session-feedback-2026-11-29.json",
+        "docs/research/evidence/orca-session-history-2026-11-29.json",
+        "docs/research/evidence/orca-chat-surface-2026-11-30.json",
+        "docs/research/evidence/orca-native-history-2026-11-30.json",
+        "docs/research/evidence/orca-bot-continuation-2026-11-30.json"
+      ],
+      "visual_score": null,
+      "note": "共享GUI聊天查找已实现并通过源码跨格式、Unicode、可见内容、历史/流式及会话隔离专项，Bot旅程共用；整体分类仍逐面实施。；共享输入的原历史、命令、焦点及草稿竞态经源码、修正版包体与安装验证，整体分类仍未全量完成；Bot固定模型、明确强度／速度、异步目录与CAS弹层焦点已通过源码、真实Codex、同包及安装专项，整体分类继续逐面复核。；旧Bot配置接续、停止后原线程重开、TUI尺寸与未知状态、全局权限保存已按真实Core与工作面验证；安装和原生范围见本轮证据，整体GUI仍未完成。"
+    },
+    {
+      "id": "native-chat-recovery",
+      "source_files": 6,
+      "source_entrypoints": [
+        "src/renderer/src/components/native-chat-recovery/toast/NativeChatResumeToast.fixture.tsx",
+        "src/renderer/src/components/native-chat-recovery/toast/NativeChatResumeToast.tsx",
+        "src/renderer/src/components/native-chat-recovery/toast/NativeChatResumeToastHost.tsx"
+      ],
+      "hetu_entrypoints": [],
+      "state": "partial_existing_requires_review",
+      "runtime_evidence": [
+        "docs/research/evidence/orca-bot-continuation-2026-11-30.json"
+      ],
+      "visual_score": null,
+      "note": "旧Bot配置接续、停止后原线程重开、TUI尺寸与未知状态、全局权限保存已按真实Core与工作面验证；安装和原生范围见本轮证据，整体GUI仍未完成。"
+    },
+    {
+      "id": "network",
+      "source_files": 2,
+      "source_entrypoints": [
+        "src/renderer/src/components/network/AddressPicker.tsx",
+        "src/renderer/src/components/network/CustomAddressDialog.tsx"
+      ],
+      "hetu_entrypoints": [],
+      "state": "mapping_required",
+      "runtime_evidence": [],
+      "visual_score": null
+    },
+    {
+      "id": "new-workspace",
+      "source_files": 43,
+      "source_entrypoints": [
+        "src/renderer/src/components/new-workspace/SmartWorkspaceNameField.fixture.tsx",
+        "src/renderer/src/components/new-workspace/SmartWorkspaceNameField.tsx",
+        "src/renderer/src/components/new-workspace/branch-selection/ComposerBaseRefPicker.tsx"
+      ],
+      "hetu_entrypoints": [],
+      "state": "mapping_required",
+      "runtime_evidence": [],
+      "visual_score": null
+    },
+    {
+      "id": "notifications",
+      "source_files": 2,
+      "source_entrypoints": [
+        "src/renderer/src/components/notifications/NotificationCardStack.tsx",
+        "src/renderer/src/components/notifications/mac-notification-permission-card.tsx"
+      ],
+      "hetu_entrypoints": [],
+      "state": "mapping_required",
+      "runtime_evidence": [],
+      "visual_score": null
+    },
+    {
+      "id": "onboarding",
+      "source_files": 30,
+      "source_entrypoints": [
+        "src/renderer/src/components/onboarding/AgentPickerButton.tsx",
+        "src/renderer/src/components/onboarding/AgentStep.tsx",
+        "src/renderer/src/components/onboarding/AgentStepSurfaceSections.tsx"
+      ],
+      "hetu_entrypoints": [],
+      "state": "mapping_required",
+      "runtime_evidence": [],
+      "visual_score": null
+    },
+    {
+      "id": "orca-profiles",
+      "source_files": 2,
+      "source_entrypoints": [
+        "src/renderer/src/components/orca-profiles/OrcaProfileSignOutConfirmDialog.tsx",
+        "src/renderer/src/components/orca-profiles/OrcaSignInProgress.tsx"
+      ],
+      "hetu_entrypoints": [],
+      "state": "mapping_required",
+      "runtime_evidence": [],
+      "visual_score": null
+    },
+    {
+      "id": "orchestration-crew",
+      "source_files": 12,
+      "source_entrypoints": [
+        "src/renderer/src/components/orchestration-crew/CrewAgentIcons.tsx",
+        "src/renderer/src/components/orchestration-crew/CrewRowDetails.tsx",
+        "src/renderer/src/components/orchestration-crew/CrewRowMenu.tsx"
+      ],
+      "hetu_entrypoints": [],
+      "state": "mapping_required",
+      "runtime_evidence": [],
+      "visual_score": null
+    },
+    {
+      "id": "pane-resize",
+      "source_files": 1,
+      "source_entrypoints": [
+        "src/renderer/src/components/pane-resize/PaneSplitResizeHandle.tsx"
+      ],
+      "hetu_entrypoints": [],
+      "state": "mapping_required",
+      "runtime_evidence": [],
+      "visual_score": null
+    },
+    {
+      "id": "perf-notices",
+      "source_files": 1,
+      "source_entrypoints": [
+        "src/renderer/src/components/perf-notices/perf-notice-toast.tsx"
+      ],
+      "hetu_entrypoints": [],
+      "state": "mapping_required",
+      "runtime_evidence": [],
+      "visual_score": null
+    },
+    {
+      "id": "pet",
+      "source_files": 1,
+      "source_entrypoints": [
+        "src/renderer/src/components/pet/PetOverlay.tsx"
+      ],
+      "hetu_entrypoints": [],
+      "state": "mapping_required",
+      "runtime_evidence": [],
+      "visual_score": null
+    },
+    {
+      "id": "plain-ssh-terminal",
+      "source_files": 3,
+      "source_entrypoints": [
+        "src/renderer/src/components/plain-ssh-terminal/OpenPlainSshTerminalButton.tsx",
+        "src/renderer/src/components/plain-ssh-terminal/PlainSshTerminalPanels.tsx",
+        "src/renderer/src/components/plain-ssh-terminal/PlainSshTerminalView.tsx"
+      ],
+      "hetu_entrypoints": [],
+      "state": "mapping_required",
+      "runtime_evidence": [],
+      "visual_score": null
+    },
+    {
+      "id": "plugins",
+      "source_files": 90,
+      "source_entrypoints": [
+        "src/renderer/src/components/plugins/PluginContributionIcon.tsx",
+        "src/renderer/src/components/plugins/catalog/PluginCardAction.tsx",
+        "src/renderer/src/components/plugins/catalog/PluginCatalogGroups.tsx"
+      ],
+      "hetu_entrypoints": [
+        "apps/desktop/src/renderer/plugin-results.tsx"
+      ],
+      "state": "partial_existing_requires_review",
+      "runtime_evidence": [],
+      "visual_score": null
+    },
+    {
+      "id": "popout.tsx",
+      "source_files": 1,
+      "source_entrypoints": [
+        "src/renderer/src/popout.tsx"
+      ],
+      "hetu_entrypoints": [],
+      "state": "mapping_required",
+      "runtime_evidence": [],
+      "visual_score": null
+    },
+    {
+      "id": "ports",
+      "source_files": 1,
+      "source_entrypoints": [
+        "src/renderer/src/components/ports/WorkspacePortScanner.tsx"
+      ],
+      "hetu_entrypoints": [],
+      "state": "mapping_required",
+      "runtime_evidence": [],
+      "visual_score": null
+    },
+    {
+      "id": "provider-accounts",
+      "source_files": 11,
+      "source_entrypoints": [
+        "src/renderer/src/components/provider-accounts/AntigravityChatApiKeyField.tsx",
+        "src/renderer/src/components/provider-accounts/AntigravityChatAuthForm.tsx",
+        "src/renderer/src/components/provider-accounts/AntigravityChatAuthMethodItems.tsx"
+      ],
+      "hetu_entrypoints": [
+        "apps/desktop/src/renderer/agent-connection.tsx"
+      ],
+      "state": "partial_existing_requires_review",
+      "runtime_evidence": [],
+      "visual_score": null
+    },
+    {
+      "id": "pull-request-page",
+      "source_files": 32,
+      "source_entrypoints": [
+        "src/renderer/src/components/pull-request-page/actions/panel.tsx",
+        "src/renderer/src/components/pull-request-page/checks/checks-tab-loading.fixture.tsx",
+        "src/renderer/src/components/pull-request-page/checks/details.tsx"
+      ],
+      "hetu_entrypoints": [],
+      "state": "mapping_required",
+      "runtime_evidence": [],
+      "visual_score": null
+    },
+    {
+      "id": "repo",
+      "source_files": 19,
+      "source_entrypoints": [
+        "src/renderer/src/components/repo/CreateFromPicker.fixture.tsx",
+        "src/renderer/src/components/repo/CreateFromPicker.tsx",
+        "src/renderer/src/components/repo/NestedRepoChecklist.tsx"
+      ],
+      "hetu_entrypoints": [],
+      "state": "mapping_required",
+      "runtime_evidence": [],
+      "visual_score": null
+    },
+    {
+      "id": "right-sidebar",
+      "source_files": 205,
+      "source_entrypoints": [
+        "src/renderer/src/components/right-sidebar/RightSidebar.tsx",
+        "src/renderer/src/components/right-sidebar/activity-bar/activity-bar-buttons.tsx",
+        "src/renderer/src/components/right-sidebar/activity-bar/activity-bar-position-menu.tsx"
+      ],
+      "hetu_entrypoints": [
+        "apps/desktop/src/renderer/agent-content.tsx"
+      ],
+      "state": "partial_existing_requires_review",
+      "runtime_evidence": [
+        "docs/research/evidence/orca-session-history-2026-11-29.json"
+      ],
+      "visual_score": null
+    },
+    {
+      "id": "runtime-access",
+      "source_files": 3,
+      "source_entrypoints": [
+        "src/renderer/src/components/runtime-access/RuntimeHostAccessFailureAlert.tsx",
+        "src/renderer/src/components/runtime-access/RuntimeHostAccessForm.tsx",
+        "src/renderer/src/components/runtime-access/RuntimeRepairDialog.tsx"
+      ],
+      "hetu_entrypoints": [],
+      "state": "mapping_required",
+      "runtime_evidence": [],
+      "visual_score": null
+    },
+    {
+      "id": "settings",
+      "source_files": 498,
+      "source_entrypoints": [
+        "src/renderer/src/components/settings/Settings.tsx",
+        "src/renderer/src/components/settings/__fixtures__/permission-notice-test-fixture.tsx",
+        "src/renderer/src/components/settings/accounts/AccountsPane.tsx"
+      ],
+      "hetu_entrypoints": [
+        "apps/desktop/src/renderer/settings.tsx",
+        "apps/desktop/src/renderer/bot-home-document.tsx",
+        "apps/desktop/src/renderer/bot-memory-settings.tsx",
+        "apps/desktop/src/renderer/bot-home-tabs.tsx",
+        "core/src/external_execution/bot_home.rs",
+        "apps/desktop/src/shared/bot-home.ts",
+        "core/src/external_execution/bot_home_batch.rs"
+      ],
+      "state": "partial_existing_requires_review",
+      "runtime_evidence": [
+        "docs/research/evidence/orca-tab-navigation-2026-11-29.json",
+        "docs/research/evidence/orca-bot-model-2026-11-29.json",
+        "docs/research/evidence/orca-codex-commands-2026-11-29.json",
+        "docs/research/evidence/orca-bot-continuation-2026-11-30.json",
+        "docs/research/evidence/orca-bot-home-2026-12-01.json",
+        "docs/research/evidence/orca-memory-plan-2026-12-01.json"
+      ],
+      "visual_score": null,
+      "note": "；Bot固定模型、明确强度／速度、异步目录与CAS弹层焦点已通过源码、真实Codex、同包及安装专项，整体分类继续逐面复核。；旧Bot配置接续、停止后原线程重开、TUI尺寸与未知状态、全局权限保存已按真实Core与工作面验证；安装和原生范围见本轮证据，整体GUI仍未完成。"
+    },
+    {
+      "id": "setup-guide",
+      "source_files": 5,
+      "source_entrypoints": [
+        "src/renderer/src/components/setup-guide/SetupGuideModal.tsx",
+        "src/renderer/src/components/setup-guide/SetupGuideProgressRing.tsx",
+        "src/renderer/src/components/setup-guide/SetupGuideSidebarEntry.fixture.tsx"
+      ],
+      "hetu_entrypoints": [],
+      "state": "mapping_required",
+      "runtime_evidence": [],
+      "visual_score": null
+    },
+    {
+      "id": "shared",
+      "source_files": 3,
+      "source_entrypoints": [
+        "src/renderer/src/components/shared/DaemonActionDialog.fixture.tsx",
+        "src/renderer/src/components/shared/MacFolderAccessFixDialog.tsx",
+        "src/renderer/src/components/shared/useDaemonActions.tsx"
+      ],
+      "hetu_entrypoints": [
+        "packages/workbench-ui/src/workbench.css"
+      ],
+      "state": "partial_existing_requires_review",
+      "runtime_evidence": [],
+      "visual_score": null
+    },
+    {
+      "id": "sidebar",
+      "source_files": 274,
+      "source_entrypoints": [
+        "src/renderer/src/components/sidebar/AttachedWorktreeCards.tsx",
+        "src/renderer/src/components/sidebar/RevealCurrent.fixture.tsx",
+        "src/renderer/src/components/sidebar/SidebarBotsSplit.fixture.tsx"
+      ],
+      "hetu_entrypoints": [
+        "packages/workbench-ui/src/library.tsx",
+        "apps/desktop/src/renderer/execution-navigation.tsx"
+      ],
+      "state": "partial_existing_requires_review",
+      "runtime_evidence": [],
+      "visual_score": null
+    },
+    {
+      "id": "skills",
+      "source_files": 64,
+      "source_entrypoints": [
+        "src/renderer/src/components/skills/SkillsPage.tsx",
+        "src/renderer/src/components/skills/catalog/SkillDetailDialog.tsx",
+        "src/renderer/src/components/skills/catalog/SkillRow.tsx"
+      ],
+      "hetu_entrypoints": [
+        "apps/desktop/src/renderer/work-agent.tsx"
+      ],
+      "state": "partial_existing_requires_review",
+      "runtime_evidence": [],
+      "visual_score": null
+    },
+    {
+      "id": "source-control",
+      "source_files": 5,
+      "source_entrypoints": [
+        "src/renderer/src/components/source-control/BaseRefPicker.tsx",
+        "src/renderer/src/components/source-control/DetachedHeadBadge.fixture.tsx",
+        "src/renderer/src/components/source-control/DetachedHeadBadge.tsx"
+      ],
+      "hetu_entrypoints": [
+        "apps/desktop/src/renderer/versions.tsx"
+      ],
+      "state": "partial_existing_requires_review",
+      "runtime_evidence": [],
+      "visual_score": null
+    },
+    {
+      "id": "space.tsx",
+      "source_files": 1,
+      "source_entrypoints": [
+        "src/renderer/src/space.tsx"
+      ],
+      "hetu_entrypoints": [],
+      "state": "mapping_required",
+      "runtime_evidence": [],
+      "visual_score": null
+    },
+    {
+      "id": "sparse",
+      "source_files": 6,
+      "source_entrypoints": [
+        "src/renderer/src/components/sparse/SparseCheckoutPresetDraftForm.tsx",
+        "src/renderer/src/components/sparse/SparseCheckoutPresetSelect.tsx",
+        "src/renderer/src/components/sparse/SparseDirectoryPicker.tsx"
+      ],
+      "hetu_entrypoints": [],
+      "state": "mapping_required",
+      "runtime_evidence": [],
+      "visual_score": null
+    },
+    {
+      "id": "ssh-authentication",
+      "source_files": 1,
+      "source_entrypoints": [
+        "src/renderer/src/components/ssh-authentication/SshPassphraseDialog.tsx"
+      ],
+      "hetu_entrypoints": [],
+      "state": "mapping_required",
+      "runtime_evidence": [],
+      "visual_score": null
+    },
+    {
+      "id": "ssh-host-form",
+      "source_files": 2,
+      "source_entrypoints": [
+        "src/renderer/src/components/ssh-host-form/SshHostAdvancedFields.fixture.tsx",
+        "src/renderer/src/components/ssh-host-form/SshHostAdvancedFields.tsx"
+      ],
+      "hetu_entrypoints": [],
+      "state": "mapping_required",
+      "runtime_evidence": [],
+      "visual_score": null
+    },
+    {
+      "id": "ssh-host-recovery",
+      "source_files": 3,
+      "source_entrypoints": [
+        "src/renderer/src/components/ssh-host-recovery/NodeDistMirrorDialog.tsx",
+        "src/renderer/src/components/ssh-host-recovery/SshHostMoveAnywayAction.tsx",
+        "src/renderer/src/components/ssh-host-recovery/SshHostNodeMirrorAction.tsx"
+      ],
+      "hetu_entrypoints": [],
+      "state": "mapping_required",
+      "runtime_evidence": [],
+      "visual_score": null
+    },
+    {
+      "id": "star-nag",
+      "source_files": 3,
+      "source_entrypoints": [
+        "src/renderer/src/components/star-nag/StarNagAgentValueMomentObserver.tsx",
+        "src/renderer/src/components/star-nag/StarNagCard.tsx",
+        "src/renderer/src/components/star-nag/StarNagToastHost.tsx"
+      ],
+      "hetu_entrypoints": [],
+      "state": "mapping_required",
+      "runtime_evidence": [],
+      "visual_score": null
+    },
+    {
+      "id": "stats",
+      "source_files": 25,
+      "source_entrypoints": [
+        "src/renderer/src/components/stats/ClaudeUsageDailyChart.tsx",
+        "src/renderer/src/components/stats/ClaudeUsageDetails.tsx",
+        "src/renderer/src/components/stats/ClaudeUsageLoadingState.tsx"
+      ],
+      "hetu_entrypoints": [],
+      "state": "mapping_required",
+      "runtime_evidence": [],
+      "visual_score": null
+    },
+    {
+      "id": "status-bar",
+      "source_files": 85,
+      "source_entrypoints": [
+        "src/renderer/src/components/status-bar/CaffeinateStatusSegment.tsx",
+        "src/renderer/src/components/status-bar/GitBlameStatusSegment.tsx",
+        "src/renderer/src/components/status-bar/NativeChatResumeStatusSegment.tsx"
+      ],
+      "hetu_entrypoints": [],
+      "state": "mapping_required",
+      "runtime_evidence": [],
+      "visual_score": null
+    },
+    {
+      "id": "store",
+      "source_files": 2,
+      "source_entrypoints": [
+        "src/renderer/src/store/slices/worktrees/create/local-base-ref-refresh-toast.fixture.tsx",
+        "src/renderer/src/store/slices/worktrees/create/local-base-ref-refresh-toast.tsx"
+      ],
+      "hetu_entrypoints": [],
+      "state": "mapping_required",
+      "runtime_evidence": [],
+      "visual_score": null
+    },
+    {
+      "id": "tab-bar",
+      "source_files": 57,
+      "source_entrypoints": [
+        "src/renderer/src/components/tab-bar/TabBar.fixture.tsx",
+        "src/renderer/src/components/tab-bar/TabBar.tsx",
+        "src/renderer/src/components/tab-bar/TabBarBotHome.fixture.tsx"
+      ],
+      "hetu_entrypoints": [
+        "apps/desktop/src/renderer/execution-tabs.tsx"
+      ],
+      "state": "partial_existing_requires_review",
+      "runtime_evidence": [
+        "docs/research/evidence/orca-gui-iteration-2026-11-28.json#execution_controls_increment",
+        "docs/research/evidence/orca-tab-workspace-2026-11-29.json",
+        "docs/research/evidence/orca-tab-navigation-2026-11-29.json",
+        "docs/research/evidence/orca-session-feedback-2026-11-29.json",
+        "docs/research/evidence/orca-session-history-2026-11-29.json"
+      ],
+      "visual_score": null,
+      "note": "四方向移动、两阶段失败恢复、固定/颜色/排序/关闭、原位标题及单窗格展开已完成本轮验证并安装e1a554e7；源码15、同包桌面15、安装4及真实Codex61/XHigh通过，MCP相同字节复用3项完整业务。全GUI与原生AX/其他平台仍按对应证据继续，visual_score不冒充全量评分。"
+    },
+    {
+      "id": "tab-group",
+      "source_files": 19,
+      "source_entrypoints": [
+        "src/renderer/src/components/tab-group/TabGroupPanel.tsx",
+        "src/renderer/src/components/tab-group/TabGroupSplitLayout.focused-underline.fixture.tsx",
+        "src/renderer/src/components/tab-group/TabGroupSplitLayout.stale-layout.fixture.tsx"
+      ],
+      "hetu_entrypoints": [
+        "apps/desktop/src/renderer/execution-pane-workspace.tsx",
+        "apps/desktop/src/renderer/execution-panes.ts"
+      ],
+      "state": "partial_existing_requires_review",
+      "runtime_evidence": [
+        "docs/research/evidence/orca-tab-workspace-2026-11-29.json"
+      ],
+      "visual_score": null,
+      "note": "四方向移动、两阶段失败恢复、固定/颜色/排序/关闭、原位标题及单窗格展开已完成本轮验证并安装e1a554e7；源码15、同包桌面15、安装4及真实Codex61/XHigh通过，MCP相同字节复用3项完整业务。全GUI与原生AX/其他平台仍按对应证据继续，visual_score不冒充全量评分。"
+    },
+    {
+      "id": "task-page",
+      "source_files": 115,
+      "source_entrypoints": [
+        "src/renderer/src/components/task-page/Content.tsx",
+        "src/renderer/src/components/task-page/Frame.tsx",
+        "src/renderer/src/components/task-page/ListChrome.tsx"
+      ],
+      "hetu_entrypoints": [],
+      "state": "mapping_required",
+      "runtime_evidence": [],
+      "visual_score": null
+    },
+    {
+      "id": "terminal",
+      "source_files": 13,
+      "source_entrypoints": [
+        "src/renderer/src/components/terminal/shells/ShellIcon.tsx",
+        "src/renderer/src/components/terminal/workbench/Terminal.tsx",
+        "src/renderer/src/components/terminal/workbench/TerminalLegacyBrowserPanes.tsx"
+      ],
+      "hetu_entrypoints": [
+        "apps/desktop/src/renderer/codex-terminal.tsx"
+      ],
+      "state": "partial_existing_requires_review",
+      "runtime_evidence": [
+        "docs/research/evidence/orca-tab-navigation-2026-11-29.json",
+        "docs/research/evidence/orca-input-ownership-2026-11-29.json",
+        "docs/research/evidence/orca-bot-model-2026-11-29.json",
+        "docs/research/evidence/orca-bot-continuation-2026-11-30.json"
+      ],
+      "visual_score": null,
+      "note": "；Bot固定模型、明确强度／速度、异步目录与CAS弹层焦点已通过源码、真实Codex、同包及安装专项，整体分类继续逐面复核。；旧Bot配置接续、停止后原线程重开、TUI尺寸与未知状态、全局权限保存已按真实Core与工作面验证；安装和原生范围见本轮证据，整体GUI仍未完成。"
+    },
+    {
+      "id": "terminal-pane",
+      "source_files": 67,
+      "source_entrypoints": [
+        "src/renderer/src/components/terminal-pane/TerminalPane.tsx",
+        "src/renderer/src/components/terminal-pane/account-restart/CodexRestartChip.tsx",
+        "src/renderer/src/components/terminal-pane/appearance/pane-top-banner/PaneTopWarningBanner.fixture.tsx"
+      ],
+      "hetu_entrypoints": [
+        "apps/desktop/src/renderer/codex-terminal.tsx",
+        "apps/desktop/src/renderer/agent-session.tsx"
+      ],
+      "state": "partial_existing_requires_review",
+      "runtime_evidence": [
+        "docs/research/evidence/orca-gui-iteration-2026-11-28.json#execution_controls_increment",
+        "docs/research/evidence/orca-bot-model-2026-11-29.json",
+        "docs/research/evidence/orca-session-feedback-2026-11-29.json",
+        "docs/research/evidence/orca-bot-continuation-2026-11-30.json"
+      ],
+      "visual_score": null,
+      "note": "TUI/GUI切换、身份图标、选择器搜索及共享输入增量已实现；单项包体与视觉结果按execution_controls_increment取证，整体分类仍未全量完成；Bot固定模型、明确强度／速度、异步目录与CAS弹层焦点已通过源码、真实Codex、同包及安装专项，整体分类继续逐面复核。；旧Bot配置接续、停止后原线程重开、TUI尺寸与未知状态、全局权限保存已按真实Core与工作面验证；安装和原生范围见本轮证据，整体GUI仍未完成。"
+    },
+    {
+      "id": "terminal-quick-commands",
+      "source_files": 8,
+      "source_entrypoints": [
+        "src/renderer/src/components/terminal-quick-commands/TerminalQuickCommandActionToggle.tsx",
+        "src/renderer/src/components/terminal-quick-commands/TerminalQuickCommandAdvancedSection.tsx",
+        "src/renderer/src/components/terminal-quick-commands/TerminalQuickCommandAppendEnterSwitch.tsx"
+      ],
+      "hetu_entrypoints": [],
+      "state": "mapping_required",
+      "runtime_evidence": [],
+      "visual_score": null
+    },
+    {
+      "id": "ui",
+      "source_files": 48,
+      "source_entrypoints": [
+        "src/renderer/src/components/ui/ButtonKeyHint.tsx",
+        "src/renderer/src/components/ui/LoadingSpinner.tsx",
+        "src/renderer/src/components/ui/ShortcutKeyCombo.tsx"
+      ],
+      "hetu_entrypoints": [],
+      "state": "mapping_required",
+      "runtime_evidence": [],
+      "visual_score": null
+    },
+    {
+      "id": "unexpected-signout",
+      "source_files": 1,
+      "source_entrypoints": [
+        "src/renderer/src/components/unexpected-signout/UnexpectedSignoutCard.tsx"
+      ],
+      "hetu_entrypoints": [],
+      "state": "mapping_required",
+      "runtime_evidence": [],
+      "visual_score": null
+    },
+    {
+      "id": "web",
+      "source_files": 3,
+      "source_entrypoints": [
+        "src/renderer/src/web/main.tsx",
+        "src/renderer/src/web/pairing/WebConnect.tsx",
+        "src/renderer/src/web/pairing/WebPairingSecurityNotice.tsx"
+      ],
+      "hetu_entrypoints": [],
+      "state": "mapping_required",
+      "runtime_evidence": [],
+      "visual_score": null
+    },
+    {
+      "id": "workspace-cleanup",
+      "source_files": 30,
+      "source_entrypoints": [
+        "src/renderer/src/components/workspace-cleanup/WorkspaceCleanupDialog.tsx",
+        "src/renderer/src/components/workspace-cleanup/browse/workspace-cleanup-applied-filter-chips.tsx",
+        "src/renderer/src/components/workspace-cleanup/browse/workspace-cleanup-browse-toolbar.tsx"
+      ],
+      "hetu_entrypoints": [],
+      "state": "mapping_required",
+      "runtime_evidence": [],
+      "visual_score": null
+    },
+    {
+      "id": "workspace-emoji",
+      "source_files": 4,
+      "source_entrypoints": [
+        "src/renderer/src/components/workspace-emoji/WorkspaceEmojiPickerButton.tsx",
+        "src/renderer/src/components/workspace-emoji/WorkspaceEmojiPickerPanel.fixture.tsx",
+        "src/renderer/src/components/workspace-emoji/WorkspaceEmojiPickerPanel.tsx"
+      ],
+      "hetu_entrypoints": [],
+      "state": "mapping_required",
+      "runtime_evidence": [],
+      "visual_score": null
+    },
+    {
+      "id": "workspace-space",
+      "source_files": 2,
+      "source_entrypoints": [
+        "src/renderer/src/components/workspace-space/SpaceWindowStatePublisher.tsx",
+        "src/renderer/src/components/workspace-space/WorkspaceSpacePage.tsx"
+      ],
+      "hetu_entrypoints": [],
+      "state": "mapping_required",
+      "runtime_evidence": [],
+      "visual_score": null
+    },
+    {
+      "id": "worktree-creation",
+      "source_files": 10,
+      "source_entrypoints": [
+        "src/renderer/src/components/worktree-creation/PendingNativeChatCreation.tsx",
+        "src/renderer/src/components/worktree-creation/VmBuildFailureCard.tsx",
+        "src/renderer/src/components/worktree-creation/VmBuildLog.tsx"
+      ],
+      "hetu_entrypoints": [],
+      "state": "mapping_required",
+      "runtime_evidence": [],
+      "visual_score": null
+    },
+    {
+      "id": "worktree-jump",
+      "source_files": 12,
+      "source_entrypoints": [
+        "src/renderer/src/components/worktree-jump/WorktreeJumpPalette.fixture.tsx",
+        "src/renderer/src/components/worktree-jump/WorktreeJumpPalette.tsx",
+        "src/renderer/src/components/worktree-jump/rows/worktree-jump-palette-browser-simulator-rows.tsx"
+      ],
+      "hetu_entrypoints": [],
+      "state": "mapping_required",
+      "runtime_evidence": [],
+      "visual_score": null
+    },
+    {
+      "id": "wsl-drive-project",
+      "source_files": 2,
+      "source_entrypoints": [
+        "src/renderer/src/components/wsl-drive-project/WslDriveProjectGitRow.tsx",
+        "src/renderer/src/components/wsl-drive-project/WslDriveUncConversionRow.tsx"
+      ],
+      "hetu_entrypoints": [],
+      "state": "mapping_required",
+      "runtime_evidence": [],
+      "visual_score": null
+    },
+    {
+      "id": "wsl-host-mark",
+      "source_files": 1,
+      "source_entrypoints": [
+        "src/renderer/src/components/wsl-host-mark/WslHostMark.tsx"
+      ],
+      "hetu_entrypoints": [],
+      "state": "mapping_required",
+      "runtime_evidence": [],
+      "visual_score": null
+    },
+    {
+      "id": "wsl-host-stopped",
+      "source_files": 2,
+      "source_entrypoints": [
+        "src/renderer/src/components/wsl-host-stopped/WslHostStoppedNotice.tsx",
+        "src/renderer/src/components/wsl-host-stopped/WslHostStoppedWorkspaceNotice.tsx"
+      ],
+      "hetu_entrypoints": [],
+      "state": "mapping_required",
+      "runtime_evidence": [],
+      "visual_score": null
+    },
+    {
+      "id": "wsl-move",
+      "source_files": 12,
+      "source_entrypoints": [
+        "src/renderer/src/components/wsl-move/WslMoveBlockerList.tsx",
+        "src/renderer/src/components/wsl-move/WslMoveDialog.tsx",
+        "src/renderer/src/components/wsl-move/WslMoveDialogModal.tsx"
+      ],
+      "hetu_entrypoints": [],
+      "state": "mapping_required",
+      "runtime_evidence": [],
+      "visual_score": null
+    }
+  ],
+  "settings_navigation": [
+    {
+      "id": "agents",
+      "source": "src/renderer/src/components/settings/navigation/settings-navigation-capability-sections.ts",
+      "state": "partial_implemented_requires_full_parity_review",
+      "hetu_entrypoint": "agents"
+    },
+    {
+      "id": "mcp-servers",
+      "source": "src/renderer/src/components/settings/navigation/settings-navigation-capability-sections.ts",
+      "state": "unreviewed"
+    },
+    {
+      "id": "accounts",
+      "source": "src/renderer/src/components/settings/navigation/settings-navigation-capability-sections.ts",
+      "state": "unreviewed"
+    },
+    {
+      "id": "orchestration",
+      "source": "src/renderer/src/components/settings/navigation/settings-navigation-capability-sections.ts",
+      "state": "unreviewed"
+    },
+    {
+      "id": "linear",
+      "source": "src/renderer/src/components/settings/navigation/settings-navigation-capability-sections.ts",
+      "state": "unreviewed"
+    },
+    {
+      "id": "computer-use",
+      "source": "src/renderer/src/components/settings/navigation/settings-navigation-capability-sections.ts",
+      "state": "partial_implemented_requires_full_parity_review",
+      "hetu_entrypoint": "computer"
+    },
+    {
+      "id": "voice",
+      "source": "src/renderer/src/components/settings/navigation/settings-navigation-capability-sections.ts",
+      "state": "unreviewed"
+    },
+    {
+      "id": "orca-account",
+      "source": "src/renderer/src/components/settings/navigation/settings-navigation-capability-sections.ts",
+      "state": "unreviewed"
+    },
+    {
+      "id": "setup-guide",
+      "source": "src/renderer/src/components/settings/navigation/settings-navigation-capability-sections.ts",
+      "state": "unreviewed"
+    },
+    {
+      "id": "general",
+      "source": "src/renderer/src/components/settings/navigation/settings-navigation-capability-sections.ts",
+      "state": "partial_implemented_requires_full_parity_review",
+      "hetu_entrypoint": "general"
+    },
+    {
+      "id": "workspace-cleanup",
+      "source": "src/renderer/src/components/settings/navigation/settings-navigation-capability-sections.ts",
+      "state": "partial_implemented_requires_full_parity_review",
+      "hetu_entrypoint": "storage"
+    },
+    {
+      "id": "integrations",
+      "source": "src/renderer/src/components/settings/navigation/settings-navigation-capability-sections.ts",
+      "state": "unreviewed"
+    },
+    {
+      "id": "mobile",
+      "source": "src/renderer/src/components/settings/navigation/settings-navigation-capability-sections.ts",
+      "state": "unreviewed"
+    },
+    {
+      "id": "appearance",
+      "source": "src/renderer/src/components/settings/navigation/settings-navigation-interface-sections.ts",
+      "state": "partial_implemented_requires_full_parity_review",
+      "hetu_entrypoint": "appearance"
+    },
+    {
+      "id": "chat",
+      "source": "src/renderer/src/components/settings/navigation/settings-navigation-interface-sections.ts",
+      "state": "partial_implemented_requires_full_parity_review",
+      "hetu_entrypoint": "chat"
+    },
+    {
+      "id": "input",
+      "source": "src/renderer/src/components/settings/navigation/settings-navigation-interface-sections.ts",
+      "state": "partial_implemented_requires_full_parity_review",
+      "hetu_entrypoint": "input"
+    },
+    {
+      "id": "notifications",
+      "source": "src/renderer/src/components/settings/navigation/settings-navigation-interface-sections.ts",
+      "state": "unreviewed"
+    },
+    {
+      "id": "shortcuts",
+      "source": "src/renderer/src/components/settings/navigation/settings-navigation-interface-sections.ts",
+      "state": "binding_editor_dispatch_implemented_full_catalog_and_native_pending",
+      "hetu_entrypoint": "shortcuts",
+      "runtime_evidence": [
+        "docs/research/evidence/orca-surface-recovery-shortcuts-2026-11-30.json",
+        "docs/research/evidence/orca-shortcut-bindings-2026-11-30.json"
+      ],
+      "note": "现有动作已接录制/持久改绑/冲突/终端优先/原操作；完整动作目录、文件功能、平台覆盖及原生仍逐项开放。"
+    },
+    {
+      "id": "stats",
+      "source": "src/renderer/src/components/settings/navigation/settings-navigation-interface-sections.ts",
+      "state": "unreviewed"
+    },
+    {
+      "id": "ssh",
+      "source": "src/renderer/src/components/settings/navigation/settings-navigation-remote-sections.ts",
+      "state": "unreviewed"
+    },
+    {
+      "id": "servers",
+      "source": "src/renderer/src/components/settings/navigation/settings-navigation-remote-sections.ts",
+      "state": "unreviewed"
+    },
+    {
+      "id": "developer-permissions",
+      "source": "src/renderer/src/components/settings/navigation/settings-navigation-remote-sections.ts",
+      "state": "unreviewed"
+    },
+    {
+      "id": "privacy",
+      "source": "src/renderer/src/components/settings/navigation/settings-navigation-remote-sections.ts",
+      "state": "unreviewed"
+    },
+    {
+      "id": "advanced",
+      "source": "src/renderer/src/components/settings/navigation/settings-navigation-remote-sections.ts",
+      "state": "unreviewed"
+    },
+    {
+      "id": "dev",
+      "source": "src/renderer/src/components/settings/navigation/settings-navigation-remote-sections.ts",
+      "state": "unreviewed"
+    },
+    {
+      "id": "experimental",
+      "source": "src/renderer/src/components/settings/navigation/settings-navigation-remote-sections.ts",
+      "state": "unreviewed"
+    },
+    {
+      "id": "plugins",
+      "source": "src/renderer/src/components/settings/navigation/settings-navigation-remote-sections.ts",
+      "state": "unreviewed"
+    },
+    {
+      "id": "automations",
+      "source": "src/renderer/src/components/settings/navigation/settings-navigation-workflow-sections.ts",
+      "state": "unreviewed"
+    },
+    {
+      "id": "artifacts",
+      "source": "src/renderer/src/components/settings/navigation/settings-navigation-workflow-sections.ts",
+      "state": "unreviewed"
+    },
+    {
+      "id": "share-skills",
+      "source": "src/renderer/src/components/settings/navigation/settings-navigation-workflow-sections.ts",
+      "state": "unreviewed"
+    },
+    {
+      "id": "shared-links",
+      "source": "src/renderer/src/components/settings/navigation/settings-navigation-workflow-sections.ts",
+      "state": "unreviewed"
+    },
+    {
+      "id": "session-history",
+      "source": "src/renderer/src/components/settings/navigation/settings-navigation-workflow-sections.ts",
+      "state": "unreviewed"
+    },
+    {
+      "id": "git",
+      "source": "src/renderer/src/components/settings/navigation/settings-navigation-workflow-sections.ts",
+      "state": "partial_implemented_requires_full_parity_review",
+      "hetu_entrypoint": "versions"
+    },
+    {
+      "id": "tasks",
+      "source": "src/renderer/src/components/settings/navigation/settings-navigation-workflow-sections.ts",
+      "state": "unreviewed"
+    },
+    {
+      "id": "terminal",
+      "source": "src/renderer/src/components/settings/navigation/settings-navigation-workflow-sections.ts",
+      "state": "partial_implemented_requires_full_parity_review",
+      "hetu_entrypoint": "terminal"
+    },
+    {
+      "id": "quick-commands",
+      "source": "src/renderer/src/components/settings/navigation/settings-navigation-workflow-sections.ts",
+      "state": "unreviewed"
+    },
+    {
+      "id": "browser",
+      "source": "src/renderer/src/components/settings/navigation/settings-navigation-workflow-sections.ts",
+      "state": "unreviewed"
+    },
+    {
+      "id": "mobile-emulator",
+      "source": "src/renderer/src/components/settings/navigation/settings-navigation-workflow-sections.ts",
+      "state": "unreviewed"
+    },
+    {
+      "id": "floating-workspace",
+      "source": "src/renderer/src/components/settings/navigation/settings-navigation-workflow-sections.ts",
+      "state": "unreviewed"
+    }
+  ],
+  "validation_states": [
+    "unreviewed",
+    "reference_fixed",
+    "implemented",
+    "runtime_passed",
+    "visual_passed"
+  ],
+  "required_checks": [
+    "布局",
+    "间距与对齐",
+    "排版",
+    "颜色",
+    "控件全部状态",
+    "交互",
+    "浅暗",
+    "宽窄",
+    "键盘与焦点",
+    "加载/空/错误/恢复",
+    "同源包体",
+    "MCP App与GUI宿主差异"
+  ],
+  "limits": [
+    "原参考源码1.4.214与安装1.4.280分开记录。",
+    "自动组件清单不证明运行时可达面完整，仍需从AppRootSurfaces、设置导航、全局命令和运行截图补齐。",
+    "原型/假按钮不作为实现，缺领域能力单列待接入。"
+  ],
+  "incremental_changes": [
+    {
+      "surface": "native-chat",
+      "change": "普通消息原文投递、问候不续接旧任务、连续工具组折叠与真实失败/待核对计数",
+      "state": "source_runtime_passed",
+      "reports": [
+        "output/verification/greeting-alignment-2026-11-28/source-round2/results.json"
+      ],
+      "limits": "源真实问候与明确继续业务、工具组夹具通过；包内单独验收。"
+    },
+    {
+      "surface": "settings",
+      "change": "智能体、外观、聊天界面、输入与编辑、终端独立分类，沿Orca能力/设置/工作流程/界面顺序组织",
+      "state": "implemented_pending_validation",
+      "hetu_entrypoints": [
+        "apps/desktop/src/renderer/settings.tsx",
+        "apps/desktop/src/renderer/codex-settings.tsx"
+      ]
+    },
+    {
+      "id": "shared-settings-groups-and-agent-surface",
+      "status": "verified_and_installed_for_current_scope",
+      "scope": [
+        "Orca实际15px标题、14px圆角、20px内边距及1px边框",
+        "13设置分类浅暗/窄窗/保存/恢复/焦点",
+        "默认GUI创建结构化会话；改变默认不切旧线程；Shell创建真实PTY",
+        "相同Geist资源、OFL随包与MCP内联字体"
+      ],
+      "source_evidence": [
+        "output/verification/greeting-alignment-2026-11-28/settings-group-source-round2/results.json",
+        "output/verification/greeting-alignment-2026-11-28/agent-settings-source-round2/results.json"
+      ],
+      "limit": "12项桌面与2项独立MCP通过；整体Orca全部GUI仍未完成。",
+      "validation_evidence": "docs/research/evidence/orca-gui-iteration-2026-11-28.json"
+    },
+    {
+      "id": "settings-field-search-and-workspace-jump",
+      "status": "verified_and_installed_for_current_scope",
+      "scope": [
+        "具体设置候选与分类、键盘、定位和MCP宿主能力过滤",
+        "Cmd/Ctrl+K快速跳转、原会话与草稿保持、窄窗",
+        "模型弹层同步初始焦点与关闭焦点、嵌套Escape"
+      ],
+      "source_evidence": [
+        "output/verification/greeting-alignment-2026-11-28/source-jump-regression-round3/results.json"
+      ],
+      "installed": true,
+      "reference_limit": "Orca1.4.280隔离profile在1440x960实际渲染快速跳转900px/top64/radius14，快速打开660px/top192/radius10。通过制品store打开模态，仅证明渲染；快捷键/真实目录搜索不据此推断。",
+      "installed_evidence": [
+        "output/verification/greeting-alignment-2026-11-28/installed-search-reviewed/results.json",
+        "output/verification/greeting-alignment-2026-11-28/installed-settings-reopen-probed/results.json",
+        "output/verification/greeting-alignment-2026-11-28/installed-search-mcp-round2/results.json"
+      ],
+      "first_failure_retained": "安装15项首次14通过/1设置重开失败；诊断完整原用例随后通过，8次重开专项通过，初次关闭原因仍未知。"
+    },
+    {
+      "id": "unified-authoring-and-quick-open",
+      "status": "source_refinement_and_regression_in_progress",
+      "installed": false,
+      "scope": [
+        "原正文、目录、快速打开和成果共用作者稿标签及Documents组件",
+        "修改保留编辑器/撤销，关闭提供保存/恢复稿/取消，独立CLI内容/SHA回读",
+        "首页创作库/AI工作区一级，小说/剧本/视频二级，底部切导航与左侧目录",
+        "计算机控制仅设置；普通会话/菜单/快速跳转移除重复入口"
+      ],
+      "source_evidence": [
+        "output/verification/greeting-alignment-2026-11-28/source-unified-navigation/results.json",
+        "output/verification/greeting-alignment-2026-11-28/source-unified-document-round3/results.json"
+      ],
+      "regression_in_progress": "output/verification/greeting-alignment-2026-11-28/source-unified-regression-round2",
+      "limit": "额外多稿关闭保护/CAS/阅读位置及完整安装版仍需验收。早期失败与主动中断的混合构建回归保留，不计通过。"
+    },
+    {
+      "date": "2026-11-29",
+      "scope": [
+        "MCP独立根、内容导航和设置装配",
+        "GUI与Bot共享聊天查找"
+      ],
+      "evidence": "docs/research/evidence/orca-chat-find-and-mcp-shell-2026-11-29.json",
+      "all_gui_complete": false
+    },
+    {
+      "date": "2026-11-29",
+      "scope": [
+        "TUI/GUI分屏、独立窗格标签与草稿",
+        "主进程绑定、关闭恢复与原会话聚焦"
+      ],
+      "evidence": "docs/research/evidence/orca-split-workspace-2026-11-29.json",
+      "all_gui_complete": false
+    },
+    {
+      "date": "2026-11-29",
+      "scope": [
+        "最近标签MRU／顺序浮层与释放提交",
+        "原会话／文稿／资料重开与活动窗格／Bot隔离"
+      ],
+      "evidence": "docs/research/evidence/orca-tab-navigation-2026-11-29.json",
+      "all_gui_complete": false,
+      "status": "verified_and_installed_increment",
+      "source_sha256": "9c4c5cb9c89b30e21af38887c947e3dc66b1539442743638865346dd8b885caa",
+      "source_tests": 21,
+      "packaged_tests": 21,
+      "mcp_tests": 3,
+      "installed_tests": 6
+    },
+    {
+      "date": "2026-11-29",
+      "scope": [
+        "Bot持久主聊天、稳定旁支标题及CAS",
+        "新主聊天与旁支菜单、搜索、键盘和窄窗避让",
+        "各窗格独立草稿、原线程、原PTY和唯一输入绑定",
+        "旁支固定引擎启动与MCP成果回读",
+        "固定历史与当前稿比较后返回原Bot"
+      ],
+      "evidence": "docs/research/evidence/orca-bot-workspace-2026-11-29.json",
+      "status": "verified_and_installed_for_current_scope",
+      "source_sha256": "038700afb611bf171c61b0862456a5d111c3d5bd17d0a4e4820e54a1fec28aff",
+      "packaged_tests": 30,
+      "mcp_tests": 3,
+      "installed_tests": 4,
+      "all_gui_complete": false
+    },
+    {
+      "date": "2026-11-29",
+      "scope": [
+        "GUI原轮次Escape中断及IME、重复、待答和草稿保护",
+        "Bot完整工作面不消费原生PTY的Escape",
+        "电脑权限与技能保留在设置，真实窗口操作通过公开CLI验收"
+      ],
+      "evidence": "docs/research/evidence/orca-input-ownership-2026-11-29.json",
+      "status": "verified_and_installed_for_current_scope",
+      "source_sha256": "1bdd0e970b93b726cb2db180fcfa27f35c807b4dfc49dc995741dc8d491e06b7",
+      "packaged_tests": 34,
+      "installed_tests": 8,
+      "mcp_validation": "identical_programs_and_resources_reuse_3",
+      "all_gui_complete": false
+    },
+    {
+      "date": "2026-11-29",
+      "scope": [
+        "普通GUI与Bot共享原消息历史、输入归属、原生粘贴与撤销",
+        "原生命令建议、参数、目录变更和固定投递账本",
+        "Bot公开session_command、原角色及配置、原键恢复",
+        "迟到读取不覆盖新草稿、补全光标无帧间重置",
+        "终端停止回读重建不抢走菜单焦点"
+      ],
+      "evidence": "docs/research/evidence/orca-composer-2026-11-29.json",
+      "status": "verified_and_installed_for_current_scope",
+      "source_sha256": "6585bfe63580203bc15791c798cdd19b4d521eab7df510aa5b35daec17e00e77",
+      "source_tests": 6,
+      "packaged_tests": 38,
+      "mcp_tests": 3,
+      "installed_tests": 12,
+      "mcp_validation": "rerun_current_binaries_and_resources",
+      "all_gui_complete": false
+    },
+    {
+      "id": "bot-fixed-native-model-options",
+      "status": "verified_and_installed_for_current_scope",
+      "scope": [
+        "Bot创建、输入底部、全局设置与旁支保存完整原生模型、强度和速度",
+        "GUI与真实PTY沿固定启动配置执行，旧记录摘要保持",
+        "原配置与旧聊天不被新设置改写，未知操作继续沿原键",
+        "异步引擎目录不改变已选表面，CAS冲突保留选择和弹层焦点"
+      ],
+      "validation_evidence": "docs/research/evidence/orca-bot-model-2026-11-29.json",
+      "source_sha256": "e1a97ecafefe56a637249f975c0891410f8f274601d7e57ded0c44667eeee14b",
+      "limit": "原生模型配置与当前工作面行为已验证，全部GUI、同视口视觉及原生宿主仍按各自范围验收。"
+    },
+    {
+      "id": "codex-model-commands-and-computer-session",
+      "status": "verified_and_installed_for_current_scope",
+      "scope": [
+        "Codex GUI与Bot共享/model、/effort模型弹层",
+        "Mac锁屏状态、原生观察与输入边界、设置刷新恢复",
+        "CLI/MCP外部执行能力发现、固定摘要分页及写入投影拒绝"
+      ],
+      "validation_evidence": "docs/research/evidence/orca-codex-commands-2026-11-29.json",
+      "limit": "共享模型入口、锁屏与能力发现增量；完整分类继续逐面复核。",
+      "source_sha256": "477bc19a1254ef18dfe4318d296f447e76efe818ab00fceaeab8b60d1ba2c482",
+      "packaged_tests": 44,
+      "mcp_tests": 3,
+      "installed_tests": 18,
+      "public_machine_checks": 10,
+      "real_model_turns": 0,
+      "all_gui_complete": false
+    },
+    {
+      "id": "codex-gui-native-skills",
+      "status": "verified_and_installed_for_current_scope",
+      "scope": [
+        "Codex GUI与Bot共享命令／技能候选、原生$token补全与撤销",
+        "当前受管App Server的skills/list、固定目录分页及迟到隔离",
+        "原线程技能草稿、结构化skill引用和公开CLI／MCP回读"
+      ],
+      "validation_evidence": "docs/research/evidence/orca-codex-skills-2026-11-29.json",
+      "all_gui_complete": false,
+      "source_sha256": "9a180bd887696aef7f964ed8da90f5196fde00b945288186d316925b11984408",
+      "packaged_tests": 47,
+      "mcp_tests": 3,
+      "installed_tests": 21,
+      "real_model_turns": 0
+    },
+    {
+      "id": "inline-skill-prompt-editor",
+      "date": "2026-11-29",
+      "status": "verified_and_installed_gui_scope_native_deferred",
+      "evidence": "docs/research/evidence/orca-prompt-editor-2026-11-29.json",
+      "scope": [
+        "Orca同版Tiptap纯文字输入",
+        "原子技能标签与原路径",
+        "GUI/Bot共享键盘、撤销、粘贴及焦点",
+        "同线程GUI/TUI草稿投影"
+      ],
+      "visual_score": null,
+      "source_sha256": "1ff3b9773c0a75749851fd6fd6aab688efbf3b2659a18314a0ad9d61e2aefff2",
+      "native_system_verification": "pending_unlock",
+      "remaining": [
+        "跨表面光标与撤销",
+        "完整命令",
+        "逐面视觉及其他原有未完成范围"
+      ]
+    },
+    {
+      "id": "codex-native-thread-goal",
+      "date": "2026-11-29",
+      "status": "see_validation_evidence",
+      "evidence": "docs/research/evidence/orca-thread-goal-2026-11-29.json",
+      "scope": [
+        "普通GUI与Bot共享原生目标输入和目标条",
+        "原线程激活、暂停、停止、恢复与清除，未知只查询原操作",
+        "原生完整相同设置复用，不依赖幂等更新的重复通知",
+        "GUI/TUI交接期间保留实际运行轮次和唯一输入权"
+      ],
+      "visual_score": null,
+      "all_gui_complete": false,
+      "limits": [
+        "目标生命周期、包体、安装及原生检查的实际结果以引用证据为准",
+        "完整命令目录、逐面同视口视觉与跨平台继续独立验收"
+      ]
+    },
+    {
+      "id": "session-creation-and-reveal-focus",
+      "date": "2026-11-29",
+      "status": "verified_and_installed_for_current_scope",
+      "source_sha256": "3ca06a0cc7f6345c7a236c4e9490d7d7f8a17c4ecafa1e203f7a4ef7193aded6",
+      "evidence": "docs/research/evidence/orca-session-placeholder-2026-11-29.json",
+      "scope": [
+        "未使用默认占位与真实空会话分开，不产生额外目录记录",
+        "关闭重开、原草稿和历史保持",
+        "GUI/TUI显示恢复不抢标签及分隔条键盘焦点"
+      ],
+      "all_gui_complete": false,
+      "visual_score": null
+    },
+    {
+      "id": "native-agent-mcp-panel",
+      "date": "2026-11-29",
+      "status": "verified_and_installed_for_current_scope",
+      "source_sha256": "9f3f55123467e96ecad37d4b8e27943c079c570c4b2ab4a2aa8d1094f012b683",
+      "evidence": "docs/research/evidence/orca-mcp-panel-2026-11-29.json",
+      "scope": [
+        "共享GUI/Bot输入上沿MCP面板",
+        "用户CAS启停/原生重载和OAuth/同名环境",
+        "公开CLI/stdio及原键恢复",
+        "停止/unknown面板恢复与占位移除状态",
+        "两端宿主与作者资料保护"
+      ],
+      "all_gui_complete": false,
+      "visual_score": null
+    },
+    {
+      "id": "session-feedback-and-record-removal",
+      "date": "2026-11-29",
+      "status": "verified_and_installed_for_current_scope",
+      "source_sha256": "3003aa54c66851af93773c7c1dea01042b6c55b19b72f71029961b9a2ed4cb8c",
+      "evidence": "docs/research/evidence/orca-session-feedback-2026-11-29.json",
+      "scope": [
+        "普通GUI/Bot的MCP动作失败按确切服务器环境保持，读取错误独立",
+        "实际移除保存原稿及恢复记录，不创建新空会话，不接管另一窗格",
+        "主进程推进绑定，移除回执丢失只读恢复，旧绑定拒绝",
+        "正常退出/重开、浅暗窄窗、原草稿与焦点验证"
+      ],
+      "all_gui_complete": false,
+      "visual_score": null
+    },
+    {
+      "id": "registered-session-history-and-mixed-tabs",
+      "date": "2026-11-29",
+      "status": "verified_and_installed_incremental_scope_native_pending",
+      "source_sha256": "5468e7a122885d9ec3150652a8850898f7f9f359e15353dd7f1d56352c6fbefb",
+      "evidence": "docs/research/evidence/orca-session-history-2026-11-29.json",
+      "scope": [
+        "普通GUI与Bot共享/resume历史搜索，沿原WorkRef或当前Bot目录读取",
+        "弹窗归稳定窗格Owner，成功打开目的地才关闭，失败保留搜索与源草稿",
+        "已在其他窗格的会话返回原窗格，保留双方线程与草稿，不创建替代线程",
+        "按Orca历史分隔行、搜索、两阶段Escape和统一混合标签轨道核对排版与键盘",
+        "Bot空闲时观察原MCP状态修订，面板关闭不新增MCP发现"
+      ],
+      "all_gui_complete": false,
+      "visual_score": null
+    },
+    {
+      "id": "chat-surface-empty-and-message-rail",
+      "date": "2026-11-30",
+      "status": "verified_and_installed_incremental_scope",
+      "evidence": "docs/research/evidence/orca-chat-surface-2026-11-30.json",
+      "scope": [
+        "同视口实测空聊天、96px输入卡片及浅暗画布",
+        "Bot首次引导和固定名称/身份",
+        "90条原消息定位、键盘、鼠标间隙、草稿和Undo"
+      ],
+      "all_gui_complete": false,
+      "visual_score": null,
+      "source_sha256": "b6d7af36446b9774fd9c1f17a2d3069d3191f8feb6f484224188288490e2ba54"
+    },
+    {
+      "id": "codex-native-fork-and-terminal-feedback",
+      "date": "2026-11-30",
+      "status": "installed_incremental_scope_verified_complete_lifecycle_not_passed",
+      "source_sha256": "7d095b9456261b1138aa126ba2c0eb0fa52fd4d5e1eeb94efb98837956900910",
+      "evidence": "docs/research/evidence/orca-fork-2026-11-30.json",
+      "scope": [
+        "已完成回复与/fork复用原生完整轮次边界、固定模型和独立新标签",
+        "独立受管临时App Server退出后交接writer，未知和关闭失败沿原键恢复",
+        "原来源草稿、阅读位置和选区保持，当前失败和旧终端input/resize反馈分开",
+        "公开CLI/MCP与GUI共用，MCP App独立业务外壳"
+      ],
+      "all_gui_complete": false,
+      "visual_score": null
+    },
+    {
+      "id": "normal-quit-focused-drafts-and-installed-lifecycle",
+      "date": "2026-11-30",
+      "status": "verified_and_installed_incremental_scope",
+      "source_sha256": "bbdec93ae564ea501e164087ea517516fa8629c6bce0b118d412a58f2c507035",
+      "evidence": "docs/research/evidence/orca-shutdown-2026-11-30.json",
+      "scope": [
+        "聚焦的宿主已知草稿及全部窗格回执，保存失败留窗和重试",
+        "首次will-quit等待在途请求及受管后台，第二次正常退出",
+        "Core错误路径的实际回收，Node与浏览器测试调试传输释放",
+        "同制品包内18项与安装18项连续旅程，真实Codex零新增模型轮次，独立MCP App四项"
+      ],
+      "complete_installed_lifecycle_for_this_matrix": true,
+      "all_gui_complete": false,
+      "visual_score": null
+    },
+    {
+      "surface": "native-chat",
+      "change": "Codex提供方原生目录、账号/渠道固定分页和搜索、原线程登记及GUI/TUI恢复；普通机器入口共用。",
+      "state": "source_real_protocol_verified_package_pending",
+      "reports": [
+        "docs/research/evidence/orca-native-history-2026-11-30.json"
+      ],
+      "limits": [
+        "其他引擎原生目录未由本轮覆盖。",
+        "完整GUI及同版安装仍按独立门槛验收。"
+      ]
+    },
+    {
+      "id": "bot-inline-name-and-home-activity",
+      "state": "installed_headless_and_machine_verified_native_desktop_pending",
+      "scope": [
+        "名称原位保存与原Bot引用/焦点/关闭守卫",
+        "新建与编辑样式作用域隔离",
+        "主页真实活动状态与原待答",
+        "独立无头界面入口及桌面占用门禁"
+      ],
+      "validation_evidence": "docs/research/evidence/orca-bot-inline-2026-11-30.json",
+      "limit": "7条组件、187/41单测、4门禁、4独立MCP业务及包体/安装各9机器检查、真实Codex GUI/TUI零轮次通过；本轮原生桌面待安排，全部GUI未完成。"
+    },
+    {
+      "date": "2026-11-30",
+      "scope": "会话关闭重开、剩余文稿、资料返回、输入绑定和标签双击改名",
+      "status": "installed_verified",
+      "evidence": "docs/research/evidence/orca-session-reopen-2026-11-30.json",
+      "all_orca_gui_complete": false,
+      "source_sha256": "51ac192c2c1257b4181c3e7b1c300412c20e0c88f2bdc4e04dc9258c20b526dd"
+    },
+    {
+      "date": "2026-11-30",
+      "scope": "Orca默认快捷键查找与工作面局部渲染恢复",
+      "status": "installed_verified_native_arrangement_pending",
+      "evidence": "docs/research/evidence/orca-surface-recovery-shortcuts-2026-11-30.json",
+      "all_orca_gui_complete": false,
+      "source_sha256": "6dff43418a8dd6e5e7fe110c82e9a27b6a322b0dddf224b80e5646d9d5ab06f0"
+    },
+    {
+      "date": "2026-11-30",
+      "scope": "快捷键录制、配置与实际输入派发",
+      "status": "installed_background_verified_native_pending",
+      "evidence": "docs/research/evidence/orca-shortcut-bindings-2026-11-30.json",
+      "all_orca_gui_complete": false,
+      "source_sha256": "5abc0ae76940fad92d969b63e58bc3e1870a8bc5253644058012f4ce65913ea0",
+      "note": "现有动作绑定和终端优先级已覆盖本机；MCP四旅程及包内/安装机器回读通过，原作者窗口保持。原生与全目录仍开放。"
+    },
+    {
+      "date": "2026-11-30",
+      "scope": "Bot权限内页与原生策略",
+      "status": "installed_background_verified_native_pending",
+      "evidence": "docs/research/evidence/orca-bot-permissions-2026-11-30.json",
+      "all_orca_gui_complete": false,
+      "source_sha256": "087b533a8f0e388278513c8dfd5e75ee9b58b0cc9cdb27a763797fd5d2db17d1"
+    },
+    {
+      "id": "bot-tool-editor-2026-11-30",
+      "surface": "bots",
+      "change": "同目录CAS原子重命名、手动详情后重新粘贴取舍、精确参数行、名称建议与弹层焦点",
+      "state": "installed_increment_validated_full_parity_open",
+      "reports": [
+        "docs/research/evidence/orca-bot-editor-2026-11-30.json"
+      ],
+      "limits": "69条随包用例逐项最终核验，首轮两条整旅程总预算超时与定向复验分别保留；独立MCP App四项、安装19条交互与真实Codex双表面通过。原生窗口、系统IME、Bot技能来源及完整视觉仍开放。"
+    },
+    {
+      "id": "bot-skills-and-record-2026-12-01",
+      "surface": "bots",
+      "change": "自身和项目技能来源、原生动态加载、停止与尺寸事务锁及机器原子快照读取",
+      "state": "installed_increment_validated_full_parity_open",
+      "reports": [
+        "docs/research/evidence/orca-bot-skills-2026-12-01.json",
+        "docs/research/evidence/orca-session-record-2026-12-01.json"
+      ],
+      "limits": "395fdbe5包75/安装43条无头、两处各10机器/12官方MCP/2真实Codex及最终两次GPT-6.1-Sol/XHigh正文采用通过；旧候选失败与一次读取中断输入保留。无本轮原生窗口或系统输入，完整范围继续开放。"
+    },
+    {
+      "id": "bot-tool-paste-2026-12-01",
+      "surface": "bots",
+      "change": "命令粘贴的平台反斜杠、引号、前置私密环境、Shell拒绝与简短名称",
+      "state": "installed_increment_validated_full_parity_open",
+      "reports": [
+        "docs/research/evidence/orca-tool-paste-2026-12-01.json"
+      ],
+      "limits": "76条同源码组件/随包运行时、44条安装运行时、Node25的210会话/50外部单测通过；两处各10机器/12官方MCP/2真实Codex通过。原生同视口、系统输入和其他Bots领域保持开放。"
+    },
+    {
+      "id": "bot-home-2026-12-01",
+      "surface": "bots",
+      "change": "Soul/Memory/主题文稿与公共标签、固定资料快照、历史撤销及键盘输入归属",
+      "state": "installed_increment_validated_full_parity_open",
+      "reports": [
+        "docs/research/evidence/orca-bot-home-2026-12-01.json"
+      ],
+      "limits": "冻结91项组件/包内运行时和安装59项通过；两处机器10/公开MCP15/真实Codex2表面通过。原候选实际模型2输入和MCP App4按25项相同运行时复用；原生同视口及其他领域继续开放。"
+    },
+    {
+      "id": "memory-plan-2026-12-01",
+      "surface": "bots",
+      "change": "跨文稿原子记忆整理、分组差异及保留后来记忆的整组撤销",
+      "state": "source_validated_schedule_and_package_pending",
+      "reports": [
+        "docs/research/evidence/orca-memory-plan-2026-12-01.json"
+      ],
+      "limits": "Core63、组件16、官方MCP新增12/旧资料15与外部适配50通过；未装配本增量，Schedule、原生同视口及完整其他GUI保持开放。"
+    },
+    {
+      "id": "background-runs-2026-12-01",
+      "surface": "bots",
+      "change": "Core固定手动记忆运行、仅回复及持久时限、原子资料应用和MCP错误信封",
+      "state": "source_verified_schedule_ui_and_package_pending",
+      "reports": [
+        "docs/research/evidence/orca-background-runs-2026-12-01.json"
+      ],
+      "limits": "自动时段、两设置宿主和新候选未完成；真实策略一次模型、120095ms时限及11项公开MCP正负例分别取证。"
+    }
+  ],
+  "root_sources": [
+    {
+      "path": "src/renderer/src/app-shell/AppWorkspaceShell.tsx",
+      "sha256": "60659021cd8968b054bb4f5451fb34d8538ba8db7265114b6e607c3287d0ce54"
+    },
+    {
+      "path": "src/renderer/src/app-shell/AppRootSurfaces.tsx",
+      "sha256": "45b3f179aa680ea8f64113ea95ee466a80b8545a89fc47cbf7a99d4269534d1f"
+    },
+    {
+      "path": "src/renderer/src/app-shell/root-surfaces/AppNotificationCards.tsx",
+      "sha256": "5a77f8ab923851f04301528fb4fec7656f8d80b0f73032018e55696cf98f09da"
+    }
+  ],
+  "root_surfaces": [
+    {
+      "kind": "boundary",
+      "id": "sidebar.worktrees",
+      "source": "src/renderer/src/app-shell/AppWorkspaceShell.tsx",
+      "line": 77,
+      "state": "mapping_required",
+      "hetu_entrypoints": [],
+      "runtime_evidence": []
+    },
+    {
+      "kind": "modal",
+      "id": "bot-templates",
+      "source": "src/renderer/src/app-shell/AppWorkspaceShell.tsx",
+      "line": 123,
+      "state": "mapping_required",
+      "hetu_entrypoints": [],
+      "runtime_evidence": []
+    },
+    {
+      "kind": "page",
+      "id": "settings",
+      "source": "src/renderer/src/app-shell/AppWorkspaceShell.tsx",
+      "line": 144,
+      "state": "partial_domain_mapping_requires_full_review",
+      "hetu_entrypoints": [
+        "apps/desktop/src/renderer/settings.tsx"
+      ],
+      "runtime_evidence": [
+        "docs/research/evidence/orca-surface-recovery-shortcuts-2026-11-30.json"
+      ],
+      "note": "独立设置新增默认快捷键目录和内页局部恢复；自定义快捷键、其余设置及全部视觉范围仍开放。"
+    },
+    {
+      "kind": "page",
+      "id": "skills",
+      "source": "src/renderer/src/app-shell/AppWorkspaceShell.tsx",
+      "line": 145,
+      "state": "partial_domain_mapping_requires_full_review",
+      "hetu_entrypoints": [
+        "apps/desktop/src/renderer/work-agent.tsx"
+      ],
+      "runtime_evidence": [],
+      "note": "套件安装/状态/指南已有实现；独立Skills页与完整交互待复刻。"
+    },
+    {
+      "kind": "page",
+      "id": "artifacts",
+      "source": "src/renderer/src/app-shell/AppWorkspaceShell.tsx",
+      "line": 146,
+      "state": "partial_domain_mapping_requires_full_review",
+      "hetu_entrypoints": [
+        "apps/desktop/src/renderer/artwork.tsx",
+        "apps/desktop/src/renderer/media.tsx"
+      ],
+      "runtime_evidence": [],
+      "note": "作品成果按原Core归属；Orca通用产物页与分享行为另验。"
+    },
+    {
+      "kind": "page",
+      "id": "tasks",
+      "source": "src/renderer/src/app-shell/AppWorkspaceShell.tsx",
+      "line": 147,
+      "state": "partial_domain_mapping_requires_full_review",
+      "hetu_entrypoints": [
+        "apps/desktop/src/renderer/task-review.tsx"
+      ],
+      "runtime_evidence": [],
+      "note": "固定创作任务与作者审阅已有入口；外部任务源和通用任务页未据此声明。"
+    },
+    {
+      "kind": "page",
+      "id": "automations",
+      "source": "src/renderer/src/app-shell/AppWorkspaceShell.tsx",
+      "line": 148,
+      "state": "mapping_required",
+      "hetu_entrypoints": [],
+      "runtime_evidence": []
+    },
+    {
+      "kind": "page",
+      "id": "activity",
+      "source": "src/renderer/src/app-shell/AppWorkspaceShell.tsx",
+      "line": 149,
+      "state": "mapping_required",
+      "hetu_entrypoints": [],
+      "runtime_evidence": []
+    },
+    {
+      "kind": "page",
+      "id": "space",
+      "source": "src/renderer/src/app-shell/AppWorkspaceShell.tsx",
+      "line": 150,
+      "state": "mapping_required",
+      "hetu_entrypoints": [],
+      "runtime_evidence": []
+    },
+    {
+      "kind": "page",
+      "id": "mobile",
+      "source": "src/renderer/src/app-shell/AppWorkspaceShell.tsx",
+      "line": 151,
+      "state": "mapping_required",
+      "hetu_entrypoints": [],
+      "runtime_evidence": []
+    },
+    {
+      "kind": "page",
+      "id": "terminal",
+      "source": "src/renderer/src/app-shell/AppWorkspaceShell.tsx",
+      "line": 158,
+      "state": "partial_domain_mapping_requires_full_review",
+      "hetu_entrypoints": [
+        "apps/desktop/src/renderer/agent-session.tsx",
+        "apps/desktop/src/renderer/codex-terminal.tsx"
+      ],
+      "runtime_evidence": [
+        "docs/research/evidence/orca-split-workspace-2026-11-29.json"
+      ],
+      "note": "向右/向下分屏、空工作面选择、独立PTY与双GUI、原窗格聚焦和输入绑定已实施；源码11条旅程通过，全部菜单和安装版全GUI仍继续逐项对照。"
+    },
+    {
+      "kind": "boundary",
+      "id": "app.workspace-shell",
+      "source": "src/renderer/src/app-shell/AppWorkspaceShell.tsx",
+      "line": 196,
+      "state": "partial_business_page_recovery_implemented_native_pending",
+      "hetu_entrypoints": [
+        "apps/desktop/src/renderer/index.tsx"
+      ],
+      "runtime_evidence": [
+        "docs/research/evidence/orca-surface-recovery-shortcuts-2026-11-30.json"
+      ],
+      "note": "已为现有业务页面保留导航与局部重新显示；侧栏、浮层和完整根壳不据此关闭。"
+    },
+    {
+      "kind": "boundary",
+      "id": "terminal.workbench",
+      "source": "src/renderer/src/app-shell/AppWorkspaceShell.tsx",
+      "line": 271,
+      "state": "partial_local_recovery_implemented_native_pending",
+      "hetu_entrypoints": [
+        "apps/desktop/src/renderer/codex-terminal.tsx",
+        "apps/desktop/src/renderer/agent-chat.tsx",
+        "apps/desktop/src/renderer/documents.tsx"
+      ],
+      "runtime_evidence": [
+        "docs/research/evidence/orca-surface-recovery-shortcuts-2026-11-30.json"
+      ],
+      "note": "聊天、终端与文稿子树具备独立恢复；工作台其余根边界与覆盖仍须逐项审查。"
+    },
+    {
+      "kind": "boundary",
+      "id": "right-sidebar",
+      "source": "src/renderer/src/app-shell/AppWorkspaceShell.tsx",
+      "line": 313,
+      "state": "mapping_required",
+      "hetu_entrypoints": [],
+      "runtime_evidence": []
+    },
+    {
+      "kind": "boundary",
+      "id": "overlay.floating-workspace",
+      "source": "src/renderer/src/app-shell/AppRootSurfaces.tsx",
+      "line": 152,
+      "state": "mapping_required",
+      "hetu_entrypoints": [],
+      "runtime_evidence": []
+    },
+    {
+      "kind": "boundary",
+      "id": "overlay.status-bar",
+      "source": "src/renderer/src/app-shell/AppRootSurfaces.tsx",
+      "line": 175,
+      "state": "mapping_required",
+      "hetu_entrypoints": [],
+      "runtime_evidence": []
+    },
+    {
+      "kind": "modal",
+      "id": "new-workspace-composer",
+      "source": "src/renderer/src/app-shell/AppRootSurfaces.tsx",
+      "line": 185,
+      "state": "mapping_required",
+      "hetu_entrypoints": [],
+      "runtime_evidence": []
+    },
+    {
+      "kind": "boundary",
+      "id": "modal.new-workspace-composer",
+      "source": "src/renderer/src/app-shell/AppRootSurfaces.tsx",
+      "line": 186,
+      "state": "mapping_required",
+      "hetu_entrypoints": [],
+      "runtime_evidence": []
+    },
+    {
+      "kind": "modal",
+      "id": "add-repo",
+      "source": "src/renderer/src/app-shell/AppRootSurfaces.tsx",
+      "line": 192,
+      "state": "mapping_required",
+      "hetu_entrypoints": [],
+      "runtime_evidence": []
+    },
+    {
+      "kind": "boundary",
+      "id": "modal.add-repo",
+      "source": "src/renderer/src/app-shell/AppRootSurfaces.tsx",
+      "line": 192,
+      "state": "mapping_required",
+      "hetu_entrypoints": [],
+      "runtime_evidence": []
+    },
+    {
+      "kind": "modal",
+      "id": "confirm-non-git-folder",
+      "source": "src/renderer/src/app-shell/AppRootSurfaces.tsx",
+      "line": 197,
+      "state": "mapping_required",
+      "hetu_entrypoints": [],
+      "runtime_evidence": []
+    },
+    {
+      "kind": "boundary",
+      "id": "modal.confirm-non-git-folder",
+      "source": "src/renderer/src/app-shell/AppRootSurfaces.tsx",
+      "line": 198,
+      "state": "mapping_required",
+      "hetu_entrypoints": [],
+      "runtime_evidence": []
+    },
+    {
+      "kind": "modal",
+      "id": "confirm-add-project-from-folder",
+      "source": "src/renderer/src/app-shell/AppRootSurfaces.tsx",
+      "line": 202,
+      "state": "mapping_required",
+      "hetu_entrypoints": [],
+      "runtime_evidence": []
+    },
+    {
+      "kind": "boundary",
+      "id": "modal.confirm-add-project-from-folder",
+      "source": "src/renderer/src/app-shell/AppRootSurfaces.tsx",
+      "line": 203,
+      "state": "mapping_required",
+      "hetu_entrypoints": [],
+      "runtime_evidence": []
+    },
+    {
+      "kind": "modal",
+      "id": "project-added",
+      "source": "src/renderer/src/app-shell/AppRootSurfaces.tsx",
+      "line": 207,
+      "state": "mapping_required",
+      "hetu_entrypoints": [],
+      "runtime_evidence": []
+    },
+    {
+      "kind": "boundary",
+      "id": "modal.project-added",
+      "source": "src/renderer/src/app-shell/AppRootSurfaces.tsx",
+      "line": 208,
+      "state": "mapping_required",
+      "hetu_entrypoints": [],
+      "runtime_evidence": []
+    },
+    {
+      "kind": "modal",
+      "id": "agent-session-history",
+      "source": "src/renderer/src/app-shell/AppRootSurfaces.tsx",
+      "line": 213,
+      "state": "mapping_required",
+      "hetu_entrypoints": [],
+      "runtime_evidence": []
+    },
+    {
+      "kind": "boundary",
+      "id": "modal.agent-session-history",
+      "source": "src/renderer/src/app-shell/AppRootSurfaces.tsx",
+      "line": 214,
+      "state": "mapping_required",
+      "hetu_entrypoints": [],
+      "runtime_evidence": []
+    },
+    {
+      "kind": "modal",
+      "id": "chat-account-usage",
+      "source": "src/renderer/src/app-shell/AppRootSurfaces.tsx",
+      "line": 218,
+      "state": "mapping_required",
+      "hetu_entrypoints": [],
+      "runtime_evidence": []
+    },
+    {
+      "kind": "boundary",
+      "id": "modal.chat-account-usage",
+      "source": "src/renderer/src/app-shell/AppRootSurfaces.tsx",
+      "line": 219,
+      "state": "mapping_required",
+      "hetu_entrypoints": [],
+      "runtime_evidence": []
+    },
+    {
+      "kind": "modal",
+      "id": "node-dist-mirror",
+      "source": "src/renderer/src/app-shell/AppRootSurfaces.tsx",
+      "line": 226,
+      "state": "mapping_required",
+      "hetu_entrypoints": [],
+      "runtime_evidence": []
+    },
+    {
+      "kind": "boundary",
+      "id": "modal.node-dist-mirror",
+      "source": "src/renderer/src/app-shell/AppRootSurfaces.tsx",
+      "line": 227,
+      "state": "mapping_required",
+      "hetu_entrypoints": [],
+      "runtime_evidence": []
+    },
+    {
+      "kind": "modal",
+      "id": "diagram-viewer",
+      "source": "src/renderer/src/app-shell/AppRootSurfaces.tsx",
+      "line": 233,
+      "state": "mapping_required",
+      "hetu_entrypoints": [],
+      "runtime_evidence": []
+    },
+    {
+      "kind": "boundary",
+      "id": "modal.diagram-viewer",
+      "source": "src/renderer/src/app-shell/AppRootSurfaces.tsx",
+      "line": 234,
+      "state": "mapping_required",
+      "hetu_entrypoints": [],
+      "runtime_evidence": []
+    },
+    {
+      "kind": "boundary",
+      "id": "modal.workspace-cleanup",
+      "source": "src/renderer/src/app-shell/AppRootSurfaces.tsx",
+      "line": 243,
+      "state": "mapping_required",
+      "hetu_entrypoints": [],
+      "runtime_evidence": []
+    },
+    {
+      "kind": "modal",
+      "id": "workspace-cleanup",
+      "source": "src/renderer/src/app-shell/AppRootSurfaces.tsx",
+      "line": 244,
+      "state": "mapping_required",
+      "hetu_entrypoints": [],
+      "runtime_evidence": []
+    },
+    {
+      "kind": "modal",
+      "id": "quick-open",
+      "source": "src/renderer/src/app-shell/AppRootSurfaces.tsx",
+      "line": 252,
+      "state": "implemented_source_validation_in_progress",
+      "hetu_entrypoints": [
+        "apps/desktop/src/renderer/content-quick-open.tsx",
+        "apps/desktop/src/renderer/agent-content.tsx"
+      ],
+      "runtime_evidence": [
+        "output/verification/greeting-alignment-2026-11-28/source-unified-navigation/results.json"
+      ],
+      "note": "映射当前作品正式文稿与资料；不读取任意本机文件。作者追加要求同一标签直接编辑。"
+    },
+    {
+      "kind": "boundary",
+      "id": "modal.quick-open",
+      "source": "src/renderer/src/app-shell/AppRootSurfaces.tsx",
+      "line": 252,
+      "state": "implemented_source_validation_in_progress",
+      "hetu_entrypoints": [
+        "apps/desktop/src/renderer/content-quick-open.tsx",
+        "apps/desktop/src/renderer/agent-content.tsx"
+      ],
+      "runtime_evidence": [
+        "output/verification/greeting-alignment-2026-11-28/source-unified-navigation/results.json"
+      ],
+      "note": "映射当前作品正式文稿与资料；不读取任意本机文件。作者追加要求同一标签直接编辑。"
+    },
+    {
+      "kind": "boundary",
+      "id": "modal.worktree-palette",
+      "source": "src/renderer/src/app-shell/AppRootSurfaces.tsx",
+      "line": 258,
+      "state": "partial_implemented_and_installed",
+      "hetu_entrypoints": [
+        "apps/desktop/src/renderer/execution-jump-palette.tsx"
+      ],
+      "runtime_evidence": [
+        "output/verification/greeting-alignment-2026-11-28/installed-search-reviewed/results.json",
+        "output/verification/greeting-alignment-2026-11-28/orca-palette-direct-reference-round3.json"
+      ],
+      "note": "复用已登记作品、当前范围会话、Bots与页面动作；任意目录/远程/任务源搜索仍需适配。"
+    },
+    {
+      "kind": "modal",
+      "id": "worktree-palette",
+      "source": "src/renderer/src/app-shell/AppRootSurfaces.tsx",
+      "line": 259,
+      "state": "partial_implemented_and_installed",
+      "hetu_entrypoints": [
+        "apps/desktop/src/renderer/execution-jump-palette.tsx"
+      ],
+      "runtime_evidence": [
+        "output/verification/greeting-alignment-2026-11-28/installed-search-reviewed/results.json",
+        "output/verification/greeting-alignment-2026-11-28/orca-palette-direct-reference-round3.json"
+      ],
+      "note": "复用已登记作品、当前范围会话、Bots与页面动作；任意目录/远程/任务源搜索仍需适配。"
+    },
+    {
+      "kind": "modal",
+      "id": "setup-guide",
+      "source": "src/renderer/src/app-shell/AppRootSurfaces.tsx",
+      "line": 265,
+      "state": "mapping_required",
+      "hetu_entrypoints": [],
+      "runtime_evidence": []
+    },
+    {
+      "kind": "boundary",
+      "id": "modal.setup-guide",
+      "source": "src/renderer/src/app-shell/AppRootSurfaces.tsx",
+      "line": 265,
+      "state": "mapping_required",
+      "hetu_entrypoints": [],
+      "runtime_evidence": []
+    },
+    {
+      "kind": "modal",
+      "id": "feature-wall",
+      "source": "src/renderer/src/app-shell/AppRootSurfaces.tsx",
+      "line": 270,
+      "state": "mapping_required",
+      "hetu_entrypoints": [],
+      "runtime_evidence": []
+    },
+    {
+      "kind": "boundary",
+      "id": "modal.feature-wall",
+      "source": "src/renderer/src/app-shell/AppRootSurfaces.tsx",
+      "line": 270,
+      "state": "mapping_required",
+      "hetu_entrypoints": [],
+      "runtime_evidence": []
+    },
+    {
+      "kind": "modal",
+      "id": "feature-tips",
+      "source": "src/renderer/src/app-shell/AppRootSurfaces.tsx",
+      "line": 275,
+      "state": "mapping_required",
+      "hetu_entrypoints": [],
+      "runtime_evidence": []
+    },
+    {
+      "kind": "boundary",
+      "id": "modal.feature-tips",
+      "source": "src/renderer/src/app-shell/AppRootSurfaces.tsx",
+      "line": 275,
+      "state": "mapping_required",
+      "hetu_entrypoints": [],
+      "runtime_evidence": []
+    },
+    {
+      "kind": "boundary",
+      "id": "overlay.pet",
+      "source": "src/renderer/src/app-shell/AppRootSurfaces.tsx",
+      "line": 293,
+      "state": "mapping_required",
+      "hetu_entrypoints": [],
+      "runtime_evidence": []
+    },
+    {
+      "kind": "boundary",
+      "id": "overlay.native-chat-resume-on-restart",
+      "source": "src/renderer/src/app-shell/AppRootSurfaces.tsx",
+      "line": 305,
+      "state": "mapping_required",
+      "hetu_entrypoints": [],
+      "runtime_evidence": []
+    },
+    {
+      "kind": "boundary",
+      "id": "overlay.star-nag-toast",
+      "source": "src/renderer/src/app-shell/AppRootSurfaces.tsx",
+      "line": 309,
+      "state": "mapping_required",
+      "hetu_entrypoints": [],
+      "runtime_evidence": []
+    },
+    {
+      "kind": "boundary",
+      "id": "overlay.telemetry-first-launch",
+      "source": "src/renderer/src/app-shell/AppRootSurfaces.tsx",
+      "line": 319,
+      "state": "mapping_required",
+      "hetu_entrypoints": [],
+      "runtime_evidence": []
+    },
+    {
+      "kind": "boundary",
+      "id": "overlay.zoom",
+      "source": "src/renderer/src/app-shell/AppRootSurfaces.tsx",
+      "line": 322,
+      "state": "mapping_required",
+      "hetu_entrypoints": [],
+      "runtime_evidence": []
+    },
+    {
+      "kind": "modal",
+      "id": "delete-worktree",
+      "source": "src/renderer/src/app-shell/AppRootSurfaces.tsx",
+      "line": 326,
+      "state": "mapping_required",
+      "hetu_entrypoints": [],
+      "runtime_evidence": []
+    },
+    {
+      "kind": "boundary",
+      "id": "modal.delete-worktree",
+      "source": "src/renderer/src/app-shell/AppRootSurfaces.tsx",
+      "line": 327,
+      "state": "mapping_required",
+      "hetu_entrypoints": [],
+      "runtime_evidence": []
+    },
+    {
+      "kind": "modal",
+      "id": "preserved-branch-review",
+      "source": "src/renderer/src/app-shell/AppRootSurfaces.tsx",
+      "line": 331,
+      "state": "mapping_required",
+      "hetu_entrypoints": [],
+      "runtime_evidence": []
+    },
+    {
+      "kind": "boundary",
+      "id": "modal.preserved-branch-review",
+      "source": "src/renderer/src/app-shell/AppRootSurfaces.tsx",
+      "line": 332,
+      "state": "mapping_required",
+      "hetu_entrypoints": [],
+      "runtime_evidence": []
+    },
+    {
+      "kind": "boundary",
+      "id": "modal.ssh-passphrase",
+      "source": "src/renderer/src/app-shell/AppRootSurfaces.tsx",
+      "line": 339,
+      "state": "mapping_required",
+      "hetu_entrypoints": [],
+      "runtime_evidence": []
+    },
+    {
+      "kind": "boundary",
+      "id": "modal.markdown-template-picker",
+      "source": "src/renderer/src/app-shell/AppRootSurfaces.tsx",
+      "line": 344,
+      "state": "mapping_required",
+      "hetu_entrypoints": [],
+      "runtime_evidence": []
+    },
+    {
+      "kind": "boundary",
+      "id": "modal.crash-report",
+      "source": "src/renderer/src/app-shell/AppRootSurfaces.tsx",
+      "line": 348,
+      "state": "mapping_required",
+      "hetu_entrypoints": [],
+      "runtime_evidence": []
+    },
+    {
+      "kind": "boundary",
+      "id": "modal.onboarding",
+      "source": "src/renderer/src/app-shell/AppRootSurfaces.tsx",
+      "line": 365,
+      "state": "mapping_required",
+      "hetu_entrypoints": [],
+      "runtime_evidence": []
+    },
+    {
+      "kind": "boundary",
+      "id": "overlay.dictation",
+      "source": "src/renderer/src/app-shell/AppRootSurfaces.tsx",
+      "line": 389,
+      "state": "mapping_required",
+      "hetu_entrypoints": [],
+      "runtime_evidence": []
+    },
+    {
+      "kind": "boundary",
+      "id": "overlay.recent-tab-switcher",
+      "source": "src/renderer/src/app-shell/AppRootSurfaces.tsx",
+      "line": 394,
+      "state": "mapping_required",
+      "hetu_entrypoints": [],
+      "runtime_evidence": []
+    },
+    {
+      "kind": "boundary",
+      "id": "overlay.skill-freshness-update-dialog",
+      "source": "src/renderer/src/app-shell/AppRootSurfaces.tsx",
+      "line": 398,
+      "state": "mapping_required",
+      "hetu_entrypoints": [],
+      "runtime_evidence": []
+    },
+    {
+      "kind": "boundary",
+      "id": "overlay.remote-server-update-dialog",
+      "source": "src/renderer/src/app-shell/AppRootSurfaces.tsx",
+      "line": 402,
+      "state": "mapping_required",
+      "hetu_entrypoints": [],
+      "runtime_evidence": []
+    },
+    {
+      "kind": "boundary",
+      "id": "overlay.chat-ui-here-corner-card",
+      "source": "src/renderer/src/app-shell/root-surfaces/AppNotificationCards.tsx",
+      "line": 46,
+      "state": "mapping_required",
+      "hetu_entrypoints": [],
+      "runtime_evidence": []
+    },
+    {
+      "kind": "boundary",
+      "id": "overlay.agent-cli-update-card",
+      "source": "src/renderer/src/app-shell/root-surfaces/AppNotificationCards.tsx",
+      "line": 52,
+      "state": "mapping_required",
+      "hetu_entrypoints": [],
+      "runtime_evidence": []
+    },
+    {
+      "kind": "boundary",
+      "id": "overlay.update-card",
+      "source": "src/renderer/src/app-shell/root-surfaces/AppNotificationCards.tsx",
+      "line": 58,
+      "state": "mapping_required",
+      "hetu_entrypoints": [],
+      "runtime_evidence": []
+    },
+    {
+      "kind": "boundary",
+      "id": "overlay.unexpected-signout",
+      "source": "src/renderer/src/app-shell/root-surfaces/AppNotificationCards.tsx",
+      "line": 64,
+      "state": "mapping_required",
+      "hetu_entrypoints": [],
+      "runtime_evidence": []
+    },
+    {
+      "kind": "boundary",
+      "id": "overlay.workspace-cleanup-run",
+      "source": "src/renderer/src/app-shell/root-surfaces/AppNotificationCards.tsx",
+      "line": 68,
+      "state": "mapping_required",
+      "hetu_entrypoints": [],
+      "runtime_evidence": []
+    },
+    {
+      "kind": "boundary",
+      "id": "overlay.star-nag",
+      "source": "src/renderer/src/app-shell/root-surfaces/AppNotificationCards.tsx",
+      "line": 71,
+      "state": "mapping_required",
+      "hetu_entrypoints": [],
+      "runtime_evidence": []
+    },
+    {
+      "kind": "boundary",
+      "id": "overlay.codex-shared-settings-notice",
+      "source": "src/renderer/src/app-shell/root-surfaces/AppNotificationCards.tsx",
+      "line": 74,
+      "state": "mapping_required",
+      "hetu_entrypoints": [],
+      "runtime_evidence": []
+    }
+  ],
+  "bot_home_increment": {
+    "state": "installed_verified_native_pending",
+    "evidence": "docs/research/evidence/orca-bot-home-2026-12-01.json",
+    "whole_gui_completed": false,
+    "native_visual_verified": false,
+    "source_sha256": "d45d7a798963ec4419c6af64e268afbd1ef9286e87b0f9df6de5892f106ce66b",
+    "package_headless": 91,
+    "installed_headless": 59
+  },
+  "memory_plan_increment": {
+    "state": "source_validated_schedule_and_package_pending",
+    "evidence": "docs/research/evidence/orca-memory-plan-2026-12-01.json",
+    "installed": false,
+    "whole_gui_completed": false,
+    "native_visual_verified": false
+  },
+  "background_runs_increment": {
+    "state": "source_verified_schedule_ui_and_package_pending",
+    "evidence": "docs/research/evidence/orca-background-runs-2026-12-01.json",
+    "installed": false,
+    "whole_gui_completed": false,
+    "native_visual_verified": false
+  }
+}

@@ -1,4 +1,5 @@
-import {test,expect,_electron as electron,type Locator} from "@playwright/test";
+import {expect} from "./fixtures/prompt.ts";
+import {test,_electron as electron,type Locator} from "@playwright/test";
 import {mkdir,mkdtemp,writeFile} from "node:fs/promises";
 import path from "node:path";
 import os from "node:os";
@@ -34,13 +35,13 @@ test("系统旁白朗读GUI输入与原生TUI查找，双表面草稿和线程�
   };
   await switchAgentSurface(page,"gui");
   const composer=page.getByRole("textbox",{name:"发送给 Agent",exact:true}),draft="这段文字仅保留在草稿，不发起模型请求。";
-  await composer.fill(draft);await spoken("gui-composer",composer,["发送给","Agent"]);await expect(composer).toHaveValue(draft);
+  await composer.fill(draft);await spoken("gui-composer",composer,["发送给","Agent"]);await expect(composer).toHavePromptText(draft);
   await switchAgentSurface(page,"tui");
   await page.getByRole("button",{name:"查找",exact:true}).click();
   const search=page.getByRole("textbox",{name:"查找终端内容",exact:true});await expect(search).toBeFocused();
   await search.fill("未提交的查询");await spoken("tui-search",search,["查找终端内容"]);await expect(search).toHaveValue("未提交的查询");
   await search.press("Escape");await expect(search).toHaveCount(0);await expect(page.locator(".xterm-helper-textarea")).toBeFocused();
-  await switchAgentSurface(page,"gui");await expect(composer).toHaveValue(draft);
+  await switchAgentSurface(page,"gui");await expect(composer).toHavePromptText(draft);
   const after=await get();expect(after.session_id).toBe(before.session_id);expect(after.thread_id).toBe(before.thread_id);expect(after.messages).toHaveLength(0);expect(after.tools??[]).toHaveLength(0);expect(after.gui_draft).toBe(draft);
   await writeFile(info.outputPath("result.json"),JSON.stringify({packaged:!!executable,actual_voiceover_caption_values:true,gui_draft_preserved:true,search_value_preserved:true,escape_restores_terminal_focus:true,original_session_and_thread:true,model_requests:0,reader_restored:readers.every(reader=>reader.audit.restored)},null,2)+"\n");
  }catch(error){failed=true;await writeFile(info.outputPath("failure.json"),JSON.stringify({error:String(error)},null,2)+"\n");await app.windows()[0]?.screenshot({path:info.outputPath("failure.png")}).catch(()=>{});throw error;}

@@ -14,6 +14,7 @@ import {hasExternalProtocol} from "./external-conversation-registry.ts";
 import {creativeParticipation} from "../../creative-request.ts";
 import type {AgentBotContext} from "../../agent-session-contract.ts";
 import {botContextInstructions} from "./bot-context.ts";
+import {externalPermissionArgs,validateBotPermission} from "../../shared/agent-permissions.ts";
 
 export type ExternalLaunch={binary:string;args:string[];env:NodeJS.ProcessEnv;label:string;mcpServer:{command:string;args:string[]};instructions?:string;acp?:AcpLaunchPreparation};
 
@@ -48,6 +49,7 @@ export function externalEnvironment(source:NodeJS.ProcessEnv=process.env):NodeJS
 /** 每个标签只写自己的会话目录；不修改用户全局MCP、信任或登录设置。 */
 export async function prepareExternalLaunch(options:{providerId:string;mode:ExternalSessionMode;directory:string;binding:TerminalBinding;mcp:string;cli:string;binary?:string;node?:string;relay?:string;env?:NodeJS.ProcessEnv;codexBinary:string;resume?:boolean;reconnectId?:string;installation?(value:ExternalInstallation):void;expectedStorage?:ExternalStorageBinding;bindStorage?(value:ExternalStorageBinding):Promise<void>;botContext?:AgentBotContext}){
   const provider=externalProvider(options.providerId);
+  validateBotPermission(provider.id,options.botContext?.permission_mode);
   if(provider.pendingReason)throw Error(provider.pendingReason);
   if(options.mode!=="tui"&&!hasExternalProtocol(provider.structured?.protocol))throw Error("此提供方的结构化会话适配尚未接通。");
   const env=externalEnvironment(options.env);
@@ -91,6 +93,7 @@ export async function prepareExternalLaunch(options:{providerId:string;mode:Exte
     botContextInstructions(options.botContext);
   await writeFile(path.join(options.directory,"AGENTS.md"),instructions,{mode:0o600});
   let args=options.mode==="structured"?[]:[...(provider.args??[])];
+  args.push(...externalPermissionArgs(provider.id,options.botContext?.permission_mode));
   if(provider.context==="codex")args.push("-c","mcp_servers.hetu.command="+JSON.stringify(server.command),"-c","mcp_servers.hetu.args="+JSON.stringify(server.args),"-c","mcp_servers.hetu.enabled=true");
   if(provider.context==="claude"){
     await writeFile(path.join(options.directory,"CLAUDE.md"),instructions,{mode:0o600});

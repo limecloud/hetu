@@ -18,7 +18,9 @@ export interface DocumentTools {
   dirty: boolean;
   busy: boolean;
   composing?: boolean;
-  save: () => void;
+  save: () => void | Promise<void>;
+  preserve?: () => Promise<void>;
+  reload?: () => void | Promise<unknown>;
   ai: () => void;
 }
 

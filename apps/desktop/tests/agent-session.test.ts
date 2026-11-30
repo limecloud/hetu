@@ -12,12 +12,12 @@ test("Agent会话上下文是类型化作品引用，不暴露工作区绝对路
     work_ref: { workspace_id: "ws-context", kind: "novel", object_id: "novel-context" },
     scope: "current_work_only",
     machine_entrypoint: "hetu CLI/MCP",
-    first_action: "先发现实际能力",
   }));
   assert.deepEqual(context.work_ref, { workspace_id: "ws-context", kind: "novel", object_id: "novel-context" });
   assert.equal(context.scope, "current_work_only");
   assert.equal("workspace_path" in context, false);
   const prompt = buildAgentSessionPrompt(context, "读取当前章节的固定来源");
+  assert.equal(prompt, "读取当前章节的固定来源");
   assert.doesNotMatch(prompt, /grant-context|management_ref/);
   assert.doesNotMatch(prompt, /workspace_path|\/tmp/);
   const sandbox = agentSessionSandbox("/private/profile", { workspace_id: "/作品/甲", kind: "novel", object_id: "章节/一" });
@@ -31,6 +31,14 @@ test("Agent会话上下文是类型化作品引用，不暴露工作区绝对路
   assert.ok(args.some(value => value.includes("--work-ref")));
   assert.ok(args.includes('mcp_servers.hetu.env.HETU_LOCAL_SETTINGS_DIR="/private/shared-settings"'));
   assert.doesNotMatch(args.join(" "), /management_ref|workspace_path/);
+});
+
+test("普通消息不附加固定动作，明确附加的引用仅为上下文",()=>{
+  const context={schema_version:"1" as const,work_ref:{workspace_id:"ws-context",kind:"novel" as const,object_id:"novel-context"},scope:"current_work_only" as const,machine_entrypoint:"hetu CLI/MCP" as const};
+  for(const text of ["你好","谢谢","继续刚才的写作任务","\n请读取当前章节\n"]){assert.equal(buildAgentSessionPrompt(context,text),text);}
+  const reference={label:"第一章",reference:{document_id:"doc-fixed",revision_id:"rev-fixed",sha256:"a".repeat(64)}};
+  const prompt=buildAgentSessionPrompt({...context,fixed_context:[reference]},"你好");
+  assert.ok(prompt.endsWith("作者本条消息：\n你好"));assert.match(prompt,/不是额外执行请求/);assert.match(prompt,/rev-fixed/);assert.doesNotMatch(prompt,/first_action|先.*发现实际能力|读取固定来源并回读结果/);
 });
 
 test("Codex子MCP显式复用宿主Owner目录，清理无关环境和凭据",()=>{
@@ -60,7 +68,7 @@ exec ${process.execPath} "$0.mjs"
       if (message.method === "initialize") reply(message.id, { serverInfo: { name: "fake", version: "test" } });
       else if(message.method==="account/read")reply(message.id,{account:null,requiresOpenaiAuth:false});
       else if(message.method==="config/read")reply(message.id,{config:{}});
-      else if (message.method === "thread/start" || message.method === "thread/resume") reply(message.id, { thread: { id: "thread-test" } });
+      else if (["thread/start","thread/resume","thread/read"].includes(message.method)) reply(message.id, { thread: { id: "thread-test",turns:[] } });
       else if (message.method === "turn/start") {
         reply(message.id, { turn: { id: "turn-test" } });
       setTimeout(() => { request(77, "item/commandExecution/requestApproval", { turnId: "turn-test", command: "echo test" }); notify("item/agentMessage/delta", { turnId: "turn-test", delta: "已收到" }); }, 5);
@@ -133,7 +141,7 @@ exec ${process.execPath} ${JSON.stringify(binary + ".mjs")} ${JSON.stringify(mar
       if (message.method === "initialize") reply(message.id, { serverInfo: { name: "generation-fake", version: "test" } });
       else if(message.method==="account/read")reply(message.id,{account:null,requiresOpenaiAuth:false});
       else if(message.method==="config/read")reply(message.id,{config:{}});
-      else if (message.method === "thread/start" || message.method === "thread/resume") reply(message.id, { thread: { id: ${JSON.stringify(thread)} } });
+      else if (["thread/start","thread/resume","thread/read"].includes(message.method)) reply(message.id, { thread: { id: ${JSON.stringify(thread)},turns:[] } });
       else if (message.method === "turn/start") {
         const turnId = "turn-" + instance;
         reply(message.id, { turn: { id: turnId } });

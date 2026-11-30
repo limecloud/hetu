@@ -1,0 +1,288 @@
+{
+  "date": "2026-11-29",
+  "status": "verified_and_installed_incremental_scope_native_pending",
+  "overall_goal": "active",
+  "source_sha256": "5468e7a122885d9ec3150652a8850898f7f9f359e15353dd7f1d56352c6fbefb",
+  "reference": {
+    "source_root": "/Users/coso/Documents/dev/js/orca",
+    "source_version": "1.4.214",
+    "source_commit": "34e4ec6f5a723c1998f98a897880b90a86369954",
+    "files": {
+      "src/renderer/src/components/right-sidebar/ai-vault/session-list/AiVaultSessionHistoryDialog.tsx": "ee3f64dcff495c0bd46881049b8b4904d06b9e1dad29363f33d5024cefca8c3d",
+      "src/renderer/src/components/right-sidebar/ai-vault/session-list/AiVaultSessionRow.tsx": "2b078dbfe05f4700b0aa79bf5e47b9c138070b7fccbf3346c5446b6cc0591580",
+      "src/renderer/src/components/tab-bar/strip/tab-width-rules.ts": "e39e6f13f99225b1c22d72f0091ea07fe1dda55daeb8f438e5307bbaeda9220d",
+      "src/renderer/src/components/tab-bar/editor-tabs/EditorFileTab.tsx": "e90d3e6ece666b7f902dbf7e02d9a0757520d48ada92a99aca804190ea0ce923"
+    },
+    "craft_evidence": [
+      "ev_40161077acb59c2f5fae14cc208e93c6f956831105c2e31f8aa7839ed0843d33",
+      "ev_4e67f09ca90e63b06557f3ef402d20d146be1c67bf08542fce9fa2426b36d707",
+      "ev_00bb3a7fc2225a8c33ee2e47b18a4f14827856c931951ede5810bf766199bd54",
+      "ev_8b0b2379d480372ba3aae9eaf4a42e2b23f57887f06ef9e2de3be30c77813827",
+      "ev_8775d44207052ce72583d1b5084ba42d1c39b5e911ec0308e28e7f1e0652e2d0"
+    ]
+  },
+  "craft_project": "/Users/coso/.codex/projects/hetu-orca-parity-2026-11-29.cany",
+  "implementation": [
+    "普通GUI与Bot共享/resume历史搜索，沿原WorkRef或当前Bot目录读取",
+    "弹窗归稳定窗格Owner，成功打开目的地才关闭，失败保留搜索与源草稿",
+    "已在其他窗格的会话返回原窗格，保留双方线程与草稿，不创建替代线程",
+    "按Orca历史分隔行、搜索、两阶段Escape和统一混合标签轨道核对排版与键盘",
+    "Bot空闲时观察原MCP状态修订，面板关闭不新增MCP发现"
+  ],
+  "validation": {
+    "agent_unit_passed": 166,
+    "source_final": {
+      "startTime": "2026-11-29T14:05:10.612Z",
+      "duration": 190267.24800000002,
+      "expected": 16,
+      "skipped": 0,
+      "unexpected": 0,
+      "flaky": 0
+    },
+    "source_layout_accepted": {
+      "startTime": "2026-11-29T14:21:36.177Z",
+      "duration": 126641.769,
+      "expected": 13,
+      "skipped": 0,
+      "unexpected": 0,
+      "flaky": 0
+    },
+    "packaged_ui": {
+      "startTime": "2026-11-29T14:24:07.433Z",
+      "duration": 500680.066,
+      "expected": 46,
+      "skipped": 0,
+      "unexpected": 0,
+      "flaky": 0
+    },
+    "packaged_tabs": {
+      "startTime": "2026-11-29T14:33:53.769Z",
+      "duration": 56496.857,
+      "expected": 7,
+      "skipped": 0,
+      "unexpected": 0,
+      "flaky": 0
+    },
+    "package_real_history": {
+      "real_codex": true,
+      "model": "gpt-6.1-sol",
+      "reasoning_effort": "xhigh",
+      "registered_history_same_threads": true,
+      "two_sessions_only": true,
+      "draft_and_focus_preserved": true,
+      "gui_tui_same_thread": true,
+      "stopped_history_no_restart": true,
+      "model_turns": 0,
+      "profile": "/var/folders/87/s6cpr7hd1_v43cs833x4s_900000gn/T/hetu-native-history-OniVi1",
+      "stage": "package"
+    },
+    "native_initial": {
+      "startTime": "2026-11-29T14:35:01.738Z",
+      "duration": 71183.123,
+      "expected": 2,
+      "skipped": 0,
+      "unexpected": 3,
+      "flaky": 0
+    },
+    "package_integrity": {
+      "source_sha256": "5468e7a122885d9ec3150652a8850898f7f9f359e15353dd7f1d56352c6fbefb",
+      "source_inputs": 3226,
+      "app_artifacts": 3159,
+      "all_files_match": true,
+      "signature_verified": true,
+      "source_mismatches": [],
+      "app": "/Users/coso/.codex/verification/hetu-orca-session-history-2026-11-29/package-final/hetu-dev-GgYVvp/package/Hetu-darwin-arm64/Hetu.app"
+    },
+    "installation": {
+      "state": "installed",
+      "source_sha256": "5468e7a122885d9ec3150652a8850898f7f9f359e15353dd7f1d56352c6fbefb",
+      "target": "/Applications/Hetu.app",
+      "previous_application": "/Applications/.Hetu.previous-b69c9c743ec14c3880341fb93433fd9f.app",
+      "atomic_swap": true,
+      "previous_retained": true,
+      "artifacts": 3159,
+      "protected_json": 10201,
+      "user_json_unchanged": true
+    },
+    "packaged_close_read": {
+      "startTime": "2026-11-29T14:47:41.257Z",
+      "duration": 35657.365,
+      "expected": 2,
+      "skipped": 0,
+      "unexpected": 0,
+      "flaky": 0
+    },
+    "installed_ui_final": {
+      "startTime": "2026-11-29T14:47:41.161Z",
+      "duration": 307012.528,
+      "expected": 47,
+      "skipped": 0,
+      "unexpected": 0,
+      "flaky": 0
+    },
+    "installed_tabs": {
+      "startTime": "2026-11-29T14:47:41.152Z",
+      "duration": 61702.369999999995,
+      "expected": 7,
+      "skipped": 0,
+      "unexpected": 0,
+      "flaky": 0
+    },
+    "installed_native_controls": {
+      "startTime": "2026-11-29T14:41:07.297Z",
+      "duration": 21450.472999999998,
+      "expected": 3,
+      "skipped": 0,
+      "unexpected": 0,
+      "flaky": 0
+    },
+    "mcp_reflow_final": {
+      "startTime": "2026-11-29T14:55:40.206Z",
+      "duration": 110300.177,
+      "expected": 2,
+      "skipped": 0,
+      "unexpected": 0,
+      "flaky": 0
+    },
+    "mcp_business_transports": {
+      "stdio": {
+        "passed": true,
+        "retries": 0,
+        "model_turns": 0
+      },
+      "codex": {
+        "passed": true,
+        "retries": 0,
+        "model_turns": 0
+      }
+    },
+    "mcp_scopes_passed": 4,
+    "mcp_initial_run": {
+      "startTime": "2026-11-29T14:37:24.627Z",
+      "duration": 866829.525,
+      "expected": 3,
+      "skipped": 0,
+      "unexpected": 1,
+      "flaky": 0
+    },
+    "installed_ui_initial": {
+      "startTime": "2026-11-29T14:38:27.738Z",
+      "duration": 312124.122,
+      "expected": 45,
+      "skipped": 0,
+      "unexpected": 1,
+      "flaky": 0
+    },
+    "installed_real_history": {
+      "real_codex": true,
+      "model": "gpt-6.1-sol",
+      "reasoning_effort": "xhigh",
+      "registered_history_same_threads": true,
+      "two_sessions_only": true,
+      "draft_and_focus_preserved": true,
+      "gui_tui_same_thread": true,
+      "stopped_history_no_restart": true,
+      "model_turns": 0,
+      "profile": "/var/folders/87/s6cpr7hd1_v43cs833x4s_900000gn/T/hetu-native-history-yLofoc",
+      "stage": "installed"
+    },
+    "installed_integrity": {
+      "source_sha256": "5468e7a122885d9ec3150652a8850898f7f9f359e15353dd7f1d56352c6fbefb",
+      "source_inputs": 3226,
+      "app_artifacts": 3159,
+      "all_files_match": true,
+      "signature_verified": true,
+      "source_mismatches": [],
+      "app": "/Applications/Hetu.app"
+    },
+    "author_home": {
+      "version": "0.16.0",
+      "profile": "/Users/coso/Library/Application Support/Hetu",
+      "registered_work_cards": 20,
+      "library_visible": true,
+      "author_messages_sent": 0,
+      "normal_exit_code": 0
+    },
+    "author_protection": {
+      "protected_json": 10201,
+      "changed": 0,
+      "new_json": 0,
+      "unreadable": 0
+    },
+    "test_services": {
+      "roots": 224,
+      "normal_exits": 34,
+      "pending": 0
+    },
+    "author_reopened": {
+      "application": "/Applications/Hetu.app",
+      "main_pid": 11982,
+      "opened_after_normal_author_home_check": true,
+      "author_home": "author-home.json"
+    }
+  },
+  "native_initial_failures": {
+    "passed": "真实电脑窗口AX动作、截图降级及接管恢复两项",
+    "failed": "启动选择器读屏、系统拼音和GUI/TUI读屏三项；前台变为微信，原生旁白字幕窗口未出现。AX名称检查已通过，原输入法与旁白状态恢复。",
+    "retry": "仅在系统条件变化后复测，原始失败保留。"
+  },
+  "raw_evidence_root": "/Users/coso/.codex/verification/hetu-orca-session-history-2026-11-29",
+  "limits": [
+    "已登记会话历史不等于原生全局历史发现。",
+    "原生历史发现及fork公开入口仍待接通与验收。",
+    "全GUI同视口视觉、真实原生MCP宿主和Windows/Linux继续独立验收。",
+    "旧临时证据被外部清理的范围见workspace-cleanup.json；不将摘要当现存原始回执。"
+  ],
+  "failure_recovery": [
+    {
+      "issue": "Bot面板关闭后的即时wire计数混入关闭前已进入宿主的原读取",
+      "diagnosis": "close-read-boundary.json",
+      "deterministic_cases": [
+        "installed-close-read.json",
+        "package-close-read.json"
+      ],
+      "runtime_changed": false
+    },
+    {
+      "issue": "暗色MCP 20组布局和业务检查完成后，HTTP测试服务退出超时",
+      "diagnosis": "mcp-shutdown-diagnosis.json",
+      "deterministic_transport": "http-accepted-preconnection-close.json",
+      "fix": "页面和MCP释放后关闭测试HTTP的剩余预连接；分步记录页面、MCP、HTTP和Core退出。",
+      "final": "package-mcp-reflow-final.json"
+    },
+    {
+      "issue": "作者首页烟测正常退出后再次取Playwright process句柄，dispatcher已被移除",
+      "retained_log": "author-home.log",
+      "fix": "正常退出前保留原ChildProcess，核对其真实exitCode。",
+      "final": "author-home-final.log"
+    }
+  ],
+  "raw_files_sha256": {
+    "package-ui.json": "e7cf992c0dfa519543de24231761b13cc17aa9806d06bb5dfea2bb22ecee83cb",
+    "package-tabs.json": "4be9aec6277c22432ded7750ab5e1d9c9fab9c08e3a50ce473147eb2661e0587",
+    "package-close-read.json": "ed8eb11939624518f3446069e3eef2d5def12a6bf267eb60b1ff4cfa30b20e82",
+    "installed-ui.json": "dcbeb1f5115bfd4d2598372574712a287d0f9c12766e0674ee1f353349b64f13",
+    "installed-ui-final.json": "ec61f7d4c6882b6d330129e8f784c8f019f2121217fb8abf5d566458bc1c7a03",
+    "installed-tabs.json": "238a33dc072d35451913077557061862f9ae8326837151caeab230a916331268",
+    "package-mcp.json": "eda92d557734865ed7b3e1d4449744bda4f63b14d1eb0052fb90d35597c0ad92",
+    "package-mcp-reflow-final.json": "be4576c9ab4c7cf00224c913ea4975d16e5a4516cad5dd791182e125da9780a1",
+    "package-native.json": "10d34c3ae879b7c1d0d73b8f9790800f628e54e3a4b4e5dab0afbd27d4c34f69",
+    "installed-native-controls.json": "f29f24910de3337093fe298f3a4aa3aaa8cc4ed9c35098861da2df24d50a016c",
+    "package-real-history.json": "2f6406abaa31dd27b6c1f4ad5a4e40a1e6347f4feb8b6a83f658a921c4abe66f",
+    "installed-real-history.json": "6ef592131b427ed4c065cb199f8615d434d0d9297a144e0b8ca98497735fc48a",
+    "package-integrity.json": "aaafb1ade32f6590257e539ae0e1bce6208bd525a6808d7a47027ec9d58ee4fa",
+    "installed-integrity.json": "55d2d349f526c85c85beb9e91bce8777130193994fbc06d242ca430d4d682539",
+    "installation.json": "83024c8dbcda2a634014ec17b153239a503efc30ceabf1ac25c66d30cf3f3b91",
+    "author-home.json": "3d7ed2c1b66b70a6b9c46294d7a37081662e5986d4a0a02a1c0c189c60632829",
+    "author-profile-after.json": "dc883c417df956f09e6b5fae4ba5bc789eac711c145948c8da9e5f5b6a6c573d",
+    "service-cleanup.json": "360858cbfc70fb0f83c6cbed9b56cab5d6beecfde69aa5f1c0bfe51e512848c8",
+    "native-environment-diagnostics.json": "8a849bdacd9964499a8a99a307bdb7867a6f206aa19ca3b01ee7f1c7447e2249",
+    "close-read-boundary.json": "7e924259f771b6d0f7c632d1863b404bd732cdc0b7a99935fdcd1af465f26cc7",
+    "http-accepted-preconnection-close.json": "34995c5c6219670d00a403113948b468f46a9106555c1d399cdbd35d8f334ce1"
+  },
+  "checks": {
+    "documentation": "uv run tools/verify-docs.py: passed",
+    "capability_map": "python3 tools/sync-capability-map.py --check: passed",
+    "whitespace": "git diff --check: passed"
+  }
+}

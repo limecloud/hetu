@@ -178,6 +178,22 @@ impl SessionBroker {
         stream.set_write_timeout(Some(Duration::from_secs(10)))?;
         Self::exchange_stream(&mut stream, &record["secret"], &input)
     }
+    /// 设置目录仅读取现有宿主；没有连接时不创建私有运行时。
+    pub(crate) fn read_existing(&self, input: Value) -> Result<Option<Value>> {
+        ensure(is_read_method(input["method"].as_str().unwrap_or_default()), "invalid_input", "目录读取不接受会话派发。")?;
+        let Some(record) = self.record()? else { return Ok(None); };
+        let mut stream = match Self::connect(&record) {
+            Ok(stream) => stream,
+            Err(error) if matches!(error.kind(), std::io::ErrorKind::ConnectionRefused | std::io::ErrorKind::NotFound) => return Ok(None),
+            Err(_) => return Err(Error::new("hetu.runtime_unavailable", "原会话宿主状态无法核对，没有启动替代进程。")),
+        };
+        stream.set_read_timeout(Some(Duration::from_secs(45)))?;
+        stream.set_write_timeout(Some(Duration::from_secs(10)))?;
+        Self::exchange_stream(&mut stream, &record["secret"], &input).map(Some)
+    }
+    pub(crate) fn supports(&self, feature: &str) -> Result<bool> {
+        Ok(self.record()?.is_some_and(|record| record["capabilities"].as_array().is_some_and(|items| items.iter().any(|value| value == feature))))
+    }
     fn exchange_stream(
         stream: &mut (impl Read + Write),
         secret: &Value,
@@ -299,6 +315,7 @@ fn is_read_method(method: &str) -> bool {
     matches!(
         method,
         "capabilities"
+            | "background_result"
             | "describe"
             | "providers"
             | "list"
@@ -307,7 +324,10 @@ fn is_read_method(method: &str) -> bool {
             | "models"
             | "interaction"
             | "history"
+            | "native_history"
             | "commands"
+            | "mcp"
+            | "mcp_login"
             | "operation"
     )
 }
@@ -333,6 +353,7 @@ pub(crate) fn request(client: &str, directory: &Path, input: Value) -> Result<Va
         super::bots::guard_regular_session(directory, client, &input["session_id"], method)?;
         let described =
             broker.exchange(json!({"method":"describe","session_id":input["session_id"]}))?;
+        ensure(described["bot_context"]["background_run"].is_null()||matches!(method,"stop"|"interrupt"),"forbidden","此会话属于固定记忆运行，请沿原运行读取或推进；普通会话入口没有投递权。")?;
         if input.get("work_ref").is_some() {
             ensure(
                 described["work_ref"] == input["work_ref"],

@@ -14,11 +14,12 @@ import { SettingsReview } from "../src/main/settings.ts";
 import { RecoveryStore } from "../src/main/recovery.ts";
 import { AppServer } from "../src/main/rpc.ts";
 import { openSettings } from "./navigation.ts";
+import { machineBinary } from "./acceptance-paths.ts";
 
 const root = path.resolve(import.meta.dirname, "../../..");
 const expect = baseExpect.configure({ timeout: 30000 });
 test("Core异常退出及重复关闭不阻塞桌面清理", async () => {
-  const binary = path.join(root, "target/debug/hetu-app-server" + (process.platform === "win32" ? ".exe" : ""));
+  const binary = machineBinary("hetu-app-server");
   const normal = await AppServer.open(binary);
   await Promise.all([normal.close(), normal.close()]);
   const failed = await AppServer.open(binary);
@@ -91,10 +92,11 @@ test("CLI准备本机方案、Electron固定审阅与恢复、无窗口执行和
     HETU_DESKTOP_PROFILE: profile,
     HETU_LOCAL_SETTINGS_DIR: settings,
     HETU_COLLABORATION_DIR: collaboration,
+    ...(!executable ? {HETU_APP_SERVER:machineBinary("hetu-app-server"),HETU_CLI:machineBinary("hetu"),HETU_MCP:machineBinary("hetu-mcp"),HETU_PLUGIN_CLI:machineBinary("hetu-plugin")} : {}),
   });
   const rendererErrors: string[] = [];
   let app: ElectronApplication | undefined,
-    machineBin = path.join(root, "target/debug");
+    machineBin = path.dirname(machineBinary("hetu"));
   const binary = (name: string) =>
     path.join(machineBin, name + (process.platform === "win32" ? ".exe" : ""));
   async function launch() {
@@ -262,13 +264,13 @@ test("CLI准备本机方案、Electron固定审阅与恢复、无窗口执行和
       ),
     });
     await page.getByRole("button", { name: "返回设置", exact: true }).click();
-    await page.getByRole("tab", { name: "AI 协作", exact: true }).click();
+    await page.getByRole("tab", { name: "智能体", exact: true }).click();
     await page.getByText("外部客户端、MCP App与Skills接入", {exact:true}).click();
     const before = await page.evaluate(() => window.hetuDesktop.settings("get"));
     await page.getByRole("combobox", { name: "题材 Skills 套件" }).selectOption("military");
     await expect(page.getByRole("region", { name: "默认AI协作", exact: true })).toHaveAttribute("aria-busy", "false");
     await expect.poll(() => page.evaluate(async () => (await window.hetuDesktop.settingsAgent("get")).association.suite)).toBe("military");
-    await page.getByRole("tab", { name: "写作", exact: true }).click();
+    await page.getByRole("tab", { name: "输入与编辑", exact: true }).click();
     await page.getByRole("switch", { name: "自动保存正文", exact: true }).check();
     await expect.poll(() => page.evaluate(async () => (await window.hetuDesktop.settings("get")).preferences.autosave)).toBe(true);
     await expect(page.getByRole("switch", { name: "自动保存正文", exact: true })).toBeEnabled();

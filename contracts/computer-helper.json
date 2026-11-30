@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "macos": {
+    "bundle_name": "Hetu Computer Control.app",
+    "bundle_id": "run.limeai.hetu.computer",
+    "development_bundle_id": "run.limeai.hetu.dev.computer",
+    "executable": "hetu-computer",
+    "relative_executable": "Hetu Computer Control.app/Contents/MacOS/hetu-computer",
+    "display_name": "河图计算机控制",
+    "minimum_system_version": "14.0"
+  }
+}

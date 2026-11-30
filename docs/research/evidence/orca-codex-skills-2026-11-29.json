@@ -1,0 +1,582 @@
+{
+  "schema_version": 1,
+  "status": "verified_and_installed_for_current_scope",
+  "scope": [
+    "Codex GUI与Bot共享命令／技能候选、原生$token补全与撤销",
+    "当前受管App Server的skills/list、固定目录分页及迟到隔离",
+    "原线程技能草稿、结构化skill引用和公开CLI／MCP回读"
+  ],
+  "reference": {
+    "source_root": "/Users/coso/Documents/dev/js/orca",
+    "source_version": "1.4.214",
+    "craft_project": "output/verification/homepage-navigation-2026-11-28/craft/homepage-parity.cany",
+    "finding": "fnd_31",
+    "hypothesis": "hyp_14",
+    "evidence": [
+      {
+        "file": "/Users/coso/Documents/dev/js/orca/src/main/codex/structured/catalog/codex-skill-list.ts",
+        "sha256": "8236b65a91354cdd9ecc9b6b617f12ff1d145aa1999d69b3e125d8aaa90c0cd6",
+        "evidence_id": "ev_e226c515cd2cf9afab84340514b81c3a9420776cc769ab4e793553ffa9483b3c",
+        "coverage": {
+          "examined": 90,
+          "status": "complete",
+          "total": 90
+        },
+        "receipt": "output/verification/orca-codex-commands-2026-11-29/skills-list-reference.json"
+      },
+      {
+        "file": "/Users/coso/Documents/dev/js/orca/src/main/codex/structured/catalog/codex-structured-skill-report.ts",
+        "sha256": "02af975c955704d0efbe1cffe212817061e2b774638654ae61dc9a5679d8e857",
+        "evidence_id": "ev_eb4d0c2aee5a8332020d1b3e1118ae06f00e8987237d31b12e03fd15ae9083b9",
+        "coverage": {
+          "examined": 81,
+          "status": "complete",
+          "total": 81
+        },
+        "receipt": "output/verification/orca-codex-commands-2026-11-29/skills-report-reference.json"
+      },
+      {
+        "file": "/Users/coso/Documents/dev/js/orca/src/renderer/src/components/native-chat/composer/pickers/use-native-chat-composer-command-picker.ts",
+        "sha256": "5c089e8514d7bcde1d88fbb18591c63724dc9c3c0516c800c1723bc6eae93aa3",
+        "evidence_id": "ev_ad1484a5e5d343b66b6e728fa37222cdfcfb24e4c74395532d45e48648468f4d",
+        "coverage": {
+          "examined": 126,
+          "status": "complete",
+          "total": 126
+        },
+        "receipt": "output/verification/orca-codex-commands-2026-11-29/skills-picker-reference.json"
+      },
+      {
+        "file": "/Users/coso/Documents/dev/js/orca/src/renderer/src/components/native-chat/composer/pickers/structured-agent-session-command-refresh.ts",
+        "sha256": "b531f3b6f2deac8948417aa743904b7e9f2f5cedd92315d8e43a9c711bd26af3",
+        "evidence_id": "ev_3d965d13f84498d8eb3716a3a88b745157fb8a6cbc1e8bcb375198158e69781b",
+        "coverage": {
+          "examined": 91,
+          "status": "complete",
+          "total": 91
+        },
+        "receipt": "output/verification/orca-codex-commands-2026-11-29/skills-menu-demand-reference.json"
+      },
+      {
+        "file": "/Users/coso/Documents/dev/js/orca/src/main/codex/structured/turns/codex-structured-message-options.ts",
+        "sha256": "61fa287a3c32f47b13a589264b32014fbc2343e726e1d2e2596a757468e7622f",
+        "evidence_id": "ev_52bb78eb03cb6e02569ad08f40eabfd6349f467746d8763f0a2fae821a565b07",
+        "coverage": {
+          "examined": 24,
+          "status": "complete",
+          "total": 143
+        },
+        "receipt": "output/verification/orca-codex-commands-2026-11-29/skills-turn-input-reference.json"
+      },
+      {
+        "file": "/Users/coso/Documents/dev/js/orca/src/renderer/src/components/native-chat/composer/pickers/NativeChatAutocompleteMenus.tsx",
+        "sha256": "d750eaf15fe2d6283ebd76e9a1da24b00fb5baf498dac45be7ca9c4f21204e65",
+        "evidence_id": "ev_a615c63019beb59ade8fb02aab1f56f2424785c18c2fb08a7a09d7caba487bf1",
+        "coverage": {
+          "examined": 60,
+          "next_offset": 220,
+          "status": "partial",
+          "total": 399
+        },
+        "receipt": "output/verification/orca-codex-skills-2026-11-29/skills-menu-ui-reference.json"
+      }
+    ]
+  },
+  "implementation": {
+    "discover_on_menu_demand": true,
+    "same_connection_concurrent_reads_join": true,
+    "paged_fixed_catalog_revision": true,
+    "stale_connection_and_generation_rejected": true,
+    "draft_refs": "gui_skill_refs",
+    "message_refs": "skill_refs",
+    "payload_digest": "payload_sha256",
+    "engine_input": "skill/name/path",
+    "removed_or_replaced_path_rejected_before_turn": true,
+    "preflight_rejection_not_unknown": true,
+    "bot_core_identity_preserved": true,
+    "mcp_app_private_execution": false
+  },
+  "validation": {
+    "agent_unit": {
+      "passed": 131,
+      "failed": 0,
+      "skipped": 0,
+      "runtime": "Node 25.0.0",
+      "receipt": "output/verification/orca-codex-skills-2026-11-29/agent-unit.log"
+    },
+    "source_initial": {
+      "stats": {
+        "startTime": "2026-11-29T04:21:12.075Z",
+        "duration": 150640.512,
+        "expected": 10,
+        "skipped": 0,
+        "unexpected": 2,
+        "flaky": 0
+      },
+      "failures": [
+        "新Bot分屏在完整执行端初始化之前使用5秒通用可见性预算；诊断证明两端原PTY及输出均已恢复。",
+        "新Bot技能测试未先经公开用例创建主聊天，未将列表打开当成自动派发。"
+      ]
+    },
+    "source_focused": {
+      "stats": {
+        "startTime": "2026-11-29T04:24:54.610Z",
+        "duration": 34942.818,
+        "expected": 2,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      }
+    },
+    "tui_diagnostic_before_budget_fix": {
+      "stats": {
+        "startTime": "2026-11-29T04:26:00.470Z",
+        "duration": 112414.972,
+        "expected": 2,
+        "skipped": 0,
+        "unexpected": 3,
+        "flaky": 0
+      },
+      "finding": "三项失败均为5秒就绪断言；诊断读取时原线程和两端PTY输出已完整，既有30秒连接预算现用于新执行端就绪。",
+      "receipt_directory": "output/verification/orca-codex-skills-2026-11-29/source-tui-diagnostic"
+    },
+    "source_final": {
+      "stats": {
+        "startTime": "2026-11-29T04:28:15.940Z",
+        "duration": 139552.927,
+        "expected": 12,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      },
+      "receipt": "output/verification/orca-codex-skills-2026-11-29/source-final.json"
+    },
+    "source_public_mcp_skills": {
+      "stats": {
+        "startTime": "2026-11-29T04:31:27.171Z",
+        "duration": 16203.535,
+        "expected": 1,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      },
+      "receipt": "output/verification/orca-codex-skills-2026-11-29/source-mcp-skills.json"
+    },
+    "real_source_codex": {
+      "stage": "source",
+      "real_codex": true,
+      "model": "gpt-6.1-sol",
+      "reasoning_effort": "xhigh",
+      "skill_count": 91,
+      "menu_discovery": true,
+      "exact_skill_ref": true,
+      "native_tui": true,
+      "thread_preserved": true,
+      "draft_preserved": true,
+      "stopped_read_no_restart": true,
+      "model_turns": 0,
+      "normal_exit_code": 0
+    },
+    "package": {
+      "status": "passed",
+      "source_sha256": "9a180bd887696aef7f964ed8da90f5196fde00b945288186d316925b11984408",
+      "source_inputs": 3211,
+      "app_artifacts": 3159,
+      "integrity": {
+        "manifest": "output/verification/orca-codex-skills-2026-11-29/package-final/hetu-dev-kDI1MZ/manifest.json",
+        "source_sha256": "9a180bd887696aef7f964ed8da90f5196fde00b945288186d316925b11984408",
+        "source_inputs": 3211,
+        "source_mismatches": [],
+        "app_artifacts": 3159,
+        "all_files_and_symlinks_match": true,
+        "signature_verified": true,
+        "icon_matches": true,
+        "icon_file": "electron.icns",
+        "app": "/Users/coso/Documents/dev/ai/limecloud/hetu/output/verification/orca-codex-skills-2026-11-29/package-final/hetu-dev-kDI1MZ/package/Hetu-darwin-arm64/Hetu.app"
+      },
+      "first_desktop": {
+        "stats": {
+          "startTime": "2026-11-29T04:40:02.949Z",
+          "duration": 376815.38,
+          "expected": 46,
+          "skipped": 0,
+          "unexpected": 1,
+          "flaky": 0
+        },
+        "receipt": "output/verification/orca-codex-skills-2026-11-29/final-packaged-complete.json",
+        "failure": "新增断言错误要求拒绝操作的外层结果succeeded；实际合同为blocked、external_request_rejected、data.state=rejected，测试已按原合同修正。",
+        "exact_readback": "output/verification/orca-codex-skills-2026-11-29/packaged-rejected-skill-operation.json"
+      },
+      "second_desktop": {
+        "stats": {
+          "startTime": "2026-11-29T04:46:47.692Z",
+          "duration": 373382.912,
+          "expected": 46,
+          "skipped": 0,
+          "unexpected": 1,
+          "flaky": 0
+        },
+        "receipt": "output/verification/orca-codex-skills-2026-11-29/final-packaged-complete-round2.json",
+        "failure": "测试runCli把work_ref附加到仅接受原键的operation查询，Schema按合同拒绝。已修正测试参数，同一实例用正确请求回读rejected。",
+        "exact_readback": "output/verification/orca-codex-skills-2026-11-29/packaged-rejected-skill-operation-round2.json"
+      },
+      "bot_skill_fixed": {
+        "stats": {
+          "startTime": "2026-11-29T04:53:28.030Z",
+          "duration": 9868.783,
+          "expected": 1,
+          "skipped": 0,
+          "unexpected": 0,
+          "flaky": 0
+        },
+        "receipt": "output/verification/orca-codex-skills-2026-11-29/packaged-bot-skill-fixed.json"
+      },
+      "final_desktop": {
+        "stats": {
+          "startTime": "2026-11-29T04:53:55.563Z",
+          "duration": 350877.506,
+          "expected": 47,
+          "skipped": 0,
+          "unexpected": 0,
+          "flaky": 0
+        },
+        "receipt": "output/verification/orca-codex-skills-2026-11-29/final-packaged-complete-round3.json"
+      },
+      "mcp_app": {
+        "stats": {
+          "startTime": "2026-11-29T05:00:02.470Z",
+          "duration": 448907.04099999997,
+          "expected": 3,
+          "skipped": 0,
+          "unexpected": 0,
+          "flaky": 0
+        },
+        "receipt": "output/verification/orca-codex-skills-2026-11-29/final-packaged-mcp.json"
+      },
+      "real_codex": {
+        "navigation": {
+          "real_codex": true,
+          "host_model_commands_verified": true,
+          "model": "gpt-6.1-sol",
+          "reasoning_effort": "xhigh",
+          "thread_preserved": true,
+          "session_preserved": true,
+          "gui_draft_preserved": true,
+          "live_pty": true,
+          "focus_preserved": true,
+          "stopped_switch_no_restart": true,
+          "chat_find_no_dispatch": true,
+          "tui_move_preserves_generation": true,
+          "custom_title_restored": true,
+          "recent_switch_releases_to_original_codex": true,
+          "closed_shell_reopens_same_process": true,
+          "menu_reopen_focus": true,
+          "number_and_terminal_cycles": true,
+          "model_turns": 0,
+          "normal_exit_code": 0
+        },
+        "bot": {
+          "real_codex": true,
+          "model": "gpt-6.1-sol",
+          "model_turns": 0,
+          "mode": "package",
+          "source_sha256": "9a180bd887696aef7f964ed8da90f5196fde00b945288186d316925b11984408",
+          "reasoning_effort": "xhigh",
+          "fixed_model_options_verified": true,
+          "native_speed_supported": true,
+          "native_service_tiers": [
+            {
+              "id": "priority",
+              "name": "Fast",
+              "description": "2x speed, increased usage"
+            }
+          ],
+          "fast_native_id": "priority",
+          "gui_service_tier": "priority",
+          "tui_native_service_tier": "default",
+          "fast_tui_native_service_tier": "priority",
+          "updated_home_native_service_tier": "default",
+          "updated_home_effort": "high",
+          "real_tui_idle_and_paste_verified": true,
+          "fast_tui_fixed_options_verified": true,
+          "unsupported_speed_choices_rejected": false,
+          "unsupported_speeds_create_no_thread": false,
+          "speed_capability_verified": true,
+          "independent_native_threads": true,
+          "native_thread_count": 4,
+          "home_replaced_after_original_stopped": true,
+          "original_thread_and_draft_preserved": true,
+          "side_thread_generation_and_draft_preserved": true,
+          "replayed_original_operation": true,
+          "chat_count": 4,
+          "requests": 42,
+          "all_fixture_sessions_stopped": true
+        },
+        "skills": {
+          "stage": "package",
+          "real_codex": true,
+          "model": "gpt-6.1-sol",
+          "reasoning_effort": "xhigh",
+          "skill_count": 91,
+          "menu_discovery": true,
+          "exact_skill_ref": true,
+          "native_tui": true,
+          "thread_preserved": true,
+          "draft_preserved": true,
+          "stopped_read_no_restart": true,
+          "model_turns": 0,
+          "normal_exit_code": 0
+        }
+      },
+      "capability_gateway": {
+        "stage": "package",
+        "binary": "/Users/coso/Documents/dev/ai/limecloud/hetu/output/verification/orca-codex-skills-2026-11-29/package-final/hetu-dev-kDI1MZ/package/Hetu-darwin-arm64/Hetu.app/Contents/Resources/bin/hetu-mcp",
+        "model_turns": 0,
+        "parallel_capabilities": [
+          "sessions",
+          "bots",
+          "computer"
+        ],
+        "bounded_bot_summary": true,
+        "fixed_digest_projection": true,
+        "write_view_rejected_before_mutation": true,
+        "bots_created": 0
+      },
+      "public_machine": {
+        "passed": true,
+        "checks": 10,
+        "all_checks_passed": true,
+        "full_ax_verified": true,
+        "paid_model_calls": 0,
+        "receipt": "output/verification/orca-codex-skills-2026-11-29/public-machine-package/machine-acceptance.json"
+      }
+    },
+    "installation": {
+      "status": "verified",
+      "target": "/Applications/Hetu.app",
+      "source_sha256": "9a180bd887696aef7f964ed8da90f5196fde00b945288186d316925b11984408",
+      "previous_source_sha256": "477bc19a1254ef18dfe4318d296f447e76efe818ab00fceaeab8b60d1ba2c482",
+      "atomic_swap": true,
+      "previous_application_retained": true,
+      "integrity": {
+        "manifest": "output/verification/orca-codex-skills-2026-11-29/package-final/hetu-dev-kDI1MZ/manifest.json",
+        "source_sha256": "9a180bd887696aef7f964ed8da90f5196fde00b945288186d316925b11984408",
+        "source_inputs": 3211,
+        "source_mismatches": [],
+        "app_artifacts": 3159,
+        "all_files_and_symlinks_match": true,
+        "signature_verified": true,
+        "icon_matches": true,
+        "icon_file": "electron.icns",
+        "app": "/Applications/Hetu.app"
+      },
+      "desktop": {
+        "stats": {
+          "startTime": "2026-11-29T05:10:38.736Z",
+          "duration": 193069.233,
+          "expected": 21,
+          "skipped": 0,
+          "unexpected": 0,
+          "flaky": 0
+        },
+        "receipt": "output/verification/orca-codex-skills-2026-11-29/final-installed-final.json"
+      },
+      "real_codex": {
+        "navigation": {
+          "real_codex": true,
+          "host_model_commands_verified": true,
+          "model": "gpt-6.1-sol",
+          "reasoning_effort": "xhigh",
+          "thread_preserved": true,
+          "session_preserved": true,
+          "gui_draft_preserved": true,
+          "live_pty": true,
+          "focus_preserved": true,
+          "stopped_switch_no_restart": true,
+          "chat_find_no_dispatch": true,
+          "tui_move_preserves_generation": true,
+          "custom_title_restored": true,
+          "recent_switch_releases_to_original_codex": true,
+          "closed_shell_reopens_same_process": true,
+          "menu_reopen_focus": true,
+          "number_and_terminal_cycles": true,
+          "model_turns": 0,
+          "normal_exit_code": 0
+        },
+        "bot": {
+          "real_codex": true,
+          "model": "gpt-6.1-sol",
+          "model_turns": 0,
+          "mode": "installed",
+          "source_sha256": "9a180bd887696aef7f964ed8da90f5196fde00b945288186d316925b11984408",
+          "reasoning_effort": "xhigh",
+          "fixed_model_options_verified": true,
+          "native_speed_supported": true,
+          "native_service_tiers": [
+            {
+              "id": "priority",
+              "name": "Fast",
+              "description": "2x speed, increased usage"
+            }
+          ],
+          "fast_native_id": "priority",
+          "gui_service_tier": "priority",
+          "tui_native_service_tier": "default",
+          "fast_tui_native_service_tier": "priority",
+          "updated_home_native_service_tier": "default",
+          "updated_home_effort": "high",
+          "real_tui_idle_and_paste_verified": true,
+          "fast_tui_fixed_options_verified": true,
+          "unsupported_speed_choices_rejected": false,
+          "unsupported_speeds_create_no_thread": false,
+          "speed_capability_verified": true,
+          "independent_native_threads": true,
+          "native_thread_count": 4,
+          "home_replaced_after_original_stopped": true,
+          "original_thread_and_draft_preserved": true,
+          "side_thread_generation_and_draft_preserved": true,
+          "replayed_original_operation": true,
+          "chat_count": 4,
+          "requests": 42,
+          "all_fixture_sessions_stopped": true
+        },
+        "skills": {
+          "stage": "installed",
+          "real_codex": true,
+          "model": "gpt-6.1-sol",
+          "reasoning_effort": "xhigh",
+          "skill_count": 91,
+          "menu_discovery": true,
+          "exact_skill_ref": true,
+          "native_tui": true,
+          "thread_preserved": true,
+          "draft_preserved": true,
+          "stopped_read_no_restart": true,
+          "model_turns": 0,
+          "normal_exit_code": 0
+        }
+      },
+      "capability_gateway": {
+        "stage": "installed",
+        "binary": "/Applications/Hetu.app/Contents/Resources/bin/hetu-mcp",
+        "model_turns": 0,
+        "parallel_capabilities": [
+          "sessions",
+          "bots",
+          "computer"
+        ],
+        "bounded_bot_summary": true,
+        "fixed_digest_projection": true,
+        "write_view_rejected_before_mutation": true,
+        "bots_created": 0
+      },
+      "profile_protection": {
+        "protected_json": 10201,
+        "changed": 0,
+        "new_json": 0,
+        "unreadable": 0,
+        "checked_after_normal_reopen": true,
+        "receipt": "output/verification/orca-codex-skills-2026-11-29/final-author-profile-after-install.json"
+      },
+      "author_home": {
+        "version": "0.16.0",
+        "registered_work_cards": 20,
+        "library_visible": true,
+        "ai_workspace_navigation_visible": true,
+        "author_messages_sent": 0,
+        "normal_exit_code": 0
+      },
+      "author_reopened": true,
+      "receipt": "output/verification/orca-codex-skills-2026-11-29/final-installation.json"
+    },
+    "external_unit": {
+      "passed": 40,
+      "failed": 0,
+      "skipped": 0,
+      "runtime": "Node 25.0.0",
+      "receipt": "output/verification/orca-codex-skills-2026-11-29/external-unit.log"
+    },
+    "core_external_unit": {
+      "passed": 29,
+      "failed": 0,
+      "ignored": 0,
+      "receipt": "output/verification/orca-codex-skills-2026-11-29/core-external-unit.log"
+    },
+    "mcp_unit": {
+      "passed": 10,
+      "failed": 0,
+      "ignored": 0,
+      "receipt": "output/verification/orca-codex-skills-2026-11-29/mcp-unit.log"
+    },
+    "cleanup": {
+      "normal_shutdown_verified": true,
+      "isolated_services_stopped": 73,
+      "temporary_awake_released": true,
+      "author_profile_touched": false,
+      "receipts": [
+        "output/verification/orca-codex-skills-2026-11-29/source-fixture-services-stopped.json",
+        "output/verification/orca-codex-skills-2026-11-29/prior-package-fixture-services-stopped.json",
+        "output/verification/orca-codex-skills-2026-11-29/fixture-services-stopped.json",
+        "output/verification/orca-codex-skills-2026-11-29/public-machine-services-stopped.json",
+        "output/verification/orca-codex-skills-2026-11-29/verification-awake.json"
+      ]
+    },
+    "documentation": {
+      "documents": 92,
+      "local_links": 1794,
+      "errors": [],
+      "capability_map_check": "passed",
+      "git_diff_check": "passed",
+      "installed_source_integrity_after_documentation": "passed"
+    }
+  },
+  "limits": [
+    "输入器沿现有textarea保留原生$token，Orca内联技能chip和完整命令目录继续单独对齐。",
+    "源协议投递使用隔离夹具；真实Codex发现／PTY为零模型轮次，不证明技能创作质量。",
+    "MCP App同包业务与宿主边界已通过；Orca同视口原生视觉仍独立验收。",
+    "完整OrcaGUI、原生MCP宿主、完整AX／读屏及其他平台不由本增量关闭。"
+  ],
+  "follow_up": {
+    "id": "native-skill-inline-node",
+    "status": "reference_fixed_not_implemented",
+    "finding": "fnd_34",
+    "hypothesis": "hyp_15",
+    "evidence": [
+      {
+        "file": "/Users/coso/Documents/dev/js/orca/src/renderer/src/components/native-chat/composer/editor/NativeChatSkillPill.tsx",
+        "sha256": "76a3e6859e1bae6b6fee0807efb3bd7e07f6ca82950d08715e5a379884876ed5",
+        "evidence_id": "ev_554e6946bf88d0da3226b8e19984759d58aac1e3887fc238f8617e29166cda37",
+        "coverage": {
+          "examined": 41,
+          "status": "complete",
+          "total": 41
+        },
+        "receipt": "output/verification/orca-codex-skills-2026-11-29/skill-chip-reference.json"
+      },
+      {
+        "file": "/Users/coso/Documents/dev/js/orca/src/renderer/src/components/native-chat/composer/editor/native-chat-prompt-document.ts",
+        "sha256": "72db2982257590b7d72ae22aaa009b9559111b4c17c82de7c6da4d822ca02d2f",
+        "evidence_id": "ev_598ed4d825b3c88bd343d61c26bd0aeccb3a069dc15d4e5f7078b41e8252cb38",
+        "coverage": {
+          "examined": 65,
+          "next_offset": 65,
+          "status": "partial",
+          "total": 237
+        },
+        "receipt": "output/verification/orca-codex-skills-2026-11-29/skill-node-reference.json"
+      },
+      {
+        "file": "/Users/coso/Documents/dev/js/orca/src/renderer/src/components/native-chat/composer/editor/NativeChatPromptEditor.tsx",
+        "sha256": "3d91cd54d01b95c14264a168bd0551564f605c61c42eadcfb89cb90c8ded90b1",
+        "evidence_id": "ev_01833f30ef46b199317153e6e8c6990a37151c6660cb2623fd9ed3d4a5d72053",
+        "coverage": {
+          "examined": 37,
+          "next_offset": 352,
+          "status": "partial",
+          "total": 402
+        },
+        "receipt": "output/verification/orca-codex-skills-2026-11-29/skill-insertion-reference.json"
+      }
+    ]
+  }
+}

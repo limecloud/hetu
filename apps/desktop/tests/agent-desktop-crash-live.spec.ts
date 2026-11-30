@@ -1,4 +1,5 @@
-import {test,expect,_electron as electron,type ElectronApplication,type Page} from "@playwright/test";
+import {expect} from "./fixtures/prompt.ts";
+import {test,_electron as electron,type ElectronApplication,type Page} from "@playwright/test";
 import {mkdir,mkdtemp,readFile,writeFile,rename} from "node:fs/promises";
 import {execFileSync} from "node:child_process";
 import path from "node:path";
@@ -42,7 +43,7 @@ test("真实桌面主进程崩溃后退出旧引擎再恢复原线程和草稿�
   }
   await expect.poll(()=>groupMembers(state.before.engine_group),{timeout:15000,message:"桌面主进程退出后旧受管引擎组仍存活，不能启动第二引擎"}).toEqual([]);state.old_engine_group_exited=true;await save();
   await open();await expect.poll(async()=>(await get()).state,{timeout:60000}).toBe("ready");const current=await get();expect(current.thread_id).toBe(state.before.snapshot.thread_id);expect(current.session_id).toBe(state.before.snapshot.session_id);expect(current.draft).toBe(draft);expect(current.messages).toHaveLength(0);expect(current.tools??[]).toHaveLength(0);
-  await expect(page.getByRole("textbox",{name:"发送给 Agent",exact:true})).toHaveValue(draft);await page.screenshot({path:path.join(output,"same-thread-after-desktop-crash.png")});state.verified={original_thread_recovered:true,draft_preserved:true,old_engine_group_exited:true,model_requests:0};delete state.failure;await save();
+  await expect(page.getByRole("textbox",{name:"发送给 Agent",exact:true})).toHavePromptText(draft);await page.screenshot({path:path.join(output,"same-thread-after-desktop-crash.png")});state.verified={original_thread_recovered:true,draft_preserved:true,old_engine_group_exited:true,model_requests:0};delete state.failure;await save();
   const evidenceFile=path.join(root,"docs/research/evidence/desktop-crash-2026-11-26.json");let previous:any={};try{previous=JSON.parse(await readFile(evidenceFile,"utf8"));}catch(error){if((error as NodeJS.ErrnoException).code!=="ENOENT")throw error;}
   const runtime=await app!.evaluate(({app})=>({version:app.getVersion(),electron:process.versions.electron}));await writeFile(evidenceFile,JSON.stringify({...previous,date:"2026-11-26",...state.verified,verifications:[...(previous.verifications??[]).filter((item:any)=>item.stage!==stage),{stage,runtime,passed:true}],limits:["idle real engine and actual SIGKILL of desktop main process","not in-flight Core write, model quality, authentication or other platforms"]},null,2)+"\n");
  }catch(error){state.failure=String(error);await save();await page?.screenshot({path:path.join(output,"failure.png")}).catch(()=>{});throw error;}finally{if(app)await closeApplication(app);}

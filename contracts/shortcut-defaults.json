@@ -1,0 +1,527 @@
+{
+  "schema_version": 1,
+  "shortcuts": [
+    {
+      "id": "workspace.quickOpen",
+      "title": "快速打开文稿或资料",
+      "group": "workspace",
+      "scope": "当前作品工作面",
+      "keys": [
+        {
+          "code": "KeyP",
+          "primary": true
+        }
+      ],
+      "aliases": "搜索 章节 文件 资料",
+      "contexts": [
+        "workspace",
+        "terminal",
+        "chat",
+        "editor"
+      ],
+      "terminalAlways": false
+    },
+    {
+      "id": "workspace.jump",
+      "title": "快速跳转",
+      "group": "workspace",
+      "scope": "AI 工作区",
+      "keys": [
+        {
+          "code": "KeyK",
+          "primary": true
+        }
+      ],
+      "aliases": "会话 作品 Bots",
+      "contexts": [
+        "workspace",
+        "terminal",
+        "chat",
+        "editor"
+      ],
+      "terminalAlways": false
+    },
+    {
+      "id": "tabs.close",
+      "title": "关闭当前标签",
+      "group": "tabs",
+      "scope": "当前文稿或会话；固定标签保留",
+      "keys": [
+        {
+          "code": "KeyW",
+          "primary": true
+        }
+      ],
+      "aliases": "关闭文稿 关闭终端",
+      "contexts": [
+        "workspace",
+        "terminal",
+        "chat",
+        "editor"
+      ],
+      "terminalAlways": false
+    },
+    {
+      "id": "tabs.reopen",
+      "title": "重新打开关闭的标签",
+      "group": "tabs",
+      "scope": "当前窗格的最近关闭记录",
+      "keys": [
+        {
+          "code": "KeyT",
+          "primary": true,
+          "shift": true
+        }
+      ],
+      "aliases": "恢复 重开",
+      "contexts": [
+        "workspace",
+        "terminal",
+        "chat",
+        "editor"
+      ],
+      "terminalAlways": false
+    },
+    {
+      "id": "tabs.recent",
+      "title": "最近使用的标签",
+      "group": "tabs",
+      "scope": "按住 Ctrl 预选，松开后打开",
+      "keys": [
+        {
+          "code": "Tab",
+          "ctrl": true
+        }
+      ],
+      "aliases": "MRU 切换",
+      "contexts": [
+        "workspace",
+        "terminal",
+        "chat",
+        "editor"
+      ],
+      "terminalAlways": true
+    },
+    {
+      "id": "tabs.reverseRecent",
+      "title": "反向选择最近标签",
+      "group": "tabs",
+      "scope": "按住 Ctrl 预选，松开后打开",
+      "keys": [
+        {
+          "code": "Tab",
+          "ctrl": true,
+          "shift": true
+        }
+      ],
+      "contexts": [
+        "workspace",
+        "terminal",
+        "chat",
+        "editor"
+      ],
+      "terminalAlways": true
+    },
+    {
+      "id": "tabs.next",
+      "title": "下一个标签",
+      "group": "tabs",
+      "scope": "当前窗格，包含文稿、资料及会话",
+      "keys": [
+        {
+          "code": "BracketRight",
+          "primary": true,
+          "shift": true
+        }
+      ],
+      "contexts": [
+        "workspace",
+        "terminal",
+        "chat",
+        "editor"
+      ],
+      "terminalAlways": false
+    },
+    {
+      "id": "tabs.previous",
+      "title": "上一个标签",
+      "group": "tabs",
+      "scope": "当前窗格，包含文稿、资料及会话",
+      "keys": [
+        {
+          "code": "BracketLeft",
+          "primary": true,
+          "shift": true
+        }
+      ],
+      "contexts": [
+        "workspace",
+        "terminal",
+        "chat",
+        "editor"
+      ],
+      "terminalAlways": false
+    },
+    {
+      "id": "tabs.nextType",
+      "title": "下一个同类型标签",
+      "group": "tabs",
+      "scope": "当前窗格的相同内容类型",
+      "keys": [
+        {
+          "code": "BracketRight",
+          "primary": true,
+          "alt": true
+        }
+      ],
+      "contexts": [
+        "workspace",
+        "terminal",
+        "chat",
+        "editor"
+      ],
+      "terminalAlways": false
+    },
+    {
+      "id": "tabs.previousType",
+      "title": "上一个同类型标签",
+      "group": "tabs",
+      "scope": "当前窗格的相同内容类型",
+      "keys": [
+        {
+          "code": "BracketLeft",
+          "primary": true,
+          "alt": true
+        }
+      ],
+      "contexts": [
+        "workspace",
+        "terminal",
+        "chat",
+        "editor"
+      ],
+      "terminalAlways": false
+    },
+    {
+      "id": "tabs.nextTerminal",
+      "title": "下一个会话标签",
+      "group": "tabs",
+      "scope": "当前窗格的终端及聊天",
+      "keys": [
+        {
+          "code": "PageDown",
+          "ctrl": true
+        }
+      ],
+      "contexts": [
+        "workspace",
+        "terminal",
+        "chat",
+        "editor"
+      ],
+      "terminalAlways": false
+    },
+    {
+      "id": "tabs.previousTerminal",
+      "title": "上一个会话标签",
+      "group": "tabs",
+      "scope": "当前窗格的终端及聊天",
+      "keys": [
+        {
+          "code": "PageUp",
+          "ctrl": true
+        }
+      ],
+      "contexts": [
+        "workspace",
+        "terminal",
+        "chat",
+        "editor"
+      ],
+      "terminalAlways": false
+    },
+    {
+      "id": "tabs.number",
+      "title": "按位置选择标签",
+      "group": "tabs",
+      "scope": "当前窗格的第 1～9 个标签",
+      "keys": [
+        {
+          "code": "Digit1-9",
+          "alt": true
+        }
+      ],
+      "macKeys": [
+        {
+          "code": "Digit1-9",
+          "ctrl": true
+        }
+      ],
+      "aliases": "数字 1 2 3 4 5 6 7 8 9",
+      "contexts": [
+        "workspace",
+        "terminal",
+        "chat",
+        "editor"
+      ],
+      "terminalAlways": true
+    },
+    {
+      "id": "tabs.rename",
+      "title": "重命名会话标签",
+      "group": "tabs",
+      "scope": "当前未关闭的会话标签",
+      "keys": [],
+      "macKeys": [
+        {
+          "code": "KeyR",
+          "primary": true
+        }
+      ],
+      "macOnly": true,
+      "aliases": "修改名称",
+      "contexts": [
+        "workspace",
+        "terminal",
+        "chat",
+        "editor"
+      ],
+      "terminalAlways": false
+    },
+    {
+      "id": "panes.right",
+      "title": "向右分屏",
+      "group": "panes",
+      "scope": "当前会话窗格",
+      "keys": [
+        {
+          "code": "KeyD",
+          "ctrl": true,
+          "shift": true
+        }
+      ],
+      "macKeys": [
+        {
+          "code": "KeyD",
+          "primary": true
+        }
+      ],
+      "contexts": [
+        "workspace",
+        "terminal",
+        "chat",
+        "editor"
+      ],
+      "terminalAlways": false
+    },
+    {
+      "id": "panes.down",
+      "title": "向下分屏",
+      "group": "panes",
+      "scope": "当前会话窗格",
+      "keys": [
+        {
+          "code": "KeyD",
+          "alt": true,
+          "shift": true
+        }
+      ],
+      "macKeys": [
+        {
+          "code": "KeyD",
+          "primary": true,
+          "shift": true
+        }
+      ],
+      "contexts": [
+        "workspace",
+        "terminal",
+        "chat",
+        "editor"
+      ],
+      "terminalAlways": false
+    },
+    {
+      "id": "panes.expand",
+      "title": "展开或还原窗格",
+      "group": "panes",
+      "scope": "存在多个会话窗格时",
+      "keys": [
+        {
+          "code": "Enter",
+          "primary": true,
+          "shift": true
+        }
+      ],
+      "contexts": [
+        "workspace",
+        "terminal",
+        "chat",
+        "editor"
+      ],
+      "terminalAlways": true
+    },
+    {
+      "id": "terminal.find",
+      "title": "查找终端内容",
+      "group": "terminal",
+      "scope": "当前终端；保留 Shell 的 Ctrl+F",
+      "keys": [
+        {
+          "code": "KeyF",
+          "ctrl": true,
+          "shift": true
+        }
+      ],
+      "macKeys": [
+        {
+          "code": "KeyF",
+          "primary": true
+        }
+      ],
+      "aliases": "搜索 TUI Shell",
+      "contexts": [
+        "terminal"
+      ],
+      "terminalAlways": false
+    },
+    {
+      "id": "terminal.copy",
+      "title": "复制终端选区",
+      "group": "terminal",
+      "scope": "终端已有选区时",
+      "keys": [
+        {
+          "code": "KeyC",
+          "ctrl": true,
+          "shift": true
+        }
+      ],
+      "macKeys": [
+        {
+          "code": "KeyC",
+          "primary": true
+        }
+      ],
+      "contexts": [
+        "terminal"
+      ],
+      "terminalAlways": true
+    },
+    {
+      "id": "terminal.paste",
+      "title": "粘贴到终端",
+      "group": "terminal",
+      "scope": "当前可输入终端，不自动提交",
+      "keys": [
+        {
+          "code": "KeyV",
+          "ctrl": true,
+          "shift": true
+        }
+      ],
+      "macKeys": [
+        {
+          "code": "KeyV",
+          "primary": true
+        }
+      ],
+      "contexts": [
+        "terminal"
+      ],
+      "terminalAlways": true
+    },
+    {
+      "id": "terminal.top",
+      "title": "滚到终端开头",
+      "group": "terminal",
+      "scope": "当前终端的已保留历史",
+      "keys": [],
+      "macKeys": [
+        {
+          "code": "ArrowUp",
+          "primary": true
+        }
+      ],
+      "macOnly": true,
+      "contexts": [
+        "terminal"
+      ],
+      "terminalAlways": true
+    },
+    {
+      "id": "terminal.bottom",
+      "title": "滚到终端末尾",
+      "group": "terminal",
+      "scope": "当前终端的已保留历史",
+      "keys": [],
+      "macKeys": [
+        {
+          "code": "ArrowDown",
+          "primary": true
+        }
+      ],
+      "macOnly": true,
+      "contexts": [
+        "terminal"
+      ],
+      "terminalAlways": true
+    },
+    {
+      "id": "chat.find",
+      "title": "查找聊天记录",
+      "group": "chat",
+      "scope": "当前聊天，不触发模型请求",
+      "keys": [
+        {
+          "code": "KeyF",
+          "primary": true
+        }
+      ],
+      "aliases": "搜索消息",
+      "contexts": [
+        "chat"
+      ],
+      "terminalAlways": false
+    },
+    {
+      "id": "settings.find",
+      "title": "搜索设置",
+      "group": "settings",
+      "scope": "设置窗口内",
+      "keys": [
+        {
+          "code": "KeyF",
+          "primary": true
+        }
+      ],
+      "aliases": "查找偏好",
+      "contexts": [
+        "settings"
+      ],
+      "terminalAlways": false
+    },
+    {
+      "id": "settings.open",
+      "title": "打开本机设置",
+      "group": "settings",
+      "scope": "独立应用窗口",
+      "keys": [],
+      "aliases": "偏好 preferences",
+      "contexts": [
+        "workspace",
+        "terminal",
+        "chat",
+        "editor",
+        "settings"
+      ],
+      "terminalAlways": false,
+      "macKeys": [
+        {
+          "code": "Comma",
+          "primary": true
+        }
+      ]
+    }
+  ]
+}

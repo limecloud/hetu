@@ -1,0 +1,330 @@
+{
+  "date": "2026-11-29",
+  "status": "installed_verified_current_slice",
+  "overall_goal": "active",
+  "source_proof": "output/verification/orca-composer-visibility-2026-11-29/source-final-proof.json",
+  "craft_evidence": [
+    "ev_b4ce087d5135974e0176aa311867e263606984a96ebf43be991755bd4eba2b36",
+    "ev_bdf7811235f5540b36258cbd16018afab595875cca3a8d928a756f886de4b1b9",
+    "ev_2e907ee7dc959d817854415a3f88ea2aa5d1cc3e17220009c90b9f05fdd32a96",
+    "ev_be86bc90222b56b7997933500165f42bacd6f88b90f4bbfc161c81fc17dcc31a",
+    "ev_cd66fed4ce7e1e775655d7a60e81aab2cdfbcfb44527ca28a57d7794f34f2678"
+  ],
+  "implementation": [
+    "actual workspace, pane, preview and Bot visibility owns input mounts",
+    "shared bounded reveal focus for GUI/Bot/TUI preserves other editors",
+    "hidden TUI retains PTY and disables interface input; late paste checks original display lease",
+    "compact switcher has independent 30px pointer area"
+  ],
+  "unit_tests": {
+    "passed": 136,
+    "failed": 0,
+    "skipped": 0
+  },
+  "source_tests": {
+    "startTime": "2026-11-29T07:33:55.141Z",
+    "duration": 44023.477999999996,
+    "expected": 7,
+    "skipped": 0,
+    "unexpected": 0,
+    "flaky": 0
+  },
+  "package": {
+    "manifest": "output/verification/orca-composer-visibility-2026-11-29/package-final/hetu-dev-jCnQlO/manifest.json",
+    "source_sha256": "9a5073dc457c7a0060099d340b93a74d6528670f99e11b363175c3fb0cac2e89",
+    "source_inputs": 3215,
+    "source_mismatches": [],
+    "app_artifacts": 3159,
+    "all_files_and_symlinks_match": true,
+    "signature_verified": true,
+    "icon_matches": true,
+    "icon_file": "electron.icns",
+    "app": "/Users/coso/Documents/dev/ai/limecloud/hetu/output/verification/orca-composer-visibility-2026-11-29/package-final/hetu-dev-jCnQlO/package/Hetu-darwin-arm64/Hetu.app"
+  },
+  "installation": {
+    "manifest": "output/verification/orca-composer-visibility-2026-11-29/package-final/hetu-dev-jCnQlO/manifest.json",
+    "source_sha256": "9a5073dc457c7a0060099d340b93a74d6528670f99e11b363175c3fb0cac2e89",
+    "source_inputs": 3215,
+    "source_mismatches": [],
+    "app_artifacts": 3159,
+    "all_files_and_symlinks_match": true,
+    "signature_verified": true,
+    "icon_matches": true,
+    "icon_file": "electron.icns",
+    "app": "/Applications/Hetu.app"
+  },
+  "package_tests": {
+    "startTime": "2026-11-29T07:39:02.773Z",
+    "duration": 441049.206,
+    "expected": 56,
+    "skipped": 0,
+    "unexpected": 0,
+    "flaky": 0
+  },
+  "installed_tests": {
+    "startTime": "2026-11-29T07:48:32.399Z",
+    "duration": 231002.542,
+    "expected": 33,
+    "skipped": 0,
+    "unexpected": 0,
+    "flaky": 0
+  },
+  "mcp_artifact_reuse": {
+    "source_sha256": "9a5073dc457c7a0060099d340b93a74d6528670f99e11b363175c3fb0cac2e89",
+    "previous_source_sha256": "e0613662c5516a421892a893459428484191b41cf4a570865a7772b6c0d3250b",
+    "verified_mcp_report": "output/verification/orca-composer-recovery-2026-11-29/final-packaged-mcp.json",
+    "verified_mcp_report_sha256": "e7326c18daaca1d1c8207045f7d98ab517f99a2f3bc1b2e14a3eb68fe8e27292",
+    "mcp_tests_passed": 3,
+    "current_mcp_tests_rerun": false,
+    "all_preserved_app_files_and_links": 3155,
+    "mismatches": [],
+    "only_changed_artifacts": [
+      "Hetu.app/Contents/MacOS/Hetu",
+      "Hetu.app/Contents/Resources/app/dist/renderer/app.js",
+      "Hetu.app/Contents/Resources/app/dist/renderer/app.js.map",
+      "Hetu.app/Contents/_CodeSignature/CodeResources"
+    ],
+    "mcp_dependency_count": 388,
+    "private_prompt_dependencies": [],
+    "coverage": "All application artifacts other than Electron signature/executable and the private desktop renderer are byte-identical, including MCP/App Server/CLI/Node/plugin programs, dependencies and business resources.",
+    "other_preserved_packaging_artifacts": 588
+  },
+  "native": {
+    "source_sha256": "9a5073dc457c7a0060099d340b93a74d6528670f99e11b363175c3fb0cac2e89",
+    "session_locked": true,
+    "computer_helper_identical_to_verified_baseline": true,
+    "previous_source_sha256": "e0613662c5516a421892a893459428484191b41cf4a570865a7772b6c0d3250b",
+    "native_input_ax": "pending_unlock",
+    "native_ime_and_voiceover": "pending_unlock",
+    "system_permission_changes": false
+  },
+  "author_home": {
+    "version": "0.16.0",
+    "registered_work_cards": 20,
+    "library_visible": true,
+    "ai_workspace_navigation_visible": true,
+    "author_messages_sent": 0,
+    "normal_exit_code": 0
+  },
+  "profile": {
+    "readable_json": 10200,
+    "changed": 0,
+    "new_json": 0,
+    "unreadable_json": 1,
+    "unreadable_metadata": {
+      "phase": "reopened",
+      "files": 1,
+      "metadata_unchanged": true,
+      "content_verified": false,
+      "permissions_changed_by_task": false
+    }
+  },
+  "real_engine": {
+    "package": {
+      "navigation": {
+        "real_codex": true,
+        "host_model_commands_verified": true,
+        "model": "gpt-6.1-sol",
+        "reasoning_effort": "xhigh",
+        "thread_preserved": true,
+        "session_preserved": true,
+        "gui_draft_preserved": true,
+        "live_pty": true,
+        "focus_preserved": true,
+        "stopped_switch_no_restart": true,
+        "chat_find_no_dispatch": true,
+        "tui_move_preserves_generation": true,
+        "custom_title_restored": true,
+        "recent_switch_releases_to_original_codex": true,
+        "closed_shell_reopens_same_process": true,
+        "menu_reopen_focus": true,
+        "number_and_terminal_cycles": true,
+        "model_turns": 0,
+        "executable": "/Users/coso/Documents/dev/ai/limecloud/hetu/output/verification/orca-composer-visibility-2026-11-29/package-final/hetu-dev-jCnQlO/package/Hetu-darwin-arm64/Hetu.app/Contents/MacOS/Hetu",
+        "normal_exit_code": 0
+      },
+      "bots": {
+        "real_codex": true,
+        "model": "gpt-6.1-sol",
+        "model_turns": 0,
+        "mode": "package",
+        "source_sha256": "9a5073dc457c7a0060099d340b93a74d6528670f99e11b363175c3fb0cac2e89",
+        "reasoning_effort": "xhigh",
+        "fixed_model_options_verified": true,
+        "native_speed_supported": true,
+        "native_service_tiers": [
+          {
+            "id": "priority",
+            "name": "Fast",
+            "description": "2x speed, increased usage"
+          }
+        ],
+        "fast_native_id": "priority",
+        "gui_service_tier": "priority",
+        "tui_native_service_tier": "default",
+        "fast_tui_native_service_tier": "priority",
+        "updated_home_native_service_tier": "default",
+        "updated_home_effort": "high",
+        "real_tui_idle_and_paste_verified": true,
+        "fast_tui_fixed_options_verified": true,
+        "unsupported_speed_choices_rejected": false,
+        "unsupported_speeds_create_no_thread": false,
+        "speed_capability_verified": true,
+        "independent_native_threads": true,
+        "native_thread_count": 4,
+        "home_replaced_after_original_stopped": true,
+        "original_thread_and_draft_preserved": true,
+        "side_thread_generation_and_draft_preserved": true,
+        "replayed_original_operation": true,
+        "chat_count": 4,
+        "requests": 42,
+        "all_fixture_sessions_stopped": true
+      },
+      "skills_and_visibility": {
+        "stage": "package",
+        "real_codex": true,
+        "model": "gpt-6.1-sol",
+        "reasoning_effort": "xhigh",
+        "skill_count": 91,
+        "menu_discovery": true,
+        "exact_skill_ref": true,
+        "inline_skill_node": true,
+        "native_input_ax": null,
+        "native_tui": true,
+        "same_prompt_editor": true,
+        "hidden_workspace_unmounted": true,
+        "reveal_focus": true,
+        "hidden_undo_redo": true,
+        "selection_preserved": {
+          "type": "text",
+          "anchor": 19,
+          "head": 2
+        },
+        "undo_redo_preserved": true,
+        "thread_preserved": true,
+        "draft_preserved": true,
+        "stopped_read_no_restart": true,
+        "model_turns": 0,
+        "normal_exit_code": 0
+      }
+    },
+    "installed": {
+      "navigation": {
+        "real_codex": true,
+        "host_model_commands_verified": true,
+        "model": "gpt-6.1-sol",
+        "reasoning_effort": "xhigh",
+        "thread_preserved": true,
+        "session_preserved": true,
+        "gui_draft_preserved": true,
+        "live_pty": true,
+        "focus_preserved": true,
+        "stopped_switch_no_restart": true,
+        "chat_find_no_dispatch": true,
+        "tui_move_preserves_generation": true,
+        "custom_title_restored": true,
+        "recent_switch_releases_to_original_codex": true,
+        "closed_shell_reopens_same_process": true,
+        "menu_reopen_focus": true,
+        "number_and_terminal_cycles": true,
+        "model_turns": 0,
+        "executable": "/Applications/Hetu.app/Contents/MacOS/Hetu",
+        "normal_exit_code": 0
+      },
+      "bots": {
+        "real_codex": true,
+        "model": "gpt-6.1-sol",
+        "model_turns": 0,
+        "mode": "installed",
+        "source_sha256": "9a5073dc457c7a0060099d340b93a74d6528670f99e11b363175c3fb0cac2e89",
+        "reasoning_effort": "xhigh",
+        "fixed_model_options_verified": true,
+        "native_speed_supported": true,
+        "native_service_tiers": [
+          {
+            "id": "priority",
+            "name": "Fast",
+            "description": "2x speed, increased usage"
+          }
+        ],
+        "fast_native_id": "priority",
+        "gui_service_tier": "priority",
+        "tui_native_service_tier": "default",
+        "fast_tui_native_service_tier": "priority",
+        "updated_home_native_service_tier": "default",
+        "updated_home_effort": "high",
+        "real_tui_idle_and_paste_verified": true,
+        "fast_tui_fixed_options_verified": true,
+        "unsupported_speed_choices_rejected": false,
+        "unsupported_speeds_create_no_thread": false,
+        "speed_capability_verified": true,
+        "independent_native_threads": true,
+        "native_thread_count": 4,
+        "home_replaced_after_original_stopped": true,
+        "original_thread_and_draft_preserved": true,
+        "side_thread_generation_and_draft_preserved": true,
+        "replayed_original_operation": true,
+        "chat_count": 4,
+        "requests": 43,
+        "all_fixture_sessions_stopped": true
+      },
+      "skills_and_visibility": {
+        "stage": "installed",
+        "real_codex": true,
+        "model": "gpt-6.1-sol",
+        "reasoning_effort": "xhigh",
+        "skill_count": 91,
+        "menu_discovery": true,
+        "exact_skill_ref": true,
+        "inline_skill_node": true,
+        "native_input_ax": null,
+        "native_tui": true,
+        "same_prompt_editor": true,
+        "hidden_workspace_unmounted": true,
+        "reveal_focus": true,
+        "hidden_undo_redo": true,
+        "selection_preserved": {
+          "type": "text",
+          "anchor": 19,
+          "head": 2
+        },
+        "undo_redo_preserved": true,
+        "thread_preserved": true,
+        "draft_preserved": true,
+        "stopped_read_no_restart": true,
+        "model_turns": 0,
+        "normal_exit_code": 0
+      }
+    }
+  },
+  "limitations": [
+    "full native IME/AX/VoiceOver after Mac unlock",
+    "complete structured and PTY commands",
+    "full same-viewport GUI comparison and native MCP host",
+    "Windows/Linux"
+  ],
+  "paid_model_turns": 0,
+  "fixture_command_turns": 1,
+  "fixture_cleanup": {
+    "stopped": 34,
+    "skipped": 0,
+    "remaining": 0,
+    "normal_shutdown_verified": true
+  },
+  "author_application_reopened": {
+    "pid": 19908,
+    "path": "/Applications/Hetu.app"
+  },
+  "reports": {
+    "output/verification/orca-composer-visibility-2026-11-29/source-final-proof.json": "eb5883a25b9637fd4f7c92b43a6773b04433b6bda53b0c75c63dfdd65b9a01f3",
+    "output/verification/orca-composer-visibility-2026-11-29/source-final.json": "6133e27d8031ac682fa745ee7dc4de01fa3b622afcd8ba8a94888170a853a8e9",
+    "output/verification/orca-composer-visibility-2026-11-29/agent-unit.log": "be32fd25855b0b490cb964e8402783f1e88bfbe34729228d71f2e6fdc169164d",
+    "output/verification/orca-composer-visibility-2026-11-29/baseline-installed.json": "82559ec718f65b90588c041b4a4edd3faf012249de8f4f66d1435b703970fec6",
+    "output/verification/orca-composer-visibility-2026-11-29/baseline-reading-final.json": "a95292c1f82db0b73410228be054ba9843ba53f1c1c3be28b86c508dea74de62",
+    "output/verification/orca-composer-visibility-2026-11-29/reveal-focus-negative.json": "8870deaf5644806f8f62fb530ad471f38f1099448a2c3bccd0b2715f21f09815",
+    "output/verification/orca-composer-visibility-2026-11-29/tui-reveal-before-fix.json": "4c6e0bfde21b17e5ccb601fb748bb08b01bff832ea0a34d9799995bcf76f433a",
+    "output/verification/orca-composer-visibility-2026-11-29/final-packaged-ui.json": "2f8344c849df45afaba01b9795db9ee9741a03ea001beb725290d68a4202059d",
+    "output/verification/orca-composer-visibility-2026-11-29/final-installed-ui.json": "f1d10392b422af61b91f2c48a8575071d8a56020106699ebd4049893f17e40a7",
+    "output/verification/orca-composer-visibility-2026-11-29/final-mcp-artifact-reuse.json": "5f95e8c4438bd54ce0477b3bf6c229f69a407c5444dce0566e78726453b5a5fa"
+  }
+}

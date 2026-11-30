@@ -1,0 +1,26 @@
+.agent-mcp-tray { margin:0 12px; overflow:hidden; border:.5px solid var(--agent-workbench-border); border-bottom:0; border-radius:8px 8px 0 0; background:var(--agent-workbench-background); color:var(--agent-workbench-foreground); font:12px/16px var(--ui-font); }
+.agent-mcp-tray > header,.agent-mcp-row { box-sizing:border-box; display:flex; align-items:center; gap:8px; height:32px; min-width:0; padding:0 8px 0 12px; }
+.agent-mcp-tray strong { font-weight:500; }
+.agent-mcp-tray > header > span { flex:1; overflow:hidden; color:var(--agent-workbench-muted-foreground); white-space:nowrap; text-overflow:ellipsis; }
+.agent-mcp-tray button { flex-shrink:0; min-height:24px; padding:2px 6px; border:0; border-radius:4px; background:transparent; color:inherit; font:inherit; }
+.agent-mcp-tray button:hover:not(:disabled) { background:var(--agent-workbench-muted); }
+.agent-mcp-tray > header > .icon-button { width:24px; height:24px; min-width:24px; padding:4px; }
+.agent-mcp-tray > ul { max-height:208px; overflow:auto; overscroll-behavior:contain; margin:0; padding:4px 0; border-top:.5px solid var(--agent-workbench-border); list-style:none; }
+.agent-mcp-tray > ul[data-managed=true] { max-height:320px; }
+.agent-mcp-group { margin:0; padding:6px 12px 2px; color:var(--agent-workbench-muted-foreground); font:12px/16px var(--ui-font); }
+.agent-mcp-row > strong { flex:0 1 auto; max-width:42%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.agent-mcp-status { flex:1; min-width:0; color:var(--agent-workbench-muted-foreground); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.agent-mcp-environment { flex:0 1 auto; max-width:22%; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--agent-workbench-muted-foreground); }
+.agent-mcp-dot { flex:0 0 7px; width:7px; height:7px; margin:0 2.5px; border-radius:50%; background:var(--agent-workbench-muted-foreground); }
+.agent-mcp-row[data-status=connected] .agent-mcp-dot { background:var(--jade-9); }
+.agent-mcp-row[data-status=needs-auth] .agent-mcp-dot { background:var(--amber-9); }
+.agent-mcp-row[data-status=failed] .agent-mcp-dot { background:var(--red-9); }
+.agent-mcp-row[data-status=pending] .agent-mcp-dot { box-sizing:border-box; width:12px; height:12px; flex-basis:12px; margin:0; border:1px solid var(--agent-workbench-muted-foreground); border-right-color:transparent; background:transparent; }
+.agent-mcp-tray .agent-mcp-switch { display:flex; align-items:center; width:24px; min-width:24px; height:14px; min-height:14px; padding:2px; border-radius:7px; background:var(--agent-workbench-muted-foreground); }
+.agent-mcp-tray .agent-mcp-switch[aria-checked=true] { background:var(--agent-workbench-foreground); }
+.agent-mcp-switch > span { width:10px; height:10px; border-radius:50%; background:var(--agent-workbench-background); }
+.agent-mcp-switch[aria-checked=true] > span { margin-left:auto; }
+.agent-mcp-tray > p { display:flex; align-items:center; flex-wrap:wrap; gap:8px; margin:0; padding:4px 12px 8px; overflow-wrap:anywhere; color:var(--agent-workbench-muted-foreground); }
+.agent-mcp-tray > p[role=alert] { color:var(--red-11); }
+.agent-mcp-failure { margin:-4px 8px 6px 32px; color:var(--red-11); overflow-wrap:anywhere; }
+.agent-mcp-tray button:focus-visible { outline:2px solid var(--agent-workbench-foreground); outline-offset:1px; }

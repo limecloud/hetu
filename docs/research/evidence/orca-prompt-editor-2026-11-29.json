@@ -1,0 +1,1001 @@
+{
+  "schema_version": 1,
+  "status": "verified_and_installed_gui_scope_native_deferred",
+  "scope": [
+    "Orca纯文字Tiptap输入与内联技能原子节点",
+    "共享GUI/Bot光标、删除、撤销、剪贴板与焦点",
+    "原线程文字/路径草稿投影与结构化投递"
+  ],
+  "reference": {
+    "source_root": "/Users/coso/Documents/dev/js/orca",
+    "source_version": "1.4.214",
+    "tiptap_version": "3.31.3",
+    "craft_project": "output/verification/homepage-navigation-2026-11-28/craft/homepage-parity.cany",
+    "baseline_finding": "fnd_34",
+    "evidence": [
+      {
+        "file": "/Users/coso/Documents/dev/js/orca/src/renderer/src/components/native-chat/composer/editor/NativeChatSkillPill.tsx",
+        "sha256": "76a3e6859e1bae6b6fee0807efb3bd7e07f6ca82950d08715e5a379884876ed5",
+        "evidence_id": "ev_0ca8d51498bdbdd4a1314d02b9c4e84127490915eb45eccd154ed2bd5f951af0",
+        "coverage": {
+          "examined": 41,
+          "status": "complete",
+          "total": 41
+        }
+      },
+      {
+        "file": "/Users/coso/Documents/dev/js/orca/src/renderer/src/components/native-chat/composer/editor/native-chat-prompt-document.ts",
+        "sha256": "72db2982257590b7d72ae22aaa009b9559111b4c17c82de7c6da4d822ca02d2f",
+        "evidence_id": "ev_f84e48ab15451b9be39f2964b055cf86ce0bb7d71bec5ce875fc0763ec204df4",
+        "coverage": {
+          "examined": 237,
+          "status": "complete",
+          "total": 237
+        }
+      },
+      {
+        "file": "/Users/coso/Documents/dev/js/orca/src/renderer/src/components/native-chat/composer/editor/native-chat-prompt-pill-keys.ts",
+        "sha256": "e18f8e5929d8611d4779a029ec8eee8a6218aedd9ca3f5ee7747d48b327e3942",
+        "evidence_id": "ev_c6f8f959b502a7115a6ce7a7812c508e6decc85b57681a77819d2c03fe97a220",
+        "coverage": {
+          "examined": 76,
+          "status": "complete",
+          "total": 76
+        }
+      },
+      {
+        "file": "/Users/coso/Documents/dev/js/orca/src/renderer/src/components/native-chat/composer/editor/native-chat-prompt-caret-edge.ts",
+        "sha256": "e4ace141be9a70c5728a4c7bcd03fd43c112432f1f21992ab2b0864e9b6123c7",
+        "evidence_id": "ev_960d7d3b3d7df5a7979fcc11bf6988eefc6c06d0e9504f6816abee0a3e8eb7d9",
+        "coverage": {
+          "examined": 22,
+          "status": "complete",
+          "total": 22
+        }
+      }
+    ],
+    "implementation_finding": "fnd_38",
+    "next_command_finding": "fnd_37"
+  },
+  "implementation": {
+    "input_handle": "apps/desktop/src/renderer/agent-prompt-input.ts",
+    "document": "apps/desktop/src/renderer/agent-prompt-document.ts",
+    "editor": "apps/desktop/src/renderer/agent-prompt-editor.tsx",
+    "same_text_and_refs_do_not_rebuild": true,
+    "atomic_skill_token_path": true,
+    "plain_clipboard": true,
+    "no_html_skill_parse": true,
+    "distinct_undo_boundary": true,
+    "duplicate_name_different_path_rejected": true,
+    "mcp_app_private_editor": false,
+    "storage": "existing gui_draft and gui_skill_refs",
+    "narrow_catalog_projection": "Only name/path enters validateSkillRefs; description remains catalog UI metadata",
+    "recalled_skill_refs": "carried by original message identity; no reverse lookup by trimmed text"
+  },
+  "validation": {
+    "document_unit": {
+      "passed": 4,
+      "failed": 0,
+      "receipt": "output/verification/orca-prompt-editor-2026-11-29/document-unit-round2.log",
+      "initial_failure": "新增单测Schema字面量少一处闭合括号，首次错误回执保留。"
+    },
+    "agent_unit": {
+      "passed": 135,
+      "failed": 0,
+      "receipt": "output/verification/orca-prompt-editor-2026-11-29/agent-unit.log"
+    },
+    "source_initial": {
+      "stats": {
+        "startTime": "2026-11-29T05:30:49.089Z",
+        "duration": 103681.712,
+        "expected": 5,
+        "skipped": 0,
+        "unexpected": 2,
+        "flaky": 0
+      },
+      "receipt": "output/verification/orca-prompt-editor-2026-11-29/source-initial.json",
+      "failures": [
+        "IME合成Enter继续触发ProseMirror换行，已增加原生输入法事件Owner。",
+        "技能目录项包含description，严格引用验证拒绝直接传入整个目录对象；现只传确切name/path。"
+      ]
+    },
+    "source_editor": {
+      "stats": {
+        "startTime": "2026-11-29T05:34:45.249Z",
+        "duration": 106790.66900000001,
+        "expected": 5,
+        "skipped": 0,
+        "unexpected": 5,
+        "flaky": 0
+      },
+      "receipt": "output/verification/orca-prompt-editor-2026-11-29/source-editor.json",
+      "failures": [
+        "有description的目录对象未投影为窄技能引用，标签插入前被拒绝；隔离事务诊断确认没有发起插入事务。",
+        "测试直接改DOM选区未同步编辑器Owner，原光标仍为末尾；后续诊断与修正见round2。"
+      ]
+    },
+    "source_editor_round2": {
+      "stats": {
+        "startTime": "2026-11-29T05:39:13.933Z",
+        "duration": 94656.067,
+        "expected": 8,
+        "skipped": 0,
+        "unexpected": 2,
+        "flaky": 0
+      },
+      "receipt": "output/verification/orca-prompt-editor-2026-11-29/source-editor-round2.json",
+      "failures": [
+        "两项测试直接改DOM选区后被Tiptap输入Owner恢复，辅助定位现经实际渲染DOM位置和Tiptap公开选区命令，编辑／删除／跨越仍使用真实键盘。"
+      ]
+    },
+    "source_final": {
+      "stats": {
+        "startTime": "2026-11-29T05:41:37.395Z",
+        "duration": 79373.749,
+        "expected": 10,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      },
+      "receipt": "output/verification/orca-prompt-editor-2026-11-29/source-editor-round3.json"
+    },
+    "real_source_codex": {
+      "stage": "source",
+      "real_codex": true,
+      "model": "gpt-6.1-sol",
+      "reasoning_effort": "xhigh",
+      "skill_count": 91,
+      "menu_discovery": true,
+      "exact_skill_ref": true,
+      "inline_skill_node": true,
+      "native_tui": true,
+      "thread_preserved": true,
+      "draft_preserved": true,
+      "stopped_read_no_restart": true,
+      "model_turns": 0,
+      "normal_exit_code": 0
+    },
+    "first_package_attempt": {
+      "passed": false,
+      "receipt": "output/verification/orca-prompt-editor-2026-11-29/package-final-build.log",
+      "reason": "共享style.css改变后MCP工作台派生产物未重建；源码一致性门禁正常拒绝。已重建共享资源，再按原门禁重新装配，未放宽校验。"
+    },
+    "mcp_dependency_boundary": {
+      "input_count": 388,
+      "private_prompt_editor": false,
+      "tiptap_dependency": false,
+      "manifest": "apps/mcp/resources/workbench.manifest.json"
+    },
+    "native_source_input_initial": {
+      "passed": false,
+      "receipts": [
+        "output/verification/orca-prompt-editor-2026-11-29/real-source-native-input.log",
+        "output/verification/orca-prompt-editor-2026-11-29/real-source-native-input-round2.log",
+        "output/verification/orca-prompt-editor-2026-11-29/real-source-input-ax-full-tree.json",
+        "output/verification/orca-prompt-editor-2026-11-29/real-source-input-ax-focused-without-native-focus.json",
+        "output/verification/orca-prompt-editor-2026-11-29/real-source-native-input-active.log"
+      ],
+      "observations": [
+        "完整AX树触及1500节点预算，未获取目标。",
+        "指定source Electron应用的focusedUIElement未返回；不能以DOM可访问名称当作系统AX通过。",
+        "已安装9a的原生适配器实际回读session_locked=true，权限均存在；解锁需求已告知作者，不修改系统设置、不将锁屏期间AX缺失记为输入器通过。"
+      ],
+      "next": "在实际包体核验真实输入焦点及AX角色；不扩大为全量读屏通过。"
+    },
+    "package": {
+      "manifest": "output/verification/orca-prompt-editor-2026-11-29/package-final/hetu-dev-f41ha6/manifest.json",
+      "source_sha256": "25633839c74637ce8babb138f525bb5816d8eacbb5201d21f478fe488dd52db4",
+      "desktop_ui": "passed_with_preserved_initial_failure",
+      "native_input_and_computer": "pending_unlock_two_computer_tests_and_input_ax",
+      "desktop_coverage": {
+        "source_sha256": "25633839c74637ce8babb138f525bb5816d8eacbb5201d21f478fe488dd52db4",
+        "unique_tests_passed": 48,
+        "remaining_failures": [],
+        "original_failure_retained": true,
+        "runs": [
+          {
+            "receipt": "final-packaged-ui-round2.json",
+            "stats": {
+              "startTime": "2026-11-29T05:52:41.503Z",
+              "duration": 396255.375,
+              "expected": 47,
+              "skipped": 0,
+              "unexpected": 1,
+              "flaky": 0
+            }
+          },
+          {
+            "receipt": "packaged-side-menu-ready.json",
+            "stats": {
+              "startTime": "2026-11-29T05:56:49.442Z",
+              "duration": 13957.331999999999,
+              "expected": 1,
+              "skipped": 0,
+              "unexpected": 0,
+              "flaky": 0
+            }
+          }
+        ],
+        "tests": [
+          {
+            "key": [
+              "agent-chat-find.spec.ts",
+              "agent-chat-find.spec.ts",
+              "Orca聊天查找匹配可见内容，流式与历史更新、输入法和焦点保持原会话"
+            ],
+            "status": "passed",
+            "receipt": "final-packaged-ui-round2.json"
+          },
+          {
+            "key": [
+              "agent-chat.spec.ts",
+              "agent-chat.spec.ts",
+              "GUI展示真实协议时间线，历史锚点、Markdown、输入与偏好保持一致"
+            ],
+            "status": "passed",
+            "receipt": "final-packaged-ui-round2.json"
+          },
+          {
+            "key": [
+              "agent-composer.spec.ts",
+              "agent-composer.spec.ts",
+              "GUI按Orca回忆原消息，软换行、手工草稿、附加与会话边界保持"
+            ],
+            "status": "passed",
+            "receipt": "final-packaged-ui-round2.json"
+          },
+          {
+            "key": [
+              "agent-composer.spec.ts",
+              "agent-composer.spec.ts",
+              "阅读区键入保留原生撤销，按钮、查找及多个GUI窗格不抢键"
+            ],
+            "status": "passed",
+            "receipt": "final-packaged-ui-round2.json"
+          },
+          {
+            "key": [
+              "agent-composer.spec.ts",
+              "agent-composer.spec.ts",
+              "原生命令候选、参数、目录变更与丢回执沿原投递核对"
+            ],
+            "status": "passed",
+            "receipt": "final-packaged-ui-round2.json"
+          },
+          {
+            "key": [
+              "agent-composer.spec.ts",
+              "agent-composer.spec.ts",
+              "Bot复用命令与历史，原键查询不重发，普通入口与旧配置拒绝"
+            ],
+            "status": "passed",
+            "receipt": "final-packaged-ui-round2.json"
+          },
+          {
+            "key": [
+              "agent-prompt-editor.spec.ts",
+              "agent-prompt-editor.spec.ts",
+              "内联技能按Orca整体跨越和删除，撤销保留确切路径，同名文件不静默替换"
+            ],
+            "status": "passed",
+            "receipt": "final-packaged-ui-round2.json"
+          },
+          {
+            "key": [
+              "agent-prompt-editor.spec.ts",
+              "agent-prompt-editor.spec.ts",
+              "技能剪贴板保留原文，HTML不注入路径，IME与外部保存不破坏撤销或输入权"
+            ],
+            "status": "passed",
+            "receipt": "final-packaged-ui-round2.json"
+          },
+          {
+            "key": [
+              "agent-prompt-editor.spec.ts",
+              "agent-prompt-editor.spec.ts",
+              "共享富文本输入保持48px至八行，浅暗窄窗不溢出且复制没有技能显示文案"
+            ],
+            "status": "passed",
+            "receipt": "final-packaged-ui-round2.json"
+          },
+          {
+            "key": [
+              "agent-surface-recovery.spec.ts",
+              "agent-surface-recovery.spec.ts",
+              "双向界面切换失败保留各自草稿，原终端与原线程可继续并关闭重开"
+            ],
+            "status": "passed",
+            "receipt": "final-packaged-ui-round2.json"
+          },
+          {
+            "key": [
+              "ai-workspace-navigation.spec.ts",
+              "ai-workspace-navigation.spec.ts",
+              "首页一级导航与二级分类、底部目录切换和设置电脑入口保持原会话"
+            ],
+            "status": "passed",
+            "receipt": "final-packaged-ui-round2.json"
+          },
+          {
+            "key": [
+              "bot-model-options.spec.ts",
+              "bot-model-options.spec.ts",
+              "Bot创建和输入模型弹层保存原强度与速度，新主聊天使用新配置且旧稿保持"
+            ],
+            "status": "passed",
+            "receipt": "final-packaged-ui-round2.json"
+          },
+          {
+            "key": [
+              "bot-model-options.spec.ts",
+              "bot-model-options.spec.ts",
+              "全局Bot配置复用强度与速度，模型切换清理旧速度，CAS失败保留选择"
+            ],
+            "status": "passed",
+            "receipt": "final-packaged-ui-round2.json"
+          },
+          {
+            "key": [
+              "bot-model-options.spec.ts",
+              "bot-model-options.spec.ts",
+              "Bot原生终端分屏固定强度与速度，独立PTY保持原输入和线程"
+            ],
+            "status": "passed",
+            "receipt": "final-packaged-ui-round2.json"
+          },
+          {
+            "key": [
+              "bot-model-options.spec.ts",
+              "bot-model-options.spec.ts",
+              "旁支选择Codex保留完整原生选项，原Bot默认引擎和引用保持"
+            ],
+            "status": "passed",
+            "receipt": "packaged-side-menu-ready.json"
+          },
+          {
+            "key": [
+              "bot-workspace.spec.ts",
+              "bot-workspace.spec.ts",
+              "Bot主聊天稳定固定，旁支改名和分屏复用原线程、草稿及唯一输入者"
+            ],
+            "status": "passed",
+            "receipt": "final-packaged-ui-round2.json"
+          },
+          {
+            "key": [
+              "bot-workspace.spec.ts",
+              "bot-workspace.spec.ts",
+              "Bot TUI拆分使用固定角色和独立PTY，关闭与重开保留原执行端"
+            ],
+            "status": "passed",
+            "receipt": "final-packaged-ui-round2.json"
+          },
+          {
+            "key": [
+              "bot-workspace.spec.ts",
+              "bot-workspace.spec.ts",
+              "Bot旁支可选择另一引擎，MCP回读固定执行配置且不改默认Bot"
+            ],
+            "status": "passed",
+            "receipt": "final-packaged-ui-round2.json"
+          },
+          {
+            "key": [
+              "bot-workspace.spec.ts",
+              "bot-workspace.spec.ts",
+              "Bot初次加载重选时旧绑定回执和释放不能清除新视图"
+            ],
+            "status": "passed",
+            "receipt": "final-packaged-ui-round2.json"
+          },
+          {
+            "key": [
+              "codex-composer-commands.spec.ts",
+              "codex-composer-commands.spec.ts",
+              "Codex宿主模型命令复用原弹层和来源，未知命令原文投递，原线程保持"
+            ],
+            "status": "passed",
+            "receipt": "final-packaged-ui-round2.json"
+          },
+          {
+            "key": [
+              "codex-skills.spec.ts",
+              "codex-skills.spec.ts",
+              "Codex技能候选按需读取，原生补全与撤销、来源、GUI/TUI及结构化投递保持原线程"
+            ],
+            "status": "passed",
+            "receipt": "final-packaged-ui-round2.json"
+          },
+          {
+            "key": [
+              "codex-skills.spec.ts",
+              "codex-skills.spec.ts",
+              "技能目录失败重试与浅暗窄窗保持，迟到旧会话结果不进入新会话"
+            ],
+            "status": "passed",
+            "receipt": "final-packaged-ui-round2.json"
+          },
+          {
+            "key": [
+              "codex-skills.spec.ts",
+              "codex-skills.spec.ts",
+              "Bot技能复用原角色、公开CLI目录和固定引用，拒绝旧路径后仍可按原配置发送"
+            ],
+            "status": "passed",
+            "receipt": "final-packaged-ui-round2.json"
+          },
+          {
+            "key": [
+              "computer-session-state.spec.ts",
+              "computer-session-state.spec.ts",
+              "锁屏与已授予权限分别显示，刷新恢复可操作状态且不触发权限变更"
+            ],
+            "status": "passed",
+            "receipt": "final-packaged-ui-round2.json"
+          },
+          {
+            "key": [
+              "execution-input-escape.spec.ts",
+              "execution-input-escape.spec.ts",
+              "GUI输入的Escape只中断原轮次，输入法、待答与空闲草稿保持"
+            ],
+            "status": "passed",
+            "receipt": "final-packaged-ui-round2.json"
+          },
+          {
+            "key": [
+              "execution-input-escape.spec.ts",
+              "execution-input-escape.spec.ts",
+              "Bot的GUI与真实PTY拥有Escape，菜单只关闭自身并恢复焦点"
+            ],
+            "status": "passed",
+            "receipt": "final-packaged-ui-round2.json"
+          },
+          {
+            "key": [
+              "execution-panes.spec.ts",
+              "execution-panes.spec.ts",
+              "Orca分屏选择工作面、真实PTY、尺寸与关闭保留原线程且拒绝迟到输入"
+            ],
+            "status": "passed",
+            "receipt": "final-packaged-ui-round2.json"
+          },
+          {
+            "key": [
+              "execution-panes.spec.ts",
+              "execution-panes.spec.ts",
+              "两个GUI窗格独立投递、模型控件和草稿，关闭后旧绑定拒绝输入"
+            ],
+            "status": "passed",
+            "receipt": "final-packaged-ui-round2.json"
+          },
+          {
+            "key": [
+              "execution-panes.spec.ts",
+              "execution-panes.spec.ts",
+              "关闭分屏先处理未保存文稿，取消保留编辑器，恢复稿可从原目录接续"
+            ],
+            "status": "passed",
+            "receipt": "final-packaged-ui-round2.json"
+          },
+          {
+            "key": [
+              "execution-tab-navigation.spec.ts",
+              "execution-tab-navigation.spec.ts",
+              "最近标签按住预选、取消和慢回执提交只切换原会话，重载保留MRU"
+            ],
+            "status": "passed",
+            "receipt": "final-packaged-ui-round2.json"
+          },
+          {
+            "key": [
+              "execution-tab-navigation.spec.ts",
+              "execution-tab-navigation.spec.ts",
+              "会话与未保存文稿按类型和数字切换，重开保持原顺序、恢复稿和线程"
+            ],
+            "status": "passed",
+            "receipt": "final-packaged-ui-round2.json"
+          },
+          {
+            "key": [
+              "execution-tab-navigation.spec.ts",
+              "execution-tab-navigation.spec.ts",
+              "活动窗格隔离快捷键与关闭历史，移动不登记关闭，失败重开可沿原记录继续"
+            ],
+            "status": "passed",
+            "receipt": "final-packaged-ui-round2.json"
+          },
+          {
+            "key": [
+              "execution-tab-navigation.spec.ts",
+              "execution-tab-navigation.spec.ts",
+              "真实PTY切换与重开不透传控制键，不创建第二执行端"
+            ],
+            "status": "passed",
+            "receipt": "final-packaged-ui-round2.json"
+          },
+          {
+            "key": [
+              "execution-tab-navigation.spec.ts",
+              "execution-tab-navigation.spec.ts",
+              "Bot复用最近标签与原聊天恢复，顺序设置经CLI回读且不同Bot历史隔离"
+            ],
+            "status": "passed",
+            "receipt": "final-packaged-ui-round2.json"
+          },
+          {
+            "key": [
+              "execution-tab-navigation.spec.ts",
+              "execution-tab-navigation.spec.ts",
+              "资料重开回读原修订，失败保留记录，重载与作品切换不串关闭历史"
+            ],
+            "status": "passed",
+            "receipt": "final-packaged-ui-round2.json"
+          },
+          {
+            "key": [
+              "execution-tabs.spec.ts",
+              "execution-tabs.spec.ts",
+              "标签固定、颜色、改名和批量关闭保留原会话与草稿，重载后恢复视图"
+            ],
+            "status": "passed",
+            "receipt": "final-packaged-ui-round2.json"
+          },
+          {
+            "key": [
+              "execution-tabs.spec.ts",
+              "execution-tabs.spec.ts",
+              "移动到已有窗格失败恢复原标签，成功后保留双方草稿并拒绝旧绑定"
+            ],
+            "status": "passed",
+            "receipt": "final-packaged-ui-round2.json"
+          },
+          {
+            "key": [
+              "execution-tabs.spec.ts",
+              "execution-tabs.spec.ts",
+              "关闭快捷键优先处理当前未保存文稿，取消和恢复不关闭会话"
+            ],
+            "status": "passed",
+            "receipt": "final-packaged-ui-round2.json"
+          },
+          {
+            "key": [
+              "execution-tabs.spec.ts",
+              "execution-tabs.spec.ts",
+              "四方向移动真实PTY、单窗格展开还原和快捷键保留原进程与几何"
+            ],
+            "status": "passed",
+            "receipt": "final-packaged-ui-round2.json"
+          },
+          {
+            "key": [
+              "execution-workspace.spec.ts",
+              "execution-workspace.spec.ts",
+              "快速跳转按Orca打开原会话，键盘与关闭保留草稿且不创建执行端"
+            ],
+            "status": "passed",
+            "receipt": "final-packaged-ui-round2.json"
+          },
+          {
+            "key": [
+              "execution-workspace.spec.ts",
+              "execution-workspace.spec.ts",
+              "Orca工作面保持导航、标签、逐项设置和原GUI/PTY，浅暗宽窄可读"
+            ],
+            "status": "passed",
+            "receipt": "final-packaged-ui-round2.json"
+          },
+          {
+            "key": [
+              "external-runtime.spec.ts",
+              "external-runtime.spec.ts",
+              "多引擎GUI保留原问题/表单和草稿，Bots固定配置及窄窗浅暗可用"
+            ],
+            "status": "passed",
+            "receipt": "final-packaged-ui-round2.json"
+          },
+          {
+            "key": [
+              "external-runtime.spec.ts",
+              "external-runtime.spec.ts",
+              "Bot GUI与TUI真实MCP保存后打开固定历史并返回原Bot，停用仍可回读"
+            ],
+            "status": "passed",
+            "receipt": "final-packaged-ui-round2.json"
+          },
+          {
+            "key": [
+              "global-execution-settings.spec.ts",
+              "global-execution-settings.spec.ts",
+              "默认打开方式保存后决定新会话表面，原线程不切换且Shell继续使用PTY"
+            ],
+            "status": "passed",
+            "receipt": "final-packaged-ui-round2.json"
+          },
+          {
+            "key": [
+              "global-execution-settings.spec.ts",
+              "global-execution-settings.spec.ts",
+              "Orca全局Bots设置共享偏好、固定配置、CLI/MCP停用和新聊天确认，关闭重开保留原会话"
+            ],
+            "status": "passed",
+            "receipt": "final-packaged-ui-round2.json"
+          },
+          {
+            "key": [
+              "global-execution-settings.spec.ts",
+              "global-execution-settings.spec.ts",
+              "全局计算机控制与Bots按Orca同视口展示真实状态，浅暗宽窄和分类搜索可用"
+            ],
+            "status": "passed",
+            "receipt": "final-packaged-ui-round2.json"
+          },
+          {
+            "key": [
+              "unified-document.spec.ts",
+              "unified-document.spec.ts",
+              "文稿在原会话标签直接编辑，切换保留撤销与草稿，关闭和CLI回读共用原作者用例"
+            ],
+            "status": "passed",
+            "receipt": "final-packaged-ui-round2.json"
+          },
+          {
+            "key": [
+              "unified-document.spec.ts",
+              "unified-document.spec.ts",
+              "多个文稿共用关闭保护，保存一稿不清除另一稿状态，CAS冲突保留原恢复键"
+            ],
+            "status": "passed",
+            "receipt": "final-packaged-ui-round2.json"
+          }
+        ]
+      },
+      "integrity": {
+        "manifest": "output/verification/orca-prompt-editor-2026-11-29/package-final/hetu-dev-f41ha6/manifest.json",
+        "source_sha256": "25633839c74637ce8babb138f525bb5816d8eacbb5201d21f478fe488dd52db4",
+        "source_inputs": 3214,
+        "source_mismatches": [],
+        "app_artifacts": 3159,
+        "all_files_and_symlinks_match": true,
+        "signature_verified": true,
+        "icon_matches": true,
+        "icon_file": "electron.icns",
+        "app": "/Users/coso/Documents/dev/ai/limecloud/hetu/output/verification/orca-prompt-editor-2026-11-29/package-final/hetu-dev-f41ha6/package/Hetu-darwin-arm64/Hetu.app"
+      },
+      "mcp_final": {
+        "stats": {
+          "startTime": "2026-11-29T05:54:24.010Z",
+          "duration": 460937.882,
+          "expected": 3,
+          "skipped": 0,
+          "unexpected": 0,
+          "flaky": 0
+        },
+        "receipt": "output/verification/orca-prompt-editor-2026-11-29/final-packaged-mcp.json"
+      }
+    },
+    "first_package_desktop_attempt": {
+      "stats": {
+        "startTime": "2026-11-29T05:51:40.855Z",
+        "duration": 555.972,
+        "expected": 0,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      },
+      "receipt": "output/verification/orca-prompt-editor-2026-11-29/final-packaged-ui.json",
+      "reason": "测试断言迁移时错误处理expect as baseExpect别名，五份测试模块的导入与本地expect重复。测试未开始，修正导入别名后按相同包完整运行。"
+    },
+    "agent_unit_final": {
+      "passed": 136,
+      "failed": 0,
+      "skipped": 0,
+      "receipt": "output/verification/orca-prompt-editor-2026-11-29/agent-unit-final.log"
+    },
+    "history_identity_negative": {
+      "stats": {
+        "startTime": "2026-11-29T06:03:18.004Z",
+        "duration": 13240.851,
+        "expected": 0,
+        "skipped": 0,
+        "unexpected": 1,
+        "flaky": 0
+      },
+      "receipt": "output/verification/orca-prompt-editor-2026-11-29/history-path-before-fix.json",
+      "expected_negative": true,
+      "finding": "初包在原文含末尾空格时能回忆文字，但技能标签的确切路径未恢复。修正按被回忆的原消息携带引用，同时覆盖同文不同路径。",
+      "real_model_turns": 0
+    },
+    "history_final_package": {
+      "manifest": "output/verification/orca-prompt-editor-2026-11-29/package-final-history/hetu-dev-ROgLG6/manifest.json",
+      "source_sha256": "1ff3b9773c0a75749851fd6fd6aab688efbf3b2659a18314a0ad9d61e2aefff2",
+      "desktop_ui": {
+        "stats": {
+          "startTime": "2026-11-29T06:06:54.140Z",
+          "duration": 412896.07,
+          "expected": 48,
+          "skipped": 0,
+          "unexpected": 0,
+          "flaky": 0
+        },
+        "receipt": "output/verification/orca-prompt-editor-2026-11-29/final-packaged-ui-history.json"
+      },
+      "native_system_tests": "pending_unlock",
+      "integrity": {
+        "manifest": "output/verification/orca-prompt-editor-2026-11-29/package-final-history/hetu-dev-ROgLG6/manifest.json",
+        "source_sha256": "1ff3b9773c0a75749851fd6fd6aab688efbf3b2659a18314a0ad9d61e2aefff2",
+        "source_inputs": 3214,
+        "source_mismatches": [],
+        "app_artifacts": 3159,
+        "all_files_and_symlinks_match": true,
+        "signature_verified": true,
+        "icon_matches": true,
+        "icon_file": "electron.icns",
+        "app": "/Users/coso/Documents/dev/ai/limecloud/hetu/output/verification/orca-prompt-editor-2026-11-29/package-final-history/hetu-dev-ROgLG6/package/Hetu-darwin-arm64/Hetu.app"
+      },
+      "mcp_reuse": {
+        "previous_source_sha256": "25633839c74637ce8babb138f525bb5816d8eacbb5201d21f478fe488dd52db4",
+        "source_sha256": "1ff3b9773c0a75749851fd6fd6aab688efbf3b2659a18314a0ad9d61e2aefff2",
+        "identical_artifacts": 2834,
+        "source_resources": [
+          "apps/mcp/resources/workbench.html",
+          "apps/mcp/resources/operation-view.html",
+          "apps/mcp/resources/task-view.html"
+        ],
+        "mismatches": [],
+        "mcp_tests_passed": 3,
+        "receipt": "final-packaged-mcp.json",
+        "scope": "相同stdio MCP程序、Node与插件运行依赖及固定业务页面原字节；不复用桌面GUI测试或原生系统动作结论"
+      },
+      "real_codex_navigation": {
+        "real_codex": true,
+        "host_model_commands_verified": true,
+        "model": "gpt-6.1-sol",
+        "reasoning_effort": "xhigh",
+        "thread_preserved": true,
+        "session_preserved": true,
+        "gui_draft_preserved": true,
+        "live_pty": true,
+        "focus_preserved": true,
+        "stopped_switch_no_restart": true,
+        "chat_find_no_dispatch": true,
+        "tui_move_preserves_generation": true,
+        "custom_title_restored": true,
+        "recent_switch_releases_to_original_codex": true,
+        "closed_shell_reopens_same_process": true,
+        "menu_reopen_focus": true,
+        "number_and_terminal_cycles": true,
+        "model_turns": 0,
+        "normal_exit_code": 0
+      },
+      "real_codex_bot": {
+        "real_codex": true,
+        "model": "gpt-6.1-sol",
+        "model_turns": 0,
+        "mode": "package",
+        "source_sha256": "1ff3b9773c0a75749851fd6fd6aab688efbf3b2659a18314a0ad9d61e2aefff2",
+        "reasoning_effort": "xhigh",
+        "fixed_model_options_verified": true,
+        "native_speed_supported": true,
+        "native_service_tiers": [
+          {
+            "id": "priority",
+            "name": "Fast",
+            "description": "2x speed, increased usage"
+          }
+        ],
+        "fast_native_id": "priority",
+        "gui_service_tier": "priority",
+        "tui_native_service_tier": "default",
+        "fast_tui_native_service_tier": "priority",
+        "updated_home_native_service_tier": "default",
+        "updated_home_effort": "high",
+        "real_tui_idle_and_paste_verified": true,
+        "fast_tui_fixed_options_verified": true,
+        "unsupported_speed_choices_rejected": false,
+        "unsupported_speeds_create_no_thread": false,
+        "speed_capability_verified": true,
+        "independent_native_threads": true,
+        "native_thread_count": 4,
+        "home_replaced_after_original_stopped": true,
+        "original_thread_and_draft_preserved": true,
+        "side_thread_generation_and_draft_preserved": true,
+        "replayed_original_operation": true,
+        "chat_count": 4,
+        "requests": 41,
+        "all_fixture_sessions_stopped": true
+      },
+      "real_skills": {
+        "stage": "package",
+        "real_codex": true,
+        "model": "gpt-6.1-sol",
+        "reasoning_effort": "xhigh",
+        "skill_count": 91,
+        "menu_discovery": true,
+        "exact_skill_ref": true,
+        "inline_skill_node": true,
+        "native_input_ax": null,
+        "native_tui": true,
+        "thread_preserved": true,
+        "draft_preserved": true,
+        "stopped_read_no_restart": true,
+        "model_turns": 0,
+        "normal_exit_code": 0
+      }
+    },
+    "author_profile_protection": {
+      "readable_json": 10200,
+      "unreadable_recovery_json": 1,
+      "unreadable_error": "macOS EPERM",
+      "content_verified_for_unreadable": false,
+      "unreadable_metadata_receipt": "output/verification/orca-prompt-editor-2026-11-29/protected-recovery-metadata-before-install.json",
+      "permissions_changed": false,
+      "author_closed_normally": true,
+      "after_install": {
+        "readable_json_unchanged": true,
+        "unreadable_recovery_metadata_unchanged": true,
+        "unreadable_recovery_content_verified": false
+      },
+      "after_reopen": {
+        "readable_json": 10200,
+        "changed": 0,
+        "new_json": 0,
+        "unreadable_recovery_json": 1,
+        "unreadable_metadata_unchanged": true,
+        "unreadable_content_verified": false
+      }
+    },
+    "installation": {
+      "state": "installed",
+      "target": "/Applications/Hetu.app",
+      "source_sha256": "1ff3b9773c0a75749851fd6fd6aab688efbf3b2659a18314a0ad9d61e2aefff2",
+      "previous_source_sha256": "9a180bd887696aef7f964ed8da90f5196fde00b945288186d316925b11984408",
+      "previous_application": "/Applications/.Hetu.previous-3de306d568684ec0af61bc3b55831cf6.app",
+      "atomic_swap": true,
+      "previous_application_retained": true,
+      "readable_protected_json": 10200,
+      "readable_user_json_unchanged": true,
+      "unreadable_unchanged": true,
+      "app_artifacts": 3159,
+      "all_files_and_symlinks_match": true,
+      "signature_verified": true
+    },
+    "installed_integrity": {
+      "manifest": "output/verification/orca-prompt-editor-2026-11-29/package-final-history/hetu-dev-ROgLG6/manifest.json",
+      "source_sha256": "1ff3b9773c0a75749851fd6fd6aab688efbf3b2659a18314a0ad9d61e2aefff2",
+      "source_inputs": 3214,
+      "source_mismatches": [],
+      "app_artifacts": 3159,
+      "all_files_and_symlinks_match": true,
+      "signature_verified": true,
+      "icon_matches": true,
+      "icon_file": "electron.icns",
+      "app": "/Applications/Hetu.app"
+    },
+    "installed_ui": {
+      "stats": {
+        "startTime": "2026-11-29T06:16:16.526Z",
+        "duration": 155943.685,
+        "expected": 22,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      },
+      "receipt": "output/verification/orca-prompt-editor-2026-11-29/final-installed-ui.json"
+    },
+    "real_installed_navigation": {
+      "real_codex": true,
+      "host_model_commands_verified": true,
+      "model": "gpt-6.1-sol",
+      "reasoning_effort": "xhigh",
+      "thread_preserved": true,
+      "session_preserved": true,
+      "gui_draft_preserved": true,
+      "live_pty": true,
+      "focus_preserved": true,
+      "stopped_switch_no_restart": true,
+      "chat_find_no_dispatch": true,
+      "tui_move_preserves_generation": true,
+      "custom_title_restored": true,
+      "recent_switch_releases_to_original_codex": true,
+      "closed_shell_reopens_same_process": true,
+      "menu_reopen_focus": true,
+      "number_and_terminal_cycles": true,
+      "model_turns": 0,
+      "normal_exit_code": 0
+    },
+    "real_installed_bot": {
+      "real_codex": true,
+      "model": "gpt-6.1-sol",
+      "model_turns": 0,
+      "mode": "installed",
+      "source_sha256": "1ff3b9773c0a75749851fd6fd6aab688efbf3b2659a18314a0ad9d61e2aefff2",
+      "reasoning_effort": "xhigh",
+      "fixed_model_options_verified": true,
+      "native_speed_supported": true,
+      "native_service_tiers": [
+        {
+          "id": "priority",
+          "name": "Fast",
+          "description": "2x speed, increased usage"
+        }
+      ],
+      "fast_native_id": "priority",
+      "gui_service_tier": "priority",
+      "tui_native_service_tier": "default",
+      "fast_tui_native_service_tier": "priority",
+      "updated_home_native_service_tier": "default",
+      "updated_home_effort": "high",
+      "real_tui_idle_and_paste_verified": true,
+      "fast_tui_fixed_options_verified": true,
+      "unsupported_speed_choices_rejected": false,
+      "unsupported_speeds_create_no_thread": false,
+      "speed_capability_verified": true,
+      "independent_native_threads": true,
+      "native_thread_count": 4,
+      "home_replaced_after_original_stopped": true,
+      "original_thread_and_draft_preserved": true,
+      "side_thread_generation_and_draft_preserved": true,
+      "replayed_original_operation": true,
+      "chat_count": 4,
+      "requests": 42,
+      "all_fixture_sessions_stopped": true
+    },
+    "real_installed_skills": {
+      "stage": "installed",
+      "real_codex": true,
+      "model": "gpt-6.1-sol",
+      "reasoning_effort": "xhigh",
+      "skill_count": 91,
+      "menu_discovery": true,
+      "exact_skill_ref": true,
+      "inline_skill_node": true,
+      "native_input_ax": null,
+      "native_tui": true,
+      "thread_preserved": true,
+      "draft_preserved": true,
+      "stopped_read_no_restart": true,
+      "model_turns": 0,
+      "normal_exit_code": 0
+    },
+    "author_home": {
+      "version": "0.16.0",
+      "registered_work_cards": 20,
+      "library_visible": true,
+      "ai_workspace_navigation_visible": true,
+      "author_messages_sent": 0,
+      "normal_exit_code": 0
+    },
+    "author_reopened": {
+      "executable": "/Applications/Hetu.app/Contents/MacOS/Hetu",
+      "pid": 61243,
+      "source_sha256": "1ff3b9773c0a75749851fd6fd6aab688efbf3b2659a18314a0ad9d61e2aefff2",
+      "normal_launch_services_open": true,
+      "author_home_smoke": "final-author-home-smoke.json"
+    },
+    "cleanup": {
+      "normal_shutdown_verified": true,
+      "owned_isolated_services_stopped": 49,
+      "receipt_files": [
+        "output/verification/orca-prompt-editor-2026-11-29/fixture-services-stopped.json",
+        "output/verification/orca-prompt-editor-2026-11-29/fixture-services-stopped-prior.json",
+        "output/verification/orca-prompt-editor-2026-11-29/fixture-services-stopped-final.json"
+      ],
+      "task_awake_released": true,
+      "author_application_kept_open": true
+    }
+  },
+  "limits": [
+    "本轮交付为macOS arm64独立GUI输入器及已列会话范围，完整Orca目标继续。",
+    "Mac实际回读session_locked=true；新输入器原生AX/IME、完整读屏和两项真实电脑动作待解锁补验。",
+    "10,200份可读JSON字节不变；1份恢复稿返回macOS EPERM，仅核对元数据不变，没有验证其内容或修改权限。",
+    "跨表面重建后的光标／撤销状态、完整命令目录、原生MCP宿主、全GUI同视口视觉及Windows/Linux分别继续验收。"
+  ],
+  "follow_up": [
+    "完整命令按fnd_37区分GUI本地操作、真实协议和TUI交互，逐项验收。",
+    "输入器跨GUI/TUI或窗格重建时的原光标及撤销状态继续独立验证；现有文字、技能引用和聚焦通过不代表该项已关闭。",
+    "Mac解锁后补齐新输入器原生AX/IME、读屏及两项真实电脑动作；原生MCP宿主、同视口全GUI和其他平台继续。"
+  ],
+  "full_orca_goal_complete": false
+}

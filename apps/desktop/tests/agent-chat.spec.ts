@@ -1,4 +1,5 @@
-import {test,expect,_electron as electron} from "@playwright/test";
+import {expect} from "./fixtures/prompt.ts";
+import {test,_electron as electron} from "@playwright/test";
 import {mkdtemp,mkdir,writeFile,chmod,readFile} from "node:fs/promises";
 import {spawnSync} from "node:child_process";
 import {createRequire} from "node:module";
@@ -7,10 +8,11 @@ import os from "node:os";
 import {defaultSessionId,recordPath} from "../src/main/agent/session-storage.ts";
 import {agentSessionSandbox} from "../src/main/agent/context.ts";
 import {navigate,closeApplication,observeApplicationShutdown,workspaceAction} from "./navigation.ts";
-import {AppServer} from "../src/main/rpc.ts";
+import {openExecutionCore} from "./fixtures/execution-workspace.ts";
 import {PluginPackage} from "../../../packages/plugin-host/src/package.ts";
 import {Client} from "@modelcontextprotocol/client";
 import {StdioClientTransport} from "@modelcontextprotocol/client/stdio";
+import {machineBinary} from "./acceptance-paths.ts";
 
 const root=path.resolve(import.meta.dirname,"../../..");
 test("GUI展示真实协议时间线，历史锚点、Markdown、输入与偏好保持一致",async({},info)=>{
@@ -35,10 +37,10 @@ test("GUI展示真实协议时间线，历史锚点、Markdown、输入与偏好
  setTimeout(()=>{notify("item/completed",{turnId:id,item:{id:"tool-"+id,type:"commandExecution",command:"检查固定来源",status:"failed",exitCode:1,durationMs:450,aggregatedOutput:"隔离来源读取失败，未修改作品。"}});notify("item/agentMessage/delta",{turnId:id,itemId:"reply-"+id,delta:"## 固定答复\\n\\n- 已读取原文\\n- 保留既有表达\\n\\n| 章节 | 状态 |\\n| --- | --- |\\n| 第一章 | 待修订 |\\n\\n"+String.fromCharCode(96).repeat(3)+"js\\nconst chapter = 1;\\n"+String.fromCharCode(96).repeat(3)+"\\n\\n[公开来源](https://hetu.limeai.run/) [本机链接](file:///etc/passwd) ![不自动外发图片](https://invalid.test/private.png)"});notify("turn/completed",{turn:{id,status:"completed"}});},160);
  }else reply({});}));
  `);
- const env={...process.env};delete env.ELECTRON_RUN_AS_NODE;
+ const env={...process.env,HETU_LOCAL_SETTINGS_DIR:path.join(profile,"local-settings")};delete env.ELECTRON_RUN_AS_NODE;
  const executable=process.env.HETU_PACKAGED_APP;
- const coreBinary=executable?path.resolve(path.dirname(executable),process.platform==="darwin"?"../Resources/bin/hetu-app-server":"resources/bin/hetu-app-server"+(process.platform==="win32"?".exe":"")):path.join(root,"target/debug/hetu-app-server");
- const core=await AppServer.open(coreBinary,workspace);
+ const coreBinary=machineBinary("hetu-app-server");
+ const core=await openExecutionCore({workspace,profile});
  const call=async(action:string,input:any)=>{const value=await core.request("workspace/request",{action,input,contract_revision:"1"});expect(value.status,JSON.stringify(value)).toBe("succeeded");return value.data;};
  const currentDocuments=await call("hetu.documents.list",{work_ref:work});
  const formalItems=Array.from({length:23},(_,index)=>({id:`outline_00000000-0000-4000-8000-${String(index+1).padStart(12,"0")}`,title:index<2?"同名章纲":`第${index+1}章纲`,text:index===0?"保留灯塔，铺垫无线电。":index===1?"核对旧港口，保持另一条独立思路。":`正式大纲${index+1}`,level:"chapter",target_id:currentDocuments.documents[0].document_id}));
@@ -56,7 +58,7 @@ test("GUI展示真实协议时间线，历史锚点、Markdown、输入与偏好
  const pluginSave=async(input:any)=>{const value=await core.request("plugins/request",{context:{plugin_id:pkg.manifest.id,package_sha256:pkg.sha256,work_ref:work,types:pkg.manifest.contributions.data},request:{action:"hetu.extensions.objects.save",contract_revision:"1",input:{work_ref:work,kind:"relationships",title:"雾港人物关系",schema_version:"1",content:{nodes:[],edges:[]},...input}}});expect(value.status,JSON.stringify(value)).toBe("succeeded");return value.data;};
  const professional=await pluginSave({expected_revision:0,expected_sha256:"",operation_key:"chat-professional-first"});
  const timelineSaved=await core.request("plugins/request",{context:{plugin_id:timelinePkg.manifest.id,package_sha256:timelinePkg.sha256,work_ref:work,types:timelinePkg.manifest.contributions.data},request:{action:"hetu.extensions.objects.save",contract_revision:"1",input:{work_ref:work,kind:"timeline",title:"雾港时序",schema_version:"1",content:{events:[{id:"letter",title:"收到来信",time:"凌晨",description:"时序不替换人物关系。"}]},expected_revision:0,expected_sha256:"",operation_key:"chat-timeline-first"}}});expect(timelineSaved.status,JSON.stringify(timelineSaved)).toBe("succeeded");
- const app=await electron.launch({...(executable?{executablePath:executable,args:[]}:{args:[path.join(root,"apps/desktop")]}),env:{...env,HETU_DESKTOP_PROFILE:profile,HETU_PLUGIN_ACCESS_DIR:path.join(folder,"plugin-access"),HETU_COLLABORATION_DIR:collaboration,HETU_CODEX_BIN:binary,CODEX_HOME:path.join(folder,"codex-home"),...(!executable?{HETU_PLUGIN_NODE:process.execPath,HETU_APP_SERVER:coreBinary,HETU_CLI:path.join(root,"target/debug/hetu"),HETU_MCP:path.join(root,"target/debug/hetu-mcp")}: {})}});
+ const app=await electron.launch({...(executable?{executablePath:executable,args:[]}:{args:[path.join(root,"apps/desktop")]}),env:{...env,HETU_DESKTOP_PROFILE:profile,HETU_PLUGIN_ACCESS_DIR:path.join(folder,"plugin-access"),HETU_COLLABORATION_DIR:collaboration,HETU_CODEX_BIN:binary,CODEX_HOME:path.join(folder,"codex-home"),...(!executable?{HETU_PLUGIN_NODE:process.execPath,HETU_APP_SERVER:coreBinary,HETU_CLI:machineBinary("hetu"),HETU_MCP:machineBinary("hetu-mcp")}: {})}});
  try{
   await observeApplicationShutdown(app,info.outputPath("shutdown.jsonl"));
   const page=await app.firstWindow();await page.setViewportSize({width:1440,height:900});await expect(page.getByRole("button",{name:"刷新创作库",exact:true})).toBeEnabled({timeout:30000});
@@ -80,9 +82,10 @@ test("GUI展示真实协议时间线，历史锚点、Markdown、输入与偏好
   await expect(chat).toBeVisible();await expect(page.getByText("已连接",{exact:true})).toBeVisible({timeout:30000});
   const input=chat.getByRole("textbox",{name:"发送给 Agent",exact:true});
   await input.fill("核对固定来源");
-  await page.getByRole("complementary",{name:"作品目录",exact:true}).getByRole("button",{name:"第一章 雾港",exact:true}).click();
-  await page.locator(".agent-content-preview").getByRole("button",{name:"插入引用",exact:true}).click();
-  const attached=chat.locator('.agent-chat-input [aria-label="附加的上下文"]');await expect(attached).toContainText("第一章 雾港");await expect(input).toHaveValue("核对固定来源");
+  await page.getByRole("button",{name:"显示当前作品",exact:true}).click();
+  await page.getByRole("complementary",{name:"作品目录",exact:true}).getByRole("button",{name:"第一章 雾港",exact:true}).click({button:"right"});
+  await page.getByRole("menuitem",{name:"插入终端引用",exact:true}).click();
+  const attached=chat.locator('.agent-chat-input [aria-label="附加的上下文"]');await expect(attached).toContainText("第一章 雾港");await expect(input).toHavePromptText("核对固定来源");
   const attachment=(await page.evaluate(()=>window.hetuDesktop.agentSession("get"))).context_refs[0];
   await attached.locator(".agent-context-chip > details > summary").click();await expect(attached.locator("li").first()).toHaveText("文稿");await page.screenshot({path:info.outputPath("gui-context-preview.png")});await attached.locator("summary").filter({hasText:"完整引用"}).click();await expect(attached.getByLabel("第一章 雾港的固定引用",{exact:true})).toContainText('"revision_id"');await attached.locator(".agent-context-chip > details > summary").click();
   // 快捷附加作品资料后移除，发送范围只保留明确选择的固定章节。
@@ -124,7 +127,7 @@ test("GUI展示真实协议时间线，历史锚点、Markdown、输入与偏好
   await ownerChoice.selectOption(pkg.manifest.id);await expect.poll(()=>app.evaluate(()=>typeof (globalThis as any).__releaseContextRead)).toBe("function");
   await ownerChoice.selectOption(timelinePkg.manifest.id);await expect(loadingPlugin.getByRole("button",{name:/雾港时序/})).toBeEnabled();await app.evaluate(()=>(globalThis as any).__releaseContextRead());
   await expect(loadingPlugin.getByRole("button",{name:/雾港人物关系/})).toHaveCount(0);await expect(loadingPlugin.getByRole("button",{name:/雾港时序/})).toBeEnabled();
-  await loadingPlugin.getByRole("button",{name:"关闭上下文选择",exact:true}).click();await expect(input).toHaveValue("核对固定来源");await expect(attached.locator(".agent-context-chip")).toHaveCount(1);
+  await loadingPlugin.getByRole("button",{name:"关闭上下文选择",exact:true}).click();await expect(input).toHavePromptText("核对固定来源");await expect(attached.locator(".agent-context-chip")).toHaveCount(1);
   // 目录回包经过真实Owner；关闭后即使旧目录迟到，也不能污染另一种来源选择。
   await app.evaluate(({ipcMain})=>{
    const handlers=(ipcMain as any)._invokeHandlers,read=handlers.get("desktop:read"),session=handlers.get("desktop:agent-session"),state=globalThis as any;
@@ -135,7 +138,7 @@ test("GUI展示真实协议时间线，历史锚点、Markdown、输入与偏好
     return value;
    });
    handlers.set("desktop:agent-session",async(event:any,method:string,input:any)=>{
-    if(method==="attach_context"&&state.__holdOutlineAttach){state.__holdOutlineAttach=false;await new Promise<void>(resolve=>{state.__releaseOutlineAttach=resolve;});}
+    if(method==="attach_context"&&state.__holdOutlineAttach){state.__heldOutlinePane={view_id:input.view_id,view_generation:input.view_generation,view_instance:input.view_instance};state.__holdOutlineAttach=false;await new Promise<void>(resolve=>{state.__releaseOutlineAttach=resolve;});}
     try{return await session(event,method,input);}finally{if(method==="attach_context")state.__outlineAttachFinished=true;}
    });
   });
@@ -147,18 +150,21 @@ test("GUI展示真实协议时间线，历史锚点、Markdown、输入与偏好
   const waitingCanon=page.getByRole("dialog",{name:"人物与设定",exact:true});await expect(waitingCanon.locator(".agent-context-picker-items > button")).toHaveCount(2);
   await app.evaluate(()=>(globalThis as any).__releaseOutlineRead());await expect(waitingCanon.locator(".agent-context-picker-items > button")).toHaveCount(2);await expect(waitingCanon).not.toContainText("同名章纲");
   await waitingCanon.getByRole("button",{name:"关闭上下文选择",exact:true}).click();await expect(attached.locator(".agent-context-chip")).toHaveCount(1);
-  // 另一个入口在附加等待时切换当前会话，原请求不能写进新的会话。
+  // 另一入口切换确切窗格绑定；迟到附加不能写入旧会话或后来会话。
   const originalSession=await page.evaluate(()=>window.hetuDesktop.agentSession("get"));
   await app.evaluate(()=>{const state=globalThis as any;state.__holdOutlineAttach=true;state.__outlineAttachFinished=false;});
   await chat.getByLabel("附加上下文",{exact:true}).click();await chat.getByRole("button",{name:"正式大纲",exact:true}).click();
   const delayedPicker=page.getByRole("dialog",{name:"正式大纲",exact:true});await delayedPicker.getByRole("button").filter({hasText:"保留灯塔，铺垫无线电。"}).click();
   await expect.poll(()=>app.evaluate(()=>typeof (globalThis as any).__releaseOutlineAttach)).toBe("function");
   const parallelSession=await page.evaluate(()=>window.hetuDesktop.agentSession("new"));expect(parallelSession.session_id).not.toBe(originalSession.session_id);
+  const heldPane=await app.evaluate(()=>(globalThis as any).__heldOutlinePane);
+  await page.evaluate(({pane,session_id})=>window.hetuDesktop.agentSession("view_bind",{...pane,session_id}),{pane:heldPane,session_id:parallelSession.session_id});
   await app.evaluate(()=>(globalThis as any).__releaseOutlineAttach());await expect.poll(()=>app.evaluate(()=>(globalThis as any).__outlineAttachFinished)).toBe(true);
-  await expect(delayedPicker.getByRole("alert")).toContainText("会话已经切换");
+  await expect(delayedPicker.getByRole("alert")).toContainText("会话窗格已切换或关闭");
   expect((await page.evaluate(()=>window.hetuDesktop.agentSession("get"))).context_refs??[]).toEqual([]);
   const restored=await page.evaluate(session_id=>window.hetuDesktop.agentSession("select",{session_id}),originalSession.session_id);expect(restored.context_refs).toEqual(originalSession.context_refs);
-  await delayedPicker.getByRole("button",{name:"关闭上下文选择",exact:true}).click();await expect(input).toHaveValue("核对固定来源");
+  await delayedPicker.getByRole("button",{name:"关闭上下文选择",exact:true}).click();await expect(input).toHavePromptText("核对固定来源");
+  await page.getByRole("tab",{name:originalSession.title,exact:true}).click();
   await chat.getByLabel("附加上下文",{exact:true}).click();await chat.getByRole("button",{name:"正式大纲",exact:true}).click();
   const outlinePicker=page.getByRole("dialog",{name:"正式大纲",exact:true});await expect(outlinePicker.locator(".agent-context-picker-items > button")).toHaveCount(20);
   await outlinePicker.getByRole("button",{name:"更多大纲",exact:true}).click();await expect(outlinePicker.locator(".agent-context-picker-items > button")).toHaveCount(23);
@@ -195,7 +201,7 @@ test("GUI展示真实协议时间线，历史锚点、Markdown、输入与偏好
   await expect(taskPicker.getByRole("alert")).toContainText("下一页工作稿暂时不可用");await expect(taskPicker.getByText("固定工作修订",{exact:true})).toHaveCount(20);
   await taskPicker.getByRole("button",{name:"重新读取",exact:true}).click();await expect(taskPicker.getByText("固定工作修订",{exact:true})).toHaveCount(21);await expect(taskPicker.getByRole("alert")).toHaveCount(0);
   await expect(taskPicker.getByRole("button",{name:"关闭上下文选择",exact:true})).toBeInViewport();await expect(taskPicker.getByRole("heading",{name:"参考稿与公开意见",exact:true})).toBeInViewport();
-  await page.screenshot({path:info.outputPath("gui-context-working-pagination.png")});await taskPicker.getByRole("button",{name:"关闭上下文选择",exact:true}).click();await expect(attached.locator(".agent-context-chip")).toHaveCount(4);await expect(input).toHaveValue("核对固定来源");
+  await page.screenshot({path:info.outputPath("gui-context-working-pagination.png")});await taskPicker.getByRole("button",{name:"关闭上下文选择",exact:true}).click();await expect(attached.locator(".agent-context-chip")).toHaveCount(4);await expect(input).toHavePromptText("核对固定来源");
   const changedCopy=await call("hetu.working_copies.save",{task_ref:task.task_ref,working_copy_id:copy.working_copy_ref.working_copy_id,expected:copy.working_copy_ref,content:"推进后的第二版参考。",feedback_refs:[feedback.feedback_ref],operation_key:"chat-copy-second"});
   await submit(changedCopy.working_copy_ref,[feedback.feedback_ref],"chat-submit-second");
   const changedFeedback=await call("hetu.task_feedback.save",{task_ref:task.task_ref,target_refs:[{kind:"working_copy",working_copy_ref:changedCopy.working_copy_ref}],expected_feedback_head:feedback.feedback_ref,intent:"request_changes",public_comment:"新意见不替换旧引用。",selected_refs:[],operation_key:"chat-feedback-second"});
@@ -226,16 +232,19 @@ test("GUI展示真实协议时间线，历史锚点、Markdown、输入与偏好
   for(const count of [180,240,240]){await chat.getByRole("button",{name:"加载更早记录",exact:false}).click();await expect(chat.locator("[data-entry]")).toHaveCount(count);}
   // 加载前后原历史项仍在视口，流式新消息不把向上阅读的位置拉走。
   const anchor=await records.evaluate(element=>{const top=element.getBoundingClientRect().top,node=[...element.querySelectorAll<HTMLElement>("[data-entry]")].find(node=>node.getBoundingClientRect().bottom>top)!;return {key:node.dataset.entry,offset:node.getBoundingClientRect().top-top};});
-  await page.getByRole("complementary",{name:"作品目录",exact:true}).getByRole("button",{name:"第一章 雾港",exact:true}).click();await expect(page.locator(".agent-content-preview")).toContainText("灯塔在黎明前亮起");await page.getByRole("tablist",{name:"会话标签",exact:true}).getByRole("tab",{name:restored.title,exact:true}).click();
+  await page.getByRole("complementary",{name:"作品目录",exact:true}).getByRole("button",{name:"第一章 雾港",exact:true}).click();
+  await expect(page.locator(".agent-content-document:visible .cm-content")).toContainText("已推进的新修订。此前附加的历史来源保持原义。");
+  expect((await page.evaluate(()=>window.hetuDesktop.agentSession("get"))).context_refs[0]).toEqual(attachment);
+  await page.getByRole("tablist",{name:"会话标签",exact:true}).getByRole("tab",{name:restored.title,exact:true}).click();
   const returned=await records.evaluate((element,key)=>{const node=[...element.querySelectorAll<HTMLElement>("[data-entry]")].find(node=>node.dataset.entry===key)!;return node.getBoundingClientRect().top-element.getBoundingClientRect().top;},anchor.key);expect(Math.abs(returned-anchor.offset)).toBeLessThan(3);
   await page.evaluate(async()=>{const state=await window.hetuDesktop.settings("preferences");await window.hetuDesktop.settings("update",{expected_revision:state.revision,patch:{agent_session:{scroll_on_send:false}}});});
-  await input.fill("核对固定来源");await expect(chat.getByRole("button",{name:"发送",exact:true})).toBeEnabled();await input.press("Shift+Enter");await expect(input).toHaveValue("核对固定来源\n");await input.press("Enter");
+  await input.fill("核对固定来源");await expect(chat.getByRole("button",{name:"发送",exact:true})).toBeEnabled();await input.press("Shift+Enter");await expect(input).toHavePromptText("核对固定来源\n");await input.press("Enter");
   await expect.poll(async()=>{try{return (await readFile(log,"utf8")).trim().split("\n").filter(Boolean).length;}catch{return 0;}},{timeout:30000,message:"原发送已被协议受理后才检查新记录，未重发。"}).toBe(1);
   await expect(chat.getByRole("button",{name:"有新记录，回到最新",exact:true})).toBeVisible();
   await expect.poll(()=>page.evaluate(async()=>(await window.hetuDesktop.agentSession("get")).state)).toBe("ready");
   const after=await records.evaluate((element,key)=>{const node=[...element.querySelectorAll<HTMLElement>("[data-entry]")].find(node=>node.dataset.entry===key)!;return node.getBoundingClientRect().top-element.getBoundingClientRect().top;},anchor.key);
   expect(Math.abs(after-anchor.offset)).toBeLessThan(3);
-  await chat.getByRole("button",{name:"有新记录，回到最新",exact:true}).click();await expect(chat.getByRole("heading",{name:"固定答复",exact:true})).toHaveCount(1);await expect(chat.getByRole("alert")).toContainText("隔离来源读取失败");
+  await chat.getByRole("button",{name:"有新记录，回到最新",exact:true}).click();await expect(chat.getByRole("heading",{name:"固定答复",exact:true})).toHaveCount(1);await expect(chat.getByLabel("失败的工具调用：1",{exact:true})).toBeVisible();await expect(chat.locator(".agent-chat-tool")).toHaveCount(0);await chat.locator(".agent-chat-tool-run-toggle").click();await expect(chat.getByRole("alert")).toContainText("隔离来源读取失败");
   await expect(chat.locator(".agent-chat-tool-state")).toHaveText("失败");await expect(chat.locator(".agent-chat-duration")).toHaveText("450 ms");
   await expect(chat.locator("table")).toContainText("第一章");await expect(chat.locator("a")).toHaveCount(1);await expect(chat.locator("img")).toHaveCount(0);
   await chat.getByRole("button",{name:"复制代码",exact:true}).click();expect(await app.evaluate(({clipboard})=>clipboard.readText())).toBe("const chapter = 1;\n");
@@ -250,7 +259,7 @@ test("GUI展示真实协议时间线，历史锚点、Markdown、输入与偏好
   const before=await page.evaluate(()=>window.hetuDesktop.agentSession("get"));
   await page.evaluate(async()=>{const state=await window.hetuDesktop.settings("preferences");await window.hetuDesktop.settings("update",{expected_revision:state.revision,patch:{appearance:"dark",agent_session:{chat_font_size:18,code_font_size:14,chat_width:"wide",enter_sends:false,show_changes:false}}});});
   await expect(chat).toHaveCSS("font-size","18px");await expect(chat.locator("code").first()).toHaveCSS("font-size","14px");
-  await input.fill("保留草稿");await input.press("Enter");await expect(input).toHaveValue("保留草稿\n");
+  await input.fill("保留草稿");await input.press("Enter");await expect(input).toHavePromptText("保留草稿\n");
   await input.dispatchEvent("compositionstart");await input.press("Control+Enter");await input.dispatchEvent("compositionend");expect((await readFile(log,"utf8")).trim().split("\n")).toHaveLength(1);
   const current=await page.evaluate(()=>window.hetuDesktop.agentSession("get"));expect(current.thread_id).toBe(before.thread_id);expect(current.generation).toBe(before.generation);
   await page.setViewportSize({width:800,height:760});await expect(chat).toBeVisible();expect(await chat.evaluate(element=>element.scrollWidth<=element.clientWidth)).toBe(true);
@@ -259,16 +268,16 @@ test("GUI展示真实协议时间线，历史锚点、Markdown、输入与偏好
   expect(await narrowTabs.evaluate(element=>element.clientWidth)).toBeGreaterThanOrEqual(128);
   expect(await page.locator(".codex-session-header").evaluate(element=>element.scrollWidth<=element.clientWidth)).toBe(true);
   await expect(page.getByLabel("工作区布局",{exact:true})).toBeInViewport({ratio:1});
-  await page.keyboard.press(process.platform==="darwin"?"Meta+k":"Control+k");const search=page.getByRole("searchbox",{name:"搜索 bots、作品和会话",exact:true});await expect(search).toBeFocused();await search.fill(before.title);await expect(page.getByRole("complementary",{name:"会话导航",exact:true}).getByRole("button",{name:before.title,exact:true})).toBeVisible();await search.press("Escape");
-  const documentTab=narrowTabs.getByRole("tab",{name:"第一章 雾港（旧修订）",exact:true});await documentTab.click();
+  await page.keyboard.press(process.platform==="darwin"?"Meta+k":"Control+k");const jump=page.getByRole("dialog",{name:"快速跳转",exact:true}),search=jump.getByRole("combobox",{name:"搜索作品、会话和操作",exact:true});await expect(search).toBeFocused();await search.fill(before.title);await expect(jump.getByRole("option").filter({hasText:before.title})).toBeVisible();await search.press("Escape");await expect(jump).toHaveCount(0);
+  const documentTab=narrowTabs.getByRole("tab",{name:"第一章 雾港",exact:true});await documentTab.click();
   await expect(documentTab).toHaveAttribute("aria-selected","true");await expect(documentTab).toBeInViewport({ratio:1-1/(await documentTab.boundingBox())!.width});
-  const closePreview=page.getByRole("button",{name:"关闭预览 第一章 雾港（旧修订）",exact:true});await expect(closePreview).toBeInViewport({ratio:1});
-  expect(await documentTab.evaluate(element=>element.clientWidth)).toBeGreaterThanOrEqual(80);
+  const closePreview=page.getByRole("button",{name:"关闭预览 第一章 雾港",exact:true});await expect(closePreview).toBeInViewport({ratio:1});
+  expect(await documentTab.evaluate(element=>element.parentElement!.getBoundingClientRect().width)).toBeGreaterThanOrEqual(128);
   await page.screenshot({path:info.outputPath("gui-narrow-preview-header.png")});
   const sessionTab=narrowTabs.getByRole("tab",{name:before.title,exact:true});await documentTab.press("Home");await expect(sessionTab).toBeFocused();await expect(sessionTab).toBeInViewport({ratio:1});await expect(documentTab).toHaveAttribute("aria-selected","true");await sessionTab.press("Enter");await expect(chat).toBeVisible();
   await sessionTab.press("End");await expect(documentTab).toBeFocused();await documentTab.press("Enter");await expect(closePreview).toBeInViewport({ratio:1});await documentTab.press("Home");await sessionTab.press("Enter");await expect(chat).toBeVisible();
   await page.setViewportSize({width:1440,height:900});await workspaceAction(page,"并排查看作品");
-  const dock=page.getByRole("complementary",{name:"终端工作区",exact:true}),header=dock.locator(".codex-session-header");
+  const dock=page.getByRole("complementary",{name:"AI 工作区",exact:true}),header=dock.locator(".codex-session-header");
   await expect(dock).toBeVisible();
   const captureDock=async(label:string)=>{const filename=info.outputPath(label+".json");await writeFile(filename,JSON.stringify(await dock.evaluate(element=>{
    const style=getComputedStyle(element),header=element.querySelector(".codex-session-header")!;
@@ -293,7 +302,7 @@ test("GUI展示真实协议时间线，历史锚点、Markdown、输入与偏好
   const invalid=structuredClone(attachment);invalid.reference.fixed_refs.find((item:any)=>item.kind==="document").sha256="0".repeat(64);
   await input.fill("请保留当前草稿");await input.blur();await expect.poll(()=>page.evaluate(async()=>(await window.hetuDesktop.agentSession("get")).draft)).toBe("请保留当前草稿");
   await page.evaluate(async ref=>{const value=await window.hetuDesktop.agentSession("get");await window.hetuDesktop.agentSession("draft",{session_id:value.session_id,generation:value.generation,surface:"gui",text:"请保留当前草稿",context_refs:[ref]});},invalid);
-  await expect(input).toHaveValue("请保留当前草稿");await chat.getByRole("button",{name:"发送",exact:true}).click();await expect(chat.locator(".agent-chat-send-error")).toContainText("第一章 雾港");await expect(input).toHaveValue("请保留当前草稿");expect((await readFile(log,"utf8")).trim().split("\n")).toHaveLength(1);
-  await page.screenshot({path:info.outputPath("gui-context-error.png")});await attached.getByRole("button",{name:"移除上下文 第一章 雾港",exact:true}).click();await expect(attached).toHaveCount(0);await expect(input).toHaveValue("请保留当前草稿");
+  await expect(input).toHavePromptText("请保留当前草稿");await chat.getByRole("button",{name:"发送",exact:true}).click();await expect(chat.locator(".agent-chat-send-error")).toContainText("第一章 雾港");await expect(input).toHavePromptText("请保留当前草稿");expect((await readFile(log,"utf8")).trim().split("\n")).toHaveLength(1);
+  await page.screenshot({path:info.outputPath("gui-context-error.png")});await attached.getByRole("button",{name:"移除上下文 第一章 雾港",exact:true}).click();await expect(attached).toHaveCount(0);await expect(input).toHavePromptText("请保留当前草稿");
  }catch(error){await app.windows()[0]?.screenshot({path:info.outputPath("failure.png")}).catch(()=>{});await writeFile(info.outputPath("runtime-navigation.json"),JSON.stringify({calls:await app.evaluate(()=>(globalThis as any).__navigationAudit).catch(()=>[]),clicks:await app.windows()[0]?.evaluate(()=>(window as any).__uiClicks).catch(()=>[])},null,2)+"\n");throw error;}finally{await closeApplication(app);await core.close();}
 });

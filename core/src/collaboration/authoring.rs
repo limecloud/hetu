@@ -845,7 +845,6 @@ impl CollaborationHub {
             return Ok(json!({"works":[],"next_cursor":null}));
         }
         let store = Store::open(&self.directory)?;
-        let _guard = store.read_lock()?;
         let folder = format!("management/{}", self.client);
         if !store.entries("")?.iter().any(|name| name == "management")
             || !store
@@ -855,6 +854,8 @@ impl CollaborationHub {
         {
             return Ok(json!({"works":[],"next_cursor":null}));
         }
+        // 外部执行可以先建立Bots等独立目录；没有管理记录时无需作品事务锁。
+        let _guard = store.read_lock()?;
         for name in store.entries(&folder)? {
             let grant = store.json(&format!("{folder}/{name}"))?;
             if grant["revoked"] == false

@@ -1,0 +1,520 @@
+{
+  "schema_version": 1,
+  "date": "2026-11-30",
+  "scope": "继续完整Orca对齐：Bot权限内页与固定原生启动策略",
+  "status": "installed_background_verified_native_pending",
+  "reference": {
+    "repository": "/Users/coso/Documents/dev/js/orca",
+    "craft_project": "/Users/coso/.codex/projects/hetu-orca-parity-2026-11-29.cany",
+    "evidence_ids": [
+      "ev_7ac38eb185882c3fe717e74c32479494facb13cee08ba28562581a7f5a63e6d4",
+      "ev_30de00913264e207d0a7452b5de7b8c5081ec7bdafb295c25c6d76b299be1d16",
+      "ev_92f1969e9d863adec5c713465651aad672c9a235180ed4cd37ac2a9d721f4a20"
+    ],
+    "authority": "指定源码静态合同；原生同视口另验",
+    "old_chat_scope_evidence": "ev_8d5e3482b18ab012165dc6261b0aec2cff34ad32b364533e71357baca728babc"
+  },
+  "implementation": {
+    "owners": [
+      "contracts/agent-permissions.json",
+      "core/src/domain/bots.rs",
+      "core/src/external_execution/bots.rs",
+      "core/src/external_execution/bot_chats.rs",
+      "apps/desktop/src/shared/agent-permissions.ts",
+      "apps/desktop/src/main/agent/codex-permissions.ts",
+      "apps/desktop/src/renderer/bot-permission-settings.tsx"
+    ],
+    "features": [
+      "权限行与内页单选、引擎支持列表、焦点返回、浅暗窄窗",
+      "沿原CAS和原操作保存，保存中关闭守卫、失败及迟到配置保留输入",
+      "可选permission_mode不补写旧配置，清除固定选择沿原启动合同",
+      "原Bot上下文固定权限，普通机器入口不借用Bot身份",
+      "Codex原生创建/恢复核验实际审批者和沙箱，后续轮次及TUI保留原策略",
+      "策略核验失败仍保存已创建的原生身份，不以新线程重试",
+      "Claude原生permission-mode参数，支持缺失时明确拒绝",
+      "权限即时保存完成后直接离开设置，保存中或失败时保留编辑守卫"
+    ],
+    "mcp_app": "不装配Bot执行、权限内页或私有服务",
+    "icons": {
+      "source": "Lucide 0.577.0官方SVG，与指定Orca依赖版本对应",
+      "license": "assets/licenses/lucide-ISC.txt",
+      "evidence_directory": "/Users/coso/.codex/verification/hetu-orca-bot-permissions-2026-11-30"
+    }
+  },
+  "validation": {
+    "headless": {
+      "passed": 44,
+      "failed": 0,
+      "skipped": 0,
+      "flaky": 0,
+      "report": "/Users/coso/.codex/verification/hetu-orca-bot-permissions-2026-11-30/headless-final-reviewed.log"
+    },
+    "core_bots": {
+      "passed": 14,
+      "failed": 0,
+      "report": "/Users/coso/.codex/verification/hetu-orca-bot-permissions-2026-11-30/core-permissions.log"
+    },
+    "agent_unit": {
+      "passed": 195,
+      "failed": 0,
+      "report": "/Users/coso/.codex/verification/hetu-orca-bot-permissions-2026-11-30/agent-reviewed.log",
+      "final_confirmation": "passed"
+    },
+    "external_unit": {
+      "passed": 41,
+      "failed": 0,
+      "report": "/Users/coso/.codex/verification/hetu-orca-bot-permissions-2026-11-30/external-reviewed.log"
+    },
+    "typecheck": {
+      "passed": true,
+      "report": "/Users/coso/.codex/verification/hetu-orca-bot-permissions-2026-11-30/typecheck-delivery.log"
+    },
+    "real_codex_source": {
+      "stage": "source",
+      "real_codex": "codex-cli 0.172.0",
+      "surfaces": [
+        {
+          "permission_mode": "ask",
+          "surface": "gui",
+          "session_id": "terminal-ac02d149-5da2-483e-84aa-2ce495b50b24",
+          "thread_id": "01a22c19-c6dc-7c22-90ee-10379b33bc2c",
+          "model": "gpt-6.1-sol",
+          "reasoning_effort": "xhigh",
+          "original_draft_and_thread_restored": true,
+          "new_model_turns": 0
+        },
+        {
+          "permission_mode": "ask",
+          "surface": "tui",
+          "session_id": "terminal-c44cc81e-ddc3-4e65-a846-648dde135055",
+          "thread_id": "01a22c19-d4f5-7831-a5f9-a3e78e27811a",
+          "model": "gpt-6.1-sol",
+          "reasoning_effort": "xhigh",
+          "original_draft_and_thread_restored": true,
+          "new_model_turns": 0
+        },
+        {
+          "permission_mode": "auto",
+          "surface": "gui",
+          "session_id": "terminal-792a6917-d0cc-48c1-a03f-1e776d7e249d",
+          "thread_id": "01a22c19-e97c-7b11-a805-609e9d02d3be",
+          "model": "gpt-6.1-sol",
+          "reasoning_effort": "xhigh",
+          "original_draft_and_thread_restored": true,
+          "new_model_turns": 0
+        },
+        {
+          "permission_mode": "auto",
+          "surface": "tui",
+          "session_id": "terminal-2acbf824-f86a-44b4-ad64-a42ac86c29a8",
+          "thread_id": "01a22c19-f7a4-7c23-bade-495376f2d2f0",
+          "model": "gpt-6.1-sol",
+          "reasoning_effort": "xhigh",
+          "original_draft_and_thread_restored": true,
+          "new_model_turns": 0
+        },
+        {
+          "permission_mode": "full-access",
+          "surface": "gui",
+          "session_id": "terminal-24b4a5b2-df8f-4f2b-bce7-3d23565e151f",
+          "thread_id": "01a22c1a-08d5-7602-9b4b-7c68e3b9170c",
+          "model": "gpt-6.1-sol",
+          "reasoning_effort": "xhigh",
+          "original_draft_and_thread_restored": true,
+          "new_model_turns": 0
+        },
+        {
+          "permission_mode": "full-access",
+          "surface": "tui",
+          "session_id": "terminal-7c5e4d5e-4cd3-44c3-b80a-ebfecd50509c",
+          "thread_id": "01a22c1a-140d-7ab1-bd92-e38fb182227f",
+          "model": "gpt-6.1-sol",
+          "reasoning_effort": "xhigh",
+          "original_draft_and_thread_restored": true,
+          "new_model_turns": 0
+        }
+      ],
+      "new_model_turns": 0,
+      "no_send_action_issued": true,
+      "native_desktop": false,
+      "collaboration": "/Users/coso/.codex/verification/hetu-orca-bot-permissions-2026-11-30/real-bot-collaboration-source-source-n",
+      "source_build_id": "source-node25",
+      "scope": "源码候选的原生权限核验；最终空线程持久化次序修正由最终包独立重验，不将标记当作源码摘要。"
+    },
+    "claude_protocol": {
+      "version": "2.1.332 (Claude Code)",
+      "rows": [
+        {
+          "permission_mode": "ask",
+          "protocol_open": true,
+          "models_reported": 5,
+          "new_model_turns": 0
+        },
+        {
+          "permission_mode": "accept-edits",
+          "protocol_open": true,
+          "models_reported": 5,
+          "new_model_turns": 0
+        },
+        {
+          "permission_mode": "auto",
+          "protocol_open": true,
+          "models_reported": 5,
+          "new_model_turns": 0
+        },
+        {
+          "permission_mode": "full-access",
+          "protocol_open": true,
+          "models_reported": 5,
+          "new_model_turns": 0
+        }
+      ],
+      "new_model_turns": 0,
+      "no_prompt_issued": true,
+      "isolated_config": true,
+      "native_desktop": false,
+      "scope": "仅CLI模式参数与initialize握手；不证明真实模型、自动审批质量或工具动作。"
+    },
+    "native_desktop": "not_run_no_current_desktop_arrangement",
+    "package": {
+      "source_sha256": "087b533a8f0e388278513c8dfd5e75ee9b58b0cc9cdb27a763797fd5d2db17d1",
+      "source_inputs": 3250,
+      "app_artifacts": 3159,
+      "all_files_match": true,
+      "signature_verified": true,
+      "source_mismatches": [],
+      "app": "/Users/coso/.codex/verification/hetu-orca-bot-permissions-2026-11-30/package-final/hetu-dev-dxCXgJ/package/Hetu-darwin-arm64/Hetu.app"
+    },
+    "mcp_app": {
+      "stats": {
+        "startTime": "2026-11-30T11:07:33.860Z",
+        "duration": 746604.176,
+        "expected": 4,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      },
+      "tests": [
+        {
+          "title": "stdio MCP App直接打开未授权作品，复用桌面编辑保存及设置，独立面板不串作品",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "duration": 322530
+            }
+          ]
+        },
+        {
+          "title": "codex MCP App直接打开未授权作品，复用桌面编辑保存及设置，独立面板不串作品",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "duration": 295480
+            }
+          ]
+        },
+        {
+          "title": "stdio light 工作台在320及480宽度重排，阅读和设置操作保持可达",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "duration": 64465
+            }
+          ]
+        },
+        {
+          "title": "stdio dark 工作台在320及480宽度重排，阅读和设置操作保持可达",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "duration": 62458
+            }
+          ]
+        }
+      ],
+      "identity": {
+        "source_sha256": "f5c5d6246ccaffbb62b2df977f358ff641fbe0576e350ac9774bc28f631a78ca",
+        "app": "/Users/coso/.codex/verification/hetu-orca-bot-permissions-2026-11-30/package/hetu-dev-xHgThk/package/Hetu-darwin-arm64/Hetu.app",
+        "mcp_binary_sha256": "e07e83965834057a7a0945f8618dc8779216845f172220aa2a1878f194a77df1",
+        "native_desktop": false
+      }
+    },
+    "desktop_policy": {
+      "passed": 4,
+      "report": "/Users/coso/.codex/verification/hetu-orca-bot-permissions-2026-11-30/desktop-policy.log"
+    },
+    "native_test_collection": {
+      "collected": 1,
+      "executed": 0,
+      "report": "/Users/coso/.codex/verification/hetu-orca-bot-permissions-2026-11-30/native-collected.log"
+    },
+    "real_codex_package": {
+      "stage": "package",
+      "real_codex": "codex-cli 0.172.0",
+      "source_sha256": "087b533a8f0e388278513c8dfd5e75ee9b58b0cc9cdb27a763797fd5d2db17d1",
+      "surfaces": [
+        {
+          "permission_mode": "ask",
+          "surface": "gui",
+          "session_id": "terminal-78db4949-558a-42ce-a6de-6a3276b1f936",
+          "thread_id": "01a22c27-853a-7fc3-9aa3-d4a932c0afe2",
+          "model": "gpt-6.1-sol",
+          "reasoning_effort": "xhigh",
+          "original_draft_and_thread_restored": true,
+          "new_model_turns": 0
+        },
+        {
+          "permission_mode": "ask",
+          "surface": "tui",
+          "session_id": "terminal-74b11060-ad54-43c0-a5a6-f0c09fa1c93b",
+          "thread_id": "01a22c27-8c83-73c2-a24e-f7d6c7392550",
+          "model": "gpt-6.1-sol",
+          "reasoning_effort": "xhigh",
+          "original_draft_and_thread_restored": true,
+          "new_model_turns": 0
+        },
+        {
+          "permission_mode": "auto",
+          "surface": "gui",
+          "session_id": "terminal-fc1990c2-1f15-421e-80b1-a46df28de4c0",
+          "thread_id": "01a22c27-96a6-7f13-8055-295fae3766c9",
+          "model": "gpt-6.1-sol",
+          "reasoning_effort": "xhigh",
+          "original_draft_and_thread_restored": true,
+          "new_model_turns": 0
+        },
+        {
+          "permission_mode": "auto",
+          "surface": "tui",
+          "session_id": "terminal-9b4f17cb-5e61-40b3-bfc7-7855fa6c006d",
+          "thread_id": "01a22c27-9cdb-7360-b8ce-5068d24fbb28",
+          "model": "gpt-6.1-sol",
+          "reasoning_effort": "xhigh",
+          "original_draft_and_thread_restored": true,
+          "new_model_turns": 0
+        },
+        {
+          "permission_mode": "full-access",
+          "surface": "gui",
+          "session_id": "terminal-c0a08dfb-11fb-4d15-a8d7-0f20ddae5235",
+          "thread_id": "01a22c27-a639-7f90-8ce4-513597c46863",
+          "model": "gpt-6.1-sol",
+          "reasoning_effort": "xhigh",
+          "original_draft_and_thread_restored": true,
+          "new_model_turns": 0
+        },
+        {
+          "permission_mode": "full-access",
+          "surface": "tui",
+          "session_id": "terminal-9ebc8b74-c1f8-44d5-b9ba-5508a94abb54",
+          "thread_id": "01a22c27-ac6a-7462-97df-69066322eaa9",
+          "model": "gpt-6.1-sol",
+          "reasoning_effort": "xhigh",
+          "original_draft_and_thread_restored": true,
+          "new_model_turns": 0
+        }
+      ],
+      "new_model_turns": 0,
+      "no_send_action_issued": true,
+      "native_desktop": false,
+      "collaboration": "/Users/coso/.codex/verification/hetu-orca-bot-permissions-2026-11-30/real-bot-collaboration-package-087b533a"
+    },
+    "bot_permission_machine_package": {
+      "stage": "package",
+      "source_sha256": "087b533a8f0e388278513c8dfd5e75ee9b58b0cc9cdb27a763797fd5d2db17d1",
+      "passed": true,
+      "cli_mcp_same_configuration": true,
+      "original_operation_replayed": true,
+      "stale_cas_rejected": true,
+      "clear_omits_optional_field": true,
+      "unsupported_modes_do_not_change_config": true,
+      "original_chat_keeps_permission_and_reference": true,
+      "new_model_turns": 0,
+      "no_start_or_send_issued": true,
+      "native_desktop": false
+    },
+    "shortcut_machine_package": {
+      "stage": "package",
+      "source_sha256": "087b533a8f0e388278513c8dfd5e75ee9b58b0cc9cdb27a763797fd5d2db17d1",
+      "passed": true,
+      "cli_mcp_same_configuration": true,
+      "original_operation_replayed": true,
+      "invalid_conflicts_do_not_write": true,
+      "unconfigured_read_preserves_bytes": true,
+      "model_turns": 0,
+      "native_desktop": false
+    },
+    "machine_package": {
+      "checks_passed": 9,
+      "native_computer": "not_run",
+      "report": "/Users/coso/.codex/verification/hetu-orca-bot-permissions-2026-11-30/machine-package/machine-acceptance.json"
+    },
+    "mcp_artifact_equivalence": "/Users/coso/.codex/verification/hetu-orca-bot-permissions-2026-11-30/mcp-artifact-equivalence.json",
+    "installation": {
+      "state": "installed",
+      "source_sha256": "087b533a8f0e388278513c8dfd5e75ee9b58b0cc9cdb27a763797fd5d2db17d1",
+      "target": "/Applications/Hetu.app",
+      "previous_application": "/Applications/.Hetu.previous-4da2a16090734c55b7b307dba35879cf.app",
+      "observed_author_pids": [
+        57063
+      ],
+      "atomic_swap": true,
+      "previous_retained": true,
+      "artifacts": 3159,
+      "protected_json": 10206,
+      "user_json_unchanged_during_swap": true,
+      "observed_author_window_retained": true,
+      "author_window_restarted": false
+    },
+    "installed_integrity": {
+      "source_sha256": "087b533a8f0e388278513c8dfd5e75ee9b58b0cc9cdb27a763797fd5d2db17d1",
+      "source_inputs": 3250,
+      "app_artifacts": 3159,
+      "all_files_match": true,
+      "signature_verified": true,
+      "source_mismatches": [],
+      "app": "/Applications/Hetu.app"
+    },
+    "real_codex_installed": {
+      "stage": "installed",
+      "real_codex": "codex-cli 0.172.0",
+      "source_sha256": "087b533a8f0e388278513c8dfd5e75ee9b58b0cc9cdb27a763797fd5d2db17d1",
+      "surfaces": [
+        {
+          "permission_mode": "ask",
+          "surface": "gui",
+          "session_id": "terminal-f822bb28-7b2d-47a7-a792-761fabfe94bf",
+          "thread_id": "01a22c30-d1d4-7bf0-a654-520591f39a81",
+          "model": "gpt-6.1-sol",
+          "reasoning_effort": "xhigh",
+          "original_draft_and_thread_restored": true,
+          "new_model_turns": 0
+        },
+        {
+          "permission_mode": "ask",
+          "surface": "tui",
+          "session_id": "terminal-0f4d7a2f-6cfc-4e7e-8cc2-f2ab93997fea",
+          "thread_id": "01a22c30-dd30-78f2-8dd3-f70cfc1a6923",
+          "model": "gpt-6.1-sol",
+          "reasoning_effort": "xhigh",
+          "original_draft_and_thread_restored": true,
+          "new_model_turns": 0
+        },
+        {
+          "permission_mode": "auto",
+          "surface": "gui",
+          "session_id": "terminal-e492ecc7-4ab4-40bb-a09a-b832a3b46771",
+          "thread_id": "01a22c30-ec0d-7aa2-884a-48df26a72003",
+          "model": "gpt-6.1-sol",
+          "reasoning_effort": "xhigh",
+          "original_draft_and_thread_restored": true,
+          "new_model_turns": 0
+        },
+        {
+          "permission_mode": "auto",
+          "surface": "tui",
+          "session_id": "terminal-d926e909-3b30-4557-beea-6b0320ccbd6c",
+          "thread_id": "01a22c30-f51e-7373-b6d7-fe003fbfe165",
+          "model": "gpt-6.1-sol",
+          "reasoning_effort": "xhigh",
+          "original_draft_and_thread_restored": true,
+          "new_model_turns": 0
+        },
+        {
+          "permission_mode": "full-access",
+          "surface": "gui",
+          "session_id": "terminal-336aa0a5-807b-4f32-848d-38c498482cf1",
+          "thread_id": "01a22c31-0052-7a01-b76c-8dabc488d206",
+          "model": "gpt-6.1-sol",
+          "reasoning_effort": "xhigh",
+          "original_draft_and_thread_restored": true,
+          "new_model_turns": 0
+        },
+        {
+          "permission_mode": "full-access",
+          "surface": "tui",
+          "session_id": "terminal-f05da02c-7158-4c81-8b65-962bf935c208",
+          "thread_id": "01a22c31-0699-70d3-86f7-7f50996ca478",
+          "model": "gpt-6.1-sol",
+          "reasoning_effort": "xhigh",
+          "original_draft_and_thread_restored": true,
+          "new_model_turns": 0
+        }
+      ],
+      "new_model_turns": 0,
+      "no_send_action_issued": true,
+      "native_desktop": false,
+      "collaboration": "/Users/coso/.codex/verification/hetu-orca-bot-permissions-2026-11-30/real-bot-collaboration-installed-087b533a"
+    },
+    "bot_permission_machine_installed": {
+      "stage": "installed",
+      "source_sha256": "087b533a8f0e388278513c8dfd5e75ee9b58b0cc9cdb27a763797fd5d2db17d1",
+      "passed": true,
+      "cli_mcp_same_configuration": true,
+      "original_operation_replayed": true,
+      "stale_cas_rejected": true,
+      "clear_omits_optional_field": true,
+      "unsupported_modes_do_not_change_config": true,
+      "original_chat_keeps_permission_and_reference": true,
+      "new_model_turns": 0,
+      "no_start_or_send_issued": true,
+      "native_desktop": false
+    },
+    "shortcut_machine_installed": {
+      "stage": "installed",
+      "source_sha256": "087b533a8f0e388278513c8dfd5e75ee9b58b0cc9cdb27a763797fd5d2db17d1",
+      "passed": true,
+      "cli_mcp_same_configuration": true,
+      "original_operation_replayed": true,
+      "invalid_conflicts_do_not_write": true,
+      "unconfigured_read_preserves_bytes": true,
+      "model_turns": 0,
+      "native_desktop": false
+    },
+    "machine_installed": {
+      "checks_passed": 9,
+      "native_computer": "not_run",
+      "report": "/Users/coso/.codex/verification/hetu-orca-bot-permissions-2026-11-30/machine-installed/machine-acceptance.json"
+    },
+    "old_chat_baseline": "/Users/coso/.codex/verification/hetu-orca-bot-permissions-2026-11-30/old-bot-continuation-baseline.json"
+  },
+  "negative_evidence": [
+    {
+      "path": "/Users/coso/.codex/verification/hetu-orca-bot-permissions-2026-11-30/unit-initial.log",
+      "cause": "新夹具使用空Bot引用，在目标策略核验前被既有角色验证拒绝；改为合法固定引用。"
+    },
+    {
+      "path": "/Users/coso/.codex/verification/hetu-orca-bot-permissions-2026-11-30/external-unit.log",
+      "cause": "既有ACP测试在管道写入后立即读取接收日志；改为有界等待真实session/prompt到达，保留单次派发断言。"
+    },
+    {
+      "path": "/Users/coso/.codex/verification/hetu-orca-bot-permissions-2026-11-30/node-path-real-permissions-source.log",
+      "cause": "源码验收将开发bin误当包含Node的随包目录；原创建明确rejected，原键查询见source-rejected-node-path.json，随后使用实际Node25路径。"
+    },
+    {
+      "path": "/Users/coso/.codex/verification/hetu-orca-bot-permissions-2026-11-30/headless-editing.log",
+      "cause": "取消失败选择后的跨组件守卫更新未完成就读取，改为等待可观察编辑状态；权限页守卫由内页单一Owner报告。"
+    },
+    {
+      "path": "/Users/coso/.codex/verification/hetu-orca-bot-permissions-2026-11-30/headless-final-driver-error.json",
+      "cause": "最终无头驱动漏传缓存二进制路径，target/debug不存在；已向确切自有测试发送SIGINT，保留退出130并用正确路径完成44项。"
+    }
+  ],
+  "evidence_directory": "/Users/coso/.codex/verification/hetu-orca-bot-permissions-2026-11-30",
+  "remaining": [
+    "当前原生Electron、系统焦点与同视口视觉待本次桌面安排",
+    "其他引擎显式权限适配及全局聊天权限配置仍分别审查",
+    "旧Bot配置更新后的继续派发及待答策略须对照Orca继续复核",
+    "Bots的Tools/Skills、Soul/Memory、Schedule、访问共享及其余工作面仍开放",
+    "完整快捷键目录、其余全GUI及平台验收继续"
+  ],
+  "all_orca_gui_complete": false,
+  "follow_up": {
+    "evidence": "docs/research/evidence/orca-bot-continuation-2026-11-30.json",
+    "finding": "后续完整设置链检查发现ExecutionSettings的patch校验缺少permission_mode，前轮组件测试没有覆盖该桥接；本轮修正并以真实设置服务和Core验证保存及清除。旧聊天配置更新后的接续在本轮另行修正和验收。"
+  }
+}

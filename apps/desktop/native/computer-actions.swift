@@ -12,6 +12,7 @@ struct ComputerActionTarget {
     let node: [String: Any]?
 
     init(_ request: [String: Any]) throws {
+        try requireUnlockedComputerSession()
         guard AXIsProcessTrusted() else { try fail("permission_denied", "电脑动作需要已有辅助功能权限，未请求权限。") }
         guard let basis = request["basis"] as? [String: Any], let expectedApp = basis["app"] as? [String: Any],
               let pid = expectedApp["pid"] as? Int, let started = expectedApp["launched_at_ms"] as? Int64,
@@ -47,6 +48,7 @@ struct ComputerActionTarget {
     }
 
     func unchangedWindow() throws {
+        try requireUnlockedComputerSession()
         guard !app.isTerminated, processStartMilliseconds(app.processIdentifier) != nil else { try fail("window_stale", "原应用已退出。") }
         let current = try windowInfo(Int(app.processIdentifier), id)
         guard let frame = current["frame"] as? [String: Double],
@@ -85,7 +87,7 @@ struct ComputerActionTarget {
         _ = AXUIElementSetAttributeValue(window, kAXMainAttribute as CFString, kCFBooleanTrue)
         _ = AXUIElementSetAttributeValue(window, kAXFocusedAttribute as CFString, kCFBooleanTrue)
         let deadline = Date().addingTimeInterval(2)
-        while !isForeground() && Date() < deadline { RunLoop.current.run(until: Date().addingTimeInterval(0.02)) }
+        while !isForeground() && Date() < deadline { try requireUnlockedComputerSession();RunLoop.current.run(until: Date().addingTimeInterval(0.02)) }
         try foreground()
     }
 
@@ -110,7 +112,7 @@ struct ComputerActionTarget {
         if focused() && isForeground() { return }
         let status = AXUIElementSetAttributeValue(target, kAXFocusedAttribute as CFString, kCFBooleanTrue)
         let deadline = Date().addingTimeInterval(0.5)
-        while (!focused() || !isForeground()) && Date() < deadline { RunLoop.current.run(until: Date().addingTimeInterval(0.02)) }
+        while (!focused() || !isForeground()) && Date() < deadline { try requireUnlockedComputerSession();RunLoop.current.run(until: Date().addingTimeInterval(0.02)) }
         guard focused() else { try fail("focus_failed", "指定输入元素未获得系统焦点，原生状态\(status.rawValue)。") }
         try foreground()
     }
@@ -163,7 +165,7 @@ func keyFlags(_ modifiers: [String]) -> CGEventFlags {
 func postKey(_ target: ComputerActionTarget, _ code: CGKeyCode, _ flags: CGEventFlags, _ text: [UniChar]? = nil) throws {
     guard CGPreflightPostEventAccess() else { try fail("permission_denied", "系统未允许输入事件派发，未请求权限。") }
     let down = try keyboardEvent(code, true, flags, text), up = try keyboardEvent(code, false, flags)
-    try target.foreground();try target.unchangedElement(); actionDispatchStarted = true
+    try target.foreground();try target.unchangedElement();try beginComputerAction()
     let modifiers: [(CGKeyCode, CGEventFlags)] = [(55,.maskCommand),(59,.maskControl),(58,.maskAlternate),(56,.maskShift)].filter { flags.contains($0.1) }
     var active: CGEventFlags = []
     for (key, modifier) in modifiers { active.insert(modifier);try keyboardEvent(key,true,active).postToPid(target.app.processIdentifier) }
@@ -175,7 +177,7 @@ func postKey(_ target: ComputerActionTarget, _ code: CGKeyCode, _ flags: CGEvent
 func postText(_ target: ComputerActionTarget, _ text: String) throws {
     guard CGPreflightPostEventAccess() else { try fail("permission_denied", "系统未允许输入事件派发，未请求权限。") }
     let events = try text.flatMap { character -> [CGEvent] in [try keyboardEvent(0, true, [], Array(String(character).utf16)),try keyboardEvent(0, false)] }
-    try target.foreground();try target.unchangedElement();actionDispatchStarted = true
+    try target.foreground();try target.unchangedElement();try beginComputerAction()
     for event in events { try target.foreground();event.postToPid(target.app.processIdentifier) }
     RunLoop.current.run(until: Date().addingTimeInterval(0.05))
 }
@@ -186,19 +188,19 @@ func performComputerAction(_ request: [String: Any]) throws -> [String: Any] {
     var delivery = "ax_acknowledged", detail: [String: Any] = [:]
     switch kind {
     case "focus_window":
-        actionDispatchStarted = true; try target.focusWindow()
+        try beginComputerAction();try target.focusWindow()
     case "focus_element":
-        _ = try target.requiredElement(); actionDispatchStarted = true; try target.focusWindow(); try target.focusInput()
+        _ = try target.requiredElement();try beginComputerAction();try target.focusWindow();try target.focusInput()
     case "perform_action":
         let element = try target.requiredElement()
         guard let name = action["name"] as? String, (target.node?["actions"] as? [String])?.contains(name) == true else { try fail("unsupported_capability", "原元素未报告此辅助动作。") }
-        actionDispatchStarted = true
+        try beginComputerAction()
         guard AXUIElementPerformAction(element, name as CFString) == .success else { try fail("action_failed", "原生辅助动作没有返回成功。") }
     case "set_value":
         let element = try target.requiredElement()
         guard target.node?["secure"] as? Bool != true, let text = action["text"] as? String else { try fail("restricted_element", "当前设值动作不支持安全字段。") }
         try settable(element, kAXValueAttribute)
-        actionDispatchStarted = true
+        try beginComputerAction()
         guard AXUIElementSetAttributeValue(element, kAXValueAttribute as CFString, text as CFString) == .success else { try fail("action_failed", "原生设值没有返回成功。") }
     case "type_text", "paste", "press_key":
         _ = try target.requiredElement()
@@ -208,7 +210,7 @@ func performComputerAction(_ request: [String: Any]) throws -> [String: Any] {
             let modifiers = action["modifiers"] as? [String] ?? []
             if modifiers.contains("command") && key == "tab" || modifiers.contains("command") && modifiers.contains("option") && key == "escape" || modifiers.contains("command") && modifiers.contains("control") && key == "q" { try fail("restricted_shortcut", "此系统级快捷键不属于当前窗口动作。") }
         }
-        actionDispatchStarted = true; try target.focusWindow(); try target.focusInput(); delivery = "event_posted"
+        try beginComputerAction();try target.focusWindow();try target.focusInput();delivery = "event_posted"
         if kind == "type_text" {
             guard let text = action["text"] as? String else { try fail("invalid_input", "缺少文字。") }
             // 字符只放在按下事件中，避免Electron在抬起时重复插入。
@@ -219,7 +221,7 @@ func performComputerAction(_ request: [String: Any]) throws -> [String: Any] {
     case "click", "scroll", "drag":
         let point = try target.point(action["position"] as? [String: Any])
         let destination = kind == "drag" ? try target.point(action["to"] as? [String: Any]) : point
-        actionDispatchStarted = true; try target.focusWindow();try target.unchangedElement();try target.hit(point)
+        try beginComputerAction();try target.focusWindow();try target.unchangedElement();try target.hit(point)
         if kind == "drag" { try target.hit(destination) }
         delivery = "event_posted"
         if kind == "click" {
@@ -259,9 +261,10 @@ func performComputerAction(_ request: [String: Any]) throws -> [String: Any] {
         try settable(target.window, kAXPositionAttribute);try settable(target.window, kAXSizeAttribute)
         var position = CGPoint(x: x, y: y), size = CGSize(width: width, height: height)
         guard let positionValue = AXValueCreate(.cgPoint, &position), let sizeValue = AXValueCreate(.cgSize, &size) else { try fail("invalid_input", "窗口几何值无效。") }
-        actionDispatchStarted = true
-        guard AXUIElementSetAttributeValue(target.window, kAXSizeAttribute as CFString, sizeValue) == .success,
-              AXUIElementSetAttributeValue(target.window, kAXPositionAttribute as CFString, positionValue) == .success else { try fail("action_failed", "窗口位置或尺寸未全部明确完成。") }
+        try beginComputerAction()
+        guard AXUIElementSetAttributeValue(target.window, kAXSizeAttribute as CFString, sizeValue) == .success else { try fail("action_failed", "窗口位置或尺寸未全部明确完成。") }
+        try requireUnlockedComputerSession()
+        guard AXUIElementSetAttributeValue(target.window, kAXPositionAttribute as CFString, positionValue) == .success else { try fail("action_failed", "窗口位置或尺寸未全部明确完成。") }
     default:
         try fail("unsupported_capability", "当前原生提供方不支持此动作。")
     }
@@ -282,6 +285,7 @@ func pasteText(_ target: ComputerActionTarget, _ text: String) throws -> [String
         }
         previous.append(values)
     }
+    try target.foreground()
     guard board.changeCount == before else { try fail("clipboard_changed", "保存期间剪贴板已改变，未替换内容。") }
     board.clearContents();guard board.setString(text, forType: .string) else { try fail("clipboard_unavailable", "剪贴板未接受本次文字。") }
     let owned = board.changeCount
@@ -299,6 +303,7 @@ func pasteText(_ target: ComputerActionTarget, _ text: String) throws -> [String
 }
 
 func launchComputerApplication(_ request: [String: Any]) throws -> [String: Any] {
+    try requireUnlockedComputerSession()
     guard let path = request["app_path"] as? String, path.hasPrefix("/"), path.hasSuffix(".app") else { try fail("invalid_input", "应用启动需要明确的绝对.app目录，不接受脚本参数。") }
     let url = URL(fileURLWithPath: path).resolvingSymlinksInPath()
     guard let bundle = Bundle(url: url), bundle.bundleIdentifier != nil, let executable = bundle.executableURL, FileManager.default.isExecutableFile(atPath: executable.path) else { try fail("app_not_found", "指定目录不是可启动应用。") }
@@ -306,12 +311,12 @@ func launchComputerApplication(_ request: [String: Any]) throws -> [String: Any]
     guard existing.count <= 1 else { try fail("app_ambiguous", "此应用已有多个实例，请按实际PID选择窗口。") }
     let activate = request["activate"] as? Bool ?? false
     if let app = existing.first {
-        if activate { actionDispatchStarted = true;guard app.activate(options: [.activateIgnoringOtherApps]) else { try fail("focus_failed", "原应用未接受激活。") } }
+        if activate { try beginComputerAction();guard app.activate(options: [.activateIgnoringOtherApps]) else { try fail("focus_failed", "原应用未接受激活。") } }
         return ["app": appInfo(app), "launched": false, "delivery": "existing_application", "work_completion_authority": false]
     }
     let configuration = NSWorkspace.OpenConfiguration();configuration.activates = activate;configuration.arguments = []
     var launched: NSRunningApplication?, problem: Error?, completed = false
-    actionDispatchStarted = true
+    try beginComputerAction()
     NSWorkspace.shared.openApplication(at: url, configuration: configuration) { app, error in launched = app;problem = error;completed = true }
     let deadline = Date().addingTimeInterval(5)
     while !completed && Date() < deadline { RunLoop.current.run(until: Date().addingTimeInterval(0.02)) }

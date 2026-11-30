@@ -18,9 +18,11 @@ fn helper() -> Option<PathBuf> {
     }
     let current = std::env::current_exe().ok()?;
     let bin = current.parent()?;
+    let contract: Value = serde_json::from_str(include_str!("../../../contracts/computer-helper.json")).ok()?;
+    let executable = contract["macos"]["relative_executable"].as_str()?;
     let mut candidates = vec![
-        bin.join("hetu-computer"),
-        bin.parent()?.join("app/dist/native/hetu-computer"),
+        bin.join(executable),
+        bin.parent()?.join("app/dist/native").join(executable),
     ];
     // Cargo开发目录可取本仓构建产物；正式bin目录不能借用开发机文件冒充随包能力。
     if matches!(
@@ -29,12 +31,13 @@ fn helper() -> Option<PathBuf> {
     ) {
         candidates.push(
             PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-                .join("../apps/desktop/dist/native/hetu-computer"),
+                .join("../apps/desktop/dist/native").join(executable),
         );
     }
     candidates
         .into_iter()
         .find(|path| path.is_absolute() && path.is_file())
+        .and_then(|path| path.canonicalize().ok())
 }
 
 pub fn input_schema() -> Value {
@@ -177,7 +180,6 @@ pub fn request_for(client: &str, directory: Option<&Path>, input: Value) -> Valu
                 );
                 let mut result = crate::failure_result(ACTION, "collaboration", &error);
                 result["error"]["resolution"] = json!({"kind":"read","action":ACTION,"input":{"method":"operation","session_id":input["session_id"],"operation_key":input["operation_key"]}});
-                result["data"] = data;
                 return result;
             }
             crate::domain::success(ACTION, "collaboration", data)
@@ -225,6 +227,9 @@ pub(crate) fn observe_native(program: &Path, input: &Value, timeout: Duration) -
         let message = response["error"]["message"]
             .as_str()
             .unwrap_or("本机电脑观察未完成。");
+        if code == "screen_locked" {
+            return Err(Error::new("screen_locked", message));
+        }
         return Err(Error::new(
             "computer_observation_failed",
             format!("{code}：{message}"),
@@ -376,5 +381,37 @@ mod tests {
         )
         .unwrap_err();
         assert_eq!(error.code, "wait_timeout");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn locked_session_keeps_its_error_and_wait_does_not_retry() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = tempfile::tempdir().unwrap();
+        let program = dir.path().join("locked-observer");
+        std::fs::write(
+            &program,
+            r##"#!/bin/sh
+printf . >> "$0.calls"
+printf '%s' '{"protocol_version":1,"ok":false,"dispatch_started":false,"error":{"code":"screen_locked","message":"请解锁 Mac，再重新观察窗口。"}}'
+"##,
+        )
+        .unwrap();
+        std::fs::set_permissions(&program, std::fs::Permissions::from_mode(0o700)).unwrap();
+        let error = observe_native(
+            &program,
+            &json!({"method":"snapshot"}),
+            Duration::from_secs(1),
+        )
+        .unwrap_err();
+        assert_eq!(error.code, "screen_locked");
+        assert!(error.message.contains("解锁"));
+        let error = wait_for(
+            &program,
+            &json!({"app":{"pid":1},"condition":{"window_title":"目标"},"timeout_ms":20000}),
+        )
+        .unwrap_err();
+        assert_eq!(error.code, "screen_locked");
+        assert_eq!(std::fs::read(program.with_extension("calls")).unwrap(), b"..");
     }
 }

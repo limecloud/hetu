@@ -1,0 +1,424 @@
+{
+  "schema_version": "1.0.0",
+  "status": "verified_and_installed_for_current_scope",
+  "scope": [
+    "普通GUI与Bot共享原消息历史、输入归属、原生粘贴与撤销",
+    "原生命令建议、参数、目录变更和固定投递账本",
+    "Bot公开session_command、原角色及配置、原键恢复",
+    "迟到读取不覆盖新草稿、补全光标无帧间重置",
+    "终端停止回读重建不抢走菜单焦点"
+  ],
+  "reference": {
+    "path": "/Users/coso/Documents/dev/js/orca",
+    "method": "Craft Anything固定指定源码；真实协议、隔离Electron、包体及安装行为分别验收。",
+    "source_evidence": [
+      {
+        "receipt": "output/verification/orca-composer-2026-11-29/history.json",
+        "evidence_id": "ev_a85d3b99e1429c7317f951e6cbe3f995b5bf3ade109b36cadd2ee2d2c9f8ee2e",
+        "source": "/Users/coso/Documents/dev/js/orca/src/renderer/src/components/native-chat/drafts/use-native-chat-composer-recall.ts",
+        "sha256": "ae7c2515c5cf974e4a965b1e0623a4fcefacae96fd748db6a77cae4e145fdb17",
+        "coverage": {
+          "examined": 54,
+          "status": "complete",
+          "total": 54
+        },
+        "offset": 0
+      },
+      {
+        "receipt": "output/verification/orca-composer-2026-11-29/sent-history.json",
+        "evidence_id": "ev_879ead51bfa20dbd7cf09a19df98a97d63b32e3c95bc1e4204ceeca093a99b81",
+        "source": "/Users/coso/Documents/dev/js/orca/src/renderer/src/components/native-chat/drafts/native-chat-sent-prompt-history.ts",
+        "sha256": "bfb7c53672c1c3a3f5045412b9ad585f57d3fc151aba8316229b9cdf08257d40",
+        "coverage": {
+          "examined": 123,
+          "status": "complete",
+          "total": 123
+        },
+        "offset": 0
+      },
+      {
+        "receipt": "output/verification/orca-composer-2026-11-29/root-keys.json",
+        "evidence_id": "ev_555639c42419fae6ba59558110077fa45ab146002cb3bf083f2dace90c39271d",
+        "source": "/Users/coso/Documents/dev/js/orca/src/renderer/src/components/native-chat/composer/focus/native-chat-root-key-routing.ts",
+        "sha256": "d6b62e0abce580aa391d1dc45f7a59ecd50ed62b07b3c1e0a081d4e8f3c1d419",
+        "coverage": {
+          "examined": 54,
+          "status": "complete",
+          "total": 54
+        },
+        "offset": 0
+      },
+      {
+        "receipt": "output/verification/orca-composer-2026-11-29/typing.json",
+        "evidence_id": "ev_4376d3bee4315ed6bbb1145b432f862caded391bf41d905072e39e66a8700655",
+        "source": "/Users/coso/Documents/dev/js/orca/src/renderer/src/components/native-chat/composer/focus/native-chat-typing-redirect.ts",
+        "sha256": "4f76dd2ca8536983c10a6ccacdbb5658b69d5b119018092b40adeb921bb325bb",
+        "coverage": {
+          "examined": 107,
+          "status": "complete",
+          "total": 107
+        },
+        "offset": 0
+      },
+      {
+        "receipt": "output/verification/orca-composer-2026-11-29/picker.json",
+        "evidence_id": "ev_85b387d38ce6a16407bf71a7856e7e5616c9b647ccdf7c6a4bfa1a81fda453c5",
+        "source": "/Users/coso/Documents/dev/js/orca/src/renderer/src/components/native-chat/composer/pickers/use-native-chat-composer-command-picker.ts",
+        "sha256": "5c089e8514d7bcde1d88fbb18591c63724dc9c3c0516c800c1723bc6eae93aa3",
+        "coverage": {
+          "examined": 126,
+          "status": "complete",
+          "total": 126
+        },
+        "offset": 0
+      },
+      {
+        "receipt": "output/verification/orca-composer-2026-11-29/dispatch.json",
+        "evidence_id": "ev_2f0f793419697f71a5f8593ef170cbcad5856b263aa217e51e05b7cd671ad7b1",
+        "source": "/Users/coso/Documents/dev/js/orca/src/renderer/src/components/native-chat/composer/pickers/use-native-chat-picker-command-dispatch.ts",
+        "sha256": "56c266e8dfe6da0220028111b7fe14a19725f24a9a07c317c9d85f7ffaecd9b8",
+        "coverage": {
+          "examined": 125,
+          "status": "complete",
+          "total": 125
+        },
+        "offset": 0
+      },
+      {
+        "receipt": "output/verification/orca-composer-2026-11-29/recall-keys.json",
+        "evidence_id": "ev_b8b443a6277edb1ba63d719aa5daf7228772b39bd02eadcc2d731cbc944ce137",
+        "source": "/Users/coso/Documents/dev/js/orca/src/renderer/src/components/native-chat/composer/editor/use-native-chat-composer-keydown.ts",
+        "sha256": "a9e75a8051ee4f18292145ba6846bf9bd5cbcabd1e1dd3b4e75ca350ff3be60e",
+        "coverage": {
+          "examined": 48,
+          "status": "complete",
+          "total": 211
+        },
+        "offset": 163
+      },
+      {
+        "receipt": "output/verification/orca-composer-2026-11-29/menu.json",
+        "evidence_id": "ev_d1adf8206e18a732e6a31d6034aea18af25e9e6c1e94ebe9f32fcd0f721d425a",
+        "source": "/Users/coso/Documents/dev/js/orca/src/renderer/src/components/native-chat/composer/pickers/NativeChatAutocompleteMenus.tsx",
+        "sha256": "d750eaf15fe2d6283ebd76e9a1da24b00fb5baf498dac45be7ca9c4f21204e65",
+        "coverage": {
+          "examined": 220,
+          "next_offset": 220,
+          "status": "partial",
+          "total": 399
+        },
+        "offset": 0
+      },
+      {
+        "receipt": "output/verification/orca-composer-2026-11-29/menu-geometry.json",
+        "evidence_id": "ev_63e4ac7efddfbc01af869ccb3abef2d20cbd3ead37b57878e2edda6214f9a641",
+        "source": "/Users/coso/Documents/dev/js/orca/src/renderer/src/components/native-chat/composer/pickers/NativeChatPickerParts.tsx",
+        "sha256": "6454907118c68937010c90d7af84e9a964bb1c82b968a17a9165e9f73d2aecbc",
+        "coverage": {
+          "examined": 205,
+          "status": "complete",
+          "total": 205
+        },
+        "offset": 0
+      },
+      {
+        "receipt": "output/verification/orca-composer-2026-11-29/picker-parts.json",
+        "evidence_id": "ev_0f26341aa9a0370b06879d27cabbbf78fcb50cd2e9557aeeb003d2f2770dc09f",
+        "source": "/Users/coso/Documents/dev/js/orca/src/renderer/src/components/native-chat/composer/pickers/NativeChatPickerParts.tsx",
+        "sha256": "6454907118c68937010c90d7af84e9a964bb1c82b968a17a9165e9f73d2aecbc",
+        "coverage": {
+          "examined": 180,
+          "next_offset": 180,
+          "status": "partial",
+          "total": 205
+        },
+        "offset": 0
+      },
+      {
+        "receipt": "output/verification/orca-composer-2026-11-29/picker-theme.json",
+        "evidence_id": "ev_b5b32af0ae5ea8ce34496a1d64eb56433ff0d116a305cb97d5492d657a8782ab",
+        "source": "/Users/coso/Documents/dev/js/orca/src/renderer/src/assets/main.css",
+        "sha256": "9b1fa73dbe4a8512fb38148b11645cef980f00ccee449d3a1d5bd76098d73d73",
+        "coverage": {
+          "examined": 268,
+          "next_offset": 472,
+          "status": "partial",
+          "total": 4603
+        },
+        "offset": 204
+      }
+    ]
+  },
+  "verification_directory": "output/verification/orca-composer-2026-11-29",
+  "source": {
+    "report": "output/verification/orca-composer-2026-11-29/source-8.json",
+    "stats": {
+      "startTime": "2026-11-29T00:40:32.941Z",
+      "duration": 46741.88,
+      "expected": 6,
+      "skipped": 0,
+      "unexpected": 0,
+      "flaky": 0
+    }
+  },
+  "source_terminal_regression": {
+    "report": "output/verification/orca-composer-2026-11-29/source-terminal-regression.json",
+    "stats": {
+      "startTime": "2026-11-29T00:41:49.200Z",
+      "duration": 39948.97,
+      "expected": 5,
+      "skipped": 0,
+      "unexpected": 0,
+      "flaky": 0
+    }
+  },
+  "intermediate_verification": {
+    "source_before_visual_correction": {
+      "report": "output/verification/orca-composer-2026-11-29/source-5.json",
+      "stats": {
+        "startTime": "2026-11-28T23:51:44.154Z",
+        "duration": 31004.333,
+        "expected": 4,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      }
+    },
+    "first_package_behavior": {
+      "report": "output/verification/orca-composer-2026-11-29/packaged-final.json",
+      "stats": {
+        "startTime": "2026-11-29T00:08:36.205Z",
+        "duration": 291312.468,
+        "expected": 38,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      }
+    },
+    "first_manifest": "output/verification/orca-composer-2026-11-29/package/hetu-dev-GGyoiR/manifest.json",
+    "limit": "首包行为通过不代表菜单视觉通过；新增表面断言随后实际失败，修正版重新装配并独立验收。"
+  },
+  "source_checks": {
+    "agent_tests": {
+      "passed": 123,
+      "log": "output/verification/orca-composer-2026-11-29/agent-tests.log"
+    },
+    "external_tests": {
+      "passed": 38,
+      "log": "output/verification/orca-composer-2026-11-29/external-tests.log"
+    },
+    "core_external_execution": {
+      "passed": 26,
+      "log": "output/verification/orca-composer-2026-11-29/core-tests.log"
+    },
+    "typescript": "output/verification/orca-composer-2026-11-29/typescript-source-final.log"
+  },
+  "preserved_failures": [
+    {
+      "report": "output/verification/orca-composer-2026-11-29/source-1.json",
+      "stats": {
+        "startTime": "2026-11-28T23:34:38.008Z",
+        "duration": 36425.55,
+        "expected": 0,
+        "skipped": 0,
+        "unexpected": 4,
+        "flaky": 0
+      },
+      "cause": "首次0通过4失败：两个测试定位／前置歧义，命令校验错误使用不含能力目录的snapshot(false)，已分别修正。"
+    },
+    {
+      "report": "output/verification/orca-composer-2026-11-29/source-command-2.json",
+      "stats": {
+        "startTime": "2026-11-28T23:37:23.028Z",
+        "duration": 10351.938,
+        "expected": 0,
+        "skipped": 0,
+        "unexpected": 1,
+        "flaky": 0
+      },
+      "cause": "保留修复前命令目录拒绝和零原生派发的诊断，不记为通过。"
+    },
+    {
+      "report": "output/verification/orca-composer-2026-11-29/source-4.json",
+      "stats": {
+        "startTime": "2026-11-28T23:49:32.312Z",
+        "duration": 30353.337,
+        "expected": 3,
+        "skipped": 0,
+        "unexpected": 1,
+        "flaky": 0
+      },
+      "cause": "3通过1失败：Tab补全后的迟到动画帧重置光标，首字移到末尾。改为同步更新原textarea与selection，并补固定帧间竞态。"
+    },
+    {
+      "report": "output/verification/orca-composer-2026-11-29/packaged-verified.json",
+      "cause": "37通过1失败：首次修复仅覆盖同组件被动重建；父会话收到停止新代次后按key重挂载，初始聚焦仍关闭菜单。"
+    },
+    {
+      "report": "output/verification/orca-composer-2026-11-29/terminal-remount-focus-before.json",
+      "cause": "分别释放终端和父会话的真实停止回读，旧修复在第二阶段稳定失败；首次挂载同样尊重已有控件Owner后完整验收。"
+    },
+    {
+      "report": "output/verification/orca-composer-2026-11-29/packaged-reviewed.json",
+      "cause": "37通过1失败：终端停止回读重建时无条件聚焦，关闭了用户刚打开的菜单。"
+    },
+    {
+      "report": "output/verification/orca-composer-2026-11-29/terminal-stop-focus-before.json",
+      "cause": "暂扣真实停止回读，菜单持焦后再释放，旧包稳定复现失焦。修正被动重建保持当前控件焦点后重新验收。"
+    },
+    {
+      "report": "output/verification/orca-composer-2026-11-29/menu-surface-before.json",
+      "cause": "首包38项行为通过后，截图复查发现通用97%半透明表面与Orca实色聊天弹层不符；新增计算样式断言实际失败，修正为共享Agent弹层色与固定源码阴影后重新装配。"
+    },
+    {
+      "log": "output/verification/orca-composer-2026-11-29/package-build.log",
+      "cause": "装配一致性门禁发现MCP生成资源落后；重新生成后整包重新构建，未放宽门禁。"
+    },
+    {
+      "logs": [
+        "output/verification/orca-composer-2026-11-29/doc-source.log",
+        "output/verification/orca-composer-2026-11-29/doc-source-uv.log"
+      ],
+      "cause": "直接Python与只附加单依赖的uv调用缺少文档检查依赖；最终按脚本声明使用uv run，完整检查通过。"
+    }
+  ],
+  "package": {
+    "manifest": "output/verification/orca-composer-2026-11-29/package-complete/hetu-dev-emoYoR/manifest.json",
+    "source_sha256": "6585bfe63580203bc15791c798cdd19b4d521eab7df510aa5b35daec17e00e77",
+    "source_inputs": 3206,
+    "source_mismatches": [],
+    "app_artifacts": 3159,
+    "all_files_and_symlinks_match": true,
+    "signature_verified": true,
+    "icon_matches": true,
+    "icon_file": "electron.icns",
+    "app": "/Users/coso/Documents/dev/ai/limecloud/hetu/output/verification/orca-composer-2026-11-29/package-complete/hetu-dev-emoYoR/package/Hetu-darwin-arm64/Hetu.app",
+    "desktop": {
+      "report": "output/verification/orca-composer-2026-11-29/packaged-complete.json",
+      "stats": {
+        "startTime": "2026-11-29T00:45:57.898Z",
+        "duration": 292727.343,
+        "expected": 38,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      }
+    }
+  },
+  "mcp_app": {
+    "report": "output/verification/orca-composer-2026-11-29/packaged-mcp.json",
+    "stats": {
+      "startTime": "2026-11-29T00:51:25.931Z",
+      "duration": 471802.758,
+      "expected": 3,
+      "skipped": 0,
+      "unexpected": 0,
+      "flaky": 0
+    },
+    "validation": "rerun_current_binaries_and_resources",
+    "private_execution_requests": 0,
+    "browser": "Chromium Headless Shell 151",
+    "desktop_required": false
+  },
+  "real_codex": {
+    "package": {
+      "navigation": {
+        "report": "output/verification/orca-composer-2026-11-29/actual-package-codex-navigation-surface.json",
+        "model": "gpt-6.1-sol",
+        "reasoning_effort": "xhigh",
+        "model_turns": 0,
+        "normal_exit_code": 0
+      },
+      "bot": {
+        "report": "output/verification/orca-composer-2026-11-29/actual-package-codex-bot.json",
+        "model": "gpt-6.1-sol",
+        "reasoning_effort": "max",
+        "model_turns": 0,
+        "all_fixture_sessions_stopped": true
+      }
+    },
+    "installed": {
+      "navigation": {
+        "report": "output/verification/orca-composer-2026-11-29/actual-installed-codex-navigation-surface.json",
+        "model": "gpt-6.1-sol",
+        "reasoning_effort": "xhigh",
+        "model_turns": 0,
+        "normal_exit_code": 0
+      },
+      "bot": {
+        "report": "output/verification/orca-composer-2026-11-29/actual-installed-codex-bot.json",
+        "model": "gpt-6.1-sol",
+        "reasoning_effort": "max",
+        "model_turns": 0,
+        "all_fixture_sessions_stopped": true
+      }
+    }
+  },
+  "installation": {
+    "source_sha256": "6585bfe63580203bc15791c798cdd19b4d521eab7df510aa5b35daec17e00e77",
+    "report": "output/verification/orca-composer-2026-11-29/installation.json",
+    "atomic_swap": true,
+    "previous_application_retained": true,
+    "desktop": {
+      "report": "output/verification/orca-composer-2026-11-29/installed-final.json",
+      "stats": {
+        "startTime": "2026-11-29T01:01:35.298Z",
+        "duration": 105493.50300000001,
+        "expected": 12,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      }
+    },
+    "integrity_report": "output/verification/orca-composer-2026-11-29/installed-integrity.json",
+    "all_files_and_symlinks_match": true,
+    "signature_verified": true,
+    "author_home_report": "output/verification/orca-composer-2026-11-29/author-home-smoke.json",
+    "registered_work_cards": 20,
+    "normal_exit_code": 0,
+    "profile_report": "output/verification/orca-composer-2026-11-29/author-profile-after-install.json",
+    "protected_json": 10201,
+    "protected_json_changed": 0,
+    "new_json": 0
+  },
+  "author_reopened": {
+    "profile_report": "output/verification/orca-composer-2026-11-29/author-profile-after-reopen.json",
+    "protected_json": 10201,
+    "current_json": 10201,
+    "changed": [],
+    "new_json": [],
+    "application_opened": true
+  },
+  "fixture_cleanup": {
+    "report": "output/verification/orca-composer-2026-11-29/fixture-services-stopped.json",
+    "stopped": 32,
+    "skipped": 0,
+    "author_profile_touched": false,
+    "normal_shutdown_verified": true
+  },
+  "visual_review": {
+    "screenshots": [
+      "output/verification/orca-composer-2026-11-29/packaged-complete/agent-composer-原生命令候选、参数、目录变更与丢回执沿原投递核对/command-menu-480-dark.png",
+      "output/verification/orca-composer-2026-11-29/packaged-complete/agent-composer-原生命令候选、参数、目录变更与丢回执沿原投递核对/command-menu-480-light.png",
+      "output/verification/orca-composer-2026-11-29/packaged-complete/agent-composer-原生命令候选、参数、目录变更与丢回执沿原投递核对/command-menu-480.png",
+      "output/verification/orca-composer-2026-11-29/packaged-complete/agent-composer-阅读区键入保留原生撤销，按钮、查找及多个GUI窗格不抢键/composer-focus-split.png"
+    ],
+    "observed": "原生命令弹层同输入宽度、向上4px间距、最高288px；480px窄窗避让及双聊天焦点归属已回读。",
+    "limit": "没有本轮同视口Orca原生窗口复拍，不据源码、截图或尺寸断言声称全应用像素一致。"
+  },
+  "checks": {
+    "documentation": "output/verification/orca-composer-2026-11-29/docs-final.log",
+    "documentation_errors": [],
+    "capability_map": "passed",
+    "git_diff_check": "passed",
+    "typescript": "passed_source_and_package"
+  },
+  "remaining": [
+    "全部Orca GUI仍按总清单逐面实施。",
+    "当前命令输入仅覆盖协议实际报告的目录，Codex GUI宿主命令、技能及附件的完整交互继续核对。",
+    "Bot固定执行配置目前未保存独立强度/速度，本次真实Bot读到max；普通Codex导航明确为XHigh，两者不混记。",
+    "原生Codex Desktop MCP宿主、完整系统AX及实际系统失焦单独验收。",
+    "Windows/Linux和真实模型质量不由本次零模型轮次外推。"
+  ],
+  "all_gui_complete": false
+}

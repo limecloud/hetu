@@ -1,0 +1,109 @@
+{
+  "schema_version": 1,
+  "date": "2026-11-30",
+  "status": "installed_verified",
+  "scope": "关闭TUI/GUI标签、停止与原会话重开、文稿和资料工作面、分屏及输入焦点",
+  "reference": {
+    "repository": "/Users/coso/Documents/dev/js/orca",
+    "craft_project": "/Users/coso/.codex/projects/hetu-orca-parity-2026-11-29.cany",
+    "evidence_ids": [
+      "ev_c23ac9f270557d5eb60d03e83c1532dd58070f2a4ff98098306a75a4a9d114a1",
+      "ev_4e5ea675fca389322de5d30f473c085c9bb69fe0e145bb0411b4cf8c0aa3ba9d"
+    ],
+    "authority": "指定源码静态证据；运行行为另由实际组件、Core、PTY与定向Electron验收"
+  },
+  "implementation": [
+    "关闭最后会话选择仍打开的文稿，不卸载编辑器",
+    "原标签、侧栏、空状态和最近关闭入口按同一会话恢复；已连接时不重复启动",
+    "明确停止后恢复原线程和独立草稿；关闭状态重载只读元数据、不绑定输入或启动隐藏执行端",
+    "引用插入先恢复原标签与输入围栏，核对固定WorkRef/代次，不追加Enter",
+    "新建取消保留文稿及焦点，成功后才选择新会话",
+    "已连接当前标签的选择不禁用双击改名",
+    "资料预览返回会话沿原Owner恢复",
+    "重连及引用回执迟到不覆盖后来打开的文稿、资料或输入焦点，复用内容Owner的读取代次"
+  ],
+  "evidence_directory": "/Users/coso/.codex/verification/hetu-session-reopen-2026-11-30",
+  "validation": {
+    "agent_unit": {
+      "passed": 187,
+      "failed": 0
+    },
+    "external_unit": {
+      "passed": 41,
+      "failed": 0
+    },
+    "typecheck": "passed",
+    "native_scope": "隔离Electron与真实PTY，Codex使用公开协议夹具；最终资料返回补充在无头验证，不冒充原生同制品全GUI认证；13条不同旅程来自本轮各修正候选，最终慢回执与资料返回以无头完整集验证，不将其写成最终安装包的全原生矩阵",
+    "native_passed_unique": 13,
+    "headless_final": {
+      "passed": 25,
+      "failed": 0,
+      "skipped": 0,
+      "flaky": 0,
+      "report": "/Users/coso/.codex/verification/hetu-session-reopen-2026-11-30/headless-reviewed.log"
+    },
+    "paid_model_calls": 0,
+    "native_reports": [
+      "/Users/coso/.codex/verification/hetu-session-reopen-2026-11-30/native-reopen.log",
+      "/Users/coso/.codex/verification/hetu-session-reopen-2026-11-30/native-tabs-panes.log",
+      "/Users/coso/.codex/verification/hetu-session-reopen-2026-11-30/native-tabs-final.log",
+      "/Users/coso/.codex/verification/hetu-session-reopen-2026-11-30/native-fixes.log"
+    ],
+    "cli_mcp": {
+      "package_passed": 9,
+      "installed_passed": 9,
+      "native_computer": "本轮关闭重开范围之外，未再次占用系统桌面"
+    },
+    "real_codex": {
+      "version": "codex-cli 0.172.0",
+      "surfaces": [
+        "gui",
+        "tui"
+      ],
+      "model": "gpt-6.1-sol",
+      "reasoning_effort": "xhigh",
+      "original_draft_and_thread_restored": true,
+      "new_model_turns": 0,
+      "native_desktop": false,
+      "report": "/Users/coso/.codex/verification/hetu-session-reopen-2026-11-30/real-reopen-installed.json"
+    }
+  },
+  "mcp_app": {
+    "private_session_shell": false,
+    "business_shell_separate": true,
+    "validation": {
+      "prior_full_journeys_reused": 4,
+      "basis": "MCP/CLI/AppServer制品字节与上一已验收包完全一致，依赖图排除本次三个私有执行组件",
+      "proof": "/Users/coso/.codex/verification/hetu-session-reopen-2026-11-30/mcp-artifact-equivalence.json",
+      "rerun_this_round": false
+    }
+  },
+  "all_orca_gui_complete": false,
+  "limitations": [
+    "完整Orca GUI清单继续开放",
+    "Windows/Linux、系统输入法与读屏不由本次关闭重开验收推定"
+  ],
+  "source_sha256": "51ac192c2c1257b4181c3e7b1c300412c20e0c88f2bdc4e04dc9258c20b526dd",
+  "installation": {
+    "state": "installed",
+    "source_sha256": "51ac192c2c1257b4181c3e7b1c300412c20e0c88f2bdc4e04dc9258c20b526dd",
+    "target": "/Applications/Hetu.app",
+    "previous_application": "/Applications/.Hetu.previous-e556ea0c23fd4f61bc2c247a20356c71.app",
+    "observed_author_pid": 77366,
+    "atomic_swap": true,
+    "previous_retained": true,
+    "artifacts": 3159,
+    "protected_json": 10206,
+    "user_json_unchanged_during_swap": true,
+    "observed_author_window_retained": true,
+    "author_window_restarted": false
+  },
+  "failure_history": [
+    "四条实际组件初始失败覆盖截图中的文稿隐藏、停止后重开未连接、快捷键重开与取消创建",
+    "补充回归发现同标签选择禁用双击改名，恢复同标签选择路径后通过",
+    "原生旧断言要求有文稿仍显示空工作面，按作者本轮规则更新后通过",
+    "宿主夹具缺少窗口输入Owner、资源回执未解包及测试按钮定位已修正，未修改生产合同规避失败",
+    "快速切换负例复现迟到回执隐藏后来文稿，内容Owner代次保护后25条最终集通过",
+    "运行时尚在迭代的中间装配由源码变化门禁拒绝；最终51ac192c候选冻结后核验并安装"
+  ]
+}

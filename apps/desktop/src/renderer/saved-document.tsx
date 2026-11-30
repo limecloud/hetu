@@ -12,7 +12,7 @@ import {ReadingOptions} from "./reading-options.tsx";
 import {documentTitleInSource} from "./document-title.ts";
 
 /** 固定成果只读投影；编辑继续使用原作者稿，不创建恢复稿或移动正文头。 */
-export function SavedDocument({work,reference,ai,openDocument}:SurfaceContext&{reference:DocumentResultReference}){
+export function SavedDocument({work,reference,ai,openDocument,embedded=false}:SurfaceContext&{reference:DocumentResultReference;embedded?:boolean}){
  const shell=useWorkbench(),preferences=usePreferences();
  const [value,setValue]=useState<any>(),[busy,setBusy]=useState(false),[error,setError]=useState("");
  const [comparison,setComparison]=useState<any>(),[comparing,setComparing]=useState(false),[compareError,setCompareError]=useState("");
@@ -49,7 +49,7 @@ export function SavedDocument({work,reference,ai,openDocument}:SurfaceContext&{r
  const sourceTitle=value&&documentTitleInSource(value.content,value.document.title,value.revision.source_format,kind==="screenplay");
  const titleInBody=sourceTitle&&(sourceTitle.heading||sourceTitle.plain);
  return <div className="document-layout">
-  {shell.directoryTarget?createPortal(directory,shell.directoryTarget):directory}
+  {shell.directoryTarget?createPortal(directory,shell.directoryTarget):!embedded&&directory}
   <section className={"manuscript-workspace reading-surface"+(kind==="screenplay"?" screenplay-workspace":"")} style={typography as React.CSSProperties} data-document-theme={reading.document_theme??"system"} aria-label="已保存文稿" aria-busy={busy} data-revision-id={value?.revision.revision_id}>
    <header className="manuscript-header" aria-label="稿件页头"><span className="manuscript-source-state">{value?(historical?"历史修订":"已保存修订"):"已保存文稿"}</span><div className="paper-toolbar"><div className="paper-actions">
     <ReadingOptions kind={kind} composing={false} zoom={zoom} beforeChange={()=>{}} onPreview={setPreview} onZoom={setZoom}/>
