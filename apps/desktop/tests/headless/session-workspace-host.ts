@@ -36,18 +36,24 @@ export async function connectSessionWorkspacePage(page:Page,host:{url:string;wor
 }
 
 /** 仅替换Electron传输；会话、输入围栏、PTY、编辑器和Core均使用生产实现。 */
-export async function sessionWorkspaceHost(launch:SessionLaunch={client:"shell",surface:"tui",title:"原终端"},renderFaults=false,enableBots=false){
+export async function sessionWorkspaceHost(launch:SessionLaunch={client:"shell",surface:"tui",title:"原终端"},renderFaults=false,enableBots=false,workKind:"novel"|"drama"="novel"){
   const folder=await mkdtemp(path.join(os.tmpdir(),"hetu-session-workspace-")),profile=path.join(folder,"profile"),workspace=path.join(folder,"作品");
   await mkdir(profile);
   const seeded=spawnSync(fixtureBinary("external_execution_fixture"),[workspace,path.join(folder,"collaboration")],{encoding:"utf8"});
   if(seeded.status!==0)throw Error(seeded.stderr);
-  const work:WorkRef=JSON.parse(seeded.stdout).work_ref;
+  let work:WorkRef=JSON.parse(seeded.stdout).work_ref;
   const previous=process.env.HETU_LOCAL_SETTINGS_DIR,previousCollaboration=process.env.HETU_COLLABORATION_DIR;
   process.env.HETU_LOCAL_SETTINGS_DIR=path.join(profile,"local-settings");
   process.env.HETU_COLLABORATION_DIR=path.join(folder,"collaboration");
   let core:AppServer;
   try{core=await AppServer.open(machineBinary("hetu-app-server"),workspace);}
   finally{if(previous===undefined)delete process.env.HETU_LOCAL_SETTINGS_DIR;else process.env.HETU_LOCAL_SETTINGS_DIR=previous;if(previousCollaboration===undefined)delete process.env.HETU_COLLABORATION_DIR;else process.env.HETU_COLLABORATION_DIR=previousCollaboration;}
+  if(workKind==="drama"){
+    const made=await core.request("workspace/request",{action:"hetu.drama.projects.create",contract_revision:"1",input:{title:"目录隔离剧本",mode:"original",operation_key:"fixture-drama"}});
+    if(made.status!=="succeeded")throw Error(JSON.stringify(made));
+    const listed=await core.request("workspace/request",{action:"hetu.works.list",contract_revision:"1",input:{}});
+    work=listed.data.works.find((item:any)=>item.work_ref.kind==="drama").work_ref;
+  }
   const clients=new Set<ServerResponse>(),calls:{method:string;args:any[]}[]=[],recovery=new RecoveryStore();
   const reading=new ReadingStateStore(path.join(profile,"reading"),recovery),views=new SessionViews();
   const sessions=new AgentSessions({profile,emit:event=>{for(const client of clients)client.write("data: "+JSON.stringify(event)+"\n\n");}});

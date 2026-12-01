@@ -108,14 +108,14 @@ test(
       await expect(chapters).toHaveCount(1);
       await expect(
         directory.locator(".agent-content-entry"),
-      ).toHaveText(["第一集"]);
+      ).toHaveText(["第1集 第一集"]);
       await expect(
         directory.getByRole("button", { name: "第一章 雾港", exact: true }),
       ).toHaveCount(0);
       await navigate(page, "作品资料");
       await expect(page.locator(".profile-structure")).toHaveCount(0);
       await openDirectory(page);
-      await page.getByRole("complementary", { name: "作品目录", exact: true }).getByRole("button", { name: "第一集", exact: true }).click();
+      await page.getByRole("complementary", { name: "作品目录", exact: true }).getByRole("button", { name: "第1集 第一集", exact: true }).click();
       await expect(page.locator(".manuscript-title h1")).toHaveText("第一集");
       await page.screenshot({
         path: path.join(root, "output/plugin-doc-qa/work-structure.png"),

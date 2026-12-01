@@ -54,6 +54,22 @@ test("已打开当前稿保留旧文，显式刷新后同步标签修订并消�
   }finally{await page.close();await host.close();}
 });
 
+test("分集正文读取和刷新同步修订，目录集数与同名分集入口保持",async({page})=>{
+  test.setTimeout(60000);const host=await sessionWorkspaceHost(undefined,false,false,"drama");
+  try{
+    const ids:string[]=[];
+    for(let index=0;index<2;index++){
+      const project=(await host.read("hetu.drama.projects.get",{project_id:host.work.object_id})).data;
+      const made=await host.read("hetu.drama.episodes.create",{project_ref:{project_id:project.project.project_id,revision:project.project.revision,sha256:project.sha256},title:"归航",language_tag:"zh-CN",operation_key:"stable-episode-"+index});expect(made.status).toBe("succeeded");ids.push(made.data.document.document_id);
+    }
+    await connectSessionWorkspacePage(page,host);await page.evaluate(id=>(window as any).sessionFixture.openDocument(id),ids[0]);
+    const directory=page.getByRole("complementary",{name:"作品目录",exact:true});await expect(directory.locator(".agent-content-entry")).toHaveText(["第1集 归航","第2集 归航"]);
+    await directory.getByRole("button",{name:"第2集 归航",exact:true}).click();await expect(page.getByRole("region",{name:"作品内容预览",exact:true})).toHaveAttribute("aria-busy","false");
+    await expect(page.locator(".manuscript-title h1").filter({visible:true})).toHaveText("归航");await directory.getByRole("button",{name:"刷新作品目录",exact:true}).click();await expect(directory.locator("nav")).toHaveAttribute("aria-busy","false");
+    await expect(directory.locator(".agent-content-entry")).toHaveText(["第1集 归航","第2集 归航"]);expect((await host.sessions.get(host.work)).snapshot().terminal_connected).toBe(true);
+  }finally{await page.close();await host.close();}
+});
+
 test("目录修订迟到时普通打开读取当前稿，固定原线程与新修订保存",async({page})=>{
   test.setTimeout(60000);const host=await sessionWorkspaceHost();
   try{

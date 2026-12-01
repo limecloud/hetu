@@ -235,7 +235,7 @@ export function AgentContent({work,snapshot,sessionTitle,children,notify,reviewT
   async function markDirty(key:string,value:boolean){dirty.current.set(key,value);setToolsVersion(value=>value+1);await reportDirty();}
   function received(key:string,value:any){
     setPreviews(previous=>previous.map(item=>entryKey(item.entry)===key?{...item,entry:{...item.entry,revision:value.revision.revision_id,title:value.document.title},text:value.content??item.text}:item));
-    setGroups(previous=>previous.map(group=>({...group,entries:group.entries.map(entry=>entry.kind==="document"&&entry.id===value.document.document_id?{...entry,revision:value.revision.revision_id,title:value.document.title}:entry)})));
+    setGroups(previous=>previous.map(group=>({...group,entries:group.entries.map(entry=>entry.kind==="document"&&entry.id===value.document.document_id?{...entry,revision:value.revision.revision_id,title:group.episode_id?group.title:value.document.title}:entry)})));
   }
   function saved(key:string,value:any){received(key,value);window.dispatchEvent(new CustomEvent("hetu:work-changed",{detail:{work_ref:work}}));}
   function close(keys:string[]){
