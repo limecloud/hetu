@@ -4,6 +4,7 @@ import type {DocumentResultReference} from "../session-results.ts";
 import {Documents} from "./documents.tsx";
 import {Workbench,useWorkbench,type DocumentTools} from "./workbench.tsx";
 import type {ContentEntry} from "./content-quick-open.tsx";
+import type {WorkTextMatch} from "./work-text-search.tsx";
 
 export type AgentDocumentRequest={request_id:string;work_ref:WorkRef;document_id?:string;reference?:DocumentResultReference};
 
@@ -12,7 +13,7 @@ export function AgentDocument({work,entry,reference,active,notify,ai,reviewTask,
   work:WorkRef;entry:ContentEntry;reference?:DocumentResultReference;active:boolean;notify(message:string):void;ai(object?:Record<string,unknown>):void;
   reviewTask?(id:string):void;
   onPin():void;onTitle(title:string):void;onTools(tools:DocumentTools|undefined):void;onDirty(value:boolean):Promise<void>;onSaved(value:any):void;
-  onOpenDocument(id:string):Promise<void>;
+  onOpenDocument(id:string,match?:WorkTextMatch):Promise<void>;
 }){
   const parent=useWorkbench(),[tools,setTools]=useState<DocumentTools>(),[inspector,setInspector]=useState(false),[focus,setFocus]=useState(false);
   const [searchTarget,setSearchTarget]=useState<HTMLDivElement|null>(null);
@@ -34,7 +35,7 @@ export function AgentDocument({work,entry,reference,active,notify,ai,reviewTask,
       </header>}
       <div className="agent-document-body"><div ref={setSearchTarget} className="agent-document-search"/>
         <Documents work={work} documentId={entry.id} documentResult={reference} notify={notify} ai={ai} reviewTask={reviewTask}
-          host={{active,initialRevisionId:reference?undefined:String(entry.revision),dirty,saved,openDocument:onOpenDocument}}/>
+          host={{active,initialRevisionId:reference?undefined:String(entry.revision),searchMatch:entry.searchMatch,dirty,saved,openDocument:onOpenDocument}}/>
       </div>
     </div>
   </Workbench.Provider>;

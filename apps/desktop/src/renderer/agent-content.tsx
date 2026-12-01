@@ -19,6 +19,7 @@ import {useSessionView} from "./session-view.tsx";
 import {executionViewStorage} from "./execution-view-storage.ts";
 import {tabClosedTime,type PreviewTabNavigation} from "./execution-tab-navigation.tsx";
 import {matchesShortcut,shortcutLabel} from "./workbench-shortcuts.ts";
+import type {WorkTextMatch} from "./work-text-search.tsx";
 
 type Preview={entry:Entry;text:string;format:string;pinned:boolean;reference?:DocumentResultReference};
 type ClosedPreview={entry:Entry;index:number;at:number;pinned:boolean};
@@ -144,7 +145,9 @@ export function AgentContent({work,snapshot,sessionTitle,children,notify,reviewT
   },[documentRequest?.request_id,firstDocument,groups,workKey]);
   async function open(entry:Entry,pinned=false,accept?:()=>boolean):Promise<boolean>{
     const existing=previews.find(item=>entryKey(item.entry)===entryKey(entry));
-    if(existing&&entry.kind==="document"&&!entry.fixed){select(entryKey(existing.entry));if(pinned)pin(entryKey(existing.entry));return true;}
+    if(existing&&entry.kind==="document"&&!entry.fixed){
+      if(entry.searchMatch){if(dirty.current.get(entryKey(existing.entry))||existing.entry.revision!==entry.searchMatch.revision_id)throw Error("目标文稿已有修改，请核对当前稿后重新查询。");setPreviews(items=>items.map(item=>item===existing?{...item,entry:{...item.entry,searchMatch:entry.searchMatch}}:item));}
+      select(entryKey(existing.entry));if(pinned)pin(entryKey(existing.entry));return true;}
     if(!accept){remember();setRequested(entry);setActive(entryKey(entry));setReading(true);setReadError("");}
     const token=accept?readGeneration.current:++readGeneration.current,key=entryKey(entry),valid=()=>token===readGeneration.current&&(!accept||accept());
     try{
@@ -154,6 +157,7 @@ export function AgentContent({work,snapshot,sessionTitle,children,notify,reviewT
           const value=data(await desktop.read("hetu.documents.get",{document_id:entry.id,...(entry.fixed?{revision_id:entry.revision}:{})}));
           if(value.document.document_id!==entry.id||entry.fixed&&value.revision.revision_id!==entry.revision)throw Error("文稿修订已有变化，请刷新目录。");
           if(work&&value.work_ref&&!sameWork(work,value.work_ref))throw Error("文稿不属于当前作品。");
+          if(entry.searchMatch&&value.revision.revision_id!==entry.searchMatch.revision_id)throw Error("搜索命中的修订已有变化，请重新查询。");
           // 普通目录是定位投影；打开当前稿时核验最新修订，固定历史预览保持原修订。
           if(!entry.fixed)entry={...entry,revision:value.revision.revision_id,title:value.document.title};
           preview={entry,text:value.content,format:value.revision.source_format,pinned,...(entry.fixed?{reference:{document_id:entry.id,revision_id:value.revision.revision_id,sha256:value.revision.sha256}}:{})};
@@ -200,9 +204,9 @@ export function AgentContent({work,snapshot,sessionTitle,children,notify,reviewT
     if(!request?.work_ref||!sameWork(work,request.work_ref)||current.current.session_id!==fixed.session_id||current.current.generation!==fixed.generation)throw Error("作品或会话已切换，引用未插入。");
     await agentSession("insert",{session_id:fixed.session_id,...(fixed.terminal_connected?{generation:fixed.generation}:{}),work_ref:work,text:request.prompt});selectSession();
   }
-  async function openAuthorDocument(id:string){
+  async function openAuthorDocument(id:string,match?:WorkTextMatch){
     const known=groups.flatMap(group=>group.entries).find(entry=>entry.kind==="document"&&entry.id===id);
-    if(known){await open(known);return;}
+    if(known){await open({...known,searchMatch:match});return;}
     // 首稿与新建回执不等待完整目录；回读Core后再打开确切修订。
     const ticket=++readGeneration.current,scope=currentScope.current;
     const valid=()=>ticket===readGeneration.current&&scope===currentScope.current&&activeView.current;
@@ -212,7 +216,8 @@ export function AgentContent({work,snapshot,sessionTitle,children,notify,reviewT
       const value=data(await desktop.read("hetu.documents.get",{document_id:id}));
       if(!valid())return;
       if(value.document.document_id!==id||work&&value.work_ref&&!sameWork(work,value.work_ref))throw Error("文稿不属于当前作品。");
-      const target:Entry={kind:"document",id,revision:value.revision.revision_id,title:value.document.title};
+      if(match&&value.revision.revision_id!==match.revision_id)throw Error("搜索命中的修订已有变化，请重新查询。");
+      const target:Entry={kind:"document",id,revision:value.revision.revision_id,title:value.document.title,searchMatch:match};
       cache.current.set(fixedKey(target),{entry:target,text:value.content,format:value.revision.source_format,pinned:false});
       await open(target,false,valid);
     }catch(error){if(valid())setReadError((error as Error).message);}

@@ -1,7 +1,8 @@
 import React,{useEffect,useId,useLayoutEffect,useRef,useState} from "react";
 import {Icon,IconButton} from "@hetu/workbench-ui";
+import type {WorkTextMatch} from "./work-text-search.tsx";
 
-export type ContentEntry={kind:"document"|"resource";id:string;revision:string|number;title:string;fixed?:boolean};
+export type ContentEntry={kind:"document"|"resource";id:string;revision:string|number;title:string;fixed?:boolean;searchMatch?:WorkTextMatch};
 export type ContentGroup={title:string;entries:ContentEntry[];episode_id?:string};
 export const contentIdentity=(entry:ContentEntry)=>JSON.stringify([entry.kind,entry.id]);
 const normalized=(value:string)=>value.normalize("NFKC").toLocaleLowerCase();

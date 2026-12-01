@@ -26,7 +26,10 @@
     "目录展开与会话切换的延迟聚焦覆盖后来的目录或标签键盘焦点；焦点交接核验后续焦点，显式导航中止自动认领。",
     "创作库AI入口使用上次选中作品而非当前工作面，误回作品级会话；按创作库或作品工作面选择确切范围。",
     "文稿局部搜索沿用全局导航展开，在窄窗被会话目录遮挡；局部搜索保持当前会话目录显隐。",
-    "新分集读取夹具延后每次正文读取，导致第二次合法读取永远等待；仅固定首次故障注入，后续仍走真实Owner读取。"
+    "新分集读取夹具延后每次正文读取，导致第二次合法读取永远等待；仅固定首次故障注入，后续仍走真实Owner读取。",
+    "全局AI入口按库级范围重开导致先前作品窗格、Bot与PTY丢失视图；恢复最后已核验范围并保持原宿主挂载，重载继续核对创作库登记。",
+    "历史模态关闭把焦点返还原输入，使目标窗格活动状态被覆盖；关闭事件后恢复确切目标窗格，后来的真实输入继续优先。",
+    "跨文稿搜索未把固定修订与原文片段交给目标标签；打开前核验当前修订，获准跳转携带固定命中并恢复阅读定位。"
   ],
   "checks": [
     {
@@ -327,6 +330,51 @@
         "output/release-v0.17.3/navigation-final-typecheck.log",
         "output/release-v0.17.3/navigation-final-resources.log"
       ]
+    },
+    {
+      "scope": "历史与引用恢复四条定向",
+      "passed": 4,
+      "failed": 0,
+      "evidence": "output/release-v0.17.3/history-target-pane-final.log",
+      "boundary": "新增夹具首次默认创建TUI，后改为明确Codex聊天；首次失败与清理错误保留原日志。"
+    },
+    {
+      "scope": "历史、文稿和会话整组",
+      "passed": 29,
+      "failed": 0,
+      "evidence": "output/release-v0.17.3/history-scope-full.log"
+    },
+    {
+      "scope": "跨文稿搜索过期拒绝、重新查询与目标标签阅读定位",
+      "passed": 1,
+      "failed": 0,
+      "evidence": "output/release-v0.17.3/cross-document-search-final.log",
+      "boundary": "首次无头宿主漏挂生产popover处理，筛选浮层未关闭；接入共享popover后复验。"
+    },
+    {
+      "scope": "搜索、文稿、历史、会话完整受影响无头回归",
+      "passed": 30,
+      "failed": 0,
+      "evidence": "output/release-v0.17.3/search-history-final-full.log"
+    },
+    {
+      "scope": "本轮类型检查与共享资源构建",
+      "status": "passed",
+      "evidence": [
+        "output/release-v0.17.3/search-history-final-typecheck.log",
+        "output/release-v0.17.3/search-history-final-resources.log"
+      ]
+    },
+    {
+      "scope": "CI d6f08a24 完整结果",
+      "website_passed": 658,
+      "headless_passed": 109,
+      "task_view_passed": 133,
+      "task_view_failed": 0,
+      "desktop_failed": 12,
+      "core": "passed",
+      "evidence": "output/release-v0.17.3/actions-run-46587251037-logs.zip",
+      "boundary": "完整日志归档后清理；本轮修正后等待后续完整CI。"
     }
   ],
   "boundaries": [

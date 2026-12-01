@@ -35,7 +35,7 @@ import {documentTitleInSource} from "./document-title.ts";
 import {WritingTools} from "./writing-tools.tsx";
 import {SavedDocument} from "./saved-document.tsx";
 
-export type DocumentsHost={active:boolean;initialRevisionId?:string;dirty(value:boolean):Promise<void>;saved(value:any):void;openDocument?(id:string):void|Promise<void>};
+export type DocumentsHost={active:boolean;initialRevisionId?:string;searchMatch?:WorkTextMatch;dirty(value:boolean):Promise<void>;saved(value:any):void;openDocument?(id:string,match?:WorkTextMatch):void|Promise<void>};
 export function Documents(props:SurfaceContext&{host?:DocumentsHost}) {
   return <SurfaceErrorBoundary resetKey={JSON.stringify([props.work.workspace_id,props.work.kind,props.work.object_id,props.documentId,props.documentResult])} active={props.host?.active!==false} title="文稿暂时无法显示" description="重新显示后，请核对原文稿和本机恢复稿。">{props.documentResult ? <SavedDocument {...props} embedded={!!props.host} reference={props.documentResult}/> : <CurrentDocuments {...props}/>}</SurfaceErrorBoundary>;
 }
@@ -426,10 +426,18 @@ function CurrentDocuments({ work, documentId, notify, ai, reviewTask,host }: Sur
     if (content !== selected?.content) throw new Error("请先保存当前修改，再打开其他稿件中的命中。");
     const document = documents.find(item => item.document_id === match.document_id);
     if (!document) throw new Error("命中文档已不在当前目录，请刷新后重新查询。");
+    const current=data(await desktop.read("hetu.documents.get",{document_id:match.document_id}));
+    if(current.revision.revision_id!==match.revision_id)throw Error("搜索命中的修订已有变化，请重新查询。");
+    if(!sourceOffsets(current.content,match.quote))throw Error("无法核对命中的原文，请重新查询。");
+    if(host?.openDocument&&match.document_id!==documentId){await host.openDocument(match.document_id,match);return;}
     const result = await load(document, true, match.revision_id);
     if (!result || !sourceOffsets(result.content, match.quote)) throw new Error("无法核对命中的原文，请重新查询。");
     setEditing(false); setReference(undefined); setSourceMode(false); setWorkJump(match);
   }
+  useEffect(()=>{
+    const match=host?.searchMatch;if(!match||match.document_id!==selected?.document.document_id||match.revision_id!==selected?.revision.revision_id)return;
+    setEditing(false);setReference(undefined);setSourceMode(false);setWorkJump(match);
+  },[host?.searchMatch,selected?.revision.revision_id]);
   useLayoutEffect(() => {
     if (host?.active===false || !workJump || workJump.document_id !== selected?.document.document_id || workJump.revision_id !== selected?.revision.revision_id || editing) return;
     const frame = requestAnimationFrame(() => { const element = reader.current, stage = scroll.current; if (!element || !stage) return;

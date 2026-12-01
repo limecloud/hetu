@@ -227,7 +227,8 @@ test("Mac工作台布局、正文操作与阅读位置在真实Core中贯通", a
     await settingsPage.getByRole("radio", { name: "深色", exact: true }).click();
     await expect(page.locator("html")).toHaveAttribute("data-appearance", "dark");
     await closeSettings(settingsPage);
-    await expect(page.locator(".manuscript-paper:visible")).toHaveCSS("background-color", "rgb(34, 34, 34)");
+    const darkPaper=await page.locator(".manuscript-paper:visible").evaluate(element=>{const probe=document.createElement("span");probe.style.backgroundColor="var(--document-background, var(--page))";element.append(probe);const color=getComputedStyle(probe).backgroundColor;probe.remove();return color;});
+    await expect(page.locator(".manuscript-paper:visible")).toHaveCSS("background-color",darkPaper);
     await page.screenshot({ path: path.join(root, "output/desktop-native-qa/manuscript-dark.png") });
     await page.setViewportSize({ width: 760, height: 800 });
     await expect(directory).toBeHidden();

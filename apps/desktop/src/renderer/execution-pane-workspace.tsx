@@ -35,13 +35,20 @@ export function ExecutionPaneWorkspace({scope,children,notify,onRuntimeChange,ho
   useLayoutEffect(()=>{if(host.current)host.current.inert=!!runtime;if(navigationTarget)navigationTarget.inert=!!runtime;},[runtime,navigationTarget]);
   useEffect(()=>{const element=host.current;if(!element)return;const observer=new ResizeObserver(()=>setCompact(element.clientWidth<Math.min(320*ids.length,960)||element.clientHeight<180));observer.observe(element);return()=>observer.disconnect();},[ids.length]);
   useEffect(()=>{viewStorage.setItem("hetu-execution-pane-layout:"+scope,JSON.stringify({tree,active,expanded,seeds:ids.map(id=>({id,session_id:handles.current.get(id)?.visibleSessionId}))}));},[tree,active,expanded,scope,revision]);
-  const focus=(id:string)=>{const previous=document.activeElement;setActive(id);setExpanded(previous=>previous?id:undefined);requestAnimationFrame(()=>{if(document.activeElement===previous||document.activeElement===document.body)handles.current.get(id)?.focus();});};
+  const focusIntent=useRef(0);
+  useEffect(()=>{const next=()=>{focusIntent.current++;};window.addEventListener("pointerdown",next,true);window.addEventListener("keydown",next,true);return()=>{window.removeEventListener("pointerdown",next,true);window.removeEventListener("keydown",next,true);};},[]);
+  const focus=(id:string,intent=focusIntent.current)=>{setActive(id);setExpanded(previous=>previous?id:undefined);requestAnimationFrame(()=>{
+    if(focusIntent.current!==intent)return;
+    const restore=()=>{if(focusIntent.current!==intent)return;setActive(id);handles.current.get(id)?.focus();};
+    const modal=document.querySelector<HTMLDialogElement>("dialog[open]");
+    if(modal)modal.addEventListener("close",()=>requestAnimationFrame(restore),{once:true});else restore();
+  });};
   const toggleExpand=(id:string)=>{setExpanded(previous=>previous===id?undefined:id);focus(id);};
   const select=async(paneId:string,sessionId:string)=>{
-    const previous=document.activeElement;
+    const intent=focusIntent.current;
     const owner=[...handles.current.entries()].find(([id,handle])=>ids.includes(id)&&handle.visibleSessionId===sessionId);
-    if(owner&&owner[0]!==paneId){await handles.current.get(paneId)?.flush();focus(owner[0]);return;}
-    await handles.current.get(paneId)?.open(sessionId);if(document.activeElement===previous||document.activeElement===document.body)focus(paneId);
+    if(owner&&owner[0]!==paneId){await handles.current.get(paneId)?.flush();if(focusIntent.current===intent)focus(owner[0],intent);return;}
+    await handles.current.get(paneId)?.open(sessionId);if(focusIntent.current===intent)focus(paneId,intent);
   };
   const split=async(id:string,direction:"right"|"down")=>{
     const handle=handles.current.get(id);await handle?.flush();

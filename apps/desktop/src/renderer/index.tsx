@@ -302,6 +302,7 @@ function App() {
   const workMode = !!state.work && active !== "library" && active !== "codex.library";
   const agentRoute=active==="work.agent" || active==="codex.library";
   const agentVisible=agentWorkspaceAvailable && (agentOpen || agentRoute);
+  useEffect(()=>{if(agentVisible)viewStorage.setItem("hetu-agent-workspace-scope",JSON.stringify(agentScope??null));},[agentVisible,agentScope]);
   useEffect(()=>{if(agentVisible)void desktop.maximize?.().catch(error=>setNotice(error.message));},[agentVisible]);
   const agentAvailable=windowWidth-(navigationVisible&&!focus?sidebarWidth+8:0);
   const agentFull=agentVisible && (agentRuntime || agentRoute || agentExpanded || agentAvailable<960);
@@ -343,7 +344,14 @@ function App() {
   const activeIn = (ids: readonly string[]) => ids.includes(active);
   const globalItem = (id: string, label: string, icon: IconName) => <button disabled={busy} className={active === id ? "selected" : ""}
     onClick={() => void run(() => navigate(id))}><Icon name={icon}/><span>{label}</span></button>;
-  const openAIWorkspace=()=>{void run(()=>navigate(workMode?"work.agent":"codex.library"));};
+  const openAIWorkspace=()=>{void run(async()=>{
+    if(workMode){await navigate("work.agent");return;}
+    let target=agentScope;
+    if(!target)try{const saved=JSON.parse(viewStorage.getItem("hetu-agent-workspace-scope")??"null");target=works.find(item=>!item.unavailable&&!item.archived&&saved&&sameWork(item.work_ref,saved))?.work_ref;}catch{/* 无效视图记录不扩大作品范围。 */}
+    if(!target){await navigate("codex.library");return;}
+    if(!state.work||!sameWork(state.work,target)){await desktop.library("open",{work_ref:target});setState(await desktop.select(target));}
+    await desktop.closeSurface();setAgentScope(target);setActive("work.agent");setAgentOpen(true);setAgentExpanded(true);
+  });};
   const openWorkspace = () => run(async () => {
     const next = await desktop.open();
     if (next) { setState(next); setWorks(next.works); setAgentOpen(false); setActive("library"); }

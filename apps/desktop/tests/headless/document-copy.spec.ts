@@ -22,6 +22,24 @@ test("共享文稿搜索保留命中列表、定位与原文稿",async({page})=>
   }finally{await page.close();await host.close();}
 });
 
+test("跨文稿搜索先核对固定修订，过期拒绝后重新查询并定位原文",async({page})=>{
+  test.setTimeout(60000);const host=await sessionWorkspaceHost();
+  try{
+    const made=await host.read("hetu.documents.create",{kind:"novel_chapter",title:"第二章 搜索定位",source_format:"markdown",content:"灯塔在旧修订。",operation_key:"cross-search"});
+    await connectSessionWorkspacePage(page,host);await page.evaluate(id=>(window as any).sessionFixture.openDocument(id),host.documents[0].document_id);
+    await page.locator(".agent-document-host").getByRole("button",{name:"搜索正文",exact:true}).click();
+    const panel=page.getByRole("region",{name:"正文查找",exact:true});await panel.getByRole("textbox",{name:"搜索正文内容",exact:true}).fill("灯塔");
+    await panel.locator("details.search-filter summary").click();await panel.getByRole("menuitemradio",{name:"本作品已保存正文",exact:true}).click();
+    const results=panel.getByRole("region",{name:"作品正文查询结果",exact:true});await expect(results).toContainText("已读取 2/2 篇");
+    const saved=await host.read("hetu.documents.save",{document_id:made.data.document.document_id,base_revision_id:made.data.revision.revision_id,source_format:"markdown",content:"灯塔在核验后的新修订。",operation_key:"cross-search-new"});expect(saved.status).toBe("succeeded");
+    await results.getByRole("button").filter({hasText:"第二章 搜索定位"}).click();await expect(panel.getByRole("alert")).toContainText("搜索命中的修订已有变化");
+    await results.getByRole("button",{name:"重新查询",exact:true}).click();await expect(results).toContainText("已读取 2/2 篇");
+    await results.getByRole("button").filter({hasText:"第二章 搜索定位"}).click();
+    await expect(page.locator(".manuscript-title h1").filter({visible:true})).toHaveText("第二章 搜索定位");await expect(page.locator(".reader:visible")).toContainText("灯塔在核验后的新修订。");
+    expect((await host.sessions.get(host.work)).snapshot().terminal_connected).toBe(true);
+  }finally{await page.close();await host.close();}
+});
+
 test("目录修订迟到时普通打开读取当前稿，固定原线程与新修订保存",async({page})=>{
   test.setTimeout(60000);const host=await sessionWorkspaceHost();
   try{

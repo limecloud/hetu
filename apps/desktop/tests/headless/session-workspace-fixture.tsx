@@ -1,6 +1,6 @@
 import React,{useEffect,useState} from "react";
 import {createRoot} from "react-dom/client";
-import {ContextMenuProvider} from "@hetu/workbench-ui";
+import {ContextMenuProvider,usePopoverMenus} from "@hetu/workbench-ui";
 import {AgentSession} from "../../src/renderer/agent-session.tsx";
 import {Preferences,applyPreferences} from "../../src/renderer/preferences.tsx";
 import {AgentPromptOwner} from "../../src/renderer/agent-prompt-owner.tsx";
@@ -13,6 +13,7 @@ import "../../src/renderer/execution-workspace.css";
 
 const host=window as any;
 function Fixture(){
+  usePopoverMenus();
   const workbench=useWorkbench();
   const [botFile,setBotFile]=useState<any>(),[settings,setSettings]=useState(new URLSearchParams(location.search).get("view")==="settings");
   const [request,setRequest]=useState<any>(),[visible,setVisible]=useState(true),[notices,setNotices]=useState<string[]>([]);
