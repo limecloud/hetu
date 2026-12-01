@@ -11,7 +11,7 @@ export type AgentDocumentRequest={request_id:string;work_ref:WorkRef;document_id
 export function AgentDocument({work,entry,reference,active,notify,ai,onPin,onTitle,onTools,onDirty,onSaved,onOpenDocument}:{
   work:WorkRef;entry:ContentEntry;reference?:DocumentResultReference;active:boolean;notify(message:string):void;ai(object?:Record<string,unknown>):void;
   onPin():void;onTitle(title:string):void;onTools(tools:DocumentTools|undefined):void;onDirty(value:boolean):Promise<void>;onSaved(value:any):void;
-  onOpenDocument(id:string):void;
+  onOpenDocument(id:string):Promise<void>;
 }){
   const parent=useWorkbench(),[tools,setTools]=useState<DocumentTools>(),[inspector,setInspector]=useState(false),[focus,setFocus]=useState(false);
   const [sidebarLayer,setSidebarLayer]=useState(parent.sidebarLayer),[sidebarPanel,setSidebarPanel]=useState(parent.sidebarPanel);

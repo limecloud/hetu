@@ -166,7 +166,10 @@ export async function sessionWorkspaceHost(launch:SessionLaunch={client:"shell",
     if(method==="dirty")return;
     if(method==="resources"&&args[0]==="list")return read("hetu.resources.list",{...args[1]});
     if(method==="resources"&&args[0]==="get"){const result=await read("hetu.resources.get",{...args[1]});if(result.status!=="succeeded")throw Error(result.error?.message);return result.data;}
-    if(method==="author"&&args[0]==="journal")return null;
+    if(method==="author"&&args[0]==="journal")return authoring.journal(args[1].document_id);
+    if(method==="author"&&args[0]==="duplicate")return authoring.duplicate(args[1].document_id,args[1].base_revision_id);
+    if(method==="author"&&args[0]==="commit")return authoring.commit(args[1].token);
+    if(method==="author"&&args[0]==="acknowledge")return authoring.acknowledge(args[1].document_id,args[1].operation_key);
     if(method==="fonts")return {families:[]};
     if(method==="readingState")return args[0]==="get"?reading.get(work):reading.save(work,args[1].patch??args[1]);
     if(method==="buffer"){

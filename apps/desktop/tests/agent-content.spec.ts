@@ -26,7 +26,7 @@ test("目录和预览完整键盘菜单、读取恢复、旧修订及迟到回�
   try{
     const screenshots=info.outputPath("previews");await mkdir(screenshots,{recursive:true});
     const page=await app.firstWindow();await page.setViewportSize({width:1440,height:900});
-    await page.getByRole("button",{name:"刷新创作库",exact:true}).click();await page.getByRole("button",{name:"打开作品 默认小说",exact:true}).click();await navigate(page,"Agent 协作");await page.getByRole("button",{name:"关闭创建会话",exact:true}).click();
+    await page.getByRole("button",{name:"刷新创作库",exact:true}).click();await page.getByRole("button",{name:"打开作品 默认小说",exact:true}).click();await navigate(page,"Agent 协作");const creation=page.getByRole("dialog",{name:"创建会话",exact:true});await creation.getByRole("button",{name:/^引擎(?: |$)/}).click();await creation.getByRole("tab",{name:"终端",exact:true}).click();await creation.getByRole("button",{name:"打开终端",exact:true}).click();await expect(creation).toHaveCount(0);
     // 当前章节交接必须修复失效的私有连接，不能让作者再复制正文或手工授权。
     const grantFile=path.join(collaboration,"management/codex",access.management_ref.grant_id+".json");
     const grant=JSON.parse(await readFile(grantFile,"utf8"));grant.root_identity.device+=1;await writeFile(grantFile,JSON.stringify(grant));

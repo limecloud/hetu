@@ -35,7 +35,7 @@ import {documentTitleInSource} from "./document-title.ts";
 import {WritingTools} from "./writing-tools.tsx";
 import {SavedDocument} from "./saved-document.tsx";
 
-export type DocumentsHost={active:boolean;initialRevisionId?:string;dirty(value:boolean):Promise<void>;saved(value:any):void;openDocument?(id:string):void};
+export type DocumentsHost={active:boolean;initialRevisionId?:string;dirty(value:boolean):Promise<void>;saved(value:any):void;openDocument?(id:string):void|Promise<void>};
 export function Documents(props:SurfaceContext&{host?:DocumentsHost}) {
   return <SurfaceErrorBoundary resetKey={JSON.stringify([props.work.workspace_id,props.work.kind,props.work.object_id,props.documentId,props.documentResult])} active={props.host?.active!==false} title="文稿暂时无法显示" description="重新显示后，请核对原文稿和本机恢复稿。">{props.documentResult ? <SavedDocument {...props} embedded={!!props.host} reference={props.documentResult}/> : <CurrentDocuments {...props}/>}</SurfaceErrorBoundary>;
 }
@@ -151,7 +151,7 @@ function CurrentDocuments({ work, documentId, notify, ai, reviewTask,host }: Sur
     };
   }, [work, reload]);
   async function load(document: any, selectedByAuthor = false, expectedRevision?: string) {
-    if(host?.openDocument&&documentId&&document.document_id!==documentId){host.openDocument(document.document_id);return;}
+    if(host?.openDocument&&documentId&&document.document_id!==documentId){await host.openDocument(document.document_id);return;}
     if (current.current && text.current !== current.current.content) {
       notify("请先保存当前修改。");
       return;

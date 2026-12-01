@@ -181,6 +181,18 @@ export function AgentContent({work,snapshot,sessionTitle,children,notify,header,
     if(!request?.work_ref||!sameWork(work,request.work_ref)||current.current.session_id!==fixed.session_id||current.current.generation!==fixed.generation)throw Error("作品或会话已切换，引用未插入。");
     await agentSession("insert",{session_id:fixed.session_id,...(fixed.terminal_connected?{generation:fixed.generation}:{}),work_ref:work,text:request.prompt});selectSession();
   }
+  async function openAuthorDocument(id:string){
+    let target=groups.flatMap(group=>group.entries).find(entry=>entry.kind==="document"&&entry.id===id);
+    if(!target){
+      // 创建回执先于目录刷新；沿Core回读确切文稿，不依赖旧目录投影。
+      const ticket=readGeneration.current,scope=currentScope.current;
+      const value=data(await desktop.read("hetu.documents.get",{document_id:id}));
+      if(ticket!==readGeneration.current||scope!==currentScope.current||!activeView.current)return;
+      if(value.document.document_id!==id||work&&value.work_ref&&!sameWork(work,value.work_ref))throw Error("文稿不属于当前作品。");
+      target={kind:"document",id,revision:value.revision.revision_id,title:value.document.title};
+    }
+    await open(target);
+  }
   function edit(entry:Entry){
     if(entry.kind==="document")void open({...entry,fixed:false},true);
     else window.dispatchEvent(new CustomEvent("hetu:agent-resource",{detail:{work_ref:work,resource_id:entry.id,revision:entry.revision,title:entry.title}}));
@@ -271,7 +283,7 @@ export function AgentContent({work,snapshot,sessionTitle,children,notify,header,
         {!authorDocument&&<header><strong>{selected?.entry.title??requested?.title??"预览"}</strong>{selected&&<><button onClick={()=>void insert(selected.entry).catch(error=>notify(error.message))}>插入引用</button>{selected.entry.kind==="resource"&&<button onClick={()=>edit(selected.entry)}>打开资料</button>}<button aria-label="保留当前预览" aria-pressed={selected.pinned} onClick={()=>pin(entryKey(selected.entry))}>保留标签</button></>}<IconButton icon="close" label="返回会话终端" onClick={returnToSession}/></header>}
         {selected&&head&&outdated(selected.entry)&&<div className="agent-content-revision" role="status"><span>{authorDocument?"当前稿有新修订，修改仍以原修订为准":"正在查看旧修订"}</span><button onClick={()=>{if(authorDocument)void tools.current.get(entryKey(selected.entry))?.reload?.();else void open(head,selected.pinned);}}>查看当前修订</button></div>}
         {reading?<p role="status">正在读取…</p>:readError?<div role="alert"><p>{readError}</p>{requested&&<button onClick={()=>void open(requested)}>重新读取预览</button>}<button onClick={()=>void load()}>刷新目录</button><button onClick={returnToSession}>返回终端</button></div>:selected?.entry.kind==="resource"&&<div className="agent-content-reading" ref={readingPanel} tabIndex={0}><ResourceBody text={selected.text} title={selected.entry.title}/></div>}
-      {work&&previews.filter(item=>item.entry.kind==="document").map(item=>{const key=entryKey(item.entry);return <div key={key} className="agent-content-document" hidden={active!==key||reading||!!readError}><AgentDocument work={work} entry={item.entry} reference={item.reference} active={active===key&&surfaceActive&&!reading&&!readError} notify={notify} ai={askDocumentAI} onPin={()=>pin(key)} onTitle={value=>title(key,value)} onTools={value=>reportTools(key,value)} onDirty={value=>markDirty(key,value)} onSaved={value=>saved(key,value)} onOpenDocument={id=>{const target=groups.flatMap(group=>group.entries).find(entry=>entry.kind==="document"&&entry.id===id);if(target)void open(target);else notify("当前目录没有此文稿，请刷新后重试。");}}/></div>;})}
+      {work&&previews.filter(item=>item.entry.kind==="document").map(item=>{const key=entryKey(item.entry);return <div key={key} className="agent-content-document" hidden={active!==key||reading||!!readError}><AgentDocument work={work} entry={item.entry} reference={item.reference} active={active===key&&surfaceActive&&!reading&&!readError} notify={notify} ai={askDocumentAI} onPin={()=>pin(key)} onTitle={value=>title(key,value)} onTools={value=>reportTools(key,value)} onDirty={value=>markDirty(key,value)} onSaved={value=>saved(key,value)} onOpenDocument={openAuthorDocument}/></div>;})}
       </section>
     </div>
     {surfaceActive&&work&&(directoryTarget||directoryVisible)&&portal(<aside ref={directoryElement} className={"agent-content-directory"+(!directoryTarget&&overlayMode?" agent-content-directory-overlay":"")} aria-label="作品目录" style={directoryTarget?undefined:{width}}>

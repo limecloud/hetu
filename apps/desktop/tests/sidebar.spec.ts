@@ -70,7 +70,7 @@ test("项目侧栏与共享作品目录、真实任务附件及未保存稿在�
     await directory.getByRole("button",{name:"渡口考据",exact:true}).click();
     const preview=page.locator(".agent-content-reading");await expect(preview).toContainText("只在这部作品出现的潮汐记录。🌿");
     await expect(editor).toBeHidden();expect((await buffer()).content).toBe(draft);
-    await page.getByRole("tab",{name:"第一章 雾港",exact:true}).click();await expect(editor).toBeVisible();
+    await page.getByRole("tab",{name:/^第一章 雾港(?: \*)?$/}).click();await expect(editor).toBeVisible();
     await expect.poll(()=>stage.evaluate(element=>element.scrollTop)).toBeCloseTo(position,0);
     await page.getByRole("button",{name:"搜索正文",exact:true}).click();
     const query=page.getByRole("textbox",{name:"搜索正文内容",exact:true});await query.fill("灯塔");

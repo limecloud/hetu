@@ -89,6 +89,12 @@
       "passed": 2,
       "failed": 0,
       "scope": "GUI与真实PTY，原Bot/线程/草稿、零模型轮次；先前准备阶段超时记录保留"
+    },
+    {
+      "command": "npm run test:e2e:headless --workspace @hetu/desktop -- document-copy.spec.ts",
+      "passed": 1,
+      "failed": 0,
+      "scope": "持续返回复制前目录，确切副本输入保存、原稿摘要和原PTY保持"
     }
   ],
   "boundaries": [

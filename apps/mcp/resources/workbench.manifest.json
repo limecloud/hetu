@@ -1,10 +1,10 @@
 {
   "schema_version": "1.0.0",
-  "resource_uri": "ui://hetu/workbench/2/1bef3d0fb677a7a2d80fc4b9adcd6808a7becfc21c78b00514f0df720c890fc3",
+  "resource_uri": "ui://hetu/workbench/2/a2f69e2c7ee73bff406a87d31732af0eb34c13d11ef3c39642674e8ec83382ac",
   "mime_type": "text/html;profile=mcp-app",
   "sdk": "@modelcontextprotocol/ext-apps@2.0.4",
-  "sha256": "1bef3d0fb677a7a2d80fc4b9adcd6808a7becfc21c78b00514f0df720c890fc3",
-  "size_bytes": 5032061,
+  "sha256": "a2f69e2c7ee73bff406a87d31732af0eb34c13d11ef3c39642674e8ec83382ac",
+  "size_bytes": 5032067,
   "source_sha256": {
     "../../packages/workbench-ui/src/reading.css": "a5f13f78e461ce72b64540cc09686e8a78a8d19a835ea9258af1ba6031c694c2",
     "../../packages/workbench-ui/src/manuscript-review.css": "e5da924aefd29e7ca13c735939b8e749396dcedc25e2344dddfb4409fafd2cbc",
@@ -191,7 +191,7 @@
     "../desktop/src/renderer/writing-tools.tsx": "2d179c08b9f49be593c31dedc04c9678be6c637d9d6c84da1343928064057184",
     "../desktop/src/renderer/work-sidebar-panels.tsx": "54d04a30ce11db384ba7601e8f5e6c7172b70d0467b3d5291fb2e1f899bff078",
     "../desktop/src/renderer/saved-document.tsx": "0f7de9b2f5e5c02948ad9edb3d4172631218ac439784b1946e8b39326a3537aa",
-    "../desktop/src/renderer/documents.tsx": "43e44967c8a6d5188e293b55a9256c28056ea87e643d3e05683e757f96e7c63f",
+    "../desktop/src/renderer/documents.tsx": "183d5fb563565cd1aa6fdfa2aae5f5c85771a7b2f1c2b93e4b8c7247200f5ea4",
     "../desktop/src/renderer/canon-editors.css": "1ac4ec643816f500b97686eb48b101afaa480fa54099b57665c2c5555b68519c",
     "../desktop/src/renderer/canon-editors.tsx": "c7a105832a23c5beae35deeb5e46380912f72994cc95874d0ef238cc9a0ac6a2",
     "../desktop/src/renderer/canon.css": "e41752ee964960f2271a81869eec3c6ae8ea6fc2dfef8a23a47bde2e52a76caf",

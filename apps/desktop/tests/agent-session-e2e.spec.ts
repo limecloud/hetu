@@ -94,10 +94,12 @@ test("独立桌面 Agent 会话通过精确作品引用运行在私有沙箱", a
     const turn = records.find((entry: any) => entry.method === "turn/start");
     expect(turn).toBeTruthy();
     const prompt = turn.params.input[0].text as string;
-    expect(prompt).toContain(context.novel.workspace_id);
+    expect(prompt).toBe("请读取当前章节的固定来源并返回确认。");
     expect(prompt).not.toContain("management_ref");
     expect(prompt).not.toContain(workspace);
     const started = records.find((entry: any) => entry.method === "thread/start");
+    expect(started.params.developerInstructions).toContain(context.novel.workspace_id);
+    expect(started.params.developerInstructions).not.toContain("management_ref");
     expect(started.collaboration).toBe(collaboration);
     expect(started.params.cwd).toContain(path.join(profile, "agent-sessions", "sandbox"));
     expect(started.params.cwd).not.toBe(workspace);
