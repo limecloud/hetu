@@ -15,7 +15,11 @@ concurrency:
 
 jobs:
   electron:
-    name: Electron macOS arm64 tests
+    name: Electron macOS arm64 tests ${{ matrix.shard }}/4
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
     runs-on: macos-15
     timeout-minutes: 60
     steps:
@@ -45,12 +49,12 @@ jobs:
       - name: Test plugins and Electron workbench
         run: |
           npm run test:plugins
-          npm run test:e2e --workspace @hetu/desktop -- --grep-invert '独立开发应用'
+          npm run test:e2e --workspace @hetu/desktop -- --grep-invert '独立开发应用' --shard=${{ matrix.shard }}/4
       - name: Retain failure evidence
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: electron-test-results
+          name: electron-test-results-${{ matrix.shard }}
           path: apps/desktop/test-results/
           if-no-files-found: ignore
           retention-days: 7
