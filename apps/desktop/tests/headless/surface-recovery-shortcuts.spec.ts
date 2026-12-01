@@ -22,11 +22,12 @@ const noExecutionAfter=(offset:number)=>expect(host.calls.slice(offset).filter(r
 
 test("终端渲染异常局限于当前窗格，重试保持原PTY变量及代次",async({page})=>{
  const original=await host.sessions.get(host.work),before=original.snapshot(),terminal=page.locator('.codex-terminal:visible .xterm-helper-textarea');
+ await expect(page.locator('.codex-terminal:visible')).toHaveAttribute("data-terminal-input-ready","true");
  await terminal.focus();await page.keyboard.type("export HETU_RECOVER_PROCESS=original; printf 'PREPARED=%s' \"$HETU_RECOVER_PROCESS\"\n");await expect.poll(()=>original.snapshot().terminal_replay).toContain("PREPARED=original");await page.getByRole("button",{name:"向右分屏",exact:true}).click();await expect(page.locator('.execution-pane')).toHaveCount(2);
  const first=page.locator('.execution-pane').first(),second=page.locator('.execution-pane').nth(1);await second.locator('.xterm-helper-textarea').focus();
  const offset=host.calls.length;await fault(page,"terminal",before.session_id!,true);await expect(first.getByRole("alert",{name:"终端暂时无法显示",exact:true})).toBeVisible();await expect(second.locator('.xterm-helper-textarea')).toBeFocused();
  expect(original.snapshot().terminal_connected).toBe(true);await first.getByRole("button",{name:"重新显示",exact:true}).click();await expect(first.getByRole("alert")).toBeVisible();
- await fault(page,"terminal",before.session_id!,false);await first.getByRole("button",{name:"重新显示",exact:true}).click();await expect(first.locator('.xterm-helper-textarea')).toBeFocused();noExecutionAfter(offset);
+ await fault(page,"terminal",before.session_id!,false);await first.getByRole("button",{name:"重新显示",exact:true}).click();await expect(first.locator('.xterm-helper-textarea')).toBeFocused();await expect(first.locator('.codex-terminal')).toHaveAttribute("data-terminal-input-ready","true");noExecutionAfter(offset);
  await page.keyboard.type("printf 'RESTORED=%s' \"$HETU_RECOVER_PROCESS\"\n");await expect.poll(()=>original.snapshot().terminal_replay).toContain("RESTORED=original");expect(original.snapshot().generation).toBe(before.generation);await expect(second.locator('.xterm-helper-textarea')).toBeVisible();
 });
 

@@ -101,6 +101,29 @@ class ReleaseBoundaryTests(unittest.TestCase):
             with self.assertRaisesRegex(SystemExit, "相同"):
                 release.release_version(root)
 
+    def test_notarization_network_recovery_only_queries_original_submission(self):
+        submission = "12345678-1234-1234-1234-123456789abc"
+        for failures in [1, 2, 3]:
+            with self.subTest(failures=failures), tempfile.TemporaryDirectory() as directory:
+                evidence = Path(directory) / "evidence"
+                outputs = [json.dumps({"id": submission})] + [
+                    SystemExit('NSURLErrorDomain Code=-1009 "No network route"') for _ in range(failures)
+                ]
+                if failures < 3:
+                    outputs.append(json.dumps({"id": submission, "status": "Accepted"}))
+                with patch.object(release, "run", side_effect=outputs) as run, \
+                        patch.object(release.time, "sleep"), contextlib.redirect_stdout(io.StringIO()):
+                    if failures < 3:
+                        self.assertEqual(release.notarize(Path("app.zip"), Path("keychain"), evidence), submission)
+                    else:
+                        with self.assertRaisesRegex(SystemExit, "No network route"):
+                            release.notarize(Path("app.zip"), Path("keychain"), evidence)
+                commands = [call.args[0] for call in run.call_args_list]
+                self.assertEqual(sum("submit" in command for command in commands), 1)
+                self.assertTrue(all("wait" in command and submission in command for command in commands[1:]))
+                self.assertEqual(json.loads((evidence / "submission.json").read_text())["id"], submission)
+                self.assertEqual((evidence / "result.json").exists(), failures < 3)
+
     def test_ticket_network_failure_retries_same_artifact_without_resubmission(self):
         interrupted = SystemExit('NSURLErrorDomain Code=-1005 "The network connection was lost."')
         command = ["xcrun", "stapler", "validate", "Hetu.dmg"]

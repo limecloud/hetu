@@ -82,7 +82,7 @@
     "../../packages/workbench-ui/src/task-feedback-history.css": "0e0940167699c5a8aa10f4d3e85f43aaf455251de0b37195c9a59852cd83f96d",
     "../../assets/fonts/OFL-Geist.txt": "021caa749f89fecd7c2e40a50499de29e84d2bc19251659b47d499c2fbfffc17",
     "scripts/build.mjs": "d3243402abf7f6f27e274eab76482e1c5fb06c7aba308e7f5d813e60aebe63e6",
-    "package.json": "d30303dfa027463532bab850d09d9c2028229440256071d48c257bcfcd6890c7",
+    "package.json": "2b5cb48b8b181528e754f65ad6611ab445e28aa502d95b96eeb5688d65267774",
     "THIRD-PARTY-NOTICES.txt": "f8da2e92ce87daf26c9d6d8b2e1ba99a8a28da89a09d3fa48f498b0f337cad8b"
   },
   "inputs": [

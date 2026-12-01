@@ -81,19 +81,23 @@ def signing_identity(keychain, name):
     return matches[0]
 
 
-def stapler(action, path):
-    if action not in ("staple", "validate"):
-        raise ValueError("不支持的票据操作。")
-    # Apple CloudKit 连接中断或超时只重试同一制品，不重新提交公证。
+def apple_network_request(args, description):
+    # 仅用于查询原公证或同一制品票据，不能用于submit等新增提交。
     for attempt, delay in enumerate((0, 2, 5)):
         if delay:
             time.sleep(delay)
         try:
-            return run(["xcrun", "stapler", action, str(path)])
+            return run(args)
         except SystemExit as error:
-            if attempt == 2 or not re.search(r"NSURLErrorDomain Code=-(?:1001|1005)\b", str(error)):
+            if attempt == 2 or not re.search(r"NSURLErrorDomain Code=-(?:1001|1005|1009)\b", str(error)):
                 raise
-            print(f"Apple 票据服务连接暂时中断，重试 {action}：{path.name}", flush=True)
+            print(f"Apple 服务连接暂时中断，沿原操作重试：{description}", flush=True)
+
+
+def stapler(action, path):
+    if action not in ("staple", "validate"):
+        raise ValueError("不支持的票据操作。")
+    return apple_network_request(["xcrun", "stapler", action, str(path)], f"{action}：{path.name}")
 
 
 def notarize(archive, keychain, evidence):
@@ -106,8 +110,9 @@ def notarize(archive, keychain, evidence):
     evidence.mkdir(parents=True, exist_ok=True)
     (evidence / "submission.json").write_text(json.dumps(receipt, indent=2) + "\n")
     print(f"Apple 公证提交：{submission}", flush=True)
-    response = json.loads(run(["xcrun", "notarytool", "wait", submission, *auth,
-                               "--timeout", "25m", "--output-format", "json"]))
+    response = json.loads(apple_network_request(
+        ["xcrun", "notarytool", "wait", submission, *auth, "--timeout", "25m", "--output-format", "json"],
+        f"公证结果查询：{submission}"))
     (evidence / "result.json").write_text(json.dumps(response, indent=2) + "\n")
     if response.get("id") != submission or response.get("status") != "Accepted":
         raise SystemExit(f"公证未通过；保留原提交 {submission}，请核查 Apple 公证日志。")

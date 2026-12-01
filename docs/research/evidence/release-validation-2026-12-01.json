@@ -1,6 +1,6 @@
 {
   "date": "2026-12-01",
-  "version": "0.17.5",
+  "version": "0.17.6",
   "scope": "固定0.17.3发行副本、共享阅读恢复、首次连接与完整发行回归",
   "root_causes": [
     "Bots先创建协作根目录后，作品授权读取在确认管理目录存在前获取作品事务锁，误报尚未连接的目录损坏。",
@@ -35,7 +35,10 @@
     "读取回执同步目录修订时覆盖分集的集数标题；分集保留Owner目录标题，正文标签继续显示真实稿名。",
     "终端解除只读时回放尚未完成，旧尺寸事件被跳过；回放同步恢复输入后主动核对当前尺寸，原代次与迟到回执围栏保持。",
     "Bot错误恢复按钮可能在原通知的成功回读后被移除；等待原读取结束，仅在仍可重读时点击，随后核对状态与独立动作错误。",
-    "macOS发行Runner的MCP App多工作面与版本旅程分别耗尽60秒和20秒整例预算；保留每一步断言，预算改为120秒和60秒。"
+    "macOS发行Runner的MCP App多工作面与版本旅程分别耗尽60秒和20秒整例预算；保留每一步断言，预算改为120秒和60秒。",
+    "终端渲染故障后的焦点恢复早于回放同步，测试立即输入被输入围栏拒绝；先等待data-terminal-input-ready再执行原PTY变量检查。",
+    "Apple DMG公证已提交，notarytool wait查询遇到NSURLErrorDomain -1009断网；公证查询与票据动作仅对明确网络错误有界重试同一原操作，submit不重发。",
+    "完整测试与签名打包在同一Mac任务，公证故障会重跑整套回归；拆为固定同SHA的validate与package依赖，公开发布仍等待Mac及便携包全部成功。"
   ],
   "checks": [
     {
@@ -515,6 +518,46 @@
       "collected": 236,
       "files": 132,
       "evidence": "output/release-v0.17.4/v0175-desktop-collection.log"
+    },
+    {
+      "scope": "终端渲染故障恢复与原PTY变量，3次独立执行",
+      "passed": 3,
+      "failed": 0,
+      "evidence": "output/release-v0.17.5/terminal-recovery-ready.log"
+    },
+    {
+      "scope": "工具回归含公证断网同ID恢复、次数上限及只提交一次",
+      "passed": 26,
+      "failed": 0,
+      "evidence": "output/release-v0.17.5/signing-recovery-tests.log"
+    },
+    {
+      "github_run": 46619263283,
+      "attempt": 1,
+      "scope": "v0.17.5 Mac完整门禁通过，签名App公证Accepted；DMG公证查询断网",
+      "status": "failed",
+      "app_notarization_id": "2d060b01-29a9-4200-ac4b-862a260933e4",
+      "dmg_notarization_id": "7d548422-bbe6-44ce-80a7-a3e74fc2448c",
+      "evidence": "output/release-v0.17.5/actions-run-46619263283-attempt1-logs.zip"
+    },
+    {
+      "github_run": 46619263283,
+      "attempt": 2,
+      "scope": "Mac恢复运行115项无头中1项故障后输入早于同步，其余114通过",
+      "status": "failed",
+      "evidence": "output/release-v0.17.5/release-attempt2-macos.log"
+    },
+    {
+      "scope": "v0.17.6发行工作流依赖、表达式及语法",
+      "status": "passed",
+      "command": "go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.11 -shellcheck= -pyflakes= .github/workflows/electron-release.yml",
+      "evidence": "output/release-v0.17.5/release-workflow-actionlint.log"
+    },
+    {
+      "scope": "v0.17.6版本、资源一致性和npm发布保护",
+      "passed": 4,
+      "failed": 0,
+      "evidence": "output/release-v0.17.5/v0176-release-guards.log"
     }
   ],
   "boundaries": [
@@ -522,6 +565,7 @@
     "正式发行需要GitHub托管Runner的完整回归、三平台包体与签名公证成功。",
     "最终本地安装须使用成功发行的同版包并独立校验。",
     "v0.17.3标签保持不可变，正式目录中已有集数的第一集不重复添加第1集；修正断言后以v0.17.4完整重新发行。",
-    "v0.17.4未公开发行；v0.17.5需重新通过同SHA的完整门禁、签名公证及安装校验。"
+    "v0.17.4未公开发行；v0.17.5需重新通过同SHA的完整门禁、签名公证及安装校验。",
+    "v0.17.5没有公开Release，原标签与公证ID保持；v0.17.6发布仍以完整验证、三平台包体、签名公证及最终安装回读为准。"
   ]
 }
