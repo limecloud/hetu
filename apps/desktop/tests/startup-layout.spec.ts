@@ -214,12 +214,12 @@ test("作品首页与文稿共用中性窗口和连续阅读工作面", async ({
       const header = page.locator(agentReader ? ".codex-session-header" : ".workbench-topbar");
       await expect(header).toHaveCSS("height", agentReader ? "36px" : "52px");
       await page.screenshot({ path: testInfo.outputPath(`manuscript-${appearance}-${width}.png`) });
-      const metrics = await page.evaluate(() => {
-        const fonts = [...new Set([...document.querySelectorAll<HTMLElement>("body *")].filter(el => el.checkVisibility() && [...el.childNodes].some(node => node.nodeType === Node.TEXT_NODE && node.textContent?.trim())).map(el => Number.parseFloat(getComputedStyle(el).fontSize)))];
+      const metrics = await page.locator(".manuscript-paper").evaluate(paper => {
+        const fonts = [...new Set([paper,...paper.querySelectorAll<HTMLElement>("*")].filter(el => el.checkVisibility() && [...el.childNodes].some(node => node.nodeType === Node.TEXT_NODE && node.textContent?.trim())).map(el => Number.parseFloat(getComputedStyle(el).fontSize)))];
         return { fonts, overflow: document.documentElement.scrollWidth > innerWidth };
       });
-      // 界面、目录和文稿分别采用共享字号；正文不受旧的界面四档限制。
-      expect(metrics.fonts.every(size => [12, 13, 14, 16, 20, 24].includes(size))).toBe(true);
+      // 会话外壳按Orca独立验收；此处固定正文与章名的排版。
+      expect(metrics.fonts.every(size => [16, 24].includes(size))).toBe(true);
       await expect(page.locator(".reader, .author-editor")).toHaveCSS("font-size", "16px");
       await expect(page.locator(".manuscript-title h1")).toHaveCSS("font-size", "24px");
       expect(metrics.overflow).toBe(false);
