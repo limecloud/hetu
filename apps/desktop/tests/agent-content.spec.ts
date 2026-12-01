@@ -97,7 +97,7 @@ test("目录和预览完整键盘菜单、读取恢复、旧修订及迟到回�
     await page.screenshot({path:path.join(screenshots,"fixed-revision-preview.png")});
     await preview.getByRole("button",{name:"查看当前修订",exact:true}).click();await expect(preview).toContainText("第二章的新修订正文");await expect(preview.locator(".agent-content-revision")).toHaveCount(0);
     await page.getByRole("tab",{name:"第二章 潮声",exact:true}).last().click({button:"right"});await page.screenshot({path:path.join(screenshots,"preview-tab-menu.png")});await page.getByRole("menuitem",{name:"关闭所有预览",exact:true}).click();await expect(page.locator(".agent-content-tabs [role=tab]")).toHaveCount(0);await expect(sessionTab).toBeVisible();await expect(page.locator(".agent-content-terminal")).toBeVisible();await expect(page.locator(".xterm-helper-textarea")).toBeFocused();
-    const after=await page.evaluate(()=>window.hetuDesktop.agentSession("get"));expect(after.session_id).toBe(before.session_id);expect(after.thread_id).toBe(before.thread_id);expect(after.state).toBe("idle");
+    const after=await page.evaluate(()=>window.hetuDesktop.agentSession("get"));expect(after.session_id).toBe(before.session_id);expect(after.thread_id).toBe(before.thread_id);expect(after.generation).toBe(before.generation);expect(after.state).toBe(before.state);expect(after.terminal_connected).toBe(true);
     await page.screenshot({path:path.join(screenshots,"preview-keyboard-and-recovery.png")});
   }finally{await app.evaluate(()=>(globalThis as any).__releasePreview?.()).catch(()=>{});await closeApplication(app);await core.close();}
 });
