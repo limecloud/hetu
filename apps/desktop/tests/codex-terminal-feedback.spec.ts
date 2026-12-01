@@ -21,6 +21,7 @@ test("终端尺寸迟到拒绝不进入新GUI，当前执行端的尺寸失败�
    });
   });
   await r.page.getByRole("button",{name:"切换到终端",exact:true}).click();await expect.poll(async()=>(await r.get()).terminal_connected).toBe(true);
+  await expect(r.page.locator(".codex-terminal")).toHaveAttribute("data-terminal-input-ready","true");
   await r.page.setViewportSize({width:1240,height:850});await expect.poll(()=>r.application.evaluate(()=>(globalThis as any).__resizeFeedback.held)).toBe(true);
   await r.application.evaluate(()=>Object.assign((globalThis as any).__resizeFeedback,{surfaceHold:true,surfaceHeld:false,mode:"transition"}));
   await r.page.getByRole("button",{name:"切换到聊天",exact:true}).click();await expect.poll(()=>r.application.evaluate(()=>(globalThis as any).__resizeFeedback.surfaceHeld)).toBe(true);

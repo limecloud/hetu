@@ -1,6 +1,6 @@
 {
   "date": "2026-12-01",
-  "version": "0.17.4",
+  "version": "0.17.5",
   "scope": "固定0.17.3发行副本、共享阅读恢复、首次连接与完整发行回归",
   "root_causes": [
     "Bots先创建协作根目录后，作品授权读取在确认管理目录存在前获取作品事务锁，误报尚未连接的目录损坏。",
@@ -32,7 +32,10 @@
     "跨文稿搜索未把固定修订与原文片段交给目标标签；打开前核验当前修订，获准跳转携带固定命中并恢复阅读定位。",
     "作者显式刷新正文后，标签仍保留旧修订元数据；把实际读取结果回传同一标签，不额外触发作品写入或目录事件。",
     "会话导航CSS在760px进入浮层，但Escape只处理小于760px；改用同一max-width媒体条件。",
-    "读取回执同步目录修订时覆盖分集的集数标题；分集保留Owner目录标题，正文标签继续显示真实稿名。"
+    "读取回执同步目录修订时覆盖分集的集数标题；分集保留Owner目录标题，正文标签继续显示真实稿名。",
+    "终端解除只读时回放尚未完成，旧尺寸事件被跳过；回放同步恢复输入后主动核对当前尺寸，原代次与迟到回执围栏保持。",
+    "Bot错误恢复按钮可能在原通知的成功回读后被移除；等待原读取结束，仅在仍可重读时点击，随后核对状态与独立动作错误。",
+    "macOS发行Runner的MCP App多工作面与版本旅程分别耗尽60秒和20秒整例预算；保留每一步断言，预算改为120秒和60秒。"
   ],
   "checks": [
     {
@@ -459,12 +462,66 @@
       "failed": 0,
       "evidence": "output/release-v0.17.3/v0174-release-guards.log",
       "boundary": "首次版本变更后尚未重建资源，发布保护正确拒绝；资源重建后复验通过。"
+    },
+    {
+      "scope": "终端先解除只读或先回放两种固定时序",
+      "passed": 2,
+      "failed": 0,
+      "evidence": "output/release-v0.17.4/terminal-ready.log"
+    },
+    {
+      "scope": "旧终端实现与候选修复对照，无本机桌面占用",
+      "old_resize_count": 0,
+      "fixed_resize_count": 1,
+      "evidence": "output/release-v0.17.4/terminal-diagnosis.json"
+    },
+    {
+      "github_run": 46609202989,
+      "scope": "常规CI：官网658、无头业务113、MCP App133通过；Electron两项时序失败",
+      "status": "failed",
+      "evidence": "output/release-v0.17.4/actions-run-46609202989-logs.zip"
+    },
+    {
+      "github_run": 46609138775,
+      "scope": "v0.17.4发行，Mac MCP App两项整例超时；Windows/Linux包体通过，publish跳过",
+      "status": "failed",
+      "evidence": "output/release-v0.17.4/release-macos.log"
+    },
+    {
+      "scope": "v0.17.5 MCP App多工作面与固定历史快照旅程",
+      "passed": 2,
+      "failed": 0,
+      "evidence": "output/release-v0.17.4/task-view-workbench.log"
+    },
+    {
+      "scope": "v0.17.5终端流与窗格输入代次单测",
+      "passed": 5,
+      "failed": 0,
+      "evidence": "output/release-v0.17.4/v0175-terminal-unit.log"
+    },
+    {
+      "scope": "v0.17.5发布保护、资源一致性与版本",
+      "passed": 4,
+      "failed": 0,
+      "evidence": "output/release-v0.17.4/v0175-release-guards.log"
+    },
+    {
+      "scope": "v0.17.5桌面类型检查",
+      "status": "passed",
+      "evidence": "output/release-v0.17.4/terminal-typecheck.log"
+    },
+    {
+      "scope": "v0.17.5原生Electron仅收集不运行",
+      "collected": 236,
+      "files": 132,
+      "evidence": "output/release-v0.17.4/v0175-desktop-collection.log"
     }
   ],
   "boundaries": [
     "本机未启动真实Electron窗口、操作系统输入、剪贴板或读屏验收。",
     "正式发行需要GitHub托管Runner的完整回归、三平台包体与签名公证成功。",
     "最终本地安装须使用成功发行的同版包并独立校验。",
-    "v0.17.3标签保持不可变，正式目录中已有集数的第一集不重复添加第1集；修正断言后以v0.17.4完整重新发行。"
+    "v0.17.3标签保持不可变，正式目录中已有集数的第一集不重复添加第1集；修正断言后以v0.17.4完整重新发行。",
+    "v0.17.4未公开发行；v0.17.5需重新通过同SHA的完整门禁、签名公证及安装校验。"
   ]
 }

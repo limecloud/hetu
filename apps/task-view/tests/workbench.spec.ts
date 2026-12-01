@@ -140,7 +140,7 @@ test("drama episode with an empty author draft displays its fixed submitted refe
   expect((await page.evaluate(() => window.harness.calls)).every(call => !/save|adopt|finalize/.test(String(call.arguments?.action)))).toBe(true);
 });
 test("all work areas use existing reads and explicit AI drafts without exposing grants", async ({ page }) => {
-  test.setTimeout(60_000); // 本例顺序覆盖15个工作面及真实消息桥接。
+  test.setTimeout(120_000); // 本例顺序覆盖15个工作面及真实消息桥接，包含macOS发行Runner。
   const view = await open(page);
   await view.getByRole("button", { name: "打开作品 雾港", exact: true }).click();
   for (const name of ["大纲", "设定", "任务与参考稿", "资料", "图片与素材", "创作线索", "审核", "检查", "关联作品", "版本", "导入与交付", "操作方案", "插件", "本机设置", "模型渠道"]) {
@@ -233,6 +233,7 @@ async function navigate(view: ReturnType<Page["frameLocator"]>, name:string) {
   await target.click();
 }
 test("version history opens its exact managed manuscript and snapshot comparison",async({page})=>{
+  test.setTimeout(60_000); // 连续切换目录、固定历史和快照比较，保留每一步的自动等待。
   const commit="c".repeat(40),snapshot="gitsnapshot_fixture";
   const view=await open(page,true,undefined,undefined,{
     "hetu.git.status":{initialized:true,changes:[]},

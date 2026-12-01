@@ -97,6 +97,7 @@ function TerminalSurface({ snapshot, preferences, notify,actions,toolbarTarget,t
       if(terminal.current!==instance)return;
       instance.options.disableStdin=inputBlocked.current||!ready||!current.current.terminal_connected||current.current.state==="switching";
       if(host.current){host.current.dataset.terminalInputReady=String(!instance.options.disableStdin);host.current.setAttribute("aria-busy",String(!ready));}
+      if(!instance.options.disableStdin)window.dispatchEvent(new Event("resize"));
     }});stream.current=output;
     let disposed=false;
     const input = instance.onData(data => {
