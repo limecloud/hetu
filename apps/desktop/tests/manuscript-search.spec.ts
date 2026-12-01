@@ -130,7 +130,7 @@ test("阅读查找、后台正则、精确替换及本作品固定修订查询",
     await expect(page.getByRole("alert").filter({hasText: "搜索命中的修订已有变化"})).toBeVisible();
     await workResults.getByRole("button", {name: "重新查询", exact: true}).click(); await expect(workResults).toContainText("已读取 2/2 篇");
     await workResults.getByRole("button").filter({hasText: "第二章 回声"}).click();
-    await expect(page.locator(".manuscript-title h1")).toHaveText("第二章 回声"); await expect(page.locator(".reader")).toContainText("灯塔已有新版本。");
+    await expect(page.locator(".manuscript-title h1").filter({visible:true})).toHaveText("第二章 回声"); await expect(page.locator(".reader:visible")).toContainText("灯塔已有新版本。");
     expect(errors).toEqual([]); await page.screenshot({path: info.outputPath("saved-search-result.png")});
   } finally {await closeApplication(app);}
 });

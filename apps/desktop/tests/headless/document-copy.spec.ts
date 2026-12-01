@@ -90,6 +90,7 @@ test("文稿标签快捷键关闭后，相邻标签接回键盘焦点",async({pa
     await expect(directory.getByRole("button",{name:host.documents[0].title,exact:true})).toBeFocused();
     const row=directory.getByRole("button",{name:host.documents[0].title,exact:true}),group=directory.locator(".agent-content-group").first();
     await row.press("ArrowLeft");await expect(group).toBeFocused();await group.press("ArrowLeft");await expect(group).toHaveAttribute("aria-expanded","false");
+    await page.setViewportSize({width:760,height:900});await group.press("Escape");await expect(page.getByRole("complementary",{name:"会话导航",exact:true})).toBeHidden();
     expect((await host.sessions.get(host.work)).snapshot().terminal_connected).toBe(true);
   }finally{await page.close();await host.close();}
 });
