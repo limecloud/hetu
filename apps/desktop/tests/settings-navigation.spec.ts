@@ -41,6 +41,24 @@ test("设置搜索定位字段并保留页面与输入，键盘候选和清除�
  }finally{await closeApplication(app);}
 });
 
+test("偏好读取保留原生菜单，设置快捷键变化后重建菜单且可继续保存",async()=>{
+ const root=path.resolve(import.meta.dirname,"../../.."),profile=await mkdtemp(path.join(os.tmpdir(),"hetu-settings-menu-"));
+ const env=settingsEnvironment(profile,path.join(profile,"settings"));
+ const app=await electron.launch(process.env.HETU_PACKAGED_APP?{executablePath:process.env.HETU_PACKAGED_APP,args:[],env}:{args:[path.join(root,"apps/desktop")],env});
+ try{
+  const main=await app.firstWindow(),page=await openSettings(app,main);
+  await app.evaluate(({Menu})=>{(globalThis as any).__settingsMenu=Menu.getApplicationMenu();});
+  const current=await page.evaluate(()=>window.hetuDesktop.settings("get"));
+  expect(await app.evaluate(({Menu})=>Menu.getApplicationMenu()===(globalThis as any).__settingsMenu)).toBe(true);
+  await page.evaluate(async state=>{await window.hetuDesktop.settings("update",{expected_revision:state.revision,patch:{shortcuts:{bindings:{"settings.open":[{code:"KeyJ",ctrl:true,alt:true}]}}}});},current);
+  expect(await app.evaluate(({Menu})=>Menu.getApplicationMenu()!.getMenuItemById("hetu-settings")!.accelerator)).toBe("Control+Alt+J");
+  expect(await app.evaluate(({Menu})=>Menu.getApplicationMenu()===(globalThis as any).__settingsMenu)).toBe(false);
+  await page.evaluate(async()=>{const state=await window.hetuDesktop.settings("get");await window.hetuDesktop.settings("update",{expected_revision:state.revision,patch:{appearance:"dark"}});});
+  await expect(main.locator("html")).toHaveAttribute("data-appearance","dark");
+  await closeSettings(page);
+ }finally{await closeApplication(app);}
+});
+
 test("设置窗口按当前屏幕可用区域定位，主窗口铺满屏幕也不遮住标题栏",async({},info)=>{
  test.setTimeout(120000);
  const root=path.resolve(import.meta.dirname,"../../.."),profile=await mkdtemp(path.join(os.tmpdir(),"hetu-settings-bounds-"));

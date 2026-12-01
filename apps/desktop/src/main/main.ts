@@ -134,6 +134,7 @@ const sessionViews=new SessionViews();
 let engineCatalog:EngineCatalog|undefined;
 let externalJournal:ExternalExecutionJournal|undefined;
 let localState: any;
+let updateApplicationMenu: (() => void) | undefined;
 async function agentSettings(action: string, input: unknown, client = agentClient()) {
   return unwrap(await settingsServer.request("local_settings/request", {
     client_adapter: client, request: { action, contract_revision: "1", input },
@@ -147,7 +148,9 @@ async function managedClient(){return machineClient((await agentSessions?.get(wo
 function handoffEnvironment() { return {client:agentClient(),coreCli:coreCliBinary(),collaborationDirectory:process.env.HETU_COLLABORATION_DIR,localSettingsDirectory:process.env.HETU_LOCAL_SETTINGS_DIR}; }
 async function refreshSettings(committed?: any) {
   localState = committed ? {...localState, ...committed} : await settings.get();
-  const settingsItem=Menu.getApplicationMenu()?.getMenuItemById("hetu-settings");if(settingsItem)settingsItem.accelerator=settingsAccelerator(localState.preferences)??null;
+  const settingsItem = Menu.getApplicationMenu()?.getMenuItemById("hetu-settings");
+  // Electron菜单项的accelerator只读；绑定变化时从同一模板重建菜单。
+  if (settingsItem && (settingsItem.accelerator ?? undefined) !== settingsAccelerator(localState.preferences)) updateApplicationMenu?.();
   nativeTheme.themeSource = localState.preferences.appearance;
   if (window && !window.isDestroyed()) window.webContents.send("desktop:preferences", { ...localState.preferences, settings_revision: localState.revision });
   settingsWindow.preferences({ ...localState.preferences, settings_revision: localState.revision });
@@ -727,36 +730,39 @@ app
     trackWindowChrome(window);
     trackShortcuts(window);
     window.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
-    const settingsMenu = {
-      id:"hetu-settings",
-      label: "设置…",
-      accelerator: settingsAccelerator(localState.preferences),
-      click: () => { void settingsWindow.open(window); },
+    updateApplicationMenu = () => {
+      const settingsMenu = {
+        id:"hetu-settings",
+        label: "设置…",
+        accelerator: settingsAccelerator(localState.preferences),
+        click: () => { void settingsWindow.open(window); },
+      };
+      Menu.setApplicationMenu(Menu.buildFromTemplate([
+        ...(process.platform === "darwin" ? [{ label: "河图洛书", submenu: [
+          { role: "about" as const, label: "关于河图洛书" },
+          { type: "separator" as const }, settingsMenu,
+          { type: "separator" as const }, { role: "services" as const },
+          { type: "separator" as const }, { role: "hide" as const }, { role: "hideOthers" as const }, { role: "unhide" as const },
+          { type: "separator" as const }, { role: "quit" as const },
+        ] }] : [{ label: "文件", submenu: [settingsMenu, { type: "separator" as const }, { role: "quit" as const }] }]),
+        { role: "editMenu", label: "编辑" },
+        { label: "显示", submenu: [
+          { label: "返回工作台", accelerator: "Alt+Left", click: requestPluginReturn },
+          { label: "切换全屏", accelerator:process.platform==="darwin"?"Ctrl+Command+F":"F11",click: () => {
+            const target = BrowserWindow.getFocusedWindow() ?? window;
+            void setWindowFullscreen(target,!isWindowFullscreen(target)).catch(error=>console.error("窗口全屏切换失败：",error.message));
+          } },
+          { type: "separator" as const },
+          ...[["放大界面", "CmdOrCtrl+Plus", 1], ["缩小界面", "CmdOrCtrl+-", -1], ["恢复界面大小", "CmdOrCtrl+0", 0]].map(([label, accelerator, direction]) => ({label: String(label), accelerator: String(accelerator), click: () => {
+            const target = BrowserWindow.getFocusedWindow()?.webContents ?? window.webContents;
+            const current = target.getZoomFactor() * 100;
+            applyInterfaceScale(target, direction === 0 ? 100 : nextInterfaceScale(current, Number(direction)));
+          }})),
+        ] },
+        { role: "windowMenu", label: "窗口" },
+      ]));
     };
-    Menu.setApplicationMenu(Menu.buildFromTemplate([
-      ...(process.platform === "darwin" ? [{ label: "河图洛书", submenu: [
-        { role: "about" as const, label: "关于河图洛书" },
-        { type: "separator" as const }, settingsMenu,
-        { type: "separator" as const }, { role: "services" as const },
-        { type: "separator" as const }, { role: "hide" as const }, { role: "hideOthers" as const }, { role: "unhide" as const },
-        { type: "separator" as const }, { role: "quit" as const },
-      ] }] : [{ label: "文件", submenu: [settingsMenu, { type: "separator" as const }, { role: "quit" as const }] }]),
-      { role: "editMenu", label: "编辑" },
-      { label: "显示", submenu: [
-        { label: "返回工作台", accelerator: "Alt+Left", click: requestPluginReturn },
-        { label: "切换全屏", accelerator:process.platform==="darwin"?"Ctrl+Command+F":"F11",click: () => {
-          const target = BrowserWindow.getFocusedWindow() ?? window;
-          void setWindowFullscreen(target,!isWindowFullscreen(target)).catch(error=>console.error("窗口全屏切换失败：",error.message));
-        } },
-        { type: "separator" as const },
-        ...[["放大界面", "CmdOrCtrl+Plus", 1], ["缩小界面", "CmdOrCtrl+-", -1], ["恢复界面大小", "CmdOrCtrl+0", 0]].map(([label, accelerator, direction]) => ({label: String(label), accelerator: String(accelerator), click: () => {
-          const target = BrowserWindow.getFocusedWindow()?.webContents ?? window.webContents;
-          const current = target.getZoomFactor() * 100;
-          applyInterfaceScale(target, direction === 0 ? 100 : nextInterfaceScale(current, Number(direction)));
-        }})),
-      ] },
-      { role: "windowMenu", label: "窗口" },
-    ]));
+    updateApplicationMenu();
     window.webContents.on("will-navigate", (event) => event.preventDefault());
     window.on("resize", layout);
     const updatePluginAppearance = () => { if (surface && !surface.webContents.isDestroyed()) surface.webContents.send("plugin:preferences", pluginPreferences(localState, nativeTheme.shouldUseDarkColors ? "dark" : "light")); };

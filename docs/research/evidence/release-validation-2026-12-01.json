@@ -4,6 +4,7 @@
   "scope": "固定发行副本的首次作品连接与发行回归前置",
   "root_causes": [
     "Bots先创建协作根目录后，作品授权读取在确认管理目录存在前获取作品事务锁，误报尚未连接的目录损坏。",
+    "设置刷新给Electron只读MenuItem.accelerator赋值，导致偏好读取、作品状态与后续会话入口失败；改为绑定变化时重建菜单。",
     "设置测试只检查DOM，未等待show:false的原生窗口显示；部分外观测试漏选外观分类。",
     "共享审阅夹具缓存名称不同于Core作品名；桌面宿主需刷新真实创作库并使用配套机器工具。"
   ],
@@ -13,7 +14,9 @@
     {"command": "node --test tests/release/*.test.mjs", "passed": 4, "failed": 0},
     {"command": "npm exec --workspace @hetu/desktop -- tsc --noEmit", "status": "passed"},
     {"command": "npm run test:e2e:headless --workspace @hetu/desktop -- bot-tools.spec.ts --grep 真实Core添加重命名移除工具", "passed": 1, "failed": 0},
-    {"command": "python3 tools/sync-capability-map.py --check", "status": "passed"}
+    {"command": "python3 tools/sync-capability-map.py --check", "status": "passed"},
+    {"github_run": 46541305129, "scope": "website", "passed": 658, "failed": 0},
+    {"github_run": 46541305129, "scope": "headless session workspace", "passed": 97, "failed": 0}
   ],
   "boundaries": [
     "本机未启动真实Electron窗口、操作系统输入、剪贴板或读屏验收。",
