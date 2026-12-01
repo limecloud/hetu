@@ -282,9 +282,12 @@ fn read(store:&Store,client:&str,input:&Value,verify:impl Fn(&Bot)->Result<()>,r
     }
     if run.phase=="running"{
         if let Some(mut value)=read(json!({"method":"background_result","session_id":run.session_id,"run_id":run.run_id,"work_ref":run.bot.work_ref,"offset":0,"limit":12000}))?{
-            if value["background_failure"].is_string()||value["turn_error"].is_object()||matches!(value["state"].as_str(),Some("failed"|"stopped")){
+            let usage_error=matches!(value["turn_error"]["code"].as_str(),Some("usageLimitExceeded"|"rateLimitExceeded"))||value["turn_error"]["http_status"]==429;
+            // 引擎仍在重试同一轮时只等待原结果；用量限制及终态错误继续阻止应用。
+            let retrying=value["state"]=="running"&&value["turn_error"]["retrying"]==true&&!usage_error;
+            if value["background_failure"].is_string()||value["turn_error"].is_object()&&!retrying||matches!(value["state"].as_str(),Some("failed"|"stopped")){
                 run.phase="failed".into();run.failure=Some(value["turn_error"]["message"].as_str().unwrap_or("原后台轮次失败或已停止，没有应用资料。").into());
-                if matches!(value["turn_error"]["code"].as_str(),Some("usageLimitExceeded"|"rateLimitExceeded"))||value["turn_error"]["http_status"]==429{run.interruption=Some("usage".into());}changed=true;
+                if usage_error{run.interruption=Some("usage".into());}changed=true;
             }else if matches!(value["state"].as_str(),Some("idle"|"disconnected"|"uncertain")){
                 ensure(value["session_id"]==run.session_id&&value["thread_id"].as_str()==run.thread_id.as_deref(),"hetu.integrity_failure","未连接的后台记录不属于原线程。")?;
                 run.phase="disconnected".into();run.generation=value["generation"].as_u64().unwrap_or(run.generation);run.failure=Some("原后台执行端未连接；仅可沿原线程恢复，没有重新发送输入。".into());changed=true;

@@ -220,16 +220,18 @@ export async function navigate(page: Page | FrameLocator, label: string) {
   await expect(navigation).toBeVisible();
   const projectLayer = navigation.getByRole("button", {name: "显示项目导航", exact: true});
   const options = { name: label, exact: true, includeHidden: true };
-  const scope = page.locator('.project-navigation .sidebar-project, .project-navigation[aria-label="创作库导航"]');
+  const projectScope = navigation.locator('.sidebar-project');
+  const scope = await projectScope.count() ? projectScope : navigation;
+  const group = scope.locator("details.navigation-group").filter({ has: page.getByRole("button", options) });
   const readerSurface=label==="小说"?"novel.reader":label==="剧本"?"drama.reader":undefined;
-  const button = readerSurface?scope.locator(`button[data-work-surface="${readerSurface}"]`):scope.getByRole("button", options);
+  const button = readerSurface?scope.locator(`button[data-work-surface="${readerSurface}"]`)
+    : label === "创作插件" && await group.count() ? group.getByRole("button", options) : scope.getByRole("button", options);
   await expect(button).toBeAttached();
   if (await projectLayer.count()) {
     await projectLayer.click();
     await expect(navigation.locator(".sidebar-project")).toBeVisible();
   }
   await expect(button).toBeEnabled();
-  const group = navigation.locator("details.navigation-group").filter({ has: page.getByRole("button", options) });
   if (await group.count() && !(await group.evaluate((element) => (element as HTMLDetailsElement).open)))
     await group.locator(":scope > summary").click();
   await button.click();

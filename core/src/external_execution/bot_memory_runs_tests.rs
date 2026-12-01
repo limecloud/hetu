@@ -68,6 +68,31 @@ fn unknown_dispatch_queries_original_host_key_without_resending(){
 }
 
 #[test]
+fn retrying_provider_error_keeps_the_original_memory_run_until_its_terminal_result(){
+    let f=fixture();let run=started(&f);
+    let output=json!({"changes":[{"path":"MEMORY.md","content":"- 保留作者偏好\n"}]});
+    let mut retrying=completed(&run,output.clone());
+    retrying["state"]=json!("running");
+    retrying["turn_error"]=json!({"message":"模型服务暂时不可用（HTTP 502）。","http_status":502,"retrying":true});
+    let state=poll(&f,&run,retrying.clone());assert_eq!(state["phase"],"running");
+    let waiting=load(&f.store,"generic",&f.bot.bot_id,&run.run_id).unwrap();
+    assert_eq!(reference(&waiting).unwrap(),reference(&run).unwrap());
+    assert_eq!(waiting.session_id,run.session_id);assert_eq!(waiting.thread_id,run.thread_id);
+    assert!(waiting.failure.is_none());assert!(waiting.apply_input.is_none());
+    assert_eq!(poll(&f,&waiting,completed(&run,output))["phase"],"completed");
+    for status in ["running","ready","failed"]{
+        let f=fixture();let run=started(&f);let mut failed=retrying.clone();
+        failed["session_id"]=json!(run.session_id);failed["thread_id"]=json!(run.thread_id);
+        failed["state"]=json!(status);failed["turn_error"]["retrying"]=json!(false);
+        assert_eq!(poll(&f,&run,failed)["phase"],"failed");
+    }
+    let f=fixture();let run=started(&f);let mut quota=retrying;
+    quota["session_id"]=json!(run.session_id);quota["thread_id"]=json!(run.thread_id);
+    quota["turn_error"]["http_status"]=json!(429);
+    let stopped=poll(&f,&run,quota);assert_eq!(stopped["phase"],"failed");assert_eq!(stopped["interruption"],"usage");
+}
+
+#[test]
 fn result_only_prepares_existing_memory_apply_and_core_commit_can_be_read_after_lost_receipt(){
     let f=fixture();let run=started(&f);let value=poll(&f,&run,completed(&run,json!({"changes":[{"path":"MEMORY.md","content":"- 保留作者偏好\n"}]})));assert_eq!(value["phase"],"completed");
     assert_eq!(bot_home::read(&f.store,&f.bot,&json!({"method":"home_get","path":"MEMORY.md"})).unwrap()["content"],"");

@@ -210,17 +210,19 @@ test("作品首页与文稿共用中性窗口和连续阅读工作面", async ({
       await page.getByRole("button", { name: "第一章 雾港", exact: true }).click();
       await expect(page.locator(".manuscript-paper")).toHaveCSS("background-color", appearance === "dark" ? "rgb(34, 34, 34)" : "rgb(255, 255, 255)");
       await expect(page.locator(".manuscript-paper")).toContainText("雾港");
+      const agentReader = await page.getByRole("main", {name:"AI 工作区",exact:true}).isVisible();
+      const header = page.locator(agentReader ? ".codex-session-header" : ".workbench-topbar");
+      await expect(header).toHaveCSS("height", agentReader ? "36px" : "52px");
       await page.screenshot({ path: testInfo.outputPath(`manuscript-${appearance}-${width}.png`) });
       const metrics = await page.evaluate(() => {
         const fonts = [...new Set([...document.querySelectorAll<HTMLElement>("body *")].filter(el => el.checkVisibility() && [...el.childNodes].some(node => node.nodeType === Node.TEXT_NODE && node.textContent?.trim())).map(el => Number.parseFloat(getComputedStyle(el).fontSize)))];
-        return { fonts, overflow: document.documentElement.scrollWidth > innerWidth, bar: document.querySelector(".workbench-topbar")!.getBoundingClientRect().height };
+        return { fonts, overflow: document.documentElement.scrollWidth > innerWidth };
       });
       // 界面、目录和文稿分别采用共享字号；正文不受旧的界面四档限制。
       expect(metrics.fonts.every(size => [12, 13, 14, 16, 20, 24].includes(size))).toBe(true);
       await expect(page.locator(".reader, .author-editor")).toHaveCSS("font-size", "16px");
       await expect(page.locator(".manuscript-title h1")).toHaveCSS("font-size", "24px");
       expect(metrics.overflow).toBe(false);
-      expect(metrics.bar).toBe(52);
       await testInfo.attach(`manuscript-${appearance}-${width}`, { body: JSON.stringify(metrics), contentType: "application/json" });
     }
   } finally {
