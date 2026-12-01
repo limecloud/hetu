@@ -34,9 +34,10 @@ for(const surface of ["gui","tui"] as const)test.describe(surface,()=>{
     const bots=page.getByRole("region",{name:"Bots",exact:true});
     await bots.getByLabel("新建聊天",{exact:true}).click();await bots.getByRole("menuitem",{name:"新的主聊天 重新开始",exact:true}).click();
     const confirm=page.getByRole("dialog",{name:"开始新的主聊天？",exact:true});await confirm.getByRole("button",{name:"开始新的主聊天",exact:true}).click();await expect(confirm).toHaveCount(0);
-    const home=(await request({method:"sessions",bot_id:bot.bot_ref.bot_id})).home_session_id;expect(home).not.toBe(original.session_id);
+    await expect.poll(async()=>(await request({method:"sessions",bot_id:bot.bot_ref.bot_id})).home_session_id).not.toBe(original.session_id);
+    const home=(await request({method:"sessions",bot_id:bot.bot_ref.bot_id})).home_session_id;
     await expect(bots.locator(".bot-main")).toHaveAttribute("data-session-id",home,{timeout:20000});
-    await expect.poll(async()=>(await request({method:"session_read",session_id:home,format:"conversation"})).state).toBe("ready");
+    await expect.poll(async()=>(await request({method:"session_read",session_id:home,format:"conversation"})).state,{timeout:20000}).toBe("ready");
     const previous=await read();expect(previous.state).toBe("stopped");expect(previous.draft).toBe("原配置保留的中文草稿🌿");
     expect((await host.wire()).filter(row=>row.method==="turn/start")).toHaveLength(0);
   });
@@ -51,7 +52,7 @@ for(const surface of ["gui","tui"] as const)test.describe(surface,()=>{
     if(surface==="gui")await right.getByRole("button",{name:"新建旁支聊天",exact:true}).click();
     await expect(right.locator(".bot-main")).toHaveAttribute("data-session-id",/terminal-/,{timeout:20000});
     const id=await right.locator(".bot-main").getAttribute("data-session-id");expect(id).not.toBe(original.session_id);
-    await expect.poll(async()=>(await request({method:"session_read",session_id:id,format:"conversation"})).state).toBe("ready");
+    await expect.poll(async()=>(await request({method:"session_read",session_id:id,format:"conversation"})).state,{timeout:20000}).toBe("ready");
     const current=await request({method:"session_read",session_id:id,format:"conversation"});
     expect(current.bot_ref).toEqual(bot.bot_ref);expect(current.thread_id).not.toBe(original.thread_id);
     expect((await read()).draft).toBe("原配置保留的中文草稿🌿");

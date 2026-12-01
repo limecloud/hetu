@@ -127,6 +127,12 @@
       "command": "npm run test:e2e:desktop --workspace @hetu/desktop -- --list",
       "collected": 236,
       "scope": "只收集，不启动窗口"
+    },
+    {
+      "command": "npm run test:e2e:headless --workspace @hetu/desktop -- bot-continuation.spec.ts --grep 替换主|新分屏",
+      "passed": 4,
+      "failed": 0,
+      "scope": "独立0.17.3二进制；GUI/TUI新主聊天与分屏、原线程/草稿、零模型轮次；核对创建回执后等待确切执行端"
     }
   ],
   "boundaries": [
