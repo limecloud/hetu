@@ -224,7 +224,8 @@ export async function navigate(page: Page | FrameLocator, label: string) {
   const scope = await projectScope.count() ? projectScope : navigation;
   const group = scope.locator("details.navigation-group").filter({ has: page.getByRole("button", options) });
   const readerSurface=label==="小说"?"novel.reader":label==="剧本"?"drama.reader":undefined;
-  const button = readerSurface?scope.locator(`button[data-work-surface="${readerSurface}"]`)
+  const workSurface=readerSurface??(label==="视频"?"video.review":undefined);
+  const button = workSurface?scope.locator(`button[data-work-surface="${workSurface}"]`)
     : label === "创作插件" && await group.count() ? group.getByRole("button", options) : scope.getByRole("button", options);
   await expect(button).toBeAttached();
   if (await projectLayer.count()) {

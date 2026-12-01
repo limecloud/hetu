@@ -84,7 +84,7 @@ test("GUI展示真实协议时间线，历史锚点、Markdown、输入与偏好
   await input.fill("核对固定来源");
   await page.getByRole("button",{name:"显示当前作品",exact:true}).click();
   await page.getByRole("complementary",{name:"作品目录",exact:true}).getByRole("button",{name:"第一章 雾港",exact:true}).click({button:"right"});
-  await page.getByRole("menuitem",{name:"插入终端引用",exact:true}).click();
+  await page.getByRole("menuitem",{name:"附加到会话",exact:true}).click();
   const attached=chat.locator('.agent-chat-input [aria-label="附加的上下文"]');await expect(attached).toContainText("第一章 雾港");await expect(input).toHavePromptText("核对固定来源");
   const attachment=(await page.evaluate(()=>window.hetuDesktop.agentSession("get"))).context_refs[0];
   await attached.locator(".agent-context-chip > details > summary").click();await expect(attached.locator("li").first()).toHaveText("文稿");await page.screenshot({path:info.outputPath("gui-context-preview.png")});await attached.locator("summary").filter({hasText:"完整引用"}).click();await expect(attached.getByLabel("第一章 雾港的固定引用",{exact:true})).toContainText('"revision_id"');await attached.locator(".agent-context-chip > details > summary").click();

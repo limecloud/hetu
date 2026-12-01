@@ -82,9 +82,11 @@ for(const surface of ["desktop","stdio","codex"] as const)test(`${surface} 复�
   });
   await pause();
   const directory=view.getByRole("navigation",{name:"文稿目录",exact:true});
-  await directory.getByRole("button",{name:source.document.title,exact:true}).click({button:"right"});await view.getByRole("menuitem",{name:"复制文稿",exact:true}).click();
+  if(app){const menu=view.locator("details").filter({has:view.locator('summary[aria-label="文稿操作"]')});await menu.locator("summary").click();await menu.getByRole("button",{name:"复制文稿",exact:true}).click();}
+  else{await directory.getByRole("button",{name:source.document.title,exact:true}).click({button:"right"});await view.getByRole("menuitem",{name:"复制文稿",exact:true}).click();}
   const title=source.document.title+" 副本";
-  await expect(directory.getByRole("button",{name:title,exact:true})).toBeVisible({timeout:30000});
+  if(!app)await expect(directory.getByRole("button",{name:title,exact:true})).toBeVisible({timeout:30000});
+  await expect(view.locator(".manuscript-title h1").filter({visible:true})).toHaveText(title);
   await expect(view.getByRole("button",{name:"刷新当前稿件",exact:true})).toBeEnabled();await expect.poll(held).toBe(true);
   const refresh=(await stats()).filter(item=>item.method==="library"&&item.action==="refresh");
   expect(refresh).toHaveLength(1);expect(refresh[0].work_ref).toEqual(refs.novel);

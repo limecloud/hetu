@@ -31,7 +31,7 @@ test("独立桌面 Agent 会话通过精确作品引用运行在私有沙箱", a
     import http from "node:http";
     import WebSocket from ${JSON.stringify(createRequire(import.meta.url).resolve("ws"))};
     const log = process.argv[2];
-    const server=http.createServer(),wss=new WebSocket.WebSocketServer({server});let current;
+    const server=http.createServer(),wss=new WebSocket.WebSocketServer({server});let current,thread;
     server.listen(process.argv[process.argv.indexOf("--listen")+1].slice(7));
     wss.on("connection",socket=>socket.on("message", line => {
       current=socket;const message = JSON.parse(line.toString());
@@ -41,7 +41,10 @@ test("独立桌面 Agent 会话通过精确作品引用运行在私有沙箱", a
       else if(message.method==="config/read")reply(message.id,{config:{}});
       else if (message.method === "thread/start" || message.method === "thread/resume") {
         appendFileSync(log, JSON.stringify({ method: message.method, params: message.params, collaboration: process.env.HETU_COLLABORATION_DIR }) + "\\n");
-        reply(message.id, { thread: { id: message.params.threadId ?? ${JSON.stringify(threadId)} + "-" + randomUUID() } });
+        thread=message.params.threadId ?? ${JSON.stringify(threadId)} + "-" + randomUUID();
+        reply(message.id, { thread: { id: thread, turns: [] } });
+      } else if (message.method === "thread/read") {
+        reply(message.id, {thread:{id:thread,turns:[]}});
       } else if (message.method === "turn/start") {
         appendFileSync(log, JSON.stringify({ method: message.method, params: message.params }) + "\\n");
         reply(message.id, { turn: { id: "turn-desktop-e2e" } });

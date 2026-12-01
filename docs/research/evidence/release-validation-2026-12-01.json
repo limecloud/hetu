@@ -6,6 +6,7 @@
     "Bots先创建协作根目录后，作品授权读取在确认管理目录存在前获取作品事务锁，误报尚未连接的目录损坏。",
     "设置刷新给Electron只读MenuItem.accelerator赋值，导致偏好读取、作品状态与后续会话入口失败；改为绑定变化时重建菜单。",
     "记忆运行把仍在原轮次重试的临时502误判为终态；仅running且retrying的非用量错误保持原运行，429、用量限制及终态继续失败关闭。",
+    "复制后的文稿标签仍固定原documentId，输入写入原稿；显式打开副本并同步标签，保留当前会话阅读页的同一复制动作。",
     "设置测试只检查DOM，未等待show:false的原生窗口显示；部分外观测试漏选外观分类。",
     "共享审阅夹具缓存名称不同于Core作品名；桌面宿主需刷新真实创作库并使用配套机器工具。"
   ],
@@ -19,7 +20,9 @@
     {"github_run": 46541305129, "scope": "website", "passed": 658, "failed": 0},
     {"github_run": 46541305129, "scope": "headless session workspace", "passed": 97, "failed": 0},
     {"command": "cargo test --locked -p hetu-core --lib bot_memory_runs::tests --jobs 2", "passed": 18, "failed": 0},
-    {"github_run": 46547196290, "scope": "headless session workspace before transient-error correction", "passed": 95, "failed": 2}
+    {"github_run": 46547196290, "scope": "headless session workspace before transient-error correction", "passed": 95, "failed": 2},
+    {"github_run": 46552793507, "scope": "headless session workspace after transient-error correction", "passed": 97, "failed": 0},
+    {"command": "playwright test work-refresh.spec.ts --grep stdio", "scope": "重新嵌入共享页面的MCP二进制、真实Core与无头浏览器", "passed": 1, "failed": 0}
   ],
   "boundaries": [
     "本机未启动真实Electron窗口、操作系统输入、剪贴板或读屏验收。",

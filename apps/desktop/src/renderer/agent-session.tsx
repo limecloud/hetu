@@ -88,7 +88,7 @@ function AgentSessionPane({ work, notify, controls,layout:providedLayout,maximiz
   },[botFileRequest?.request_id]);
   function closeContextPicker(){setContextPicker(undefined);requestAnimationFrame(()=>document.querySelector<HTMLElement>('.agent-chat summary[aria-label="附加上下文"]')?.focus());}
   function focusSurface(){const target=[...panel.current?.querySelectorAll<HTMLElement>('.execution-tab-rename,.agent-content-document .cm-content,.agent-content-reading,.agent-chat-find input,.codex-terminal-search input,.agent-session-closed button,.execution-pane-landing input,.xterm-helper-textarea,.agent-prompt-editor')??[]].find(node=>node.checkVisibility({visibilityProperty:true}))??panel.current?.querySelector<HTMLButtonElement>('button[aria-label="新建会话"]');target?.focus({preventScroll:true});}
-  function closeCreate(){setCreating(false);requestAnimationFrame(focusSurface);}
+  function closeCreate(){setCreating(false);requestAnimationFrame(()=>{if(current.current.state==="idle"&&!current.current.thread_id)panel.current?.querySelector<HTMLButtonElement>('button[aria-label="新建会话"]')?.focus({preventScroll:true});else focusSurface();});}
   function attach(page:string){
     const fixed=current.current;
     const kind=({"work.tasks":"tasks","plugin.results":"plugins","novel.outlines":"outlines","work.canon":"canon","drama.scenes":"scenes","video.sources":"video"} as Record<string,AgentContextPickerKind>)[page];

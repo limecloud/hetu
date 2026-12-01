@@ -474,6 +474,9 @@ function CurrentDocuments({ work, documentId, notify, ai, reviewTask,host }: Sur
       const record = await desktop.author("journal", {document_id: doc.document_id});
       if (record) await desktop.author("acknowledge", {document_id: doc.document_id, operation_key: record.input.operation_key});
       viewStorage.setItem(selectionKey, result.document.document_id);
+      // 标签固定了原documentId，更新目录缓存不能代替打开刚创建的副本。
+      if (!host?.openDocument) shell.setDocumentTab({id:result.document.document_id,title:result.document.title,preview:true});
+      await load(result.document, true);
       setReload(value => value + 1); window.dispatchEvent(new CustomEvent("hetu:work-changed", {detail: {work_ref: work}}));
       notify("文稿副本已创建。");
     } catch (error) {
@@ -637,6 +640,7 @@ function CurrentDocuments({ work, documentId, notify, ai, reviewTask,host }: Sur
                 <div className="paper-toolbar"><div className="paper-actions">{editing && !reference && <EditorControls surface={editorSurface} context={editorContext} format={selected.revision.source_format === "markdown" ? "markdown" : selected.revision.source_format === "fountain" ? "fountain" : "plain"} disabled={editorLocked || composing} language={readingPreferences.language} notify={notify}/>}<WritingTools key={selected.document.document_id + ":" + selected.revision.revision_id} work={work} documentId={selected.document.document_id} revisionId={selected.revision.revision_id} selection={quote} disabled={busy || !!reference} blocked={composing ? "请完成输入后生成提示词" : content !== selected.content || pending.current ? "请先保存正文，再生成提示词" : undefined}/><ReadingOptions kind={work.kind === "drama" ? "screenplay" : "novel"} composing={composing} zoom={zoom} beforeChange={() => capturePosition()} onPreview={setReadingPreview} onZoom={value => { setZoom(value); viewStorage.setItem(selectionKey + ":zoom", String(value)); }}/><IconButton icon="refresh" label="刷新当前稿件" disabled={busy} onClick={() => void load({ ...selected.document, episode_id: selected.episode_id })}/><IconButton icon="search" label="搜索正文" onClick={() => searchVisible ? closeSearch() : openSearch()}/><IconButton icon="comment" label="原文批注" disabled={!!reference} onClick={() => setAnnotationList(value => value + 1)}/><details className="popover-menu"><summary aria-label="文稿操作" title="文稿操作"><Icon name="more"/></summary><div className="menu-panel">
                   <button disabled={!!reference || busyState === "loading"} onClick={() => display(true)}>编辑</button><button disabled={busyState === "loading"} onClick={() => display(false)}>阅读</button>
                   <button disabled={busyState === "loading"} onClick={() => display(!reference, true)}>查看原稿</button>
+                  <button disabled={busy || !!reference || content !== selected.content} onClick={() => void duplicate({...selected.document,current_revision_id:selected.revision.revision_id}).catch(error=>notify(error.message))}>复制文稿</button>
                   <button onClick={() => void desktop.copy(displayedContent).then(() => notify("已复制完整原稿。"), error => notify(error.message))}>复制原稿</button>
                   <button onClick={() => reference && reviewTask ? reviewTask(reference.task_ref.task_id) : ai({document_id: selected.document.document_id, revision_id: selected.revision.revision_id, ...(quote ?? {})})}>让 AI 处理本稿</button>
                   <button disabled={!!reference} onClick={() => {setShowImages(!showImages); shell.setInspector(true);}}>{showImages ? "收起本稿图片" : "本稿图片"}</button>

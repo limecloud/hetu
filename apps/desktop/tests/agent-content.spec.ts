@@ -40,6 +40,8 @@ test("目录和预览完整键盘菜单、读取恢复、旧修订及迟到回�
     const directory=page.getByRole("complementary",{name:"作品目录",exact:true}),preview=page.getByRole("region",{name:"作品内容预览",exact:true});
     const row=(title:string)=>directory.getByRole("button",{name:title,exact:true});
     const tab=(title:string)=>page.getByRole("tab",{name:title,exact:true});
+    await page.getByRole("button",{name:"显示当前作品",exact:true}).click();
+    await expect(directory).toBeVisible();
     await expect(directory.locator(".agent-content-entry")).toHaveCount(5);
     await directory.getByRole("button",{name:"折叠全部目录",exact:true}).click();await expect(directory.locator(".agent-content-entry")).toHaveCount(0);
     const group=directory.locator(".agent-content-group");await group.focus();await group.press("ArrowRight");await expect(group).toHaveAttribute("aria-expanded","true");await group.press("ArrowRight");await expect(row("第一章 雾港")).toBeFocused();
