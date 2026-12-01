@@ -26,6 +26,19 @@ const terminal=(page:Page)=>page.locator('.codex-terminal:visible .xterm-helper-
 const sessionTab=(page:Page)=>page.locator('.execution-tab [role="tab"]').first();
 async function closeSession(page:Page){await page.getByRole("button",{name:"关闭标签 原终端",exact:true}).click();await expect(page.locator('.execution-tab [role="tab"]')).toHaveCount(0);}
 
+test("会话选择迟到后保留后来移到文稿标签的键盘焦点",async({page})=>{
+  await openDocument(page);const chapter=page.locator('.agent-content-tabs [role="tab"]').first();
+  host.delaySelect(host.original.session_id!);
+  try{
+    await sessionTab(page).focus();await sessionTab(page).press("Enter");await expect.poll(()=>host.selectionPending()).toBe(true);
+    await sessionTab(page).press("End");await expect(chapter).toBeFocused();
+  }finally{host.releaseSelect();}
+  await expect(sessionTab(page)).toHaveAttribute("aria-selected","true");
+  // 等待真实选择回执与布局聚焦完成后，焦点仍归后来的键盘操作。
+  await expect(terminal(page)).toBeVisible();await page.evaluate(()=>new Promise<void>(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))));
+  await expect(chapter).toBeFocused();expect((await host.sessions.get(host.work)).snapshot().terminal_connected).toBe(true);
+});
+
 test("最后TUI标签关闭后显示仍打开的文稿，编辑器与未保存文字保持",async({page})=>{
   const editor=await openDocument(page);await editor.press("End");await editor.pressSequentially("关闭会话仍保留的稿件🌿");
   const handle=await editor.elementHandle();await sessionTab(page).click();await closeSession(page);

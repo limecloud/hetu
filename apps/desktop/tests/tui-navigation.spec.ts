@@ -46,8 +46,8 @@ for(const [client,width] of [["codex",2560],["shell",980]] as const)test(`${clie
   const library=page.locator("main:has(.library-content)"),terminal=page.getByRole("main",{name:"AI 工作区",exact:true}),sessionNavigation=page.getByRole("complementary",{name:"会话导航",exact:true});
   await expect(page.getByRole("button",{name:"刷新创作库",exact:true})).toBeEnabled();await reopenLibrary();await create();
   const librarySession=await connected();await typeDraft("library-navigation-draft");
-  await sessionNavigation.getByRole("button",{name:"默认小说",exact:true}).click();const creation=page.getByRole("dialog",{name:"创建会话",exact:true});if(await creation.isVisible())await creation.getByRole("button",{name:"关闭创建会话",exact:true}).click();
-  await sessionNavigation.getByRole("button",{name:"创作库筹备",exact:true}).click();expect(identity(await connected())).toEqual(identity(librarySession));
+  await sessionNavigation.getByRole("button",{name:"默认小说",exact:true}).click();await expect(sessionNavigation.getByRole("button",{name:"默认小说",exact:true})).toHaveAttribute("aria-current","true");const creation=page.getByRole("dialog",{name:"创建会话",exact:true});await expect(creation).toBeVisible();await creation.getByRole("button",{name:"关闭创建会话",exact:true}).click();
+  await sessionNavigation.getByRole("button",{name:"创作库筹备",exact:true}).click();await expect(sessionNavigation.getByRole("button",{name:"创作库筹备",exact:true})).toHaveAttribute("aria-current","true");expect(identity(await connected())).toEqual(identity(librarySession));
   for(const label of ["全部作品","剧本","视频","小说"]){
    await sessionNavigation.getByRole("button",{name:"创作库",exact:true}).click();await page.getByRole("complementary",{name:"创作库导航",exact:true}).getByRole("button",{name:label,exact:true}).click();
    await expect(terminal).toBeHidden();await expect(library.getByRole("heading",{name:label==="全部作品"?"创作库":label,exact:true})).toBeVisible();

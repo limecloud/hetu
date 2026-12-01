@@ -35,12 +35,13 @@ export function ExecutionPaneWorkspace({scope,children,notify,onRuntimeChange,ho
   useLayoutEffect(()=>{if(host.current)host.current.inert=!!runtime;if(navigationTarget)navigationTarget.inert=!!runtime;},[runtime,navigationTarget]);
   useEffect(()=>{const element=host.current;if(!element)return;const observer=new ResizeObserver(()=>setCompact(element.clientWidth<Math.min(320*ids.length,960)||element.clientHeight<180));observer.observe(element);return()=>observer.disconnect();},[ids.length]);
   useEffect(()=>{viewStorage.setItem("hetu-execution-pane-layout:"+scope,JSON.stringify({tree,active,expanded,seeds:ids.map(id=>({id,session_id:handles.current.get(id)?.visibleSessionId}))}));},[tree,active,expanded,scope,revision]);
-  const focus=(id:string)=>{setActive(id);setExpanded(previous=>previous?id:undefined);requestAnimationFrame(()=>handles.current.get(id)?.focus());};
+  const focus=(id:string)=>{const previous=document.activeElement;setActive(id);setExpanded(previous=>previous?id:undefined);requestAnimationFrame(()=>{if(document.activeElement===previous||document.activeElement===document.body)handles.current.get(id)?.focus();});};
   const toggleExpand=(id:string)=>{setExpanded(previous=>previous===id?undefined:id);focus(id);};
   const select=async(paneId:string,sessionId:string)=>{
+    const previous=document.activeElement;
     const owner=[...handles.current.entries()].find(([id,handle])=>ids.includes(id)&&handle.visibleSessionId===sessionId);
     if(owner&&owner[0]!==paneId){await handles.current.get(paneId)?.flush();focus(owner[0]);return;}
-    await handles.current.get(paneId)?.open(sessionId);focus(paneId);
+    await handles.current.get(paneId)?.open(sessionId);if(document.activeElement===previous||document.activeElement===document.body)focus(paneId);
   };
   const split=async(id:string,direction:"right"|"down")=>{
     const handle=handles.current.get(id);await handle?.flush();

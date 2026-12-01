@@ -65,6 +65,8 @@ export function AgentContent({work,snapshot,sessionTitle,children,notify,reviewT
   const navigationFocus=useRef<string>();
   const lastPreview=useRef<string>();
   const locate=useRef<string>();
+  const focusIntent=useRef(0),sessionFocus=useRef<number>();
+  useEffect(()=>{const next=()=>{focusIntent.current++;};window.addEventListener("pointerdown",next,true);window.addEventListener("keydown",next,true);return()=>{window.removeEventListener("pointerdown",next,true);window.removeEventListener("keydown",next,true);};},[]);
   const selected=previews.find(item=>entryKey(item.entry)===active);
   if(active)lastPreview.current=active;
   const head=selected&&groups.flatMap(group=>group.entries).find(entry=>entry.kind===selected.entry.kind&&entry.id===selected.entry.id);
@@ -84,6 +86,17 @@ export function AgentContent({work,snapshot,sessionTitle,children,notify,reviewT
   useLayoutEffect(()=>{if(active&&readingPanel.current){readingPanel.current.scrollTop=positions.current.get(active)??0;if(focusPreview.current===active){focusPreview.current=undefined;readingPanel.current.focus({preventScroll:true});}}},[active,reading]);
   useLayoutEffect(()=>{if(!surfaceActive||reading||navigationFocus.current!==active)return;const target=panel.current?.querySelector<HTMLElement>(".agent-content-document:not([hidden]) .cm-content,.agent-content-reading");if(target?.checkVisibility({visibilityProperty:true})){navigationFocus.current=undefined;target.focus({preventScroll:true});}});
   useLayoutEffect(()=>{if(!locate.current||!directoryVisible)return;const row=[...directoryElement.current?.querySelectorAll<HTMLButtonElement>(".agent-content-entry")??[]].find(row=>row.dataset.entryId===locate.current);if(row?.checkVisibility({visibilityProperty:true})){row.scrollIntoView({block:"nearest"});row.focus({preventScroll:true});if(document.activeElement===row)locate.current=undefined;}});
+  useLayoutEffect(()=>{
+    if(sessionFocus.current===undefined)return;
+    const restore=()=>{
+      if(sessionFocus.current===undefined)return;
+      if(focusIntent.current!==sessionFocus.current){sessionFocus.current=undefined;return;}
+      if(!surfaceActive||active||panel.current?.closest(".codex-session")?.querySelector(".execution-tab-rename"))return;
+      const target=[...panel.current?.querySelectorAll<HTMLElement>(".agent-chat-find input,.codex-terminal-search input,.xterm-helper-textarea,.agent-prompt-editor")??[]].find(node=>node.checkVisibility({visibilityProperty:true}));
+      if(target){target.focus({preventScroll:true});if(document.activeElement===target)sessionFocus.current=undefined;}
+    };
+    restore();const frame=requestAnimationFrame(restore);return()=>cancelAnimationFrame(frame);
+  });
   const remember=()=>{if(active&&readingPanel.current)positions.current.set(active,readingPanel.current.scrollTop);};
   useEffect(()=>()=>{generation.current++;readGeneration.current++;},[]);
   useEffect(()=>{if(closingDocuments)closeDialog.current?.showModal();},[closingDocuments]);
@@ -163,9 +176,9 @@ export function AgentContent({work,snapshot,sessionTitle,children,notify,reviewT
     }catch(error){if(accept)throw error;if(valid())setReadError((error as Error).message);return false;}
     finally{if(!accept&&valid())setReading(false);}
   }
-  function terminal(){remember();readGeneration.current++;setReading(false);setReadError("");setActive(undefined);requestAnimationFrame(()=>{if(panel.current?.closest(".codex-session")?.querySelector(".execution-tab-rename"))return;const target=panel.current?.querySelector<HTMLElement>(".agent-chat-find input,.codex-terminal-search input")??panel.current?.querySelector<HTMLElement>(".xterm-helper-textarea,.agent-prompt-editor");target?.focus({preventScroll:true});});}
+  function terminal(intent=focusIntent.current){remember();readGeneration.current++;sessionFocus.current=intent;setReading(false);setReadError("");setActive(undefined);}
   // 重连可继续完成；后来的文稿选择仍由内容Owner保有，迟到回执不抢回工作面。
-  function prepareSessionSelection(){const token=readGeneration.current,scope=currentScope.current;return()=>{if(token===readGeneration.current&&scope===currentScope.current)terminal();};}
+  function prepareSessionSelection(){const token=readGeneration.current,scope=currentScope.current,intent=focusIntent.current;return()=>{if(token===readGeneration.current&&scope===currentScope.current)terminal(intent);};}
   useLayoutEffect(()=>{if(sessionNavigation)sessionNavigation.current=prepareSessionSelection;});
   function returnToSession(){const select=prepareSessionSelection();if(onOpenSession)void onOpenSession().then(select).catch(error=>notify(error.message));else select();}
   useLayoutEffect(()=>{
@@ -217,6 +230,7 @@ export function AgentContent({work,snapshot,sessionTitle,children,notify,reviewT
   async function markDirty(key:string,value:boolean){dirty.current.set(key,value);setToolsVersion(value=>value+1);await reportDirty();}
   function saved(key:string,value:any){
     setPreviews(previous=>previous.map(item=>entryKey(item.entry)===key?{...item,entry:{...item.entry,revision:value.revision.revision_id,title:value.document.title},text:value.content??item.text}:item));
+    setGroups(previous=>previous.map(group=>({...group,entries:group.entries.map(entry=>entry.kind==="document"&&entry.id===value.document.document_id?{...entry,revision:value.revision.revision_id,title:value.document.title}:entry)})));
     window.dispatchEvent(new CustomEvent("hetu:work-changed",{detail:{work_ref:work}}));
   }
   function close(keys:string[]){

@@ -22,7 +22,11 @@
     "Bot详情按钮在保存中视觉可点但动作直接返回；与实际busy状态同步禁用。",
     "普通文稿打开从旧目录固定历史修订，再被编辑器当前修订检查拒绝；普通打开核验当前稿，固定历史预览继续使用原修订，缓存隔离。",
     "ACP协议结果早于持久投递受理；在保存最终受理与清空原草稿后发布最终快照。",
-    "共享文稿没有搜索宿主导致降级为简版搜索；接回共享完整搜索侧栏，保留命中、定位及替换。"
+    "共享文稿没有搜索宿主导致降级为简版搜索；接回共享完整搜索侧栏，保留命中、定位及替换。",
+    "目录展开与会话切换的延迟聚焦覆盖后来的目录或标签键盘焦点；焦点交接核验后续焦点，显式导航中止自动认领。",
+    "创作库AI入口使用上次选中作品而非当前工作面，误回作品级会话；按创作库或作品工作面选择确切范围。",
+    "文稿局部搜索沿用全局导航展开，在窄窗被会话目录遮挡；局部搜索保持当前会话目录显隐。",
+    "新分集读取夹具延后每次正文读取，导致第二次合法读取永远等待；仅固定首次故障注入，后续仍走真实Owner读取。"
   ],
   "checks": [
     {
@@ -266,6 +270,63 @@
       "passed": 20,
       "failed": 0,
       "evidence": "output/release-v0.17.3/external-delivery-full.log"
+    },
+    {
+      "scope": "共享文稿整文件：搜索、当前修订、关闭焦点、持久阅读、迟到目录及复制",
+      "passed": 6,
+      "failed": 0,
+      "evidence": "output/release-v0.17.3/document-current-search-full.log"
+    },
+    {
+      "scope": "目录方向键回分组与折叠",
+      "passed": 1,
+      "failed": 0,
+      "evidence": "output/release-v0.17.3/directory-keyboard.log"
+    },
+    {
+      "scope": "本轮首批本机整文件回归",
+      "passed": 5,
+      "failed": 1,
+      "evidence": "output/release-v0.17.3/directory-fix-regression.log",
+      "boundary": "两个验证进程误共用Playwright结果目录，退出时trace文件被清理；业务断言通过，后续整组串行复核。"
+    },
+    {
+      "scope": "CI 645bc478 完整结果",
+      "website_passed": 658,
+      "headless_passed": 108,
+      "task_view_passed": 132,
+      "task_view_failed": 1,
+      "desktop_failed": 8,
+      "core": "passed",
+      "evidence": "output/release-v0.17.3/actions-run-46580990451-logs.zip",
+      "boundary": "已归档失败运行；桌面第2片通过，其余失败已逐项定位，等待修正后的完整CI。"
+    },
+    {
+      "scope": "焦点修正首次扩展回归",
+      "passed": 26,
+      "failed": 1,
+      "evidence": "output/release-v0.17.3/keyboard-search-full.log",
+      "boundary": "引用恢复的textarea在第一次聚焦时仍隐藏；后续按可见DOM提交恢复，并让位于后来的真实输入。"
+    },
+    {
+      "scope": "迟到选择与原线程引用恢复",
+      "passed": 2,
+      "failed": 0,
+      "evidence": "output/release-v0.17.3/reference-focus-committed.log"
+    },
+    {
+      "scope": "文稿与会话完整回归：搜索、目录方向键、关闭、草稿、分屏及原线程引用",
+      "passed": 27,
+      "failed": 0,
+      "evidence": "output/release-v0.17.3/navigation-final-full.log"
+    },
+    {
+      "scope": "桌面类型检查及MCP资源构建",
+      "status": "passed",
+      "evidence": [
+        "output/release-v0.17.3/navigation-final-typecheck.log",
+        "output/release-v0.17.3/navigation-final-resources.log"
+      ]
     }
   ],
   "boundaries": [

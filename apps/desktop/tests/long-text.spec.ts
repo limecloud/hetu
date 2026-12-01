@@ -109,7 +109,7 @@ test(
       await editor.press(
         process.platform === "darwin" ? "Meta+s" : "Control+s",
       );
-      await expect(page.getByRole("status")).toContainText("已保存新修订");
+      await expect(page.locator(".notice")).toContainText("已保存新修订");
       const actual = (
         await read("hetu.documents.get", {
           document_id: context.document.document_id,

@@ -309,8 +309,9 @@ function App() {
   const shellFocus=focus&&!agentFull;
   useEffect(()=>{if(agentFull&&windowWidth<760){setNavigationVisible(false);setAgentMaximizedNavigation(false);}},[agentFull,windowWidth]);
   const toggleAgentNavigation=(visible?:boolean)=>{
+    const previous=document.activeElement;
     if(agentMaximized)setAgentMaximizedNavigation(value=>visible??!value);else setNavigationVisible(value=>visible??!value);
-    requestAnimationFrame(()=>[...document.querySelectorAll<HTMLButtonElement>('.execution-navigation-header button[aria-label="折叠左侧栏"], .agent-workspace button[aria-label="展开左侧栏"]')].find(button=>button.checkVisibility())?.focus({preventScroll:true}));
+    requestAnimationFrame(()=>{if(document.activeElement!==previous&&document.activeElement!==document.body)return;[...document.querySelectorAll<HTMLButtonElement>('.execution-navigation-header button[aria-label="折叠左侧栏"], .agent-workspace button[aria-label="展开左侧栏"]')].find(button=>button.checkVisibility())?.focus({preventScroll:true});});
   };
   useEffect(()=>{void desktop.windowLayout?.(agentFull?"terminal":"default").catch(error=>setNotice(error.message));},[agentFull]);
   const agentNavigation=useRef<{active:string;layer:SidebarLayer}>();
@@ -342,7 +343,7 @@ function App() {
   const activeIn = (ids: readonly string[]) => ids.includes(active);
   const globalItem = (id: string, label: string, icon: IconName) => <button disabled={busy} className={active === id ? "selected" : ""}
     onClick={() => void run(() => navigate(id))}><Icon name={icon}/><span>{label}</span></button>;
-  const openAIWorkspace=()=>{void run(()=>navigate(state.work?"work.agent":"codex.library"));};
+  const openAIWorkspace=()=>{void run(()=>navigate(workMode?"work.agent":"codex.library"));};
   const openWorkspace = () => run(async () => {
     const next = await desktop.open();
     if (next) { setState(next); setWorks(next.works); setAgentOpen(false); setActive("library"); }

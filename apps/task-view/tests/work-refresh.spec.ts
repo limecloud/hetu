@@ -93,11 +93,13 @@ for(const surface of ["desktop","stdio","codex"] as const)test(`${surface} 复�
   const menu=view.locator("details").filter({has:view.locator('summary[aria-label="文稿操作"]')});await menu.locator("summary").click();await menu.getByRole("button",{name:"编辑",exact:true}).click();
   const editor=view.getByRole("textbox",{name:"文稿编辑",exact:true});await editor.press("ControlOrMeta+End");await page.keyboard.insertText("保留回包期间的新输入🌿");
   await expect(view.getByRole("button",{name:"保存修订",exact:true})).toBeEnabled();
+  const beforeRefreshDirectoryReads=(await stats()).filter(item=>item.method==="read"&&item.action==="hetu.documents.list").length;
   await resume();await expect.poll(async()=>!!(await stats()).find(item=>item.method==="library"&&item.action==="refresh")?.finished).toBe(true);
   // 连续真实绘制帧核对迟到刷新，不能只在回包前读取一次输入或计数。
   await view.locator("#root").evaluate(()=>new Promise<void>(resolve=>{let frames=0;const step=()=>++frames===20?resolve():requestAnimationFrame(step);requestAnimationFrame(step);}));
   const copyDirectoryReads=(await stats()).filter(item=>item.method==="read"&&item.action==="hetu.documents.list").length;
-  expect(copyDirectoryReads).toBe(1);
+  expect(copyDirectoryReads).toBe(beforeRefreshDirectoryReads);expect(copyDirectoryReads).toBeGreaterThan(0);
+  for(const item of (await stats()).filter(item=>item.method==="read"&&item.action==="hetu.documents.list"))expect(item.work_ref).toEqual(refs.novel);
   await expect(editor).toContainText("保留回包期间的新输入🌿");await expect(view.getByRole("button",{name:"保存修订",exact:true})).toBeEnabled();
   await view.getByRole("button",{name:"保存修订",exact:true}).click();
   await expect(view.getByRole("status").filter({hasText:"已保存新修订。"})).toBeVisible();

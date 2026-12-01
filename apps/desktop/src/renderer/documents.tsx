@@ -441,7 +441,7 @@ function CurrentDocuments({ work, documentId, notify, ai, reviewTask,host }: Sur
     shell.setSidebarLayer("document"); shell.setSidebarPanel("search");
     if (shell.searchTarget) {
       searchNavigation.current = {visible: shell.navigationVisible, focus: shell.focus};
-      shell.setNavigationVisible(true); shell.setFocus(false);
+      if(!host)shell.setNavigationVisible(true); shell.setFocus(false);
     }
     const stage = scroll.current;
     if (stage) { const top = stage.getBoundingClientRect().top, quote = editing && !reference ? editorSurface.current?.anchorAt?.(top + 24) : reader.current ? readerAnchor(reader.current, displayedContent, top + 24) : undefined;
@@ -454,7 +454,7 @@ function CurrentDocuments({ work, documentId, notify, ai, reviewTask,host }: Sur
     shell.setSidebarPanel("directory"); setSearchMatches([]);
     if (editing && !reference) editorSurface.current?.focus(); else scroll.current?.focus({preventScroll: true});
     if (searchNavigation.current) {
-      shell.setNavigationVisible(searchNavigation.current.visible); shell.setFocus(searchNavigation.current.focus);
+      if(!host)shell.setNavigationVisible(searchNavigation.current.visible); shell.setFocus(searchNavigation.current.focus);
       searchNavigation.current = undefined;
     }
     const position = searchReturn.current;
@@ -464,7 +464,7 @@ function CurrentDocuments({ work, documentId, notify, ai, reviewTask,host }: Sur
       if (rect) stage.scrollTop += rect.top - stage.getBoundingClientRect().top - position.inset; else stage.scrollTop = position.top; });
   }
   useEffect(() => {
-    const find = (event: KeyboardEvent) => { if (host?.active!==false && workspace.current?.clientHeight && !event.defaultPrevented && (event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "f" && !event.isComposing && !document.querySelector("dialog[open]")) {event.preventDefault(); if (!searchVisible) openSearch(); else {shell.setNavigationVisible(true); shell.setFocus(false); (shell.searchTarget ?? workspace.current)?.querySelector<HTMLInputElement>(".search-main input")?.focus();}} };
+    const find = (event: KeyboardEvent) => { if (host?.active!==false && workspace.current?.clientHeight && !event.defaultPrevented && (event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "f" && !event.isComposing && !document.querySelector("dialog[open]")) {event.preventDefault(); if (!searchVisible) openSearch(); else {if(!host)shell.setNavigationVisible(true); shell.setFocus(false); (shell.searchTarget ?? workspace.current)?.querySelector<HTMLInputElement>(".search-main input")?.focus();}} };
     window.addEventListener("keydown", find); return () => window.removeEventListener("keydown", find);
   }, [displayedContent, editing, reference, searchVisible, shell.searchTarget, shell.navigationVisible, shell.focus,host?.active]);
   const statistics = useManuscriptStatistics(displayedContent);

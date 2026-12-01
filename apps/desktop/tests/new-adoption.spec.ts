@@ -1,4 +1,4 @@
-import { navigate, openDirectory } from "./navigation.ts";
+import { navigate, openDirectory, documentAction } from "./navigation.ts";
 import {
   test,
   expect,
@@ -406,8 +406,10 @@ test(
         const handlers=(ipcMain as any)._invokeHandlers, original=handlers.get("desktop:read");
         handlers.set("desktop:read",async(...args:any[])=>{
           const result=await original(...args);
-          if(args[1]==="hetu.documents.get"&&args[2].document_id===documentId)
+          if(args[1]==="hetu.documents.get"&&args[2].document_id===documentId){
+            handlers.set("desktop:read",original);
             await new Promise<void>(resolve=>{(globalThis as any).__releaseEpisodeRead=resolve;});
+          }
           return result;
         });
       },documentId);
@@ -417,6 +419,7 @@ test(
       await expect.poll(()=>application!.evaluate(()=>!!(globalThis as any).__releaseEpisodeRead)).toBe(true);
       await expect(page.getByRole("region",{name:"作品内容预览",exact:true})).toHaveAttribute("aria-busy","true");
       await application!.evaluate(()=>(globalThis as any).__releaseEpisodeRead());
+      await documentAction(page,"编辑");
       await expect(page.getByRole("textbox", { name: "文稿编辑", exact: true })).toContainText("信是你写的？");
       await page.screenshot({
         path: path.join(root, "output/plugin-doc-qa/new-episode-recovered.png"),

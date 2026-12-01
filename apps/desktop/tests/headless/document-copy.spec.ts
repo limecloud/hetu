@@ -12,6 +12,11 @@ test("共享文稿搜索保留命中列表、定位与原文稿",async({page})=>
     const panel=page.getByRole("region",{name:"正文查找",exact:true});await panel.getByRole("textbox",{name:"搜索正文内容",exact:true}).fill("灯塔");
     const matches=panel.getByRole("navigation",{name:"当前稿件命中",exact:true});await expect(matches.getByRole("button")).toHaveCount(3);
     await matches.getByRole("button",{name:"定位第 3 处",exact:true}).click();await expect(panel).toContainText("3 / 3 处");
+    await page.setViewportSize({width:600,height:900});
+    const navigation=page.getByRole("complementary",{name:"会话导航",exact:true});
+    await navigation.getByRole("button",{name:"折叠左侧栏",exact:true}).click();
+    await page.keyboard.press("ControlOrMeta+f");await expect(navigation).toBeHidden();
+    await matches.getByRole("button",{name:"定位第 2 处",exact:true}).click();await expect(panel).toContainText("2 / 3 处");
     await expect(page.locator(".manuscript-paper .manuscript-search")).toHaveCount(0);
     expect((await host.read("hetu.documents.get",{document_id:made.data.document.document_id})).data.revision.revision_id).toBe(made.data.revision.revision_id);
   }finally{await page.close();await host.close();}
@@ -51,6 +56,8 @@ test("文稿标签快捷键关闭后，相邻标签接回键盘焦点",async({pa
     await directory.getByRole("searchbox",{name:"查找作品内容",exact:true}).fill("不存在");
     await directory.getByRole("button",{name:"定位当前预览",exact:true}).click();
     await expect(directory.getByRole("button",{name:host.documents[0].title,exact:true})).toBeFocused();
+    const row=directory.getByRole("button",{name:host.documents[0].title,exact:true}),group=directory.locator(".agent-content-group").first();
+    await row.press("ArrowLeft");await expect(group).toBeFocused();await group.press("ArrowLeft");await expect(group).toHaveAttribute("aria-expanded","false");
     expect((await host.sessions.get(host.work)).snapshot().terminal_connected).toBe(true);
   }finally{await page.close();await host.close();}
 });

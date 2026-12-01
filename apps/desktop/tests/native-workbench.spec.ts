@@ -24,6 +24,7 @@ test("Mac工作台布局、正文操作与阅读位置在真实Core中贯通", a
   }});
   try {
     const page = await application.firstWindow();
+    await page.evaluate(async()=>{const state=await window.hetuDesktop.settings("preferences");await window.hetuDesktop.settings("update",{expected_revision:state.revision,patch:{autosave:false}});});
     await page.setViewportSize({ width: 1600, height: 1000 });
     const errors: string[] = [];
     page.on("pageerror", (error) => errors.push(error.message));

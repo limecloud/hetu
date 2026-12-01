@@ -217,6 +217,7 @@ export async function navigate(page: Page | FrameLocator, label: string) {
     if(label==="Agent 协作"){await execution.getByRole("button",{name:"会话",exact:true}).click();return;}
     if(label==="小说"||label==="剧本"){await execution.getByRole("button",{name:label,exact:true}).click();await expect(page.getByRole("region",{name:"正文工作区",exact:true})).toBeVisible();return;}
     await execution.getByRole("button",{name:"作品资料",exact:true}).click();
+    if(label==="作品资料")return;
   }
   const navigation = page.getByRole("complementary", { name: /^(创作库导航|项目导航)$/ });
   await expect(navigation).toBeVisible();

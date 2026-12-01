@@ -16,11 +16,11 @@ export function useExecutionRevealFocus(root:RefObject<HTMLElement>,focus:()=>vo
   const host=root.current;if(!shown||!active||!host)return;
   let frame=0,attempts=0,cancelled=false;
   const finish=()=>{cancelled=true;cancelAnimationFrame(frame);document.removeEventListener("pointerdown",finish,true);document.removeEventListener("keydown",navigate,true);window.removeEventListener("blur",finish);};
-  const navigate=(event:KeyboardEvent)=>{if(event.key==="Tab")finish();};
+  const navigate=(event:KeyboardEvent)=>{if(["Tab","ArrowLeft","ArrowRight","ArrowUp","ArrowDown","Home","End","Enter","Escape"].includes(event.key))finish();};
   const claim=()=>{
    if(cancelled)return;
    const target=document.activeElement instanceof HTMLElement?document.activeElement:null;
-   const focusedOwner=target?.closest<HTMLElement>(owner);
+   const focusedOwner=target?.closest<HTMLElement>(owner+","+pressable);
    if(!visible(host)||document.querySelector(overlay)||host.contains(target)&&!target?.closest("[hidden],[inert]")||focusedOwner&&visible(focusedOwner)&&!focusedOwner.closest("[hidden]")){finish();return;}
    current.current();
    if(++attempts<6)frame=requestAnimationFrame(claim);else finish();
