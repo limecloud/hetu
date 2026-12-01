@@ -1,6 +1,6 @@
 {
   "date": "2026-12-01",
-  "version": "0.17.3",
+  "version": "0.17.4",
   "scope": "固定0.17.3发行副本、共享阅读恢复、首次连接与完整发行回归",
   "root_causes": [
     "Bots先创建协作根目录后，作品授权读取在确认管理目录存在前获取作品事务锁，误报尚未连接的目录损坏。",
@@ -446,11 +446,25 @@
         "output/release-v0.17.3/episode-revision-typecheck.log",
         "output/release-v0.17.3/episode-revision-resources.log"
       ]
+    },
+    {
+      "scope": "分集标题自带集数与同名标题，读取后均保持正式目录名",
+      "passed": 1,
+      "failed": 0,
+      "evidence": "output/release-v0.17.3/episode-numbered-title-final.log"
+    },
+    {
+      "scope": "v0.17.4版本保护、正式资源一致性与npm发布保护",
+      "passed": 4,
+      "failed": 0,
+      "evidence": "output/release-v0.17.3/v0174-release-guards.log",
+      "boundary": "首次版本变更后尚未重建资源，发布保护正确拒绝；资源重建后复验通过。"
     }
   ],
   "boundaries": [
     "本机未启动真实Electron窗口、操作系统输入、剪贴板或读屏验收。",
     "正式发行需要GitHub托管Runner的完整回归、三平台包体与签名公证成功。",
-    "最终本地安装须使用成功发行的同版包并独立校验。"
+    "最终本地安装须使用成功发行的同版包并独立校验。",
+    "v0.17.3标签保持不可变，正式目录中已有集数的第一集不重复添加第1集；修正断言后以v0.17.4完整重新发行。"
   ]
 }

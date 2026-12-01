@@ -78,7 +78,7 @@
     "../../packages/workbench-ui/src/task-feedback-history.css": "0e0940167699c5a8aa10f4d3e85f43aaf455251de0b37195c9a59852cd83f96d",
     "../../assets/fonts/OFL-Geist.txt": "021caa749f89fecd7c2e40a50499de29e84d2bc19251659b47d499c2fbfffc17",
     "scripts/build.mjs": "d3243402abf7f6f27e274eab76482e1c5fb06c7aba308e7f5d813e60aebe63e6",
-    "package.json": "65101f3db72d6c7753c9feb99813b7389e4b61bd5e903c255e30e5dec0ae5b7e",
+    "package.json": "ee50998b40ea57e5cdf22a6c6fd15cfb853e4e6dccce37d0067e6f02bb838bea",
     "THIRD-PARTY-NOTICES.txt": "f8da2e92ce87daf26c9d6d8b2e1ba99a8a28da89a09d3fa48f498b0f337cad8b",
     "src/local/host.ts": "97844772ecf15c8b00d49361b430a6b58ca2e3afd7f1cff0cd10dface1203fbc",
     "src/local/server.ts": "489c5d11be4e38980cf3ab6b00d04d32c8ab753c72a040fbb648fa4698faa4c7",

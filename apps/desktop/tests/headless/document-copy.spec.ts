@@ -58,15 +58,15 @@ test("分集正文读取和刷新同步修订，目录集数与同名分集入�
   test.setTimeout(60000);const host=await sessionWorkspaceHost(undefined,false,false,"drama");
   try{
     const ids:string[]=[];
-    for(let index=0;index<2;index++){
+    for(const [index,title] of ["归航","归航","第三集"].entries()){
       const project=(await host.read("hetu.drama.projects.get",{project_id:host.work.object_id})).data;
-      const made=await host.read("hetu.drama.episodes.create",{project_ref:{project_id:project.project.project_id,revision:project.project.revision,sha256:project.sha256},title:"归航",language_tag:"zh-CN",operation_key:"stable-episode-"+index});expect(made.status).toBe("succeeded");ids.push(made.data.document.document_id);
+      const made=await host.read("hetu.drama.episodes.create",{project_ref:{project_id:project.project.project_id,revision:project.project.revision,sha256:project.sha256},title,language_tag:"zh-CN",operation_key:"stable-episode-"+index});expect(made.status).toBe("succeeded");ids.push(made.data.document.document_id);
     }
     await connectSessionWorkspacePage(page,host);await page.evaluate(id=>(window as any).sessionFixture.openDocument(id),ids[0]);
-    const directory=page.getByRole("complementary",{name:"作品目录",exact:true});await expect(directory.locator(".agent-content-entry")).toHaveText(["第1集 归航","第2集 归航"]);
+    const directory=page.getByRole("complementary",{name:"作品目录",exact:true});await expect(directory.locator(".agent-content-entry")).toHaveText(["第1集 归航","第2集 归航","第三集"]);
     await directory.getByRole("button",{name:"第2集 归航",exact:true}).click();await expect(page.getByRole("region",{name:"作品内容预览",exact:true})).toHaveAttribute("aria-busy","false");
     await expect(page.locator(".manuscript-title h1").filter({visible:true})).toHaveText("归航");await directory.getByRole("button",{name:"刷新作品目录",exact:true}).click();await expect(directory.locator("nav")).toHaveAttribute("aria-busy","false");
-    await expect(directory.locator(".agent-content-entry")).toHaveText(["第1集 归航","第2集 归航"]);expect((await host.sessions.get(host.work)).snapshot().terminal_connected).toBe(true);
+    await expect(directory.locator(".agent-content-entry")).toHaveText(["第1集 归航","第2集 归航","第三集"]);expect((await host.sessions.get(host.work)).snapshot().terminal_connected).toBe(true);
   }finally{await page.close();await host.close();}
 });
 
