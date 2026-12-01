@@ -29,7 +29,8 @@
     "新分集读取夹具延后每次正文读取，导致第二次合法读取永远等待；仅固定首次故障注入，后续仍走真实Owner读取。",
     "全局AI入口按库级范围重开导致先前作品窗格、Bot与PTY丢失视图；恢复最后已核验范围并保持原宿主挂载，重载继续核对创作库登记。",
     "历史模态关闭把焦点返还原输入，使目标窗格活动状态被覆盖；关闭事件后恢复确切目标窗格，后来的真实输入继续优先。",
-    "跨文稿搜索未把固定修订与原文片段交给目标标签；打开前核验当前修订，获准跳转携带固定命中并恢复阅读定位。"
+    "跨文稿搜索未把固定修订与原文片段交给目标标签；打开前核验当前修订，获准跳转携带固定命中并恢复阅读定位。",
+    "作者显式刷新正文后，标签仍保留旧修订元数据；把实际读取结果回传同一标签，不额外触发作品写入或目录事件。"
   ],
   "checks": [
     {
@@ -375,6 +376,26 @@
       "core": "passed",
       "evidence": "output/release-v0.17.3/actions-run-46587251037-logs.zip",
       "boundary": "完整日志归档后清理；本轮修正后等待后续完整CI。"
+    },
+    {
+      "scope": "显式刷新同步标签修订及文稿整组",
+      "passed": 8,
+      "failed": 0,
+      "evidence": "output/release-v0.17.3/current-revision-reload.log"
+    },
+    {
+      "scope": "显式刷新类型检查与共享资源构建",
+      "status": "passed",
+      "evidence": [
+        "output/release-v0.17.3/current-revision-typecheck.log",
+        "output/release-v0.17.3/current-revision-resources.log"
+      ]
+    },
+    {
+      "scope": "当前修订回读、完整搜索、文稿与会话恢复整组",
+      "passed": 31,
+      "failed": 0,
+      "evidence": "output/release-v0.17.3/current-revision-full.log"
     }
   ],
   "boundaries": [

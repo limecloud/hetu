@@ -35,7 +35,7 @@ import {documentTitleInSource} from "./document-title.ts";
 import {WritingTools} from "./writing-tools.tsx";
 import {SavedDocument} from "./saved-document.tsx";
 
-export type DocumentsHost={active:boolean;initialRevisionId?:string;searchMatch?:WorkTextMatch;dirty(value:boolean):Promise<void>;saved(value:any):void;openDocument?(id:string,match?:WorkTextMatch):void|Promise<void>};
+export type DocumentsHost={active:boolean;initialRevisionId?:string;searchMatch?:WorkTextMatch;dirty(value:boolean):Promise<void>;loaded?(value:any):void;saved(value:any):void;openDocument?(id:string,match?:WorkTextMatch):void|Promise<void>};
 export function Documents(props:SurfaceContext&{host?:DocumentsHost}) {
   return <SurfaceErrorBoundary resetKey={JSON.stringify([props.work.workspace_id,props.work.kind,props.work.object_id,props.documentId,props.documentResult])} active={props.host?.active!==false} title="文稿暂时无法显示" description="重新显示后，请核对原文稿和本机恢复稿。">{props.documentResult ? <SavedDocument {...props} embedded={!!props.host} reference={props.documentResult}/> : <CurrentDocuments {...props}/>}</SurfaceErrorBoundary>;
 }
@@ -215,6 +215,7 @@ function CurrentDocuments({ work, documentId, notify, ai, reviewTask,host }: Sur
       pending.current = undefined;
       setRecovery(saved);
       setHistory(data(historyResult).revisions ?? []);
+      host?.loaded?.(result);
       if (authorOperation?.status === "pending" || authorOperation?.status === "blocked") shell.setInspector(true);
       return result;
     } catch (error) {

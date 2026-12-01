@@ -40,6 +40,20 @@ test("跨文稿搜索先核对固定修订，过期拒绝后重新查询并定�
   }finally{await page.close();await host.close();}
 });
 
+test("已打开当前稿保留旧文，显式刷新后同步标签修订并消除更新提示",async({page})=>{
+  test.setTimeout(60000);const host=await sessionWorkspaceHost();
+  try{
+    const source=host.documents[0],before=(await host.read("hetu.documents.get",{document_id:source.document_id})).data;
+    await connectSessionWorkspacePage(page,host);await page.evaluate(id=>(window as any).sessionFixture.openDocument(id),source.document_id);
+    const editor=page.getByRole("textbox",{name:"文稿编辑",exact:true});await expect(editor).toContainText(before.content);
+    const saved=await host.read("hetu.documents.save",{document_id:source.document_id,base_revision_id:before.revision.revision_id,source_format:"markdown",content:"显式刷新读取的新修订正文。",operation_key:"current-refresh-head"});expect(saved.status).toBe("succeeded");
+    await page.evaluate(work_ref=>window.dispatchEvent(new CustomEvent("hetu:work-changed",{detail:{work_ref}})),host.work);
+    const notice=page.locator(".agent-content-revision");await expect(notice).toContainText("当前稿有新修订");await expect(editor).toContainText(before.content);
+    await notice.getByRole("button",{name:"查看当前修订",exact:true}).click();await expect(editor).toContainText("显式刷新读取的新修订正文。");await expect(notice).toHaveCount(0);
+    expect((await host.sessions.get(host.work)).snapshot().terminal_connected).toBe(true);
+  }finally{await page.close();await host.close();}
+});
+
 test("目录修订迟到时普通打开读取当前稿，固定原线程与新修订保存",async({page})=>{
   test.setTimeout(60000);const host=await sessionWorkspaceHost();
   try{
