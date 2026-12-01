@@ -88,7 +88,7 @@ test(
       await expect(directoryAfterProfile.getByRole("button", { name: "目录试读第102章", exact: true })).toBeVisible();
       await directoryAfterProfile.getByRole("button", { name: "第一章 雾港", exact: true }).click();
       await expect(page.locator(".manuscript-title h1")).toHaveText("第一章 雾港");
-      await expect(directory.getByRole("button", { name: "第一章 雾港", exact: true })).toHaveAttribute("aria-current", "page");
+      await expect(directory.getByRole("button", { name: "第一章 雾港", exact: true })).toHaveAttribute("aria-current", "true");
       await navigate(page, "作品资料");
       await openDirectory(page);
       const first = page.getByRole("complementary", { name: "作品目录", exact: true }).getByRole("button", { name: "目录试读第102章", exact: true });

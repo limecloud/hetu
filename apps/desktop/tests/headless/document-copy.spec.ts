@@ -1,6 +1,23 @@
 import {test,expect} from "@playwright/test";
 import {sessionWorkspaceHost,connectSessionWorkspacePage} from "./session-workspace-host.ts";
 
+test("文稿标签快捷键关闭后，相邻标签接回键盘焦点",async({page})=>{
+  test.setTimeout(60000);const host=await sessionWorkspaceHost();
+  try{
+    const made=await host.read("hetu.documents.create",{kind:"novel_chapter",title:"第二章 焦点恢复",source_format:"markdown",content:"原文稿保持。",operation_key:"close-tab-focus"});
+    expect(made.status).toBe("succeeded");await connectSessionWorkspacePage(page,host);
+    await page.evaluate(id=>(window as any).sessionFixture.openDocument(id),host.documents[0].document_id);
+    const directory=page.getByRole("complementary",{name:"作品目录",exact:true});
+    await directory.getByRole("button",{name:host.documents[0].title,exact:true}).dblclick();
+    await directory.getByRole("button",{name:"第二章 焦点恢复",exact:true}).dblclick();
+    await expect(page.getByRole("region",{name:"作品内容预览",exact:true})).toHaveAttribute("aria-busy","false");
+    await expect(page.getByRole("textbox",{name:"文稿编辑",exact:true})).toContainText("原文稿保持。");
+    const tab=page.getByRole("tab",{name:"第二章 焦点恢复",exact:true});await tab.focus();await expect(tab).toBeFocused();await tab.press(process.platform==="darwin"?"Meta+w":"Control+w");
+    await expect(tab).toHaveCount(0);await expect(page.getByRole("tab",{name:host.documents[0].title,exact:true})).toBeFocused();
+    expect((await host.sessions.get(host.work)).snapshot().terminal_connected).toBe(true);
+  }finally{await page.close();await host.close();}
+});
+
 test("重载后先恢复持久阅读选择，再打开当前作品首稿",async({page})=>{
   test.setTimeout(60000);const host=await sessionWorkspaceHost();
   try{

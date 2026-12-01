@@ -1,6 +1,9 @@
-import {test,expect,type Page} from "@playwright/test";
+import {test,expect as playwrightExpect,type Page} from "@playwright/test";
 import {writeFile} from "node:fs/promises";
 import {connectSessionWorkspacePage,sessionWorkspaceHost} from "./session-workspace-host.ts";
+
+// 本文件跨真实Core/PTY回读；读取和可见状态使用同一有界等待预算。
+const expect=playwrightExpect.configure({timeout:20000});
 
 for(const surface of ["gui","tui"] as const)test.describe(surface,()=>{
   let host:Awaited<ReturnType<typeof sessionWorkspaceHost>>,bot:any,original:any;
@@ -121,6 +124,7 @@ for(const surface of ["gui","tui"] as const)test.describe(surface,()=>{
     await expect(bots.locator(".bot-main")).toHaveAttribute("data-session-id",original.session_id,{timeout:20000});
     if(surface==="tui"){
       // 固定复现后台尺寸变化被锁明确拒绝；不能靠重复运行碰过原竞态。
+      await expect(bots.locator(".codex-terminal")).toHaveAttribute("data-terminal-input-ready","true",{timeout:20000});
       host.refuseNextBotResize();await page.setViewportSize({width:1200,height:760});await expect.poll(()=>host.refusedBotResizes()).toBe(1);
     }
     await request({method:"session_stop",session_id:side.session_id,generation:started.generation,operation_key:"side-stop"});

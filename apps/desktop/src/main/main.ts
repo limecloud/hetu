@@ -1031,7 +1031,22 @@ app
       }
       const boundView=input.view_id!==undefined;
       if(boundView)sessionViews.assert(input,selected,selectedEpoch);
-      if (method === "new") { const launch=input.launch?await engineCatalog.validate(input.launch):undefined;check();const created = await agentSessions.create(selected, launch?.surface??defaultSurface,launch); check();if(agentSessions.isSelected(created,selected))agentSession=created;if(launch){if(selected&&launch.client!=="shell")await ensureConnection(machineClient(launch.client));check();return created.start();}return created.snapshot(); }
+      if (method === "new") {
+        const launch=input.launch?await engineCatalog.validate(input.launch):undefined;check();
+        const created=await agentSessions.create(selected,launch?.surface??defaultSurface,launch);check();
+        if(agentSessions.isSelected(created,selected))agentSession=created;
+        if(launch){
+          if(selected&&launch.client!=="shell")await ensureConnection(machineClient(launch.client));check();
+          try{return await created.start();}
+          catch(error){
+            // 创建已完成；首次连接失败仍返回确切新会话，供作者登录或恢复。
+            const failed=created.snapshot();
+            if(failed.error&&["failed","disconnected","uncertain"].includes(failed.state))return failed;
+            throw error;
+          }
+        }
+        return created.snapshot();
+      }
       const activeSession = await agentSessions.get(selected, defaultSurface);
       if (!boundView&&input.session_id && input.session_id !== activeSession.snapshot().session_id && !["select", "get", "rename"].includes(method)) throw new Error("会话已经切换，旧输入未发送。");
       const session = await agentSessions.get(selected, defaultSurface, input.session_id, method === "select");

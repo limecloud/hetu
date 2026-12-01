@@ -417,7 +417,6 @@ test(
       await expect.poll(()=>application!.evaluate(()=>!!(globalThis as any).__releaseEpisodeRead)).toBe(true);
       await expect(page.getByRole("region",{name:"作品内容预览",exact:true})).toHaveAttribute("aria-busy","true");
       await application!.evaluate(()=>(globalThis as any).__releaseEpisodeRead());
-      await page.getByRole("tab", { name: "编辑", exact: true }).click();
       await expect(page.getByRole("textbox", { name: "文稿编辑", exact: true })).toContainText("信是你写的？");
       await page.screenshot({
         path: path.join(root, "output/plugin-doc-qa/new-episode-recovered.png"),

@@ -108,7 +108,7 @@ test("多引擎GUI保留原问题/表单和草稿，Bots固定配置及窄窗浅
     }
     await openBotSettings(bots);await bots.getByRole("switch",{name:"已启用",exact:true}).click();await bots.getByRole("button",{name:"关闭 Bot 详情",exact:true}).click();
     await bots.getByRole("textbox",{name:"发送给助手",exact:true}).fill("停用后保留草稿。");await expect(bots.getByRole("button",{name:"发送",exact:true})).toBeDisabled();
-    if(await bots.getByRole("button",{name:"关闭 Bot 详情",exact:true}).isVisible())await bots.getByRole("button",{name:"关闭 Bot 详情",exact:true}).click();await bots.getByLabel("聊天操作",{exact:true}).click();await bots.getByRole("button",{name:"停止",exact:true}).click();
+    if(await bots.getByRole("button",{name:"关闭 Bot 详情",exact:true}).isVisible())await bots.getByRole("button",{name:"关闭 Bot 详情",exact:true}).click();await expect(bots.locator(".bot-inspector")).toHaveCount(0);await bots.getByLabel("聊天操作",{exact:true}).click();await bots.getByRole("button",{name:"停止",exact:true}).click();
     await createBot("终端审阅助手","保留固定角色与模型，使用原生终端继续。","claude-agent-teams","tui");
     const terminal=bots.locator(".external-bot-terminal");await expect(terminal.locator(".xterm-accessibility-tree")).toContainText("REAL-BOT-PTY-READY");
     await expect(terminal.locator('[data-terminal-input-ready="true"]')).toBeVisible();await terminal.locator(".codex-terminal").click({position:{x:20,y:20}});await r.page.keyboard.type("TUI-BOT-OK");
@@ -118,7 +118,7 @@ test("多引擎GUI保留原问题/表单和草稿，Bots固定配置及窄窗浅
     await closeBot(bots);await openBots(r.page);bots=r.page.getByRole("region",{name:"Bots",exact:true});
     await expect(bots.locator(".external-bot-terminal .xterm-accessibility-tree")).toContainText("TUI-BOT-OK");await expect(bots.locator('[data-terminal-input-ready="true"]')).toBeVisible();
     await expect(bots.getByRole("complementary",{name:"会话导航",exact:true})).not.toBeVisible();
-    if(await bots.getByRole("button",{name:"关闭 Bot 详情",exact:true}).isVisible())await bots.getByRole("button",{name:"关闭 Bot 详情",exact:true}).click();await bots.getByLabel("聊天操作",{exact:true}).click();await bots.getByRole("button",{name:"停止",exact:true}).click();await closeBot(bots);
+    if(await bots.getByRole("button",{name:"关闭 Bot 详情",exact:true}).isVisible())await bots.getByRole("button",{name:"关闭 Bot 详情",exact:true}).click();await expect(bots.locator(".bot-inspector")).toHaveCount(0);await bots.getByLabel("聊天操作",{exact:true}).click();await bots.getByRole("button",{name:"停止",exact:true}).click();await closeBot(bots);
     const wire=(await readFile(r.wire,"utf8")).trim().split("\n").map(line=>JSON.parse(line));
     expect(wire.find(item=>item.id==="form-fixed")?.result).toEqual({action:"accept",content:{direction:"structure",includeNotes:true}});
     expect(wire.find(item=>item.type==="control_response"&&item.response?.request_id==="permission-fixed")?.response.response.updatedInput.answers).toEqual({"下一轮先处理哪个问题？":"先核对人物选择。 "});
@@ -182,7 +182,7 @@ test("Bot GUI与TUI真实MCP保存后打开固定历史并返回原Bot，停用�
    await bots.locator(".bot-main").getByRole("button",{name:"查看作品成果",exact:true}).click();await expect(bots.getByRole("region",{name:"作品成果",exact:true}).getByRole("button",{name:"Bot固定历史 "+surface,exact:true})).toBeEnabled();await r.page.keyboard.press("Escape");
    const rejected=await r.page.evaluate(input=>window.hetuDesktop.agentSession("runtime_results",input).then(()=>false,()=>true),{domain:"bots",work_ref:r.work,session_id:started.session_id,generation:started.generation,bot_ref:{...bot.bot_ref,revision:bot.bot_ref.revision+1}});expect(rejected).toBe(true);
    const actual=await r.page.evaluate(id=>window.hetuDesktop.read("hetu.documents.get",{document_id:id}),fixed.document_id);expect(actual.data.content).toBe(currentContent);expect(actual.data.revision.revision_id).toBe(updated.data.result.data.revision.revision_id);
-   if(await bots.getByRole("button",{name:"关闭 Bot 详情",exact:true}).isVisible())await bots.getByRole("button",{name:"关闭 Bot 详情",exact:true}).click();await bots.getByLabel("聊天操作",{exact:true}).click();await bots.getByRole("button",{name:"停止",exact:true}).click();await expect(bots.locator(".bot-connection-state")).toHaveText("已停止");await closeBot(bots);
+   if(await bots.getByRole("button",{name:"关闭 Bot 详情",exact:true}).isVisible())await bots.getByRole("button",{name:"关闭 Bot 详情",exact:true}).click();await expect(bots.locator(".bot-inspector")).toHaveCount(0);await bots.getByLabel("聊天操作",{exact:true}).click();await bots.getByRole("button",{name:"停止",exact:true}).click();await expect(bots.locator(".bot-connection-state")).toHaveText("已停止");await closeBot(bots);
    checks.push({surface,real_mcp:true,core_verified_fixed_reference:fixed,current_revision:actual.data.revision.revision_id,compared_current:true,same_bot_session:true,draft_retained:true,paused_results_read:true,wrong_bot_rejected:true});
   }
   const wire=(await readFile(r.wire,"utf8")).trim().split("\n").filter(Boolean).map(line=>JSON.parse(line));expect(wire.filter(item=>item.method==="session/prompt"||item.type==="user")).toHaveLength(0);expect(errors).toEqual([]);

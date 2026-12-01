@@ -1,7 +1,7 @@
 {
   "date": "2026-12-01",
   "version": "0.17.3",
-  "scope": "固定发行副本的首次作品连接与发行回归前置",
+  "scope": "固定0.17.3发行副本、共享阅读恢复、首次连接与完整发行回归",
   "root_causes": [
     "Bots先创建协作根目录后，作品授权读取在确认管理目录存在前获取作品事务锁，误报尚未连接的目录损坏。",
     "设置刷新给Electron只读MenuItem.accelerator赋值，导致偏好读取、作品状态与后续会话入口失败；改为绑定变化时重建菜单。",
@@ -13,7 +13,13 @@
     "共享审阅目录未承接当前剧本场次，稿件操作缺重命名；复用原文稿用例补齐。",
     "共享入口先于持久阅读选择恢复打开首稿，重开选择丢失；先恢复再按确切ID读取，完整目录独立。",
     "Bot资料重开时焦点早于textarea提交；改为布局提交后对实际可见编辑器聚焦。",
-    "共享剧本参考稿漏传reviewTask；沿原任务范围重新接回作者审阅。"
+    "共享剧本参考稿漏传reviewTask；沿原任务范围重新接回作者审阅。",
+    "全局关闭快捷键与窗格capture先于文稿标签接管事件，无法恢复相邻标签焦点；各标签Owner处理自己的关闭。",
+    "历史会话打开完成后模态层仍占用焦点；先显式关闭模态，再交回当前窗格输入。",
+    "首次连接失败拒绝整个新建回执，界面读回旧占位会话；已建立的新会话返回确切失败快照，保留登录与恢复入口。",
+    "共享目录容器尚未提交时打开文稿未选择目录层；保存导航意图，容器出现后显示当前作品。",
+    "隐藏首页目录仍继续旧分页；切换完整会话工作面时移除旧目录视图，并保留原读取取消围栏。",
+    "Bot详情按钮在保存中视觉可点但动作直接返回；与实际busy状态同步禁用。"
   ],
   "checks": [
     {
@@ -133,6 +139,74 @@
       "passed": 4,
       "failed": 0,
       "scope": "独立0.17.3二进制；GUI/TUI新主聊天与分屏、原线程/草稿、零模型轮次；核对创建回执后等待确切执行端"
+    },
+    {
+      "scope": "完整本机无头会话回归，独立0.17.3 Core；Bot状态回读等待修正前",
+      "passed": 101,
+      "failed": 3,
+      "evidence": "output/release-v0.17.3/headless-full-isolated.log"
+    },
+    {
+      "github_run": 46571098883,
+      "scope": "website",
+      "passed": 658,
+      "failed": 0
+    },
+    {
+      "github_run": 46571098883,
+      "scope": "无头会话，Bot配置持久化等待修正前",
+      "passed": 103,
+      "failed": 1
+    },
+    {
+      "command": "npm run test:e2e:headless --workspace @hetu/desktop -- bot-continuation.spec.ts --grep 修改默认",
+      "passed": 2,
+      "failed": 0,
+      "scope": "独立0.17.3 Core；GUI/TUI固定配置和原线程重连；有界等待20秒",
+      "evidence": "output/release-v0.17.3/bot-default-reconnect-final.log"
+    },
+    {
+      "github_run": 46571098883,
+      "scope": "修正前完整macOS桌面回归1/4",
+      "passed": 45,
+      "failed": 3
+    },
+    {
+      "github_run": 46571098883,
+      "scope": "修正前完整macOS桌面回归2/4",
+      "passed": 47,
+      "failed": 2
+    },
+    {
+      "github_run": 46571098883,
+      "scope": "修正前完整macOS桌面回归3/4",
+      "passed": 50,
+      "failed": 6
+    },
+    {
+      "github_run": 46571098883,
+      "scope": "修正前完整macOS桌面回归4/4",
+      "passed": 47,
+      "failed": 7
+    },
+    {
+      "scope": "Bot旁支GUI/TUI重连与全局权限读回",
+      "passed": 3,
+      "failed": 0,
+      "evidence": "output/release-v0.17.3/bot-state-waits-verified.log"
+    },
+    {
+      "scope": "历史会话拒绝、原窗格保持及重试后目标输入焦点",
+      "passed": 1,
+      "failed": 0,
+      "evidence": "output/release-v0.17.3/history-document-focus-final.log",
+      "boundary": "该次运行另一条关闭标签回归失败；补窗格capture修复后独立复验"
+    },
+    {
+      "scope": "文稿标签关闭、相邻焦点和原PTY保持",
+      "passed": 1,
+      "failed": 0,
+      "evidence": "output/release-v0.17.3/document-close-focus-final.log"
     }
   ],
   "boundaries": [

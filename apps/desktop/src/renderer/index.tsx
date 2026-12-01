@@ -156,7 +156,7 @@ function App() {
     setAttachment(undefined);
     if (documentId && state.work) viewStorage.setItem(documentSelectionKey(state.work), documentId);
     if (state.work) setSidebarLayer(id === "novel.reader" || id === "drama.reader" || id === "work.profile" ? "document" : "project");
-    if (agentFull && !keepAgentOpen && id !== "work.agent" && id !== "codex.library") setAgentOpen(false);
+    if ((agentFull || id === "library") && !keepAgentOpen && id !== "work.agent" && id !== "codex.library") setAgentOpen(false);
     if(id==="work.agent")setAgentScope(state.work);else if(id==="codex.library")setAgentScope(undefined);
     setActive(id);
     if(id==="library"&&window.matchMedia("(max-width: 760px)").matches)setNavigationVisible(false);
@@ -442,7 +442,7 @@ function App() {
             </div>
             </>}>
             <div role="tabpanel" id="sidebar-panel-directory" aria-labelledby="sidebar-tab-directory" hidden={sidebarPanel !== "directory"}>
-              {readerActive ? <div ref={setDirectoryTarget} className="navigation-directory"/> : <SidebarDirectory work={state.work} onOpen={documentId => void run(() => openDocument(documentId))}/>}
+              {readerActive ? <div ref={setDirectoryTarget} className="navigation-directory"/> : !agentFull&&<SidebarDirectory work={state.work} onOpen={documentId => void run(() => openDocument(documentId))}/>}
             </div>
             <div role="tabpanel" id="sidebar-panel-tasks" aria-labelledby="sidebar-tab-tasks" hidden={sidebarPanel !== "tasks"}>
               <SidebarTasks notify={setNotice} key={JSON.stringify(state.work)} work={state.work} active={sidebarLayer === "document" && sidebarPanel === "tasks"} onAI={() => void run(() => requestAgent("work.tasks"))} onOpen={taskId => void run(async () => {await navigate("work.tasks"); setAgentStatus({state:"waiting_for_audit",taskId});})}/>

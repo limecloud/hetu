@@ -91,7 +91,11 @@ export function ExecutionPaneWorkspace({scope,children,notify,onRuntimeChange,ho
       if((event.target as HTMLElement).closest(".execution-pane-workspace")!==event.currentTarget.parentElement)return;
       if(event.defaultPrevented||event.nativeEvent.isComposing||event.nativeEvent.keyCode===229||event.repeat||runtime||(event.target as HTMLElement).closest(".execution-tab-rename")||document.querySelector('dialog[open], [role="dialog"][aria-modal="true"], [role="alertdialog"], .popover-menu[open], [data-context-menu]'))return;
       if(matchesShortcut("panes.expand",event)&&ids.length>1){event.preventDefault();event.stopPropagation();toggleExpand(active);return;}
-      if(matchesShortcut("tabs.close",event)){event.preventDefault();event.stopPropagation();void handles.current.get(active)?.closeTab().catch(error=>notify(error.message));return;}
+      if(matchesShortcut("tabs.close",event)){
+        // 会话和文稿标签各自处理关闭及相邻焦点；窗格仅接管工作面内的快捷键。
+        if((event.target as HTMLElement).closest('[role="tab"]'))return;
+        event.preventDefault();event.stopPropagation();void handles.current.get(active)?.closeTab().catch(error=>notify(error.message));return;
+      }
       if(matchesShortcut("tabs.rename",event)){event.preventDefault();event.stopPropagation();handles.current.get(active)?.rename();return;}
       const right=matchesShortcut("panes.right",event),down=matchesShortcut("panes.down",event);
       if(right||down){event.preventDefault();event.stopPropagation();void split(active,down?"down":"right").catch(error=>notify(error.message));}

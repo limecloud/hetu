@@ -73,7 +73,7 @@ export function AgentContent({work,snapshot,sessionTitle,children,notify,reviewT
   const overlayMode=narrow||maximized;
   const directoryVisible=directoryTarget?navigation?.layer==="document":overlayMode?overlay:visible;
   const showDirectory=(show:boolean)=>{
-    if(directoryTarget&&navigation){navigation.setLayer(show?"document":"project");if(show)navigation.revealDirectory.current?.();return;}
+    if(navigation){navigation.setLayer(show?"document":"project");if(show)navigation.revealDirectory.current?.();if(directoryTarget)return;}
     if(overlayMode)setOverlay(show);else setVisible(show);
     if(!show)requestAnimationFrame(()=>panel.current?.parentElement?.querySelector<HTMLButtonElement>('button[aria-label="作品目录"]')?.focus({preventScroll:true}));
   };
@@ -224,6 +224,8 @@ export function AgentContent({work,snapshot,sessionTitle,children,notify,reviewT
   useEffect(()=>{
     const key=(event:KeyboardEvent)=>{
       if(!surfaceActive||!active||event.defaultPrevented||event.isComposing||event.keyCode===229||event.repeat||!matchesShortcut("tabs.close",event)||document.querySelector('dialog[open], [role="dialog"][aria-modal="true"], [role="alertdialog"], .popover-menu[open], [data-context-menu]'))return;
+      // 标签自身关闭时由标签Owner把焦点交给相邻标签。
+      if(event.target instanceof Element&&event.target.closest('.agent-content-tabs [role="tab"]'))return;
       event.preventDefault();event.stopPropagation();close([active]);
     };
     window.addEventListener("keydown",key,true);return()=>window.removeEventListener("keydown",key,true);

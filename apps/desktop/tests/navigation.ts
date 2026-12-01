@@ -211,7 +211,7 @@ export async function navigate(page: Page | FrameLocator, label: string) {
     await expect(back).toHaveCount(0);
   }
   const execution=page.getByRole("complementary",{name:"会话导航",exact:true});
-  if(await page.getByRole("main",{name:"AI 工作区",exact:true}).isVisible()&&!await execution.isVisible())await page.getByRole("button",{name:"展开左侧栏",exact:true}).filter({visible:true}).first().click();
+  if(await execution.count()&&!await execution.isVisible())await page.getByRole("button",{name:"展开左侧栏",exact:true}).filter({visible:true}).first().click();
   if(await execution.isVisible()){
     await execution.getByRole("button",{name:"显示项目导航",exact:true}).click();
     if(label==="Agent 协作"){await execution.getByRole("button",{name:"会话",exact:true}).click();return;}

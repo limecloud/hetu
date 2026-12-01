@@ -227,7 +227,7 @@ function CurrentDocuments({ work, documentId, notify, ai, reviewTask,host }: Sur
     }
   }
   useEffect(() => {
-    if (!documentId || documentId === current.current?.document.document_id || !documents.length) return;
+    if (!documentId || documentId === current.current?.document.document_id || documentId === requested.current?.document_id || !documents.length) return;
     const target = documents.find(item => item.document_id === documentId);
     if (target) void load(target, true);
   }, [documentId, documents]);

@@ -208,9 +208,9 @@ test("作品首页与文稿共用中性窗口和连续阅读工作面", async ({
       await navigate(page, "小说");
       await openDirectory(page);
       await page.getByRole("button", { name: "第一章 雾港", exact: true }).click();
-      await expect(page.locator(".manuscript-paper")).toHaveCSS("background-color", appearance === "dark" ? "rgb(34, 34, 34)" : "rgb(255, 255, 255)");
-      await expect(page.locator(".manuscript-paper")).toContainText("雾港");
       const agentReader = await page.getByRole("main", {name:"AI 工作区",exact:true}).isVisible();
+      await expect(page.locator(".manuscript-paper")).toHaveCSS("background-color", appearance === "dark" ? agentReader?"rgb(10, 10, 10)":"rgb(34, 34, 34)" : "rgb(255, 255, 255)");
+      await expect(page.locator(".manuscript-paper")).toContainText("雾港");
       const header = page.locator(agentReader ? ".codex-session-header" : ".workbench-topbar");
       await expect(header).toHaveCSS("height", agentReader ? "36px" : "52px");
       await page.screenshot({ path: testInfo.outputPath(`manuscript-${appearance}-${width}.png`) });

@@ -141,9 +141,10 @@ test("Mac工作台布局、正文操作与阅读位置在真实Core中贯通", a
     await expect(page.locator(".agent-document-actions").getByRole("button", { name: "保存修订", exact: true })).toBeEnabled();
     await navigate(page,"作品资料");
     await expect(editor).toBeVisible();
-    await expect(page.getByRole("region",{name:"当前作品资料",exact:true})).toBeVisible();await navigate(page,"小说");await expect(editor).toContainText("作者继续保留的结尾。");
+    await expect(page.locator(".notice")).toContainText("请先保存当前修改");await expect(editor).toContainText("作者继续保留的结尾。");
     await page.locator(".agent-document-actions").getByRole("button", { name: "保存修订", exact: true }).click();
     await expect(page.locator(".save-state:visible")).toContainText("修订已保存");
+    await navigate(page,"作品资料");await expect(page.getByRole("region",{name:"当前作品资料",exact:true})).toBeVisible();await navigate(page,"小说");await expect(editor).toContainText("作者继续保留的结尾。");
     expect((await read("hetu.documents.get", { document_id: context.document.document_id })).data.content).toBe(content + "\n作者继续保留的结尾。");
     await editor.focus();
     await editor.press(process.platform === "darwin" ? "Meta+ArrowUp" : "Control+Home");

@@ -535,7 +535,7 @@ test(
     await expect(
       page.getByRole("complementary", { name: "作品目录", exact: true }),
     ).toBeVisible();
-    await page.getByRole("button", { name: "第一章 雾港" }).click();
+    await page.getByRole("complementary", {name:"作品目录",exact:true}).getByRole("button", { name: "第一章 雾港",exact:true }).click();
     await expect(
       page.getByText("灯塔在黎明前亮起。", { exact: false }),
     ).toBeVisible();

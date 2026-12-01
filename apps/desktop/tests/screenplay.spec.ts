@@ -64,7 +64,7 @@ test("剧本默认排版、单层目录、场次跳转、源码无损、批注�
   await expect(page.getByRole("textbox",{name:"原文批注意见",exact:true})).toBeVisible();
   await page.getByRole("textbox",{name:"原文批注意见",exact:true}).fill("核对排版选区");
   await page.getByRole("button",{name:"保存批注",exact:true}).click();
-  await expect(page.getByRole("status")).toContainText("已记录固定原文批注");
+  await expect(page.getByRole("status").filter({hasText:"已记录固定原文批注"})).toBeVisible();
   const notes=await page.evaluate(async id=>(window as any).hetuDesktop.read("hetu.annotations.list",{document_id:id}),document.document.document_id);
   const anchor=notes.data.items[0].source_ref;expect(anchor.quote).toBe(quote);expect(anchor.byte_start).toBe(Buffer.byteLength(source.slice(0,source.indexOf(quote))));expect(anchor.byte_end-anchor.byte_start).toBe(Buffer.byteLength(quote));
   await expect(page.getByRole("button",{name:"查看原文批注 1",exact:true})).toBeVisible();
