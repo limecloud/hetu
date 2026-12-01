@@ -4,6 +4,7 @@ import {connectSessionWorkspacePage,sessionWorkspaceHost} from "./session-worksp
 
 for(const surface of ["gui","tui"] as const)test.describe(surface,()=>{
   let host:Awaited<ReturnType<typeof sessionWorkspaceHost>>,bot:any,original:any;
+  test.setTimeout(60000);
   const errors=new WeakMap<Page,string[]>();
   const request=async(input:Record<string,unknown>)=>{
     const result=await host.botRequest(input);expect(result.status,result.error?.message).toBe("succeeded");return result.data;
@@ -19,13 +20,30 @@ for(const surface of ["gui","tui"] as const)test.describe(surface,()=>{
     original=await request({method:"session_read",session_id:created.session_id,format:"conversation"});
     await connectSessionWorkspacePage(page,host);await expect(page.locator(".external-bot-row")).toBeVisible();await page.locator(".external-bot-row").click();
     await expect(page.getByRole("region",{name:"Bots",exact:true})).toBeVisible();
-    await expect(page.locator(".bot-main")).toHaveAttribute("data-session-id",original.session_id);
+    await expect(page.locator(".bot-main")).toHaveAttribute("data-session-id",original.session_id,{timeout:20000});
   });
   test.afterEach(async({page},info)=>{
     if(host)await writeFile(info.outputPath("fixture.json"),JSON.stringify({folder:host.folder,collaboration:host.collaboration},null,2)+"\n");
     if(host)await writeFile(info.outputPath("calls.json"),JSON.stringify(host.calls,null,2)+"\n");
     if(info.status!==info.expectedStatus)await page.screenshot({path:info.outputPath("failure.png")}).catch(()=>{});
     await page.close();await host.close();expect(errors.get(page)).toEqual([]);
+  });
+
+  test("新分屏沿新建回执打开原Bot旁支，目录提交迟到仍启动确切聊天",async({page})=>{
+    test.setTimeout(60000);
+    const bots=page.getByRole("region",{name:"Bots",exact:true});
+    if(surface==="tui")await expect(bots.locator(".codex-terminal")).toHaveAttribute("data-terminal-input-ready","true",{timeout:20000});
+    await bots.getByRole("button",{name:"向右分屏",exact:true}).click();
+    const panes=bots.locator(".execution-pane");await expect(panes).toHaveCount(2,{timeout:20000});
+    const right=panes.nth(1);
+    if(surface==="gui")await right.getByRole("button",{name:"新建旁支聊天",exact:true}).click();
+    await expect(right.locator(".bot-main")).toHaveAttribute("data-session-id",/terminal-/,{timeout:20000});
+    const id=await right.locator(".bot-main").getAttribute("data-session-id");expect(id).not.toBe(original.session_id);
+    await expect.poll(async()=>(await request({method:"session_read",session_id:id,format:"conversation"})).state).toBe("ready");
+    const current=await request({method:"session_read",session_id:id,format:"conversation"});
+    expect(current.bot_ref).toEqual(bot.bot_ref);expect(current.thread_id).not.toBe(original.thread_id);
+    expect((await read()).draft).toBe("原配置保留的中文草稿🌿");
+    expect((await host.wire()).filter(row=>row.method==="turn/start")).toHaveLength(0);
   });
 
   test("修改默认身份和权限后，原聊天可重连并保留固定配置、草稿与输入",async({page},info)=>{
@@ -87,7 +105,7 @@ for(const surface of ["gui","tui"] as const)test.describe(surface,()=>{
     await expect(bots.locator(".bot-main")).toHaveAttribute("data-session-id",side.session_id);
     await bots.getByRole("button",{name:"关闭标签 "+info.title,exact:true}).click();
     await expect(bots.getByRole("tab",{name:info.title,exact:true})).toHaveCount(0);
-    await expect(bots.locator(".bot-main")).toHaveAttribute("data-session-id",original.session_id);
+    await expect(bots.locator(".bot-main")).toHaveAttribute("data-session-id",original.session_id,{timeout:20000});
     if(surface==="tui"){
       // 固定复现后台尺寸变化被锁明确拒绝；不能靠重复运行碰过原竞态。
       host.refuseNextBotResize();await page.setViewportSize({width:1200,height:760});await expect.poll(()=>host.refusedBotResizes()).toBe(1);

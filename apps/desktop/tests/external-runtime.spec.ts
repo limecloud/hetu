@@ -38,7 +38,7 @@ async function closeBot(bots: ReturnType<Page["getByRole"]>) {
 async function openBotSettings(bots: ReturnType<Page["getByRole"]>) {
   let trigger=bots.locator(".bot-inspector").getByRole("button",{name:"Bot 设置",exact:true});
   if(!await trigger.isVisible()){const menu=bots.getByLabel("聊天操作",{exact:true});if(!await menu.evaluate(element=>(element.closest("details") as HTMLDetailsElement).open))await menu.click();trigger=bots.locator(".bot-chat-actions .menu-panel").getByRole("button",{name:"Bot 设置",exact:true});}
-  await trigger.click();await expect(bots.getByText(/\/ 设置$/)).toBeVisible();
+  await trigger.click();await expect(bots.getByRole("navigation",{name:"Bot 设置路径",exact:true}).locator('[aria-current="page"]')).toHaveText("设置");
 }
 
 async function assertPanelFits(page:Page){

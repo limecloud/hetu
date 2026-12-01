@@ -18,7 +18,7 @@ test("Bot名称两处原位编辑、Enter/失焦/Escape和输入法，固定旧�
   const before=await request({method:"session_read",session_id:home.session_id,format:"conversation"});
   async function editName(panel:Locator,old:string,value:string,action:"Enter"|"Escape"){
    await panel.getByRole("button",{name:"重命名 "+old,exact:true}).click();const input=panel.getByRole("textbox",{name:"Bot 名称",exact:true});await expect(input).toBeFocused();expect(await input.evaluate(node=>{const input=node as HTMLInputElement;return [input.selectionStart,input.selectionEnd];})).toEqual([0,old.length]);
-   expect(await panel.locator(".bot-settings-path").innerText()).toContain("/ 设置");await input.fill(value);
+    await expect(panel.locator('.bot-settings-path [aria-current="page"]')).toHaveText("设置");await input.fill(value);
    await input.press(action);
   }
 

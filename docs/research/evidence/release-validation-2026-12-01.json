@@ -8,21 +8,88 @@
     "记忆运行把仍在原轮次重试的临时502误判为终态；仅running且retrying的非用量错误保持原运行，429、用量限制及终态继续失败关闭。",
     "复制后的文稿标签仍固定原documentId，输入写入原稿；显式打开副本并同步标签，保留当前会话阅读页的同一复制动作。",
     "设置测试只检查DOM，未等待show:false的原生窗口显示；部分外观测试漏选外观分类。",
-    "共享审阅夹具缓存名称不同于Core作品名；桌面宿主需刷新真实创作库并使用配套机器工具。"
+    "共享审阅夹具缓存名称不同于Core作品名；桌面宿主需刷新真实创作库并使用配套机器工具。",
+    "Bot新分屏创建回执先于React目录提交，原打开函数误拒绝确切新聊天；回读当前Bot目录后继续核验。",
+    "共享审阅目录未承接当前剧本场次，稿件操作缺重命名；复用原文稿用例补齐。"
   ],
   "checks": [
-    {"command": "cargo test --locked -p hetu-core --test collaboration --test collaboration_library --jobs 2", "passed": 9, "failed": 0},
-    {"command": "python3 -m unittest discover -s tests/tooling -v", "passed": 25, "failed": 0},
-    {"command": "node --test tests/release/*.test.mjs", "passed": 4, "failed": 0},
-    {"command": "npm exec --workspace @hetu/desktop -- tsc --noEmit", "status": "passed"},
-    {"command": "npm run test:e2e:headless --workspace @hetu/desktop -- bot-tools.spec.ts --grep 真实Core添加重命名移除工具", "passed": 1, "failed": 0},
-    {"command": "python3 tools/sync-capability-map.py --check", "status": "passed"},
-    {"github_run": 46541305129, "scope": "website", "passed": 658, "failed": 0},
-    {"github_run": 46541305129, "scope": "headless session workspace", "passed": 97, "failed": 0},
-    {"command": "cargo test --locked -p hetu-core --lib bot_memory_runs::tests --jobs 2", "passed": 18, "failed": 0},
-    {"github_run": 46547196290, "scope": "headless session workspace before transient-error correction", "passed": 95, "failed": 2},
-    {"github_run": 46552793507, "scope": "headless session workspace after transient-error correction", "passed": 97, "failed": 0},
-    {"command": "playwright test work-refresh.spec.ts --grep stdio", "scope": "重新嵌入共享页面的MCP二进制、真实Core与无头浏览器", "passed": 1, "failed": 0}
+    {
+      "command": "cargo test --locked -p hetu-core --test collaboration --test collaboration_library --jobs 2",
+      "passed": 9,
+      "failed": 0
+    },
+    {
+      "command": "python3 -m unittest discover -s tests/tooling -v",
+      "passed": 25,
+      "failed": 0
+    },
+    {
+      "command": "node --test tests/release/*.test.mjs",
+      "passed": 4,
+      "failed": 0
+    },
+    {
+      "command": "npm exec --workspace @hetu/desktop -- tsc --noEmit",
+      "status": "passed"
+    },
+    {
+      "command": "npm run test:e2e:headless --workspace @hetu/desktop -- bot-tools.spec.ts --grep 真实Core添加重命名移除工具",
+      "passed": 1,
+      "failed": 0
+    },
+    {
+      "command": "python3 tools/sync-capability-map.py --check",
+      "status": "passed"
+    },
+    {
+      "github_run": 46541305129,
+      "scope": "website",
+      "passed": 658,
+      "failed": 0
+    },
+    {
+      "github_run": 46541305129,
+      "scope": "headless session workspace",
+      "passed": 97,
+      "failed": 0
+    },
+    {
+      "command": "cargo test --locked -p hetu-core --lib bot_memory_runs::tests --jobs 2",
+      "passed": 18,
+      "failed": 0
+    },
+    {
+      "github_run": 46547196290,
+      "scope": "headless session workspace before transient-error correction",
+      "passed": 95,
+      "failed": 2
+    },
+    {
+      "github_run": 46552793507,
+      "scope": "headless session workspace after transient-error correction",
+      "passed": 97,
+      "failed": 0
+    },
+    {
+      "command": "playwright test work-refresh.spec.ts --grep stdio",
+      "scope": "重新嵌入共享页面的MCP二进制、真实Core与无头浏览器",
+      "passed": 1,
+      "failed": 0
+    },
+    {
+      "command": "npm run build:desktop",
+      "status": "passed"
+    },
+    {
+      "command": "npm run build:task-view",
+      "status": "passed"
+    },
+    {
+      "command": "npm run test:e2e:headless --workspace @hetu/desktop -- bot-continuation.spec.ts --grep 新分屏",
+      "passed": 2,
+      "failed": 0,
+      "scope": "GUI与真实PTY，原Bot/线程/草稿、零模型轮次；先前准备阶段超时记录保留"
+    }
   ],
   "boundaries": [
     "本机未启动真实Electron窗口、操作系统输入、剪贴板或读屏验收。",

@@ -211,7 +211,7 @@ test("图片库按固定人物与正文关联、原比例预览、历史批次�
     expect((await page.evaluate(() => window.hetuDesktop.canon("get"))).blueprint.characters[0].description).toBe("另一个窗口的修改");
     await edit.getByRole("button", { name: "关闭", exact: true }).click();
     await edit.getByRole("button", { name: "放弃修改并关闭", exact: true }).click();
-    await page.getByRole("complementary", { name: "项目导航", exact: true }).getByRole("button", { name: "小说", exact: true }).click();
+    await navigate(page,"小说");
     await openDirectory(page);
     await page
       .getByRole("button", { name: "第一章 雾港", exact: true })

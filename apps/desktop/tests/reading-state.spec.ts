@@ -31,8 +31,7 @@ test("改名及关闭重开保留固定锚点，正文新修订从头阅读", as
     await expect.poll(async () => Object.values((await read()).positions).some((position: any) => position.top > 1500 && position.quote?.quote)).toBe(true);
     const initial = await read(); expect(initial.selected_document_id).toBe(second.document.document_id);
     const top = await page.locator(".manuscript-stage").evaluate(node => node.scrollTop);
-    await page.getByRole("navigation", {name: "文稿目录", exact: true}).getByRole("button", {name: "第二章 归航", exact: true}).click({button:"right"});
-    await page.getByRole("menuitem", {name:"重命名",exact:true}).click();
+    await documentAction(page,"重命名");
     await page.getByRole("textbox", {name:"文稿名称",exact:true}).fill("第二章 归航校订");
     await page.getByRole("button", {name:"保存名称",exact:true}).click();
     await expect(page.locator(".manuscript-title h1")).toHaveText("第二章 归航校订");

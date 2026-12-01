@@ -68,7 +68,7 @@ test("标签固定、颜色、改名和批量关闭保留原会话与草稿，�
       const handlers=(ipcMain as any)._invokeHandlers,original=handlers.get("desktop:agent-session");
       (globalThis as any).__tabCloseConnecting=false;
       handlers.set("desktop:agent-session",async(event:any,method:string,input:any)=>{
-        if(method==="start"&&input.session_id===id){(globalThis as any).__tabCloseConnecting=true;await new Promise<void>(resolve=>{(globalThis as any).__tabCloseRelease=resolve;});}
+        if(method==="select"&&input.session_id===id&&!(globalThis as any).__tabCloseConnecting){(globalThis as any).__tabCloseConnecting=true;await new Promise<void>(resolve=>{(globalThis as any).__tabCloseRelease=resolve;});}
         return original(event,method,input);
       });
     },b.session_id);

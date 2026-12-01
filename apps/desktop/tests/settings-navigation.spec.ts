@@ -50,7 +50,7 @@ test("偏好读取保留原生菜单，设置快捷键变化后重建菜单且�
   await app.evaluate(({Menu})=>{(globalThis as any).__settingsMenu=Menu.getApplicationMenu();});
   const current=await page.evaluate(()=>window.hetuDesktop.settings("get"));
   expect(await app.evaluate(({Menu})=>Menu.getApplicationMenu()===(globalThis as any).__settingsMenu)).toBe(true);
-  await page.evaluate(async state=>{await window.hetuDesktop.settings("update",{expected_revision:state.revision,patch:{shortcuts:{bindings:{"settings.open":[{code:"KeyJ",ctrl:true,alt:true}]}}}});},current);
+  await page.evaluate(async state=>{await window.hetuDesktop.settings("update",{expected_revision:state.revision,patch:{shortcuts:{terminal_policy:"app-first",bindings:{"settings.open":[{code:"KeyJ",ctrl:true,alt:true}]}}}});},current);
   expect(await app.evaluate(({Menu})=>Menu.getApplicationMenu()!.getMenuItemById("hetu-settings")!.accelerator)).toBe("Control+Alt+J");
   expect(await app.evaluate(({Menu})=>Menu.getApplicationMenu()===(globalThis as any).__settingsMenu)).toBe(false);
   await page.evaluate(async()=>{const state=await window.hetuDesktop.settings("get");await window.hetuDesktop.settings("update",{expected_revision:state.revision,patch:{appearance:"dark"}});});

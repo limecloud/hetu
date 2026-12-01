@@ -240,7 +240,7 @@ export function AgentContent({work,snapshot,sessionTitle,children,notify,header,
   function directoryKey(event:React.KeyboardEvent){
     if(event.nativeEvent.isComposing||event.metaKey||event.ctrlKey||event.altKey||event.shiftKey)return;
     const target=event.target as HTMLButtonElement,group=target.closest("section"),heading=group?.querySelector<HTMLButtonElement>(".agent-content-group");
-    const nodes=[...directoryElement.current?.querySelectorAll<HTMLButtonElement>(".agent-content-group, .agent-content-entry")??[]],index=nodes.indexOf(target);
+    const nodes=[...directoryElement.current?.querySelectorAll<HTMLButtonElement>(".agent-content-group, .agent-content-entry, .screenplay-scenes button")??[]],index=nodes.indexOf(target);
     if(["ArrowDown","ArrowUp","Home","End"].includes(event.key)){
       event.preventDefault();nodes[event.key==="Home"?0:event.key==="End"?nodes.length-1:Math.max(0,Math.min(nodes.length-1,index+(event.key==="ArrowDown"?1:-1)))]?.focus();
     }else if(event.key==="ArrowLeft"){
@@ -250,11 +250,11 @@ export function AgentContent({work,snapshot,sessionTitle,children,notify,header,
     }
   }
   function resize(next:number){setWidth(Math.round(Math.max(220,Math.min(440,next))));}
-  function row(entry:Entry){const key=entryKey(entry);return <button key={key} type="button" className="agent-content-entry" data-entry-id={entry.id} aria-current={active===key?"true":undefined} draggable
+  function row(entry:Entry){const key=entryKey(entry),scenes=active===key?tools.current.get(key)?.scenes:undefined;return <React.Fragment key={key}><button type="button" className="agent-content-entry" data-entry-id={entry.id} aria-current={active===key?"true":undefined} draggable
     {...context(entry.title,[{id:"preview",label:"预览",action:()=>open(entry)},{id:"keep",label:"保留标签",action:()=>open(entry,true)},{id:"insert",label:snapshot.surface==="gui"?"附加到会话":"插入终端引用",action:()=>insert(entry)},{id:"edit",label:entry.kind==="document"?"打开文稿编辑":"打开资料",action:()=>edit(entry)},{id:"copy",label:"复制名称",action:()=>desktop.copy(entry.title)}])}
     onClick={()=>void open(entry)} onDoubleClick={()=>void open(entry,true)} onDragStart={event=>{event.dataTransfer.effectAllowed="copy";event.dataTransfer.setData(referenceType,JSON.stringify({work_ref:work,entry}));}}
     onKeyDownCapture={event=>{if(event.nativeEvent.isComposing)return;if(event.key==="Enter"&&(event.ctrlKey||event.metaKey)){event.preventDefault();void open(entry,true);}}}>
-    <Icon name="file" size={14}/><span>{entry.title}</span></button>;}
+    <Icon name="file" size={14}/><span>{entry.title}</span></button>{!!scenes?.length&&<div className="screenplay-scenes" aria-label="当前分集场次">{scenes.map((scene,index)=><button key={index} aria-label={"定位场次 "+scene.number+" "+scene.title} onClick={scene.open}><span className="scene-index">{scene.number}</span><span>{scene.title}</span></button>)}</div>}</React.Fragment>;}
   const directoryControl=work&&<><IconButton icon="document-search" label="快速打开文稿或资料" title={"快速打开文稿或资料 "+shortcutLabel("workspace.quickOpen")} onClick={()=>setQuickOpen(true)}/><IconButton icon="inspector" label="作品目录" aria-pressed={directoryVisible} onClick={()=>showDirectory(!directoryVisible)}/></>;
   const tabs=work&&!!previews.length&&<AgentPreviewTabs sessionTitle={sessionTitle} includeSession={includeSessionTab} tabs={previews.map(item=>({id:entryKey(item.entry),title:item.entry.title+(item.entry.fixed&&outdated(item.entry)?"（旧修订）":"")+(dirty.current.get(entryKey(item.entry))?" *":""),preview:!item.pinned}))} activeId={active} onSelect={select} onClose={close} onKeep={pin} onReveal={reveal} notify={notify}/>;
   const portal=(children:React.ReactNode)=>directoryTarget?createPortal(children,directoryTarget):children;

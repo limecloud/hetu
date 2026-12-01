@@ -27,9 +27,9 @@ test("剧本默认排版、单层目录、场次跳转、源码无损、批注�
   await navigate(page,"剧本");
   const reader=page.getByRole("article",{name:"分集剧本",exact:true});await expect(reader).toBeVisible();
   await openDirectory(page);
-  const directory=page.getByRole("navigation",{name:"文稿目录",exact:true});
+  const directory=page.getByRole("complementary",{name:"作品目录",exact:true});
   expect(await directory.locator(".chapter-group > summary").count()).toBe(0);
-  await expect(directory.getByRole("button",{name:"雾港初见",exact:true})).toHaveCount(1);
+  await expect(directory.locator(".agent-content-entry").filter({hasText:"雾港初见"})).toHaveCount(1);
   await expect(page.getByRole("heading",{name:"雾港初见",exact:true})).toHaveCount(1);
   await expect(reader.locator(".screenplay-scene")).toHaveCount(3);
   await expect(reader.locator(".screenplay-character").first()).toHaveText("江岚 (O.S.)");
