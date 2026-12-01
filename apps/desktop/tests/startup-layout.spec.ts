@@ -174,6 +174,8 @@ test("作品首页与文稿共用中性窗口和连续阅读工作面", async ({
     for (const [width, appearance] of [[1360, "light"], [960, "light"], [1360, "dark"], [960, "dark"]] as const) {
       await page.setViewportSize({ width, height: 850 });
       const settings = await openSettings(application, page);
+      await settings.getByRole("tab", { name: "外观", exact: true }).click();
+      await expect(settings.getByRole("tabpanel", { name: "外观", exact: true })).toBeVisible();
       await settings.getByRole("radio", { name: {system: "跟随系统", light: "浅色", dark: "深色"}[appearance], exact: true }).click();
       await expect(page.locator("html")).toHaveAttribute("data-appearance", appearance, { timeout: 30000 });
       await closeSettings(settings);

@@ -43,8 +43,12 @@ export async function openWorkbenchHost(surface:WorkbenchSurface,page:Page,envir
   }
   try {
     if(surface==="desktop") {
-      app=await electron.launch(process.env.HETU_PACKAGED_APP?{executablePath:process.env.HETU_PACKAGED_APP,args:[],env}:{args:[path.join(root,"apps/desktop")],env:{...env,HETU_APP_SERVER:env.HETU_APP_SERVER??machineBinary("hetu-app-server")}});
+      app=await electron.launch(process.env.HETU_PACKAGED_APP?{executablePath:process.env.HETU_PACKAGED_APP,args:[],env}:{args:[path.join(root,"apps/desktop")],env:{...env,HETU_APP_SERVER:env.HETU_APP_SERVER??machineBinary("hetu-app-server"),HETU_CLI:env.HETU_CLI??machineBinary("hetu"),HETU_MCP:env.HETU_MCP??machineBinary("hetu-mcp")}});
       page=await app.firstWindow();view=page;
+      // 本机登记保留夹具缓存名称，先按真实Core刷新，再用权威作品名称进入。
+      const refresh=page.getByRole("button",{name:"刷新创作库",exact:true});
+      await expect(refresh).toBeEnabled({timeout:30000});await refresh.click();
+      await expect(refresh).toBeEnabled({timeout:30000});
     } else {
       const binary=machineBinary("hetu-mcp");
       if(surface==="codex")client=await codexWorkbench(process.env.HETU_ACCEPT_CODEX_BINARY!,binary,env);

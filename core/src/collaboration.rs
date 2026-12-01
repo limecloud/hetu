@@ -34,13 +34,14 @@ impl CollaborationHub {
             return Ok(None);
         }
         let store = Store::open(&self.directory)?;
-        let _guard = store.read_lock()?;
         let folder = format!("management/{}", self.client);
         if !store.entries("")?.iter().any(|name| name == "management")
             || !store.entries("management")?.iter().any(|name| name == &self.client)
         {
             return Ok(None);
         }
+        // Bots等外部执行目录可先存在；只有管理记录目录存在时才核验作品事务。
+        let _guard = store.read_lock()?;
         for name in store.entries(&folder)? {
             let Some(grant_id) = name.strip_suffix(".json") else { continue; };
             if grant_id.len() != 64 || !grant_id.bytes().all(|b| b.is_ascii_hexdigit() && !b.is_ascii_uppercase()) {

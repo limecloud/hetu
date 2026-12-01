@@ -9,7 +9,7 @@
     "core/src/application/creative_tasks.rs": "101bbc0730f7947b04b9d923e8763e3d7d265fa4603140f31a90cc5c7af9970e",
     "core/src/application/mod.rs": "6a8bde3196c0231089bbbcb2fd5f8a6087739e4f8b9787c188f91fb4cf61ba57",
     "core/src/application/work_scope.rs": "4184101402f5ebb61719c7ae437222e30f24cee89a1e49f38f7b1b71738d257e",
-    "core/src/collaboration/authoring.rs": "8edee8f4f516b71a4d317010826eef217c507874270f081827753ab564574fd1",
+    "core/src/collaboration/authoring.rs": "914bcf0652ea0b2fa5a4d79b4dc443c36ab1ced6e7f4621be83132d83f47ce18",
     "core/src/execution.rs": "92c0f3f9b0f5b8bd20f233e7330b8159a441a9cb21bc3f8eda2054e41dca6a3e",
     "core/src/local_settings.rs": "1bfc55591cbd1c44618c55588f643d752a6ec975f3cf81a711b5eb1bc45a4650",
     "integrations/catalog.json": "c3b605b329f352f881a7acbc84e12f1b548830e0b912ba0e1628924401f130af",

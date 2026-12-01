@@ -250,6 +250,32 @@ fn stable_working_and_feedback_keep_full_task_refs_and_original_operation_recove
 }
 
 #[test]
+fn workspace_access_on_external_execution_only_directory_allows_first_connection() {
+    let temp = tempfile::tempdir().unwrap();
+    let author = Kernel::open(json!({"workspace_path":temp.path().join("作品"),"mode":"author",
+        "create":{"title":"渡口","locale":"zh-CN","operation_key":"init"}})).unwrap();
+    let work = ok(call(&author, "works.list", json!({})))["works"][0]["work_ref"].clone();
+    let directory = temp.path().join("接入");
+    let access = json!({"client_adapter":"codex","collaboration_path":directory,"work_ref":work});
+    let hub = CollaborationHub::open(&directory, "codex").unwrap();
+    for name in [None, Some("bots"), Some("sessions"), Some("computer")] {
+        if let Some(name) = name { std::fs::create_dir_all(directory.join(name)).unwrap(); }
+        assert_eq!(ok(call(&author, "collaboration.workspace_access", access.clone()))["authorized"], false);
+        assert_eq!(hub.management_ref_for_work(&work).unwrap(), None);
+        assert!(!directory.join(".hetu").exists(), "未连接作品的只读查询不初始化事务目录");
+    }
+    // 已存在管理目录时继续失败关闭，不把损坏事务元数据当成未连接。
+    std::fs::create_dir_all(directory.join("management/codex")).unwrap();
+    assert_ne!(call(&author, "collaboration.workspace_access", access.clone())["status"], "succeeded");
+    assert!(hub.management_ref_for_work(&work).is_err());
+    let mut input = access.clone();
+    input["operation_key"] = json!("connect");
+    let grant = ok(call(&author, "collaboration.authorize_workspace", input));
+    assert_eq!(ok(call(&author, "collaboration.workspace_access", access))["authorized"], true);
+    assert_eq!(hub.management_ref_for_work(&work).unwrap(), Some(grant["management_ref"].clone()));
+}
+
+#[test]
 fn workspace_access_rechecks_directory_identity_before_an_author_reconnects() {
     let temp = tempfile::tempdir().unwrap();
     let work = temp.path().join("作品");

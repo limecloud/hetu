@@ -906,6 +906,11 @@ impl Kernel {
             return Ok(json!({"authorized":false,"client_adapter":client}));
         }
         let store = Store::open(&directory)?;
+        if !store.entries("")?.iter().any(|name| name == "management")
+            || !store.entries("management")?.iter().any(|name| name == client)
+        {
+            return Ok(json!({"authorized":false,"client_adapter":client}));
+        }
         let _guard = store.read_lock()?;
         let path = record_path(client, &grant_id)?;
         if !store.exists(&path)? {
