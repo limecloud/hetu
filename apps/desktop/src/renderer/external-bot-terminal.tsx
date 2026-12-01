@@ -27,8 +27,7 @@ export function BotTerminal({session,request,preferences,notify,enabled,register
         try{
           const current=await read();if(!active)return;setSnapshot(current);
           if(!previous||current.generation!==previous.generation||current.terminal_sequence!==previous.terminal_sequence){
-            const delta=previous&&current.generation===previous.generation&&current.terminal_replay!.startsWith(previous.terminal_replay!)?current.terminal_replay!.slice(previous.terminal_replay!.length):current.terminal_replay!;
-            listener({type:"terminal",session_id:current.session_id!,generation:current.generation!,sequence:current.terminal_sequence!,data:delta});
+            listener({type:"terminal_snapshot",snapshot:current});
           }
           previous=current;
         }catch(error){if(active){setReadError(true);errors.current((error as Error).message+" 请关闭重开原会话后核对。");}return;}

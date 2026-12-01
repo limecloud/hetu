@@ -14,13 +14,13 @@ import {useSessionView} from "./session-view.tsx";
 import { repairTerminalScale } from "./terminal-renderer.ts";
 import { terminalTheme } from "./terminal-theme.ts";
 import { useEffectiveAppearance } from "./preferences.tsx";
-import {TerminalStream} from "./terminal-stream.ts";
+import {TerminalStream,type TerminalSnapshotEvent} from "./terminal-stream.ts";
 import {terminalKeyInput} from "./terminal-keys.ts";
 import {useExecutionRevealFocus} from "./agent-composer-focus.ts";
 import "@xterm/xterm/css/xterm.css";
 import {matchesShortcut} from "./workbench-shortcuts.ts";
 
-export type TerminalTransport={read():Promise<SessionSnapshot>;input(value:{session_id?:string;generation?:number;data:string}):Promise<unknown>;resize(value:{session_id?:string;generation?:number;cols:number;rows:number}):Promise<unknown>;subscribe(listener:(event:AgentSessionEvent)=>void):()=>void};
+export type TerminalTransport={read():Promise<SessionSnapshot>;input(value:{session_id?:string;generation?:number;data:string}):Promise<unknown>;resize(value:{session_id?:string;generation?:number;cols:number;rows:number}):Promise<unknown>;subscribe(listener:(event:AgentSessionEvent|TerminalSnapshotEvent)=>void):()=>void};
 
 export function CodexTerminal(props:React.ComponentProps<typeof TerminalSurface>){
   return <SurfaceErrorBoundary resetKey={props.snapshot.session_id??"terminal"} active={props.visible!==false&&props.paneActive!==false&&!props.hidden} title="终端暂时无法显示"><TerminalSurface {...props}/></SurfaceErrorBoundary>;
@@ -112,8 +112,8 @@ function TerminalSurface({ snapshot, preferences, notify,actions,toolbarTarget,t
     const selection = instance.onSelectionChange(() => {
       if (settings.current.terminal_copy_on_select && instance.hasSelection()) void navigator.clipboard.writeText(instance.getSelection()).catch(error => notify(error.message));
     });
-    const receive=(event:AgentSessionEvent)=>{
-      if (event.type === "terminal") output.receive(event);
+    const receive=(event:AgentSessionEvent|TerminalSnapshotEvent)=>{
+      if (event.type === "terminal"||event.type==="terminal_snapshot") output.receive(event);
     };
     const unsubscribe=transport?transport.subscribe(receive):desktop.onAgentSession(receive);
     setStreamError("");void output.sync().catch(error=>setStreamError(error.message));

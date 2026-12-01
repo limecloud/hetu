@@ -22,3 +22,28 @@ test("旧页面关闭后迟到回放不再写入已释放终端",async()=>{
   const syncing=stream.sync();stream.dispose();release(initial);await syncing;
   stream.receive({type:"terminal",session_id:"session-one",generation:1,sequence:2,data:"late"});assert.equal(resets,0);assert(!stream.acceptsInput);
 });
+
+test("Bot合并轮询的完整快照不把连续输入当成缺段，原字节只追加一次",async()=>{
+  let output="",reads=0,accepted="";const states:boolean[]=[];
+  const stream=new TerminalStream({read:async()=>{reads++;return {...initial};},reset:async replay=>{output=replay;},write:data=>{output+=data;},error:error=>{throw error;},inputStatus:ready=>states.push(ready)});
+  await stream.sync();let snapshot={...initial};
+  for(const character of "LEFT-FIXED"){
+    assert(stream.acceptsInput);accepted+=character;
+    snapshot={...snapshot,terminal_sequence:snapshot.terminal_sequence!+2,terminal_replay:snapshot.terminal_replay+character};
+    stream.receive({type:"terminal_snapshot",snapshot});
+  }
+  assert.equal(accepted,"LEFT-FIXED");assert.equal(output,"ALEFT-FIXED");assert.equal(reads,1);assert.deepEqual(states,[false,true]);
+  stream.receive({type:"terminal_snapshot",snapshot});stream.receive({type:"terminal_snapshot",snapshot:initial});
+  stream.receive({type:"terminal_snapshot",snapshot:{...snapshot,generation:0,terminal_sequence:100,terminal_replay:"OLD"}});
+  stream.receive({type:"terminal_snapshot",snapshot:{...snapshot,session_id:"other",terminal_replay:"OTHER"}});
+  assert.equal(output,"ALEFT-FIXED");assert(stream.acceptsInput);stream.dispose();
+});
+
+test("轮询快照与推送共用原字节游标，内容改写仍关闭输入并回读原宿主",async()=>{
+  let output="",reads=0,release=()=>{};const gate=new Promise<void>(resolve=>{release=resolve;});
+  const stream=new TerminalStream({read:async()=>{reads++;if(reads>1)await gate;return reads>1?{...initial,terminal_sequence:8,terminal_replay:"VERIFIED"}:initial;},reset:async replay=>{output=replay;},write:data=>{output+=data;},error:error=>{throw error;}});
+  await stream.sync();stream.receive({type:"terminal",session_id:initial.session_id!,generation:1,sequence:2,data:"B"});
+  stream.receive({type:"terminal_snapshot",snapshot:{...initial,terminal_sequence:4,terminal_replay:"ABCD"}});assert.equal(output,"ABCD");assert(stream.acceptsInput);
+  stream.receive({type:"terminal_snapshot",snapshot:{...initial,terminal_sequence:5,terminal_replay:"CHANGED"}});assert(!stream.acceptsInput);
+  release();await stream.sync();assert.equal(reads,2);assert.equal(output,"VERIFIED");assert(stream.acceptsInput);stream.dispose();
+});

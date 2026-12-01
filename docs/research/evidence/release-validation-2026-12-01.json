@@ -1,6 +1,6 @@
 {
   "date": "2026-12-01",
-  "version": "0.17.6",
+  "version": "0.17.7",
   "scope": "固定0.17.3发行副本、共享阅读恢复、首次连接与完整发行回归",
   "root_causes": [
     "Bots先创建协作根目录后，作品授权读取在确认管理目录存在前获取作品事务锁，误报尚未连接的目录损坏。",
@@ -38,7 +38,8 @@
     "macOS发行Runner的MCP App多工作面与版本旅程分别耗尽60秒和20秒整例预算；保留每一步断言，预算改为120秒和60秒。",
     "终端渲染故障后的焦点恢复早于回放同步，测试立即输入被输入围栏拒绝；先等待data-terminal-input-ready再执行原PTY变量检查。",
     "Apple DMG公证已提交，notarytool wait查询遇到NSURLErrorDomain -1009断网；公证查询与票据动作仅对明确网络错误有界重试同一原操作，submit不重发。",
-    "完整测试与签名打包在同一Mac任务，公证故障会重跑整套回归；拆为固定同SHA的validate与package依赖，公开发布仍等待Mac及便携包全部成功。"
+    "完整测试与签名打包在同一Mac任务，公证故障会重跑整套回归；拆为固定同SHA的validate与package依赖，公开发布仍等待Mac及便携包全部成功。",
+    "Bot终端将轮询合并多个原始输出伪装为单条增量，序号跳跃触发TerminalStream回放并关闭连续输入，固定LEFT-FIXED只受理L；传递完整快照核验原字节前缀后追加差量，真正缺段及改写仍回读。"
   ],
   "checks": [
     {
@@ -558,6 +559,54 @@
       "passed": 4,
       "failed": 0,
       "evidence": "output/release-v0.17.5/v0176-release-guards.log"
+    },
+    {
+      "scope": "Bot合并输出与连续输入的无头浏览器对照",
+      "before": {
+        "input": "L",
+        "reads": 2
+      },
+      "after": {
+        "input": "LEFT-FIXED",
+        "reads": 1
+      },
+      "evidence": [
+        "output/release-v0.17.6/bot-input-diagnosis.json",
+        "output/release-v0.17.6/bot-input-diagnosis-fixed.json"
+      ]
+    },
+    {
+      "scope": "终端流完整快照、增量混合、旧代次、改写和缺段回读",
+      "passed": 5,
+      "failed": 0,
+      "evidence": "output/release-v0.17.6/bot-stream-tests.log"
+    },
+    {
+      "scope": "Bot无头首组未进入业务断言，隔离副本缺运行时产物，重建后再验",
+      "status": "blocked_by_missing_build",
+      "evidence": "output/release-v0.17.6/bot-stream-headless.log"
+    },
+    {
+      "scope": "Bot连续输入、GUI/TUI原线程、分屏、草稿和权限恢复及终端就绪",
+      "passed": 15,
+      "failed": 0,
+      "evidence": "output/release-v0.17.6/bot-stream-installed-runtime.log",
+      "boundary": "当前界面源码，无头Chrome；机器Core/CLI及外部执行宿主来自本机0.17.4开发安装，最终同版构建与包体验证归GitHub。"
+    },
+    {
+      "scope": "v0.17.7版本、资源一致性和npm发布保护",
+      "passed": 4,
+      "failed": 0,
+      "evidence": "output/release-v0.17.6/v0177-release-guards.log"
+    },
+    {
+      "scope": "v0.17.7桌面类型检查和工具回归",
+      "typecheck": "passed",
+      "tooling_passed": 26,
+      "evidence": [
+        "output/release-v0.17.6/v0177-typecheck.log",
+        "output/release-v0.17.6/v0177-tooling.log"
+      ]
     }
   ],
   "boundaries": [
@@ -566,6 +615,7 @@
     "最终本地安装须使用成功发行的同版包并独立校验。",
     "v0.17.3标签保持不可变，正式目录中已有集数的第一集不重复添加第1集；修正断言后以v0.17.4完整重新发行。",
     "v0.17.4未公开发行；v0.17.5需重新通过同SHA的完整门禁、签名公证及安装校验。",
-    "v0.17.5没有公开Release，原标签与公证ID保持；v0.17.6发布仍以完整验证、三平台包体、签名公证及最终安装回读为准。"
+    "v0.17.5没有公开Release，原标签与公证ID保持；v0.17.6发布仍以完整验证、三平台包体、签名公证及最终安装回读为准。",
+    "v0.17.6取消发行，保留原失败与固定复现；v0.17.7需重新完成全部门禁及正式安装。"
   ]
 }
