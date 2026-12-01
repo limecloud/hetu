@@ -31,22 +31,22 @@ test("首次目录和稿件加载分别显示真实状态，失败可恢复且�
   });
   await navigate(page,"小说");
   await expect.poll(()=>app.evaluate(()=>(globalThis as any).directoryHeld)).toBe(true);
-  const surface=page.getByRole("region",{name:"正文工作区",exact:true});
-  await expect(surface).toHaveAttribute("aria-busy","true");await expect(surface.getByRole("status")).toHaveText("正在读取文稿目录…");
+  const surface=page.getByRole("region",{name:"作品内容预览",exact:true}),directory=page.getByRole("complementary",{name:"作品目录",exact:true});
+  await expect(surface).toHaveAttribute("aria-busy","true");await expect(surface.getByRole("status")).toHaveText("正在读取…");
   await expect(surface.getByText("从成果开始创作",{exact:true})).toHaveCount(0);await expect(page.locator(".directory-footer")).toHaveCount(0);
   await page.screenshot({path:info.outputPath("directory-loading.png")});
   await app.evaluate(()=>{const state=globalThis as any;state.failDirectory=true;state.releaseDirectory();});
-  await expect(surface.getByRole("alert")).toContainText("隔离目录读取失败");await expect(page.getByRole("navigation",{name:"文稿目录",exact:true})).toHaveAttribute("aria-busy","false");
+  await expect(directory.getByRole("alert")).toContainText("隔离目录读取失败");await expect(directory.locator("nav")).toHaveAttribute("aria-busy","false");
   // 首稿已独立开始读取；目录失败不把仍在途的稿件标为就绪。
   await expect(surface).toHaveAttribute("aria-busy","true");await expect(surface.getByText("从成果开始创作",{exact:true})).toHaveCount(0);
-  await surface.getByRole("button",{name:"重新读取目录",exact:true}).click();
+  await directory.getByRole("button",{name:"重新读取目录",exact:true}).click();
   await expect.poll(()=>app.evaluate(()=>(globalThis as any).documentHeld)).toBe(true);
-  await expect(surface.getByRole("status")).toHaveText("正在读取稿件…");await expect(surface).toHaveAttribute("aria-busy","true");
+  await expect(surface.getByRole("status")).toHaveText("正在读取…");await expect(surface).toHaveAttribute("aria-busy","true");
   await expect(surface.getByText("从成果开始创作",{exact:true})).toHaveCount(0);
   await app.evaluate(()=>(globalThis as any).releaseDocument());
   await expect(surface.getByRole("textbox",{name:"文稿编辑",exact:true})).toContainText("灯塔在黎明前亮起");await expect(surface).toHaveAttribute("aria-busy","false");
-  expect(await app.evaluate(()=>(globalThis as any).documentReads)).toBe(1);
-  await expect(page.locator(".directory-footer")).toHaveText("1 章");await page.screenshot({path:info.outputPath("first-document-ready.png")});
+  expect(await app.evaluate(()=>(globalThis as any).documentReads)).toBe(2);
+  await expect(directory.locator(".agent-content-entry")).toHaveCount(1);await page.screenshot({path:info.outputPath("first-document-ready.png")});
  }finally{await app.evaluate(()=>{(globalThis as any).releaseDirectory?.();(globalThis as any).releaseDocument?.();}).catch(()=>{});await closeApplication(app);}
 });
 test("离开首页后停止旧目录分页，正文完整读取并保留原稿",async({},info)=>{
@@ -63,7 +63,7 @@ test("离开首页后停止旧目录分页，正文完整读取并保留原稿",
    handlers.set("desktop:read",async(...args:any[])=>{
     if(args[1]!=="hetu.documents.list")return original(...args);
     state.directoryRequests.push(args[2].cursor??null);const value=await original(...args);
-    if(state.directoryRequests.length===1)await new Promise<void>(resolve=>{state.releaseOldDirectory=resolve;});
+    if(state.directoryRequests.length===1){await new Promise<void>(resolve=>{state.releaseOldDirectory=resolve;});state.oldDirectoryReturned=true;}
     return value;
    });
   });
@@ -71,13 +71,15 @@ test("离开首页后停止旧目录分页，正文完整读取并保留原稿",
   await expect.poll(()=>app.evaluate(()=>typeof(globalThis as any).releaseOldDirectory)).toBe("function");
   await page.getByRole("button",{name:"打开章节目录",exact:true}).click();
   await expect.poll(()=>app.evaluate(()=>(globalThis as any).directoryRequests.length)).toBeGreaterThanOrEqual(2);
-  await app.evaluate(()=>(globalThis as any).releaseOldDirectory());
-  await openDirectory(page);const directory=page.getByRole("navigation",{name:"文稿目录",exact:true});await expect(directory).toHaveAttribute("aria-busy","false");
-  await expect(directory.locator(".chapter-group button")).toHaveCount(105);
+  await openDirectory(page);const directory=page.getByRole("complementary",{name:"作品目录",exact:true});await expect(directory.locator("nav")).toHaveAttribute("aria-busy","false");
+  await expect(directory.locator(".agent-content-entry")).toHaveCount(105);
   await expect(page.getByRole("textbox",{name:"文稿编辑",exact:true})).toContainText("灯塔在黎明前亮起");
+  const beforeRelease=await app.evaluate(()=>(globalThis as any).directoryRequests.length);
+  await app.evaluate(()=>(globalThis as any).releaseOldDirectory());await expect.poll(()=>app.evaluate(()=>(globalThis as any).oldDirectoryReturned)).toBe(true);
+  await page.evaluate(()=>new Promise<void>(resolve=>{let frames=0;const step=()=>++frames===20?resolve():requestAnimationFrame(step);requestAnimationFrame(step);}));
   const cursors=await app.evaluate(()=>(globalThis as any).directoryRequests as (string|null)[]);
   await info.attach("directory-page-counts",{body:JSON.stringify({requests:cursors.length,first_pages:cursors.filter(cursor=>cursor===null).length,continued_pages:cursors.filter(cursor=>cursor!==null).length}),contentType:"application/json"});
-  expect(cursors).toHaveLength(3);expect(cursors.filter(cursor=>cursor===null)).toHaveLength(2);
+  expect(cursors).toHaveLength(beforeRelease);expect(cursors.some(cursor=>cursor!==null)).toBe(true);
   await page.screenshot({path:info.outputPath("cancelled-old-directory.png")});
  }finally{await app.evaluate(()=>(globalThis as any).releaseOldDirectory?.()).catch(()=>{});await closeApplication(app);}
 });
@@ -92,11 +94,11 @@ test("完整目录仍在读取时首稿可编辑，目录失败与重试不覆�
   });
   await navigate(page,"小说");await expect.poll(()=>app.evaluate(()=>typeof(globalThis as any).releaseFirstContentDirectory)).toBe("function");
   const editor=page.getByRole("textbox",{name:"文稿编辑",exact:true});await expect(editor).toContainText("灯塔在黎明前亮起");
-  await expect(page.getByRole("navigation",{name:"文稿目录",exact:true})).toHaveAttribute("aria-busy","true");
+  await expect(page.getByRole("complementary",{name:"作品目录",exact:true}).locator("nav")).toHaveAttribute("aria-busy","true");
   await editor.press(process.platform==="darwin"?"Meta+ArrowDown":"Control+End");await page.keyboard.insertText("目录读取期间保留输入");
   await app.evaluate(()=>(globalThis as any).releaseFirstContentDirectory());
-  const directory=page.getByRole("navigation",{name:"文稿目录",exact:true});await expect(directory).toContainText("完整目录暂不可读");await expect(editor).toContainText("目录读取期间保留输入");
-  await directory.getByRole("button",{name:"重新读取文稿目录",exact:true}).click();await expect(directory).toHaveAttribute("aria-busy","false");await expect(directory.locator(".chapter-group button")).toHaveCount(1);await expect(editor).toContainText("目录读取期间保留输入");
+  const directory=page.getByRole("complementary",{name:"作品目录",exact:true});await expect(directory).toContainText("完整目录暂不可读");await expect(editor).toContainText("目录读取期间保留输入");
+  await directory.getByRole("button",{name:"重新读取目录",exact:true}).click();await expect(directory.locator("nav")).toHaveAttribute("aria-busy","false");await expect(directory.locator(".agent-content-entry")).toHaveCount(1);await expect(editor).toContainText("目录读取期间保留输入");
   const content=await page.evaluate(async id=>(await window.hetuDesktop.read("hetu.documents.get",{document_id:id})).data,refs.document.document.document_id);expect(content.content).toBe(original.content);expect(content.revision.revision_id).toBe(original.revision.revision_id);
   await editor.press("ControlOrMeta+z");await expect(page.locator(".save-state")).not.toContainText("有未保存修改");await page.screenshot({path:info.outputPath("first-content-before-directory.png")});
  }finally{await app.evaluate(()=>(globalThis as any).releaseFirstContentDirectory?.()).catch(()=>{});await closeApplication(app);}

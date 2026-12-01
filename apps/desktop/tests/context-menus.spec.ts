@@ -4,7 +4,7 @@ import {tmpdir} from "node:os";
 import path from "node:path";
 import {spawnSync} from "node:child_process";
 import {AppServer} from "../src/main/rpc.ts";
-import {documentAction, navigate, closeApplication, observeApplicationShutdown} from "./navigation.ts";
+import {documentAction, openDirectory, navigate, closeApplication, observeApplicationShutdown} from "./navigation.ts";
 import {fixtureBinary, machineBinary} from "./acceptance-paths.ts";
 
 test("右键固定选区、格式子菜单、块事务、批注、目录改名与原生输入撤销", async ({}, info) => {
@@ -77,17 +77,17 @@ test("右键固定选区、格式子菜单、块事务、批注、目录改名�
     await expect.poll(async () => (await page.evaluate(async id => window.hetuDesktop.read("hetu.annotations.list", {document_id: id}), id)).data.items.length).toBe(1);
     const annotations = await page.evaluate(async id => window.hetuDesktop.read("hetu.annotations.list", {document_id: id}), id);
     expect(annotations.data.items[0].source_ref.quote).toBe("普通");
-    if (!await page.getByRole("navigation", {name: "文稿目录", exact: true}).isVisible()) await page.getByRole("button", {name: "卷章目录", exact: true}).click();
-    const entry = page.getByRole("navigation", {name: "文稿目录", exact: true}).getByRole("button", {name: refs.document.document.title, exact: true});
+    await openDirectory(page);
+    const entry = page.getByRole("complementary", {name: "作品目录", exact: true}).getByRole("button", {name: refs.document.document.title, exact: true});
     await entry.click({button: "right"}); await page.getByRole("menuitem", {name: "重命名", exact: true}).click();
     await page.getByRole("textbox", {name: "文稿名称", exact: true}).fill("右键改名后的章节");
     await page.getByRole("button", {name: "保存名称", exact: true}).click();
-    await expect(page.getByRole("navigation", {name: "文稿目录", exact: true}).getByRole("button", {name: "右键改名后的章节", exact: true})).toBeVisible();
+    await expect(page.getByRole("complementary", {name: "作品目录", exact: true}).getByRole("button", {name: "右键改名后的章节", exact: true})).toBeVisible();
     await expect(page.getByRole("heading", {name: "右键改名后的章节", exact: true})).toBeVisible();
     expect((await page.evaluate(async id => window.hetuDesktop.read("hetu.documents.get", {document_id: id}), id)).data.content).toBe(source);
-    const renamedEntry = page.getByRole("navigation", {name: "文稿目录", exact: true}).getByRole("button", {name: "右键改名后的章节", exact: true});
+    const renamedEntry = page.getByRole("complementary", {name: "作品目录", exact: true}).getByRole("button", {name: "右键改名后的章节", exact: true});
     await renamedEntry.click({button: "right"}); await page.getByRole("menuitem", {name: "复制文稿", exact: true}).click();
-    const copyEntry = page.getByRole("navigation", {name: "文稿目录", exact: true}).getByRole("button", {name: "右键改名后的章节 副本", exact: true});
+    const copyEntry = page.getByRole("complementary", {name: "作品目录", exact: true}).getByRole("button", {name: "右键改名后的章节 副本", exact: true});
     await expect(copyEntry).toBeVisible();
     await expect(page.getByRole("dialog", {name: "原文批注", exact: true})).toHaveCount(0);
     const copy = await page.evaluate(async work => {
@@ -110,7 +110,7 @@ test("右键固定选区、格式子菜单、块事务、批注、目录改名�
     expect(afterCancel.data.documents).toHaveLength(2);
     await app.evaluate(({dialog}) => {dialog.showMessageBox = async () => ({response: 1, checkboxChecked: false});});
     await copyEntry.click({button: "right"}); await page.getByRole("menuitem", {name: "复制文稿", exact: true}).click();
-    await expect(page.getByRole("navigation", {name: "文稿目录", exact: true}).getByRole("button", {name: "右键改名后的章节 副本 副本", exact: true})).toBeVisible();
+    await expect(page.getByRole("complementary", {name: "作品目录", exact: true}).getByRole("button", {name: "右键改名后的章节 副本 副本", exact: true})).toBeVisible();
     await page.evaluate(async () => {const state = await window.hetuDesktop.settings("preferences"); await window.hetuDesktop.settings("update", {expected_revision: state.revision, patch: {execution_mode: "auto"}});});
     await navigate(page, "返回创作库");
     const input = page.getByRole("textbox", {name: "搜索作品", exact: true}); await input.fill("默认"); await input.press("ControlOrMeta+a"); await input.click({button: "right"});

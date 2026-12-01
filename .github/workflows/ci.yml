@@ -35,6 +35,8 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - name: Install locked dependencies
         run: npm ci
+      - name: Install shared browser for mixed host tests
+        run: npx playwright install chromium
       - name: Verify release versions and shared resources
         run: |
           node "tools/verify-release.mjs"

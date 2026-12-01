@@ -54,11 +54,11 @@ test(
         .click();
       await page.getByRole("button", { name: /插件集成测试/ }).click();
       await openDirectory(page);
-      const directory = page.getByRole("navigation", {
-        name: "文稿目录",
+      const directory = page.getByRole("complementary", {
+        name: "作品目录",
         exact: true,
       });
-      const chapters = directory.locator(".chapter-group").getByRole("button");
+      const chapters = directory.locator(".agent-content-entry");
       await expect(chapters).toHaveCount(103);
       await expect(chapters.first()).toHaveText(
         "目录试读第102章",
@@ -68,13 +68,13 @@ test(
       );
       await expect(chapters.first()).toBeInViewport();
       await expect(page.locator(".sidebar-project")).toBeHidden();
-      await expect(page.getByRole("tablist", {name: "作品侧栏"})).toBeVisible();
-      await expect(page.getByRole("tab", {name: "目录", exact: true})).toHaveAttribute("aria-selected", "true");
+      await expect(directory).toBeVisible();
+      await expect(page.getByRole("complementary", {name:"会话导航",exact:true})).toBeVisible();
       await expect(
-        directory.locator("summary", { hasText: "第一卷 海上" }),
+        directory.locator(".agent-content-group", { hasText: "第一卷 海上" }),
       ).toBeVisible();
       await expect(
-        directory.locator("summary", { hasText: "未分卷" }),
+        directory.locator(".agent-content-group", { hasText: "未分卷" }),
       ).toBeVisible();
       await chapters.first().click();
       await expect(
@@ -84,14 +84,14 @@ test(
       await expect(page.locator(".profile-structure")).toHaveCount(0);
       await expect(page.getByRole("button", { name: "打开章节目录", exact: true })).toBeVisible();
       await openDirectory(page);
-      const directoryAfterProfile = page.getByRole("navigation", { name: "文稿目录", exact: true });
+      const directoryAfterProfile = page.getByRole("complementary", { name: "作品目录", exact: true });
       await expect(directoryAfterProfile.getByRole("button", { name: "目录试读第102章", exact: true })).toBeVisible();
       await directoryAfterProfile.getByRole("button", { name: "第一章 雾港", exact: true }).click();
       await expect(page.locator(".manuscript-title h1")).toHaveText("第一章 雾港");
       await expect(directory.getByRole("button", { name: "第一章 雾港", exact: true })).toHaveAttribute("aria-current", "page");
       await navigate(page, "作品资料");
       await openDirectory(page);
-      const first = page.getByRole("navigation", { name: "文稿目录", exact: true }).getByRole("button", { name: "目录试读第102章", exact: true });
+      const first = page.getByRole("complementary", { name: "作品目录", exact: true }).getByRole("button", { name: "目录试读第102章", exact: true });
       await first.focus();
       await first.press("Enter");
       await expect(page.locator(".manuscript-title h1")).toHaveText("目录试读第102章");
@@ -119,7 +119,7 @@ test(
       await navigate(page, "作品资料");
       await expect(page.locator(".profile-structure")).toHaveCount(0);
       await openDirectory(page);
-      await page.getByRole("navigation", { name: "文稿目录", exact: true }).getByRole("button", { name: "第一集", exact: true }).click();
+      await page.getByRole("complementary", { name: "作品目录", exact: true }).getByRole("button", { name: "第1集 第一集", exact: true }).click();
       await expect(page.locator(".manuscript-title h1")).toHaveText("第一集");
       await page.screenshot({
         path: path.join(root, "output/plugin-doc-qa/work-structure.png"),

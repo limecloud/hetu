@@ -52,7 +52,7 @@ test("登录前保留草稿，原生登录接续原会话，账号或渠道变�
   const before=await get();expect(before.thread_id).toBeUndefined();
   // 首次启动失败仍可关闭创建面板，保留已建立的原会话。
   if(await dialog.isVisible())await dialog.getByRole("button",{name:"关闭创建会话",exact:true}).click();
-  await expect(page.getByText(before.error!,{exact:true})).toHaveCount(1);await expect(page.getByRole("status").filter({hasText:"需要登录"})).toBeVisible();
+  await expect(page.getByText(before.error!,{exact:true})).toHaveCount(1);await expect(page.getByRole("alert").filter({hasText:"登录后继续原会话"})).toBeVisible();
   await expect(page.getByRole("button",{name:"发送",exact:true})).toBeDisabled();
   const input=page.getByRole("textbox",{name:"发送给 Agent",exact:true});await input.fill("登录前的未发送草稿🌿");await input.blur();await expect.poll(async()=>(await get()).draft).toBe("登录前的未发送草稿🌿");
   await page.screenshot({path:info.outputPath("login-required.png")});

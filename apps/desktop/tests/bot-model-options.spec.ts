@@ -12,7 +12,7 @@ type Fixture=Awaited<ReturnType<typeof launchBotModel>>;
 const frames=async(file:string)=>(await readFile(file,"utf8")).split("\n").filter(Boolean).map(line=>JSON.parse(line));
 async function closeBotSettings(page:Page){
  const picker=page.getByRole("dialog",{name:"选择引擎与模型",exact:true});if(await picker.isVisible())await page.keyboard.press("Escape");
- const back=page.getByRole("button",{name:"返回 Bots",exact:true});if(await back.isVisible())await back.click();await closeSettings(page);
+ const fieldBack=page.getByRole("button",{name:"返回 Bot 设置",exact:true});if(await fieldBack.isVisible())await fieldBack.click();const back=page.getByRole("button",{name:"返回 Bots",exact:true});if(await back.isVisible())await back.click();await closeSettings(page);
 }
 async function prepare(directory:string){
  const r=await launchBotModel(directory);

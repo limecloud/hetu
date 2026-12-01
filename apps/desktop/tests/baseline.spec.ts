@@ -74,7 +74,7 @@ test("空插件目录的小说大纲、剧本阅读、视频播放与区间反�
     await page.getByRole("button", { name: /默认剧本/ }).click();
     await navigate(page, "剧本");
     await openDirectory(page);
-    await page.getByRole("button", { name: /雾港初见/ }).click();
+    await page.getByRole("complementary",{name:"作品目录",exact:true}).getByRole("button", { name: "第1集 雾港初见",exact:true }).click();
     await expect(page.locator(".manuscript-paper")).toContainText("船还没来");
     await navigate(page, "返回创作库");
     await page.getByRole("button", { name: /默认视频/ }).click();

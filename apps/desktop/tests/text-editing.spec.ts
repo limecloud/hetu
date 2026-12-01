@@ -55,7 +55,7 @@ test("语义阅读、确切原文选区、格式撤销、纯文本粘贴与剧�
     await page.getByRole("button", {name: "添加批注", exact: true}).click();
     await page.getByRole("textbox", {name: "原文批注意见", exact: true}).fill("保留此处表达");
     await page.getByRole("button", {name: "保存批注", exact: true}).click();
-    await expect(page.getByRole("status")).toContainText("已记录固定原文批注");
+    await expect(page.locator(".notice[role=status]")).toContainText("已记录固定原文批注");
     const read = (id: string) => page.evaluate(async id => (window as any).hetuDesktop.read("hetu.documents.get", {document_id: id}), id);
     const annotations = await page.evaluate(async id => (window as any).hetuDesktop.read("hetu.annotations.list", {document_id: id}), refs.document.document.document_id);
     expect(annotations.data.items[0].source_ref).toMatchObject({quote: "斜体🌿", byte_start: Buffer.byteLength(source.slice(0, source.indexOf("斜体")))});

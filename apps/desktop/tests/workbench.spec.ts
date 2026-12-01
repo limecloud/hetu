@@ -456,7 +456,7 @@ test(
     await page
       .getByRole("button", { name: "查询并恢复原保存", exact: true })
       .click();
-    await expect(page.getByRole("status")).toContainText("原保存操作已确认");
+    await expect(page.locator(".notice[role=status]")).toContainText("原保存操作已确认");
     const reread = await page.evaluate(
       async (ref) =>
         (window as any).hetuDesktop.tasks("call", ref, {
@@ -533,7 +533,7 @@ test(
     await page.getByRole("button", { name: "插件集成测试" }).click();
     await openDirectory(page);
     await expect(
-      page.getByRole("navigation", { name: "文稿目录", exact: true }),
+      page.getByRole("complementary", { name: "作品目录", exact: true }),
     ).toBeVisible();
     await page.getByRole("button", { name: "第一章 雾港" }).click();
     await expect(
@@ -869,7 +869,7 @@ test(
       .getByRole("textbox", { name: "原文批注意见" })
       .fill("保留人物动作，补足日记的伏笔。");
     await page.getByRole("button", { name: "保存批注", exact: true }).click();
-    await expect(page.getByRole("status")).toContainText("已记录固定原文批注");
+    await expect(page.locator(".notice[role=status]")).toContainText("已记录固定原文批注");
     const read = (action: string, input: unknown) =>
       page.evaluate(
         async ({ action, input }) =>
@@ -915,7 +915,7 @@ test(
     ).toBe(before.data.revision.revision_id);
     await editor.dispatchEvent("compositionend", { data: "中文" });
     await page.getByRole("button", { name: "保存修订", exact: true }).click();
-    await expect(page.getByRole("status")).toContainText("已保存新修订");
+    await expect(page.locator(".notice[role=status]")).toContainText("已保存新修订");
     expect(
       (
         await read("hetu.documents.get", {
@@ -950,7 +950,7 @@ test(
     page = await open();
     await page.getByRole("button", { name: "恢复编辑", exact: true }).click();
     await page.getByRole("button", { name: "保存修订", exact: true }).click();
-    await expect(page.getByRole("status")).toContainText("已保存新修订");
+    await expect(page.locator(".notice[role=status]")).toContainText("已保存新修订");
     const recovered = await read("hetu.documents.history", {
       document_id: context.document.document_id,
     });

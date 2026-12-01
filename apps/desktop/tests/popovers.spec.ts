@@ -3,7 +3,7 @@ import {mkdtemp, mkdir, writeFile} from "node:fs/promises";
 import {tmpdir} from "node:os";
 import path from "node:path";
 import {spawnSync} from "node:child_process";
-import {documentAction, openSettings, closeSettings, closeApplication, navigate} from "./navigation.ts";
+import {documentAction, openSettings, closeSettings, closeApplication, openDirectory, navigate} from "./navigation.ts";
 
 test("整合侧栏、文稿标题与浮层键盘保持编辑状态", async ({}, info) => {
   const root = path.resolve("../.."), folder = await mkdtemp(path.join(tmpdir(), "hetu-popovers-"));
@@ -26,8 +26,8 @@ test("整合侧栏、文稿标题与浮层键盘保持编辑状态", async ({}, 
     await navigate(page, "小说");
     const editor = page.getByRole("textbox", {name: "文稿编辑", exact: true});
     await expect(editor).toBeVisible();
-    const sidebar = page.getByRole("complementary", {name: "项目导航", exact: true});
-    await expect(sidebar.getByRole("navigation", {name: "文稿目录", exact: true})).toBeVisible();
+    const sidebar = page.getByRole("complementary", {name: "会话导航", exact: true});
+    await openDirectory(page);await expect(sidebar.getByRole("complementary", {name: "作品目录", exact: true})).toBeVisible();
     expect((await sidebar.boundingBox())!.width).toBe(280);
     await expect(page.locator(".document-layout > .manuscript-directory")).toHaveCount(0);
     await expect(page.locator(".manuscript-header h1")).toHaveCount(0);
@@ -64,10 +64,10 @@ test("整合侧栏、文稿标题与浮层键盘保持编辑状态", async ({}, 
     await page.screenshot({path: info.outputPath("single-sidebar-dark.png")});
     await page.setViewportSize({width: 760, height: 940});
     await expect(sidebar).toBeHidden();
-    await page.getByRole("button", {name: "卷章目录", exact: true}).click();
+    await openDirectory(page);
     await expect(sidebar).toBeVisible();
     await sidebar.getByRole("button", {name: "第一章 雾港", exact: true}).click();
-    await expect(sidebar).toBeHidden(); await expect(editor).toBeVisible();
+    await page.getByRole("button",{name:"折叠左侧栏",exact:true}).click();await expect(sidebar).toBeHidden(); await expect(editor).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     await page.screenshot({path: info.outputPath("single-sidebar-narrow.png")});
     await page.setViewportSize({width: 1440, height: 940});

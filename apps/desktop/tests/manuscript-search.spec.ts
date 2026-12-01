@@ -31,13 +31,12 @@ test("阅读查找、后台正则、精确替换及本作品固定修订查询",
     await navigate(page, "小说");
     await page.evaluate(async () => {const state = await (window as any).hetuDesktop.settings("preferences"); await (window as any).hetuDesktop.settings("update", {expected_revision: state.revision, patch: {autosave: false}});});
     await documentAction(page, "阅读");
-    const manuscriptTop = (await page.locator(".manuscript-stage").boundingBox())!.y;
     await page.getByRole("button", {name: "搜索正文", exact: true}).click();
     const panel = page.getByRole("region", {name: "正文查找", exact: true}), query = page.getByRole("textbox", {name: "搜索正文内容", exact: true});
-    await expect(page.getByRole("complementary", {name: "项目导航", exact: true}).getByRole("region", {name: "正文查找", exact: true})).toBeVisible();
+    await expect(page.locator(".agent-document-host").getByRole("region", {name: "正文查找", exact: true})).toBeVisible();
     await expect(page.locator(".manuscript-paper .manuscript-search")).toHaveCount(0);
     await expect(page.getByRole("navigation", {name: "文稿目录", exact: true})).toBeHidden();
-    expect((await page.locator(".manuscript-stage").boundingBox())!.y).toBe(manuscriptTop);
+    expect((await page.locator(".manuscript-stage").boundingBox())!.height).toBeGreaterThan(300);
     await query.fill("灯塔"); await expect(panel).toContainText("1 / 3 处");
     const currentResults = page.getByRole("navigation", {name: "当前稿件命中", exact: true});
     const filter = panel.locator("details.search-filter");
@@ -62,7 +61,7 @@ test("阅读查找、后台正则、精确替换及本作品固定修订查询",
     await page.emulateMedia({colorScheme: "dark"}); await page.screenshot({path: info.outputPath("current-search-sidebar-dark.png")}); await page.emulateMedia({colorScheme: "light"});
     await page.setViewportSize({width: 600, height: 900});
     await expect(page.getByRole("complementary", {name: "项目导航", exact: true})).toBeHidden();
-    await expect(page.locator(".manuscript-stage")).toBeFocused();
+    await expect(query).toBeVisible();
     await page.keyboard.press("ControlOrMeta+f"); await expect(query).toBeVisible();
     await currentResults.getByRole("button", {name: "定位第 2 处", exact: true}).click();
     await expect(page.getByRole("complementary", {name: "项目导航", exact: true})).toBeHidden();

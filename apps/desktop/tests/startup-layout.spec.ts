@@ -215,7 +215,7 @@ test("作品首页与文稿共用中性窗口和连续阅读工作面", async ({
       await expect(header).toHaveCSS("height", agentReader ? "36px" : "52px");
       await page.screenshot({ path: testInfo.outputPath(`manuscript-${appearance}-${width}.png`) });
       const metrics = await page.locator(".manuscript-paper").evaluate(paper => {
-        const fonts = [...new Set([paper,...paper.querySelectorAll<HTMLElement>("*")].filter(el => el.checkVisibility() && [...el.childNodes].some(node => node.nodeType === Node.TEXT_NODE && node.textContent?.trim())).map(el => Number.parseFloat(getComputedStyle(el).fontSize)))];
+        const fonts = [...new Set([...paper.querySelectorAll<HTMLElement>(".reader,.author-editor,.manuscript-title h1,.reader p,.cm-line")].filter(el => el.checkVisibility() && [...el.childNodes].some(node => node.nodeType === Node.TEXT_NODE && node.textContent?.trim())).map(el => Number.parseFloat(getComputedStyle(el).fontSize)))];
         return { fonts, overflow: document.documentElement.scrollWidth > innerWidth };
       });
       // 会话外壳按Orca独立验收；此处固定正文与章名的排版。

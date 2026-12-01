@@ -29,7 +29,7 @@ test("写作工具逐项预览与复制，固定原文且不直接执行Agent", 
       clipboard.writeText("保留原剪贴板");
       const handlers = (ipcMain as any)._invokeHandlers;
       (globalThis as any).__agentCalls = 0;
-      handlers.set("desktop:agent-session", async () => { (globalThis as any).__agentCalls++; throw new Error("写作工具不得启动Agent"); });
+      const agent=handlers.get("desktop:agent-session");handlers.set("desktop:agent-session",async(event,method,...args)=>{if(["new","start","send","command","insert","paste_draft","native_import","fork"].includes(method)){(globalThis as any).__agentCalls++;throw Error("写作工具不得启动Agent");}return agent(event,method,...args);});
     });
     const clipboard = () => app.evaluate(({clipboard}) => clipboard.readText());
     await page.getByRole("button", {name: "刷新创作库", exact: true}).click();
@@ -102,7 +102,7 @@ test("写作工具逐项预览与复制，固定原文且不直接执行Agent", 
       });
     });
     await menu.click(); await page.getByRole("menuitem", {name: /^章纲/}).click();
-    await expect(page.getByRole("status")).toHaveText("正在准备固定上下文…");
+    await expect(page.getByRole("status").filter({hasText:"正在准备固定上下文…"})).toBeVisible();
     await expect.poll(() => app.evaluate(() => !!(globalThis as any).__releasePrompt)).toBe(true);
     await page.keyboard.press("Escape");
     await app.evaluate(() => (globalThis as any).__releasePrompt());

@@ -410,6 +410,7 @@ function CurrentDocuments({ work, documentId, notify, ai, reviewTask,host }: Sur
   useEffect(() => {
     shell.setDocumentTools(selected ? {
       title: selected.document.title,
+      ...(!reference?{rename:()=>setRenaming({...selected.document,current_revision_id:selected.revision.revision_id}),duplicate:()=>duplicate({...selected.document,current_revision_id:selected.revision.revision_id})}:{}),
       scenes: scenes.map((scene,index)=>({number:String(scene.number??index+1),title:displayedContent.slice(scene.textFrom,scene.textTo).trim(),open:()=>jumpScene(scene.from)})),
       readOnly: !!reference,
       dirty: !reference && (content !== selected.content || !!pending.current),
@@ -625,7 +626,9 @@ function CurrentDocuments({ work, documentId, notify, ai, reviewTask,host }: Sur
             capturePosition(JSON.stringify([result.document.document_id, result.revision.revision_id]));
           current.current = {...loaded, document: result.document, revision: result.revision};
           setSelected({...current.current, episode_id: selected?.episode_id});
+          host?.saved({...current.current,document:result.document,revision:result.revision});
         }
+        window.dispatchEvent(new CustomEvent("hetu:work-changed",{detail:{work_ref:work}}));
         setRenaming(undefined); setReload(value => value + 1); notify("文稿已更新。");
       }}/>}
       {moving && <DocumentMove source={moving} documents={documents} workKind={work.kind as "novel" | "drama"} workId={work.object_id} onClose={() => {setMoving(undefined); editorSurface.current?.focus();}} onMoved={receiveMove}/>}

@@ -66,9 +66,7 @@ export function BotChatPane({pane,scope,selected,sessions,homeId,ensureHome,init
     if(homeFiles.active)await homeFiles.showSession();
     if(id===session?.session_id&&!tabView.closed&&!(connect&&session.thread_id&&session.state==="stopped"))return;
     return perform(async()=>{
-    // 新建回执可先于React目录提交；回读当前Bot目录后再核验原聊天。
-    const catalog=sessions.some(item=>item.session_id===id)?sessions:await onSessionsChanged();
-    if(!catalog?.some(item=>item.session_id===id))throw Error("原聊天不在当前Bot目录中。");
+    // 目录是异步视图；确切回执由下方Core详情核验Bot身份，不能被旧目录否决。
     await flush();const previous=draft.current.id,restore=await view.bind(id);
     try{const value=await readSession(id);if(connect&&botsEnabled&&selected.bot.status==="active"&&(value.surface==="gui"||value.client==="codex")&&value.thread_id&&value.state==="stopped"&&value.bot_ref?.bot_id===selected.bot_ref.bot_id){await view.request({method:"session_restore",session_id:id,generation:value.generation,operation_key:crypto.randomUUID()});await readSession(id);}}
     catch(error){await restore();if(previous&&previous!==id)await readSession(previous);throw error;}

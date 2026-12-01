@@ -1,6 +1,43 @@
 import {test,expect} from "@playwright/test";
 import {sessionWorkspaceHost,connectSessionWorkspacePage} from "./session-workspace-host.ts";
 
+test("重载后先恢复持久阅读选择，再打开当前作品首稿",async({page})=>{
+  test.setTimeout(60000);const host=await sessionWorkspaceHost();
+  try{
+    const made=await host.read("hetu.documents.create",{kind:"novel_chapter",title:"第二章 持久阅读",source_format:"markdown",content:"重新打开仍阅读这一章。",operation_key:"persisted-reading"});
+    expect(made.status).toBe("succeeded");const id=made.data.document.document_id;
+    await connectSessionWorkspacePage(page,host);
+    await page.evaluate(({work,id})=>window.hetuDesktop.readingState("save",{work_ref:work,patch:{selected_document_id:id}}),{work:host.work,id});
+    await page.reload();await page.evaluate(()=>(window as any).sessionFixture.openDocument());
+    await expect(page.locator(".manuscript-title h1").filter({visible:true})).toHaveText("第二章 持久阅读");
+    await expect(page.getByRole("textbox",{name:"文稿编辑",exact:true})).toContainText("重新打开仍阅读这一章。");
+  }finally{await page.close();await host.close();}
+});
+
+test("首稿在完整目录回包前可编辑，目录失败与重试保留原输入",async({page})=>{
+  test.setTimeout(60000);const host=await sessionWorkspaceHost();
+  let release:()=>void=()=>{},held=false;
+  try{
+    await page.route("**/rpc",async route=>{
+      const input=route.request().postDataJSON();
+      if(input.method==="read"&&input.args[0]==="hetu.documents.list"&&!held){
+        held=true;await new Promise<void>(resolve=>{release=resolve;});
+        await route.fulfill({json:{error:"完整目录暂不可读。"}});return;
+      }
+      await route.continue();
+    });
+    await connectSessionWorkspacePage(page,host);
+    await page.evaluate(()=>(window as any).sessionFixture.openDocument());
+    const editor=page.getByRole("textbox",{name:"文稿编辑",exact:true});await expect(editor).toBeVisible();expect(held).toBe(true);
+    const directory=page.getByRole("complementary",{name:"作品目录",exact:true});await expect(directory.locator("nav")).toHaveAttribute("aria-busy","true");
+    await editor.press("ControlOrMeta+End");await editor.pressSequentially("目录迟到仍保留的新输入🌿");release();
+    await expect(directory.getByRole("alert")).toContainText("完整目录暂不可读");await expect(editor).toContainText("目录迟到仍保留的新输入🌿");
+    await directory.getByRole("button",{name:"重新读取目录",exact:true}).click();await expect(directory.locator("nav")).toHaveAttribute("aria-busy","false");
+    await expect(directory.locator(".agent-content-entry")).toHaveCount(1);await expect(editor).toContainText("目录迟到仍保留的新输入🌿");
+    expect((await host.read("hetu.documents.get",{document_id:host.documents[0].document_id})).data.content).not.toContain("目录迟到仍保留的新输入🌿");
+  }finally{release();await page.close();await host.close();}
+});
+
 test("目录仍返回原快照时，复制打开确切副本并只保存副本",async({page})=>{
   test.setTimeout(60000);
   const host=await sessionWorkspaceHost();

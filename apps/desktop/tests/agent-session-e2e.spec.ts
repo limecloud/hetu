@@ -6,7 +6,7 @@ import { createRequire } from "node:module";
 import { spawnSync } from "node:child_process";
 import os from "node:os";
 import path from "node:path";
-import {navigate, workspaceAction, closeApplication} from "./navigation.ts";
+import {openDirectory,navigate, workspaceAction, closeApplication} from "./navigation.ts";
 
 const root = path.resolve(import.meta.dirname, "../../..");
 
@@ -159,7 +159,7 @@ test("独立桌面 Agent 会话通过精确作品引用运行在私有沙箱", a
     await page.getByRole("complementary",{name:"项目导航",exact:true}).getByRole("button",{name:"返回创作库",exact:true}).click();
     await page.getByRole("button",{name:"打开作品 默认剧本",exact:true}).click();
     await navigate(page,"Agent 协作");await page.getByRole("button",{name:"关闭创建会话",exact:true}).click();
-    const directory=page.getByRole("complementary",{name:"作品目录",exact:true});
+    await openDirectory(page);const directory=page.getByRole("complementary",{name:"作品目录",exact:true});
     await expect(directory).toBeVisible();
     await directory.locator(".agent-content-entry").filter({hasText:"雾港初见"}).click();
     await expect(page.getByRole("region",{name:"作品内容预览",exact:true})).toContainText("船还没来");

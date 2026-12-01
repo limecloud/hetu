@@ -4,7 +4,7 @@ import {spawnSync} from "node:child_process";
 import os from "node:os";
 import path from "node:path";
 import {AppServer} from "../src/main/rpc.ts";
-import {navigate,closeApplication} from "./navigation.ts";
+import {navigate,closeApplication,openDirectory} from "./navigation.ts";
 const root=path.resolve(import.meta.dirname,"../../..");
 test("作品资料、正文及会话目录每集只显示一个入口，保留独立稿件和场次",async({},info)=>{
  test.setTimeout(90000);
@@ -36,10 +36,10 @@ test("作品资料、正文及会话目录每集只显示一个入口，保留�
   await page.setViewportSize({width:1360,height:900});await page.emulateMedia({colorScheme:"light"});
   await sidebar.getByRole("button",{name:"第2集 归航",exact:true}).focus();await page.keyboard.press("Enter");
   const reader=page.getByRole("article",{name:"分集剧本",exact:true});await expect(reader).toContainText("第2集独立正文。");
-  const directory=page.getByRole("navigation",{name:"文稿目录",exact:true});await expect(directory.locator(".episode-entry > button")).toHaveCount(3);await expect(directory.locator(".chapter-group > summary")).toHaveCount(0);
-  await directory.getByRole("button",{name:"归航",exact:true}).last().click();await expect(reader).toContainText("第3集独立正文。");await expect(directory.getByLabel("当前分集场次")).toContainText("INT. 渡口 - 夜");
+  await openDirectory(page);const directory=page.getByRole("complementary",{name:"作品目录",exact:true});await expect(directory.locator(".agent-content-entry")).toHaveCount(3);await expect(directory.locator(".chapter-group > summary")).toHaveCount(0);
+  await directory.getByRole("button",{name:"第3集 归航",exact:true}).click();await expect(reader).toContainText("第3集独立正文。");await expect(directory.getByLabel("当前分集场次")).toContainText("INT. 渡口 - 夜");
   const reread=await page.evaluate(async ids=>Promise.all(ids.map(document_id=>window.hetuDesktop.read("hetu.documents.get",{document_id}))),documents);expect(reread.map(value=>value.data.content)).toEqual(["INT. 渡口 - 夜\n\n第2集独立正文。","INT. 渡口 - 夜\n\n第3集独立正文。"]);
-  await navigate(page,"Agent 协作");await page.getByRole("button",{name:"关闭创建会话",exact:true}).click();
+  await navigate(page,"Agent 协作");if(await page.getByRole("dialog",{name:"创建会话",exact:true}).isVisible())await page.getByRole("button",{name:"关闭创建会话",exact:true}).click();await openDirectory(page);
   const agent=page.getByRole("complementary",{name:"作品目录",exact:true});await expect(agent.locator(".agent-content-entry")).toHaveCount(3);await expect(agent.locator(".agent-content-group")).toHaveCount(0);
   await agent.getByRole("button",{name:"第3集 归航",exact:true}).click();await expect(page.getByRole("region",{name:"作品内容预览",exact:true})).toContainText("第3集独立正文。");await page.screenshot({path:info.outputPath("session-episode-directory.png")});
  }finally{await closeApplication(app);}

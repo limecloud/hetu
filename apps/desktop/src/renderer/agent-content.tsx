@@ -6,6 +6,7 @@ import {desktop, data,requestAgent} from "./bridge.ts";
 import {readWorkContent} from "./work-content.ts";
 import {ResourceBody} from "./resource-reading.tsx";
 import {useObjectContextMenu} from "./text-context-menus.tsx";
+import {restoreReadingState} from "./reading-state.ts";
 import {viewStorage,documentSelectionKey} from "./view-storage.ts";
 import {AgentPreviewTabs} from "./agent-preview-tabs.tsx";
 import {ContentQuickOpen,contentIdentity,type ContentEntry as Entry,type ContentGroup as Group} from "./content-quick-open.tsx";
@@ -30,14 +31,14 @@ const fixedKey=(entry:Entry)=>JSON.stringify([entry.kind,entry.id,entry.revision
 const dirtyViews=new Map<symbol,boolean>();
 
 /** 只呈现Core正式内容；临时预览和目录状态不拥有作品数据。 */
-export function AgentContent({work,snapshot,sessionTitle,children,notify,header,maximized=false,includeSessionTab=true,documentRequest,surfaceActive=true,sessionNavigation,sessionClosed=false,onOpenSession,beforeClose,viewKey="content"}:{work?:WorkRef;snapshot:SessionSnapshot;sessionTitle:string;children:React.ReactNode|((sessionVisible:boolean)=>React.ReactNode);notify(message:string):void;header?(controls:React.ReactNode,tabs:React.ReactNode,preview:{active:boolean;onSession():void;navigation:PreviewTabNavigation}):React.ReactNode;maximized?:boolean;includeSessionTab?:boolean;documentRequest?:AgentDocumentRequest;surfaceActive?:boolean;sessionNavigation?:React.MutableRefObject<(()=>()=>void)|undefined>;sessionClosed?:boolean;onOpenSession?():Promise<SessionSnapshot>;viewKey?:string;beforeClose?:React.MutableRefObject<(()=>Promise<boolean>)|undefined>}) {
+export function AgentContent({work,snapshot,sessionTitle,children,notify,reviewTask,header,maximized=false,includeSessionTab=true,documentRequest,surfaceActive=true,sessionNavigation,sessionClosed=false,onOpenSession,beforeClose,viewKey="content"}:{work?:WorkRef;snapshot:SessionSnapshot;sessionTitle:string;children:React.ReactNode|((sessionVisible:boolean)=>React.ReactNode);notify(message:string):void;reviewTask?(id:string):void;header?(controls:React.ReactNode,tabs:React.ReactNode,preview:{active:boolean;onSession():void;navigation:PreviewTabNavigation}):React.ReactNode;maximized?:boolean;includeSessionTab?:boolean;documentRequest?:AgentDocumentRequest;surfaceActive?:boolean;sessionNavigation?:React.MutableRefObject<(()=>()=>void)|undefined>;sessionClosed?:boolean;onOpenSession?():Promise<SessionSnapshot>;viewKey?:string;beforeClose?:React.MutableRefObject<(()=>Promise<boolean>)|undefined>}) {
   const shell=useWorkbench();
   const agentSession=useSessionView();
   const dirtyOwner=useRef(Symbol()),closeResult=useRef<(closed:boolean)=>void>(),activeView=useRef(surfaceActive);activeView.current=surfaceActive;
   const reportDirty=async()=>{dirtyViews.set(dirtyOwner.current,[...dirty.current.values()].some(Boolean));await desktop.dirty([...dirtyViews.values()].some(Boolean));};
   useEffect(()=>()=>{dirtyViews.delete(dirtyOwner.current);void desktop.dirty([...dirtyViews.values()].some(Boolean));closeResult.current?.(false);},[]);
   const navigation=useExecutionDirectory(),directoryTarget=navigation?.directoryTarget;
-  const [groups,setGroups]=useState<Group[]>([]),[errors,setErrors]=useState<string[]>([]),[busy,setBusy]=useState(false);
+  const [firstDocument,setFirstDocument]=useState<string>(),[groups,setGroups]=useState<Group[]>([]),[errors,setErrors]=useState<string[]>([]),[busy,setBusy]=useState(false);
   const [query,setQuery]=useState(""),[collapsed,setCollapsed]=useState<Set<string>>(new Set());
   const [visible,setVisible]=useState(()=>viewStorage.getItem("hetu-agent-directory-visible")!=="false"),[narrow,setNarrow]=useState(false),[overlay,setOverlay]=useState(false),[width,setWidth]=useState(()=>Math.max(220,Math.min(440,Number(viewStorage.getItem("hetu-agent-directory-width"))||350)));
   const [previews,setPreviews]=useState<Preview[]>([]),[active,setActive]=useState<string>();
@@ -95,7 +96,7 @@ export function AgentContent({work,snapshot,sessionTitle,children,notify,header,
   useLayoutEffect(()=>{if(beforeClose)beforeClose.current=async()=>{const keys=[...dirty.current].filter(([,value])=>value).map(([key])=>key);if(!keys.length)return true;if(closeResult.current)return false;setCloseError("");setClosingDocuments(keys);return new Promise(resolve=>{closeResult.current=resolve;});};});
   useLayoutEffect(()=>{
     readGeneration.current++;generation.current++;cache.current.clear();positions.current.clear();
-    setGroups([]);setErrors([]);setPreviews([]);setActive(undefined);setRequested(undefined);setReading(false);setReadError("");setQuickOpen(false);setQuery("");setCollapsed(new Set());
+    setFirstDocument(undefined);setGroups([]);setErrors([]);setPreviews([]);setActive(undefined);setRequested(undefined);setReading(false);setReadError("");setQuickOpen(false);setQuery("");setCollapsed(new Set());
     tools.current.clear();dirty.current.clear();setClosingDocuments(undefined);
     try{const value:unknown=JSON.parse(viewStorage.getItem(historyKey)??"[]");setRecent(Array.isArray(value)?value.filter((item):item is string=>typeof item==="string").slice(0,40):[]);}catch{setRecent([]);}
   },[workKey]);
@@ -109,22 +110,25 @@ export function AgentContent({work,snapshot,sessionTitle,children,notify,header,
   async function load(){
     if(!work)return;
     const token=++generation.current;setBusy(true);setErrors([]);
+    const selectionKey=documentSelectionKey(work),restored=restoreReadingState(work,selectionKey,selectionKey+":positions").catch(error=>{if(token===generation.current)notify("阅读位置未能恢复："+error.message);});
     const results=await Promise.allSettled([
-      readWorkContent(work,{active:()=>token===generation.current}).then(value=>value.groups.map(group=>({title:group.title,episode_id:group.episode_id,entries:group.documents.map(item=>({kind:"document" as const,id:item.document_id,revision:item.current_revision_id,title:group.episode_id?group.title:item.title}))}))),
+      readWorkContent(work,{active:()=>token===generation.current,onSnapshot:value=>{void restored.then(()=>{if(token===generation.current)setFirstDocument(viewStorage.getItem(selectionKey)??(work.kind==="novel"?value.record.chapters?.[0]?.document_id:undefined));});}}).then(value=>value.groups.map(group=>({title:group.title,episode_id:group.episode_id,entries:group.documents.map(item=>({kind:"document" as const,id:item.document_id,revision:item.current_revision_id,title:group.episode_id?group.title:item.title}))}))),
       (async()=>{const entries:Entry[]=[];let cursor:string|undefined;do{if(token!==generation.current)return {title:"资料与素材",entries};const page=data(await desktop.resources("list",{cursor}));if(token!==generation.current)return {title:"资料与素材",entries};entries.push(...page.resources.map((item:any)=>({kind:"resource" as const,id:item.resource_id,revision:item.revision,title:item.title})));cursor=page.next_cursor??undefined;}while(cursor);return {title:"资料与素材",entries};})(),
     ]);
-    if(token!==generation.current)return;
+    await restored;if(token!==generation.current)return;
     const next:Group[]=[],failures:string[]=[];
     for(const [index,result] of results.entries())if(result.status==="fulfilled")next.push(...(Array.isArray(result.value)?result.value:[result.value]));else failures.push((index===0?"文稿":"资料")+"未能读取："+result.reason.message);
     setGroups(next);setErrors(failures);setBusy(false);
   }
   useEffect(()=>{void load();const changed=()=>{void load();};window.addEventListener("hetu:work-changed",changed);const un=desktop.onAgentSession(event=>{if(event.type==="notification"&&["turn/completed","results/verified"].includes(event.method)&&(event.work_ref?work&&sameWork(event.work_ref,work):event.session_id===current.current.session_id))changed();});return()=>{generation.current++;window.removeEventListener("hetu:work-changed",changed);un();};},[work?.workspace_id,work?.kind,work?.object_id]);
   useEffect(()=>{
-    if(!documentRequest||handledDocumentRequest.current===documentRequest.request_id||!work||!sameWork(work,documentRequest.work_ref)||busy)return;
-    const entry=groups.flatMap(group=>group.entries).find(entry=>entry.kind==="document"&&(!documentRequest.document_id||entry.id===documentRequest.document_id));
-    if(!entry)return;handledDocumentRequest.current=documentRequest.request_id;showDirectory(true);
-    void open(documentRequest.reference?{...entry,revision:documentRequest.reference.revision_id,fixed:true}:entry);
-  },[documentRequest?.request_id,groups,busy,workKey]);
+    if(!documentRequest||handledDocumentRequest.current===documentRequest.request_id||!work||!sameWork(work,documentRequest.work_ref))return;
+    const id=documentRequest.document_id??firstDocument,entry=groups.flatMap(group=>group.entries).find(entry=>entry.kind==="document"&&(id?entry.id===id:true));
+    if(!entry&&(!id||documentRequest.reference))return;
+    handledDocumentRequest.current=documentRequest.request_id;showDirectory(true);
+    if(entry)void open(documentRequest.reference?{...entry,revision:documentRequest.reference.revision_id,fixed:true}:entry);
+    else void openAuthorDocument(id!);
+  },[documentRequest?.request_id,firstDocument,groups,workKey]);
   async function open(entry:Entry,pinned=false,accept?:()=>boolean):Promise<boolean>{
     const existing=previews.find(item=>entryKey(item.entry)===entryKey(entry));
     if(existing&&entry.kind==="document"&&!entry.fixed){select(entryKey(existing.entry));if(pinned)pin(entryKey(existing.entry));return true;}
@@ -182,16 +186,22 @@ export function AgentContent({work,snapshot,sessionTitle,children,notify,header,
     await agentSession("insert",{session_id:fixed.session_id,...(fixed.terminal_connected?{generation:fixed.generation}:{}),work_ref:work,text:request.prompt});selectSession();
   }
   async function openAuthorDocument(id:string){
-    let target=groups.flatMap(group=>group.entries).find(entry=>entry.kind==="document"&&entry.id===id);
-    if(!target){
-      // 创建回执先于目录刷新；沿Core回读确切文稿，不依赖旧目录投影。
-      const ticket=readGeneration.current,scope=currentScope.current;
+    const known=groups.flatMap(group=>group.entries).find(entry=>entry.kind==="document"&&entry.id===id);
+    if(known){await open(known);return;}
+    // 首稿与新建回执不等待完整目录；回读Core后再打开确切修订。
+    const ticket=++readGeneration.current,scope=currentScope.current;
+    const valid=()=>ticket===readGeneration.current&&scope===currentScope.current&&activeView.current;
+    const pending:Entry={kind:"document",id,revision:"",title:"正在读取…"};
+    remember();setRequested(pending);setActive(entryKey(pending));setReading(true);setReadError("");
+    try{
       const value=data(await desktop.read("hetu.documents.get",{document_id:id}));
-      if(ticket!==readGeneration.current||scope!==currentScope.current||!activeView.current)return;
+      if(!valid())return;
       if(value.document.document_id!==id||work&&value.work_ref&&!sameWork(work,value.work_ref))throw Error("文稿不属于当前作品。");
-      target={kind:"document",id,revision:value.revision.revision_id,title:value.document.title};
-    }
-    await open(target);
+      const target:Entry={kind:"document",id,revision:value.revision.revision_id,title:value.document.title};
+      cache.current.set(fixedKey(target),{entry:target,text:value.content,format:value.revision.source_format,pinned:false});
+      await open(target,false,valid);
+    }catch(error){if(valid())setReadError((error as Error).message);}
+    finally{if(valid())setReading(false);}
   }
   function edit(entry:Entry){
     if(entry.kind==="document")void open({...entry,fixed:false},true);
@@ -263,7 +273,7 @@ export function AgentContent({work,snapshot,sessionTitle,children,notify,header,
   }
   function resize(next:number){setWidth(Math.round(Math.max(220,Math.min(440,next))));}
   function row(entry:Entry){const key=entryKey(entry),scenes=active===key?tools.current.get(key)?.scenes:undefined;return <React.Fragment key={key}><button type="button" className="agent-content-entry" data-entry-id={entry.id} aria-current={active===key?"true":undefined} draggable
-    {...context(entry.title,[{id:"preview",label:"预览",action:()=>open(entry)},{id:"keep",label:"保留标签",action:()=>open(entry,true)},{id:"insert",label:snapshot.surface==="gui"?"附加到会话":"插入终端引用",action:()=>insert(entry)},{id:"edit",label:entry.kind==="document"?"打开文稿编辑":"打开资料",action:()=>edit(entry)},{id:"copy",label:"复制名称",action:()=>desktop.copy(entry.title)}])}
+    {...context(entry.title,[{id:"preview",label:"预览",action:()=>open(entry)},{id:"keep",label:"保留标签",action:()=>open(entry,true)},{id:"insert",label:snapshot.surface==="gui"?"附加到会话":"插入终端引用",action:()=>insert(entry)},{id:"edit",label:entry.kind==="document"?"打开文稿编辑":"打开资料",action:()=>edit(entry)},...(entry.kind==="document"?[{id:"rename",label:"重命名",disabled:active!==key||!tools.current.get(key)?.rename||tools.current.get(key)?.busy||tools.current.get(key)?.dirty,action:()=>tools.current.get(key)?.rename?.()},{id:"duplicate",label:"复制文稿",disabled:active!==key||!tools.current.get(key)?.duplicate||tools.current.get(key)?.busy||tools.current.get(key)?.dirty,action:()=>tools.current.get(key)?.duplicate?.()}]:[]),{id:"copy",label:"复制名称",action:()=>desktop.copy(entry.title)}])}
     onClick={()=>void open(entry)} onDoubleClick={()=>void open(entry,true)} onDragStart={event=>{event.dataTransfer.effectAllowed="copy";event.dataTransfer.setData(referenceType,JSON.stringify({work_ref:work,entry}));}}
     onKeyDownCapture={event=>{if(event.nativeEvent.isComposing)return;if(event.key==="Enter"&&(event.ctrlKey||event.metaKey)){event.preventDefault();void open(entry,true);}}}>
     <Icon name="file" size={14}/><span>{entry.title}</span></button>{!!scenes?.length&&<div className="screenplay-scenes" aria-label="当前分集场次">{scenes.map((scene,index)=><button key={index} aria-label={"定位场次 "+scene.number+" "+scene.title} onClick={scene.open}><span className="scene-index">{scene.number}</span><span>{scene.title}</span></button>)}</div>}</React.Fragment>;}
@@ -282,8 +292,8 @@ export function AgentContent({work,snapshot,sessionTitle,children,notify,header,
       <section className="agent-content-preview" aria-label="作品内容预览" aria-busy={reading} hidden={!active}>
         {!authorDocument&&<header><strong>{selected?.entry.title??requested?.title??"预览"}</strong>{selected&&<><button onClick={()=>void insert(selected.entry).catch(error=>notify(error.message))}>插入引用</button>{selected.entry.kind==="resource"&&<button onClick={()=>edit(selected.entry)}>打开资料</button>}<button aria-label="保留当前预览" aria-pressed={selected.pinned} onClick={()=>pin(entryKey(selected.entry))}>保留标签</button></>}<IconButton icon="close" label="返回会话终端" onClick={returnToSession}/></header>}
         {selected&&head&&outdated(selected.entry)&&<div className="agent-content-revision" role="status"><span>{authorDocument?"当前稿有新修订，修改仍以原修订为准":"正在查看旧修订"}</span><button onClick={()=>{if(authorDocument)void tools.current.get(entryKey(selected.entry))?.reload?.();else void open(head,selected.pinned);}}>查看当前修订</button></div>}
-        {reading?<p role="status">正在读取…</p>:readError?<div role="alert"><p>{readError}</p>{requested&&<button onClick={()=>void open(requested)}>重新读取预览</button>}<button onClick={()=>void load()}>刷新目录</button><button onClick={returnToSession}>返回终端</button></div>:selected?.entry.kind==="resource"&&<div className="agent-content-reading" ref={readingPanel} tabIndex={0}><ResourceBody text={selected.text} title={selected.entry.title}/></div>}
-      {work&&previews.filter(item=>item.entry.kind==="document").map(item=>{const key=entryKey(item.entry);return <div key={key} className="agent-content-document" hidden={active!==key||reading||!!readError}><AgentDocument work={work} entry={item.entry} reference={item.reference} active={active===key&&surfaceActive&&!reading&&!readError} notify={notify} ai={askDocumentAI} onPin={()=>pin(key)} onTitle={value=>title(key,value)} onTools={value=>reportTools(key,value)} onDirty={value=>markDirty(key,value)} onSaved={value=>saved(key,value)} onOpenDocument={openAuthorDocument}/></div>;})}
+        {reading?<p role="status">正在读取…</p>:readError?<div role="alert"><p>{readError}</p>{requested&&<button onClick={()=>void (requested.kind==="document"&&!requested.revision?openAuthorDocument(requested.id):open(requested))}>重新读取预览</button>}<button onClick={()=>void load()}>刷新目录</button><button onClick={returnToSession}>返回终端</button></div>:selected?.entry.kind==="resource"&&<div className="agent-content-reading" ref={readingPanel} tabIndex={0}><ResourceBody text={selected.text} title={selected.entry.title}/></div>}
+      {work&&previews.filter(item=>item.entry.kind==="document").map(item=>{const key=entryKey(item.entry);return <div key={key} className="agent-content-document" hidden={active!==key||reading||!!readError}><AgentDocument work={work} entry={item.entry} reference={item.reference} active={active===key&&surfaceActive&&!reading&&!readError} notify={notify} ai={askDocumentAI} reviewTask={reviewTask} onPin={()=>pin(key)} onTitle={value=>title(key,value)} onTools={value=>reportTools(key,value)} onDirty={value=>markDirty(key,value)} onSaved={value=>saved(key,value)} onOpenDocument={openAuthorDocument}/></div>;})}
       </section>
     </div>
     {surfaceActive&&work&&(directoryTarget||directoryVisible)&&portal(<aside ref={directoryElement} className={"agent-content-directory"+(!directoryTarget&&overlayMode?" agent-content-directory-overlay":"")} aria-label="作品目录" style={directoryTarget?undefined:{width}}>

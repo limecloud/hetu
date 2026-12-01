@@ -24,7 +24,7 @@ test("Codex原生目标沿原线程设置，不作为普通模型文字投递",a
 test("输入文档先于候选渲染时，Enter仍执行当前命令并且不打开旧模型动作",async({},info)=>{
  test.setTimeout(180000);const r=await openCodexConversation(info.outputDir);
  try{
-  await r.input.fill("/");await expect(r.page.getByRole("listbox",{name:"命令建议",exact:true}).getByRole("option")).toHaveCount(7);
+  await r.input.fill("/");await expect(r.page.getByRole("listbox",{name:"命令建议",exact:true}).getByRole("option")).toHaveCount(8);
   await r.input.evaluate(element=>{const editor=(element as any).editor;editor.commands.selectAll();editor.commands.insertContent("/compact");element.dispatchEvent(new KeyboardEvent("keydown",{key:"Enter",code:"Enter",bubbles:true,cancelable:true}));});
   await expect.poll(async()=>(await r.wire()).filter(row=>row.method==="thread/compact/start").length).toBe(1);await expect(r.page.getByRole("dialog",{name:"选择引擎与模型",exact:true})).toHaveCount(0);expect((await r.wire()).filter(row=>row.method==="turn/start")).toHaveLength(0);
  }finally{await closeApplication(r.application);}

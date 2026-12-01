@@ -38,7 +38,11 @@ export function AgentSessionHistory({client,initialQuery,initialEngine,sourceId,
  const close=()=>{if(!opening.current)onClose();};
  const choose=async(row:AgentHistoryEntry)=>{
   if(opening.current)return;opening.current=true;setPending(row.session_id);setError("");
-  try{if(row.native_ref)await current.current.native!.open(row.native_ref);else await current.current.open(row.session_id);if(live.current){destination.current=true;onClose();}}
+  try{if(row.native_ref)await current.current.native!.open(row.native_ref);else await current.current.open(row.session_id);if(live.current){
+    const workspace=dialog.current?.closest(".execution-pane-workspace,.bot-workspace");destination.current=true;onClose();
+    // 先关闭模态层，再把输入交回实际目标窗格，停止后重连也沿同一入口。
+    requestAnimationFrame(()=>{if(document.querySelector("dialog[open]"))return;[...workspace?.querySelectorAll<HTMLElement>('.execution-pane[data-active="true"] .xterm-helper-textarea,.execution-pane[data-active="true"] .agent-prompt-editor')??[]].find(node=>node.checkVisibility({visibilityProperty:true})&&!node.closest("[inert]"))?.focus({preventScroll:true});});
+  }}
   catch(error){if(live.current){setError((error as Error).message);input.current?.focus({preventScroll:true});}}
   finally{opening.current=false;if(live.current)setPending(undefined);}
  };

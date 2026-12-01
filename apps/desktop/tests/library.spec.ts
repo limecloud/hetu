@@ -64,6 +64,7 @@ test(
         await expect(page.getByRole("region",{name:"独立 Agent 会话",exact:true})).toBeVisible();
         const launch = page.getByRole("dialog", {name:"创建会话",exact:true});
         if (await launch.isVisible()) await launch.getByRole("button", {name:"关闭创建会话",exact:true}).click();
+        if(await launch.isVisible())await launch.getByRole("button",{name:"关闭创建会话",exact:true}).click();
         await workspaceAction(page,"关闭终端面板");
         await navigate(page,"全部作品");
         await expect(page.getByRole("heading", { name: "还没有作品", exact: true })).toBeVisible();

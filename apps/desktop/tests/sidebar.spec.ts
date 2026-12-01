@@ -74,7 +74,7 @@ test("项目侧栏与共享作品目录、真实任务附件及未保存稿在�
     await expect.poll(()=>stage.evaluate(element=>element.scrollTop)).toBeCloseTo(position,0);
     await page.getByRole("button",{name:"搜索正文",exact:true}).click();
     const query=page.getByRole("textbox",{name:"搜索正文内容",exact:true});await query.fill("灯塔");
-    await expect(page.locator(".search-status")).toContainText("90 处");await query.press("Escape");
+    await expect(page.getByRole("region",{name:"正文查找",exact:true})).toContainText("90 处");await query.press("Escape");
     for(const appearance of ["light","dark"])for(const width of [1440,600]){
       await page.evaluate(async appearance=>{const bridge=window.hetuDesktop,state=await bridge.settings("preferences");await bridge.settings("update",{expected_revision:state.revision,patch:{appearance}});},appearance);
       await page.setViewportSize({width,height:850});await openDirectory(page);await expect(directory).toBeVisible();

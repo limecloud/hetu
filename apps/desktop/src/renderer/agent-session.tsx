@@ -8,6 +8,7 @@ import {CodexResults} from "./codex-results.tsx";
 import {AgentChat} from "./agent-chat.tsx";
 import {useAgentSessionHistory} from "./agent-session-history.tsx";
 import {AgentContextPicker,type AgentContextPickerKind} from "./agent-context-picker.tsx";
+import {useWorkbench} from "./workbench.tsx";
 import {AgentContent} from "./agent-content.tsx";
 import type {BotHomeOpen} from "../shared/bot-home.ts";
 import {flushBotNames} from "./bot-name-inline.tsx";
@@ -35,7 +36,7 @@ export function AgentSession(props:Omit<React.ComponentProps<typeof AgentSession
 
 const status: Record<string, string> = { idle: "未开始", starting: "正在连接", ready: "已连接", running: "处理中", stopping: "正在停止", switching: "正在切换", stopped: "已关闭", failed: "连接失败", uncertain: "结果待核对", disconnected: "连接中断" };
 function AgentSessionPane({ work, notify, controls,layout:providedLayout,maximized=false,works=[],onScope,onLaunch,onHandledNotice,documentRequest,botFileRequest,visible=true,pane }: Omit<SurfaceContext, "work"> & { pane:ExecutionPane;layout?:ExecutionLayout;work?: WorkRef; controls?:React.ReactNode;maximized?:boolean;works?:AgentWorkChoice[];onScope?(work?:WorkRef):Promise<void>;onLaunch?(launch:SessionLaunch,work?:WorkRef):Promise<boolean>;onRuntimeChange?(open:boolean):void;onHandledNotice?(message:string):void;documentRequest?:AgentDocumentRequest;botFileRequest?:BotHomeOpen;visible?:boolean }) {
-  const agentSession=useSessionView();
+  const agentSession=useSessionView(),shell=useWorkbench();
   const contextMenu=useContextMenu();
   const [empty,setEmpty]=useState(pane.initiallyEmpty),[landingQuery,setLandingQuery]=useState(""),[landingIndex,setLandingIndex]=useState(0),[landingError,setLandingError]=useState("");
   const layout:ExecutionLayout=providedLayout??{full:false,navigationVisible:false,navigationWidth:280,onNavigation:()=>{},onNavigationWidth:()=>{},onLibrary:()=>{},onScope,works,work};
@@ -249,7 +250,7 @@ function AgentSessionPane({ work, notify, controls,layout:providedLayout,maximiz
     <div className={runtimeDomain?"codex-main-underlay is-covered":"codex-main-underlay"} data-navigation-open={layout.full&&layout.navigationVisible} aria-hidden={!!runtimeDomain}>
     {pane.active&&pane.navigationTarget&&createPortal(<ExecutionNavigation {...nav}/>,pane.navigationTarget)}
     <div className="codex-session-main" data-surface={snapshot.surface}>
-    <AgentContent viewKey={key+":"+pane.id} beforeClose={beforeClose} work={work} snapshot={snapshot} sessionTitle={engineTitle(snapshot.client)} notify={notify} maximized={maximized} includeSessionTab={false} documentRequest={pane.active?documentRequest:undefined} surfaceActive={visible&&!pane.covered&&pane.active} sessionNavigation={contentSessionNavigation} sessionClosed={view.closed||empty} onOpenSession={openForReference} header={(directoryControl,tabs,preview)=><>
+    <AgentContent reviewTask={layout.onWorkSurface?id=>{shell.setAgentStatus({state:"waiting_for_audit",taskId:id});void layout.onWorkSurface!("work.tasks").catch(error=>notify(error.message));}:undefined} viewKey={key+":"+pane.id} beforeClose={beforeClose} work={work} snapshot={snapshot} sessionTitle={engineTitle(snapshot.client)} notify={notify} maximized={maximized} includeSessionTab={false} documentRequest={pane.active?documentRequest:undefined} surfaceActive={visible&&!pane.covered&&pane.active} sessionNavigation={contentSessionNavigation} sessionClosed={view.closed||empty} onOpenSession={openForReference} header={(directoryControl,tabs,preview)=><>
     <header className="codex-session-header">
       {layout.full&&!layout.navigationVisible&&<IconButton icon="sidebar" label="展开左侧栏" onClick={()=>layout.onNavigation(true)}/>}
       <ExecutionTabs view={view} preview={preview.navigation} tabOrder={preferences.agent_session?.ctrl_tab_order} owner={pane.id} dragScope={workChoiceKey(work)} onDrop={pane.onDrop} menuItems={tabMenu} onRename={item=>rename(fixedSessionItem(item))} notify={notify} renaming={renaming&&renameSessionId?{id:renameSessionId,text:renameTitle,busy:renameBusy,error:renameError,onChange:text=>{if(renameRequest.current)renameRequest.current.text=text;setRenameTitle(text);setRenameError("");},onSave:blur=>void commitRename(blur),onCancel:cancelRename}:undefined} items={(tabs&&!view.closed&&!view.ids.length&&!snapshot.placeholder&&snapshot.session_id?[snapshot.session_id]:view.ids).filter(id=>!pane.assigned(id)).flatMap(id=>{const item=sessions.find(item=>item.session_id===id);return item?[item]:id===snapshot.session_id?[{session_id:id,title:snapshot.title??engineTitle(snapshot.client),client:snapshot.client,surface:snapshot.surface}]:[];})} activeId={view.closed||preview.active?undefined:snapshot.session_id} disabled={busy||pane.moving} onSelect={async id=>{await pane.select(id);preview.onSession();}} onClose={id=>void view.close(id).catch(error=>notify(error.message))} onNew={()=>setCreating(true)}>{tabs&&<div className="codex-header-tabs">{tabs}</div>}</ExecutionTabs>

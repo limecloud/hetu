@@ -415,7 +415,7 @@ test(
         .getByRole("button", { name: "第二集 潮汐", exact: true })
         .click();
       await expect.poll(()=>application!.evaluate(()=>!!(globalThis as any).__releaseEpisodeRead)).toBe(true);
-      await expect(page.getByRole("tab", { name: "阅读", exact: true })).toBeDisabled();
+      await expect(page.getByRole("region",{name:"作品内容预览",exact:true})).toHaveAttribute("aria-busy","true");
       await application!.evaluate(()=>(globalThis as any).__releaseEpisodeRead());
       await page.getByRole("tab", { name: "编辑", exact: true }).click();
       await expect(page.getByRole("textbox", { name: "文稿编辑", exact: true })).toContainText("信是你写的？");

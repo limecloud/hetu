@@ -26,7 +26,7 @@ test("目录和预览完整键盘菜单、读取恢复、旧修订及迟到回�
   try{
     const screenshots=info.outputPath("previews");await mkdir(screenshots,{recursive:true});
     const page=await app.firstWindow();await page.setViewportSize({width:1440,height:900});
-    await page.getByRole("button",{name:"刷新创作库",exact:true}).click();await page.getByRole("button",{name:"打开作品 默认小说",exact:true}).click();await navigate(page,"Agent 协作");const creation=page.getByRole("dialog",{name:"创建会话",exact:true});await creation.getByRole("button",{name:/^引擎(?: |$)/}).click();await creation.getByRole("tab",{name:"终端",exact:true}).click();await creation.getByRole("button",{name:"打开终端",exact:true}).click();await expect(creation).toHaveCount(0);
+    await page.getByRole("button",{name:"刷新创作库",exact:true}).click();await page.getByRole("button",{name:"打开作品 默认小说",exact:true}).click();await navigate(page,"Agent 协作");await page.getByRole("button",{name:"关闭创建会话",exact:true}).click();
     // 当前章节交接必须修复失效的私有连接，不能让作者再复制正文或手工授权。
     const grantFile=path.join(collaboration,"management/codex",access.management_ref.grant_id+".json");
     const grant=JSON.parse(await readFile(grantFile,"utf8"));grant.root_identity.device+=1;await writeFile(grantFile,JSON.stringify(grant));
@@ -36,6 +36,7 @@ test("目录和预览完整键盘菜单、读取恢复、旧修订及迟到回�
     const connected=await page.evaluate(()=>window.hetuDesktop.connection("status","codex"));expect(connected.authorized).toBe(true);expect(connected.management_ref.grant_revision).toBeGreaterThan(access.management_ref.grant_revision);
     const machine=await scopedCli(executable?path.resolve(executable,"../../Resources/bin/hetu"):path.join(root,"target/debug/hetu"),"codex",collaboration,"hetu.documents.get",{management_ref:connected.management_ref,document_id:documents[0].document.document_id,revision_id:documents[0].revision.revision_id});
     expect(machine.status,JSON.stringify(machine)).toBe("succeeded");expect(machine.data.revision.revision_id).toBe(documents[0].revision.revision_id);expect(machine.data.content).toContain("第二章 潮声的固定原文");
+    await page.getByRole("button",{name:"新建会话",exact:true}).click();const creation=page.getByRole("dialog",{name:"创建会话",exact:true});await creation.getByRole("button",{name:/^引擎(?: |$)/}).click();await creation.getByRole("tab",{name:"终端",exact:true}).click();await creation.getByRole("button",{name:"打开终端",exact:true}).click();await expect(creation).toHaveCount(0);
     const before=await page.evaluate(()=>window.hetuDesktop.agentSession("get"));
     const directory=page.getByRole("complementary",{name:"作品目录",exact:true}),preview=page.getByRole("region",{name:"作品内容预览",exact:true});
     const row=(title:string)=>directory.getByRole("button",{name:title,exact:true});

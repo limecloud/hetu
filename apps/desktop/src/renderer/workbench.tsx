@@ -13,6 +13,8 @@ export { Icon, IconButton, type IconName } from "@hetu/workbench-ui";
 
 export interface DocumentTools {
   title: string;
+  rename?:()=>void;
+  duplicate?:()=>Promise<void>;
   scenes?: {number: string; title: string; open(): void}[];
   readOnly?: boolean;
   readOnlyLabel?: string;

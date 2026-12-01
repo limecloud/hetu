@@ -10,7 +10,10 @@
     "设置测试只检查DOM，未等待show:false的原生窗口显示；部分外观测试漏选外观分类。",
     "共享审阅夹具缓存名称不同于Core作品名；桌面宿主需刷新真实创作库并使用配套机器工具。",
     "Bot新分屏创建回执先于React目录提交，原打开函数误拒绝确切新聊天；回读当前Bot目录后继续核验。",
-    "共享审阅目录未承接当前剧本场次，稿件操作缺重命名；复用原文稿用例补齐。"
+    "共享审阅目录未承接当前剧本场次，稿件操作缺重命名；复用原文稿用例补齐。",
+    "共享入口先于持久阅读选择恢复打开首稿，重开选择丢失；先恢复再按确切ID读取，完整目录独立。",
+    "Bot资料重开时焦点早于textarea提交；改为布局提交后对实际可见编辑器聚焦。",
+    "共享剧本参考稿漏传reviewTask；沿原任务范围重新接回作者审阅。"
   ],
   "checks": [
     {
@@ -95,6 +98,35 @@
       "passed": 1,
       "failed": 0,
       "scope": "持续返回复制前目录，确切副本输入保存、原稿摘要和原PTY保持"
+    },
+    {
+      "command": "npm run test:e2e:headless --workspace @hetu/desktop -- document-copy.spec.ts",
+      "passed": 3,
+      "failed": 0,
+      "scope": "持久阅读恢复、首稿与目录隔离、冻结旧目录时确切副本保存"
+    },
+    {
+      "command": "npm run test:e2e:headless --workspace @hetu/desktop -- bot-home-active.spec.ts",
+      "passed": 2,
+      "failed": 0,
+      "scope": "GUI与TUI资料文件切换、关闭及重开焦点"
+    },
+    {
+      "github_run": 46563874876,
+      "scope": "website",
+      "passed": 658,
+      "failed": 0
+    },
+    {
+      "github_run": 46563874876,
+      "scope": "headless before Bot file focus correction",
+      "passed": 99,
+      "failed": 1
+    },
+    {
+      "command": "npm run test:e2e:desktop --workspace @hetu/desktop -- --list",
+      "collected": 236,
+      "scope": "只收集，不启动窗口"
     }
   ],
   "boundaries": [

@@ -85,6 +85,7 @@ test(
       });
       expect(saved.status).toBe("succeeded");
       const start = performance.now();
+      await page.getByRole("button",{name:"刷新当前稿件",exact:true}).click();
       await openDirectory(page);
       await page
         .getByRole("button", { name: "第一章 雾港", exact: true })

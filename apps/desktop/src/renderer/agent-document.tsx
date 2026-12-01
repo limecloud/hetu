@@ -8,8 +8,9 @@ import type {ContentEntry} from "./content-quick-open.tsx";
 export type AgentDocumentRequest={request_id:string;work_ref:WorkRef;document_id?:string;reference?:DocumentResultReference};
 
 /** 文稿标签复用作者工作面；宿主只接管标签和侧栏，不另建编辑或保存逻辑。 */
-export function AgentDocument({work,entry,reference,active,notify,ai,onPin,onTitle,onTools,onDirty,onSaved,onOpenDocument}:{
+export function AgentDocument({work,entry,reference,active,notify,ai,reviewTask,onPin,onTitle,onTools,onDirty,onSaved,onOpenDocument}:{
   work:WorkRef;entry:ContentEntry;reference?:DocumentResultReference;active:boolean;notify(message:string):void;ai(object?:Record<string,unknown>):void;
+  reviewTask?(id:string):void;
   onPin():void;onTitle(title:string):void;onTools(tools:DocumentTools|undefined):void;onDirty(value:boolean):Promise<void>;onSaved(value:any):void;
   onOpenDocument(id:string):Promise<void>;
 }){
@@ -30,7 +31,7 @@ export function AgentDocument({work,entry,reference,active,notify,ai,onPin,onTit
         <button type="button" disabled={!tools||tools.busy||tools.composing} onClick={()=>tools?.ai()}>让 AI 处理</button>
         <button type="button" className="primary" disabled={!tools?.dirty||tools.busy||tools.composing} onClick={()=>void tools?.save()}>保存修订</button>
       </header>}
-      <Documents work={work} documentId={entry.id} documentResult={reference} notify={notify} ai={ai}
+      <Documents work={work} documentId={entry.id} documentResult={reference} notify={notify} ai={ai} reviewTask={reviewTask}
         host={{active,initialRevisionId:reference?undefined:String(entry.revision),dirty,saved,openDocument:onOpenDocument}}/>
     </div>
   </Workbench.Provider>;

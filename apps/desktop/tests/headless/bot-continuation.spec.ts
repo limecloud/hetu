@@ -11,6 +11,7 @@ for(const surface of ["gui","tui"] as const)test.describe(surface,()=>{
   };
   const read=()=>request({method:"session_read",session_id:original.session_id,format:"conversation"});
   test.beforeEach(async({page})=>{
+    test.setTimeout(120000);
     host=await sessionWorkspaceHost({client:"codex",surface:"gui",title:"普通会话"},false,true);
     const messages:string[]=[];errors.set(page,messages);page.on("pageerror",error=>messages.push(error.message));
     bot=await request({method:"create",config:{name:"原身份助手",purpose:"保留原角色和作者意见。",permission_mode:"ask",execution:{provider_id:"codex",surface,model_id:"gpt-6.1-sol",reasoning_effort:"xhigh"}},operation_key:"bot-create"});
@@ -27,6 +28,17 @@ for(const surface of ["gui","tui"] as const)test.describe(surface,()=>{
     if(host)await writeFile(info.outputPath("calls.json"),JSON.stringify(host.calls,null,2)+"\n");
     if(info.status!==info.expectedStatus)await page.screenshot({path:info.outputPath("failure.png")}).catch(()=>{});
     await page.close();await host.close();expect(errors.get(page)).toEqual([]);
+  });
+
+  test("替换主聊天后打开并启动新回执，原线程停止且草稿保持",async({page})=>{
+    const bots=page.getByRole("region",{name:"Bots",exact:true});
+    await bots.getByLabel("新建聊天",{exact:true}).click();await bots.getByRole("menuitem",{name:"新的主聊天 重新开始",exact:true}).click();
+    const confirm=page.getByRole("dialog",{name:"开始新的主聊天？",exact:true});await confirm.getByRole("button",{name:"开始新的主聊天",exact:true}).click();await expect(confirm).toHaveCount(0);
+    const home=(await request({method:"sessions",bot_id:bot.bot_ref.bot_id})).home_session_id;expect(home).not.toBe(original.session_id);
+    await expect(bots.locator(".bot-main")).toHaveAttribute("data-session-id",home,{timeout:20000});
+    await expect.poll(async()=>(await request({method:"session_read",session_id:home,format:"conversation"})).state).toBe("ready");
+    const previous=await read();expect(previous.state).toBe("stopped");expect(previous.draft).toBe("原配置保留的中文草稿🌿");
+    expect((await host.wire()).filter(row=>row.method==="turn/start")).toHaveLength(0);
   });
 
   test("新分屏沿新建回执打开原Bot旁支，目录提交迟到仍启动确切聊天",async({page})=>{

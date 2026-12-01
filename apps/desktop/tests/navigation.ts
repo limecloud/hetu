@@ -181,6 +181,7 @@ export async function openDirectory(page: Page) {
   const openExecutionDirectory=async()=>{
     if(!await workspace.isVisible())return false;
     const current=page.getByRole("button",{name:"显示当前作品",exact:true}).filter({visible:true});
+    if(!await current.isVisible())await page.getByRole("button",{name:"展开左侧栏",exact:true}).filter({visible:true}).first().click();
     await expect(current).toBeVisible();await current.click();
     await expect(page.getByRole("complementary",{name:"作品目录",exact:true})).toBeVisible();return true;
   };
@@ -210,6 +211,7 @@ export async function navigate(page: Page | FrameLocator, label: string) {
     await expect(back).toHaveCount(0);
   }
   const execution=page.getByRole("complementary",{name:"会话导航",exact:true});
+  if(await page.getByRole("main",{name:"AI 工作区",exact:true}).isVisible()&&!await execution.isVisible())await page.getByRole("button",{name:"展开左侧栏",exact:true}).filter({visible:true}).first().click();
   if(await execution.isVisible()){
     await execution.getByRole("button",{name:"显示项目导航",exact:true}).click();
     if(label==="Agent 协作"){await execution.getByRole("button",{name:"会话",exact:true}).click();return;}

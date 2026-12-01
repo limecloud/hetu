@@ -1,4 +1,4 @@
-import React,{useCallback,useEffect,useRef,useState} from "react";
+import React,{useCallback,useEffect,useLayoutEffect,useRef,useState} from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import type {BotHomeFile} from "../shared/bot-home.ts";
@@ -12,13 +12,13 @@ type EditorState={base?:BotHomeFile;current?:BotHomeFile;draft:string;reading:bo
 const same=(a?:BotHomeFile,b?:BotHomeFile)=>JSON.stringify(a?.file_ref)===JSON.stringify(b?.file_ref)&&JSON.stringify(a?.bot_ref)===JSON.stringify(b?.bot_ref);
 export function BotHomeDocument({botId,path,revision,onEditing,onBack,workspace=false,registerFlush}:{botId:string;path:string;revision:string;onEditing?(editing:boolean):void;onBack?():void;workspace?:boolean;registerFlush?(check:()=>Promise<void>):()=>void}){
  const [state,setState]=useState<EditorState>({draft:"",reading:true,error:""}),[mode,setMode]=useState<"read"|"edit">("read");
- const client=useBotHomeClient(),source=useRef(state),live=useRef(true),ticket=useRef(0),editor=useRef<HTMLTextAreaElement>(null),pendingSave=useRef<Promise<void>>(),saveAction=useRef<()=>Promise<void>>();source.current=state;
+ const client=useBotHomeClient(),source=useRef(state),live=useRef(true),ticket=useRef(0),focusWhenReady=useRef(false),editor=useRef<HTMLTextAreaElement>(null),pendingSave=useRef<Promise<void>>(),saveAction=useRef<()=>Promise<void>>();source.current=state;
  const update=useCallback((change:(state:EditorState)=>EditorState)=>{const next=change(source.current);source.current=next;if(live.current)setState(next);},[]);
  const reload=useCallback(async()=>{
   const epoch=++ticket.current;update(value=>({...value,reading:true}));
   try{const value=await readBotHomeFile(botId,path);if(!live.current||epoch!==ticket.current)return;
    const initial=!source.current.base;update(state=>{const clean=!state.base||state.draft===state.base.content||state.draft===value.content;return {...state,current:value,...(clean?{base:value,draft:value.content}:{}),reading:false,error:""};});
-   if(initial){const editing=workspace||!value.content.trim();setMode(editing?"edit":"read");if(editing)requestAnimationFrame(()=>editor.current?.focus());}
+   if(initial){const editing=workspace||!value.content.trim();setMode(editing?"edit":"read");if(editing)focusWhenReady.current=true;}
   }catch(error){if(live.current&&epoch===ticket.current)update(value=>({...value,reading:false,error:(error as Error).message}));}
  },[botId,path,update,workspace]);
  useEffect(()=>{live.current=true;void reload();return()=>{live.current=false;ticket.current++;};},[reload,revision]);
@@ -40,7 +40,9 @@ export function BotHomeDocument({botId,path,revision,onEditing,onBack,workspace=
  },[botId,path,client.pending,client.write,reload,update]);saveAction.current=flush;
  useEffect(()=>{const check=async()=>{await saveAction.current?.();if(source.current.base&&source.current.draft!==source.current.base.content)await saveAction.current?.();};const release=registerBotSettingsGuard(check),close=desktop.onBeforeClose?.(check),pane=registerFlush?.(check);return()=>{release();close?.();pane?.();};},[registerFlush]);
  useEffect(()=>{onEditing?.(dirty||client.busy||!!client.pending);return()=>onEditing?.(false);},[dirty,client.busy,client.pending,onEditing]);
- const enterEdit=(event?:React.MouseEvent<HTMLButtonElement>)=>{setMode("edit");if(!event||event.detail>0)requestAnimationFrame(()=>editor.current?.focus());};
+ const focusEditor=()=>{const node=editor.current;if(focusWhenReady.current&&node?.checkVisibility({visibilityProperty:true})&&!node.closest("[inert]")){focusWhenReady.current=false;node.focus({preventScroll:true});}};
+ useLayoutEffect(focusEditor);
+ const enterEdit=(event?:React.MouseEvent<HTMLButtonElement>)=>{if(!event||event.detail>0)focusWhenReady.current=true;setMode("edit");requestAnimationFrame(focusEditor);};
  const enterRead=async()=>{try{await flush();setMode("read");}catch{setMode("edit");}};
  const keepMine=async()=>{if(!source.current.current)return;update(value=>({...value,base:value.current,error:""}));try{await saveAction.current?.();}catch{}};
  const useCurrent=()=>{if(!source.current.current)return;update(value=>({...value,base:value.current,draft:value.current!.content,error:""}));client.setError("");};

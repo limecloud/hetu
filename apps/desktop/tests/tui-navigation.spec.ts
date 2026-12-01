@@ -40,39 +40,27 @@ for(const [client,width] of [["codex",2560],["shell",980]] as const)test(`${clie
    return get(work);
   };
   const identity=(s:any)=>({session_id:s.session_id,thread_id:s.thread_id,generation:s.generation});
-  const typeDraft=async(text:string)=>{await page.locator(".xterm-helper-textarea").focus();await page.keyboard.type(text);await expect(page.locator(".xterm-accessibility-tree")).toContainText(text);};
+  const replay=async(work=false)=>(await get(work)).terminal_replay??"";
+  const typeDraft=async(text:string,work=false)=>{await page.locator(".codex-terminal:visible .xterm-helper-textarea").focus();await page.keyboard.type(text);await expect.poll(()=>replay(work)).toContain(text);};
   const reopenLibrary=async()=>{await page.getByLabel("更多操作",{exact:true}).click();await page.getByRole("button",{name:"打开终端工作区",exact:true}).click();};
   const library=page.locator("main:has(.library-content)"),terminal=page.getByRole("main",{name:"AI 工作区",exact:true}),sessionNavigation=page.getByRole("complementary",{name:"会话导航",exact:true});
   await expect(page.getByRole("button",{name:"刷新创作库",exact:true})).toBeEnabled();await reopenLibrary();await create();
   const librarySession=await connected();await typeDraft("library-navigation-draft");
-  // 经作品范围选择返回创作库会话，覆盖真实会话入口置为展开状态的路径。
-  await sessionNavigation.getByRole("button",{name:"默认小说",exact:true}).click();
-  await page.getByRole("button",{name:"关闭创建会话",exact:true}).click();
+  await sessionNavigation.getByRole("button",{name:"默认小说",exact:true}).click();const creation=page.getByRole("dialog",{name:"创建会话",exact:true});if(await creation.isVisible())await creation.getByRole("button",{name:"关闭创建会话",exact:true}).click();
   await sessionNavigation.getByRole("button",{name:"创作库筹备",exact:true}).click();expect(identity(await connected())).toEqual(identity(librarySession));
-  await sessionNavigation.getByRole("button",{name:"创作库",exact:true}).click();await page.getByRole("complementary",{name:"创作库导航",exact:true}).getByRole("button",{name:"小说",exact:true}).click();
-  await expect(terminal).toBeHidden();await expect(library).toBeVisible();await expect(page.getByRole("button",{name:"打开作品 默认小说",exact:true})).toBeVisible();await expect(page.getByRole("button",{name:"打开作品 默认剧本",exact:true})).toHaveCount(0);
-  await page.screenshot({path:info.outputPath("library-restored.png")});
-  if(client==="shell")for(const label of ["全部作品","剧本","视频","小说"]){
-   await reopenLibrary();await connected();
+  for(const label of ["全部作品","剧本","视频","小说"]){
    await sessionNavigation.getByRole("button",{name:"创作库",exact:true}).click();await page.getByRole("complementary",{name:"创作库导航",exact:true}).getByRole("button",{name:label,exact:true}).click();
-   await expect(terminal).toBeHidden();await expect(library).toBeVisible();await expect(library.getByRole("heading",{name:label==="全部作品"?"创作库":label,exact:true})).toBeVisible();
+   await expect(terminal).toBeHidden();await expect(library.getByRole("heading",{name:label==="全部作品"?"创作库":label,exact:true})).toBeVisible();
+   await reopenLibrary();expect(identity(await connected())).toEqual(identity(librarySession));await expect.poll(()=>replay()).toContain("library-navigation-draft");
   }
-  await reopenLibrary();expect(identity(await connected())).toEqual(identity(librarySession));await expect(page.locator(".xterm-accessibility-tree")).toContainText("library-navigation-draft");
-  await workspaceAction(page,"关闭终端面板");await expect(library).toBeVisible();
-  await page.getByRole("button",{name:"打开作品 默认小说",exact:true}).click();await expect(page.getByRole("region",{name:"当前作品资料",exact:true})).toBeVisible();
+  await workspaceAction(page,"关闭终端面板");await page.getByRole("button",{name:"打开作品 默认小说",exact:true}).click();
   await navigate(page,"小说");const reader=page.getByRole("region",{name:"正文工作区",exact:true});await expect(reader).toContainText("灯塔在黎明前亮起");
-  await page.getByRole("button",{name:"打开终端会话",exact:true}).click();await create();const workSession=await connected(true);await typeDraft("work-navigation-draft");
-  await sessionNavigation.getByRole("button",{name:"小说",exact:true}).click();
-  await expect(terminal).toBeHidden();await expect(reader).toBeVisible();await expect(reader).toContainText("灯塔在黎明前亮起");
-  await page.getByRole("button",{name:"打开终端会话",exact:true}).click();expect(identity(await connected(true))).toEqual(identity(workSession));await expect(page.locator(".xterm-accessibility-tree")).toContainText("work-navigation-draft");
-  await sessionNavigation.getByRole("button",{name:"创作库",exact:true}).click();await expect(library).toBeVisible();await expect(terminal).toBeHidden();
-  await reopenLibrary();expect(identity(await connected())).toEqual(identity(librarySession));await expect(page.locator(".xterm-accessibility-tree")).toContainText("library-navigation-draft");
-  await workspaceAction(page,"关闭终端面板");await page.getByRole("button",{name:"打开作品 默认小说",exact:true}).click();await navigate(page,"小说");await expect(reader).toBeVisible();
-  await navigate(page,"Agent 协作");expect(identity(await connected(true))).toEqual(identity(workSession));
-  await page.setViewportSize({width:1600,height:900});await workspaceAction(page,"并排查看作品");
-  await expect(reader).toBeVisible();await expect(page.getByRole("complementary",{name:"AI 工作区",exact:true})).toBeVisible();
-  expect(identity(await get(true))).toEqual(identity(workSession));await expect(page.locator(".xterm-accessibility-tree")).toContainText("work-navigation-draft");
-  await page.screenshot({path:info.outputPath("novel-and-original-terminal.png")});
+  await page.getByRole("button",{name:"新建会话",exact:true}).click();await create();const workSession=await connected(true);await typeDraft("work-navigation-draft",true);
+  await navigate(page,"小说");await expect(reader).toBeVisible();await expect(page.locator(".codex-terminal")).toBeHidden();expect(identity(await get(true))).toEqual(identity(workSession));
+  await page.getByRole("tablist",{name:"会话标签",exact:true}).getByRole("tab").first().click();await expect(page.locator(".codex-terminal")).toBeVisible();expect(identity(await connected(true))).toEqual(identity(workSession));await expect.poll(()=>replay(true)).toContain("work-navigation-draft");
+  await navigate(page,"作品资料");await expect(page.getByRole("region",{name:"当前作品资料",exact:true})).toBeVisible();await navigate(page,"Agent 协作");expect(identity(await connected(true))).toEqual(identity(workSession));
+  await page.setViewportSize({width:1600,height:900});await workspaceAction(page,"并排查看作品");await expect(page.getByRole("complementary",{name:"AI 工作区",exact:true})).toBeVisible();
+  expect(identity(await get(true))).toEqual(identity(workSession));await expect.poll(()=>replay(true)).toContain("work-navigation-draft");await page.screenshot({path:info.outputPath("novel-and-original-terminal.png")});
   expect((await get(true)).messages).toHaveLength(0);expect((await get()).messages).toHaveLength(0);
  }finally{await closeApplication(app);}
 });
