@@ -19,7 +19,10 @@
     "首次连接失败拒绝整个新建回执，界面读回旧占位会话；已建立的新会话返回确切失败快照，保留登录与恢复入口。",
     "共享目录容器尚未提交时打开文稿未选择目录层；保存导航意图，容器出现后显示当前作品。",
     "隐藏首页目录仍继续旧分页；切换完整会话工作面时移除旧目录视图，并保留原读取取消围栏。",
-    "Bot详情按钮在保存中视觉可点但动作直接返回；与实际busy状态同步禁用。"
+    "Bot详情按钮在保存中视觉可点但动作直接返回；与实际busy状态同步禁用。",
+    "普通文稿打开从旧目录固定历史修订，再被编辑器当前修订检查拒绝；普通打开核验当前稿，固定历史预览继续使用原修订，缓存隔离。",
+    "ACP协议结果早于持久投递受理；在保存最终受理与清空原草稿后发布最终快照。",
+    "共享文稿没有搜索宿主导致降级为简版搜索；接回共享完整搜索侧栏，保留命中、定位及替换。"
   ],
   "checks": [
     {
@@ -207,6 +210,62 @@
       "passed": 1,
       "failed": 0,
       "evidence": "output/release-v0.17.3/document-close-focus-final.log"
+    },
+    {
+      "github_run": 46575755865,
+      "scope": "website",
+      "passed": 658,
+      "failed": 0
+    },
+    {
+      "github_run": 46575755865,
+      "scope": "无头会话，保存中禁用标签的测试同步前",
+      "passed": 105,
+      "failed": 1
+    },
+    {
+      "github_run": 46575755865,
+      "scope": "完整桌面第1片，45通过3失败；第3片53通过3失败；第2片后台停止等待7秒失败而未进入桌面；第4片保存状态及旧导航失败",
+      "status": "failed",
+      "evidence": "output/release-v0.17.3/actions-run-46575755865-logs.zip"
+    },
+    {
+      "scope": "后台限制、异常停止及持久恢复",
+      "passed": 10,
+      "failed": 0,
+      "evidence": "output/release-v0.17.3/background-stop-readback.log"
+    },
+    {
+      "scope": "Bot保存中离开保护、失败保留与原输入重试",
+      "passed": 1,
+      "failed": 0,
+      "evidence": "output/release-v0.17.3/bot-busy-guard-readback.log"
+    },
+    {
+      "scope": "旧目录当前稿读取保存、关闭后相邻焦点及目录定位",
+      "passed": 2,
+      "failed": 0,
+      "evidence": "output/release-v0.17.3/current-document-stale-directory-prepared.log",
+      "boundary": "恢复副本首次运行缺PTY helper执行位，按已有构建准备后复验"
+    },
+    {
+      "scope": "即时ACP完成回执与连续两条原请求，最终快照解除待核对",
+      "passed": 1,
+      "failed": 0,
+      "evidence": "output/release-v0.17.3/acp-delivery-snapshot.log"
+    },
+    {
+      "scope": "共享文稿搜索完整命中列表、第三处定位及原文稿修订保持",
+      "passed": 1,
+      "failed": 0,
+      "evidence": "output/release-v0.17.3/shared-search-results-final.log",
+      "boundary": "首次选择器与文稿同名导致冲突，固定到当前文稿宿主后通过"
+    },
+    {
+      "scope": "受影响外部执行、投递、回执、草稿、恢复与机器读取整文件",
+      "passed": 20,
+      "failed": 0,
+      "evidence": "output/release-v0.17.3/external-delivery-full.log"
     }
   ],
   "boundaries": [

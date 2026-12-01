@@ -1,6 +1,40 @@
 import {test,expect} from "@playwright/test";
 import {sessionWorkspaceHost,connectSessionWorkspacePage} from "./session-workspace-host.ts";
 
+test("共享文稿搜索保留命中列表、定位与原文稿",async({page})=>{
+  test.setTimeout(60000);const host=await sessionWorkspaceHost();
+  try{
+    const made=await host.read("hetu.documents.create",{kind:"novel_chapter",title:"搜索正文",source_format:"markdown",content:"灯塔照亮海港。\n\n灯塔下的来信。\n\n远方仍有灯塔。",operation_key:"shared-search-results"});
+    expect(made.status).toBe("succeeded");await connectSessionWorkspacePage(page,host);
+    await page.evaluate(id=>(window as any).sessionFixture.openDocument(id),made.data.document.document_id);
+    await expect(page.getByRole("textbox",{name:"文稿编辑",exact:true})).toContainText("灯塔照亮海港");
+    await page.locator(".agent-document-host").getByRole("button",{name:"搜索正文",exact:true}).click();
+    const panel=page.getByRole("region",{name:"正文查找",exact:true});await panel.getByRole("textbox",{name:"搜索正文内容",exact:true}).fill("灯塔");
+    const matches=panel.getByRole("navigation",{name:"当前稿件命中",exact:true});await expect(matches.getByRole("button")).toHaveCount(3);
+    await matches.getByRole("button",{name:"定位第 3 处",exact:true}).click();await expect(panel).toContainText("3 / 3 处");
+    await expect(page.locator(".manuscript-paper .manuscript-search")).toHaveCount(0);
+    expect((await host.read("hetu.documents.get",{document_id:made.data.document.document_id})).data.revision.revision_id).toBe(made.data.revision.revision_id);
+  }finally{await page.close();await host.close();}
+});
+
+test("目录修订迟到时普通打开读取当前稿，固定原线程与新修订保存",async({page})=>{
+  test.setTimeout(60000);const host=await sessionWorkspaceHost();
+  try{
+    await connectSessionWorkspacePage(page,host);
+    const source=host.documents[0],before=(await host.read("hetu.documents.get",{document_id:source.document_id})).data;
+    const saved=await host.read("hetu.documents.save",{document_id:source.document_id,base_revision_id:before.revision.revision_id,source_format:"markdown",content:"已推进的新修订，旧目录仅负责定位。",operation_key:"stale-directory-head"});
+    expect(saved.status).toBe("succeeded");
+    const directory=page.getByRole("complementary",{name:"作品目录",exact:true});
+    await page.getByRole("button",{name:"显示当前作品",exact:true}).click();
+    await directory.getByRole("button",{name:source.title,exact:true}).click();
+    const editor=page.getByRole("textbox",{name:"文稿编辑",exact:true});await expect(editor).toContainText("已推进的新修订，旧目录仅负责定位。");
+    await editor.press("ControlOrMeta+End");await editor.pressSequentially("继续保存当前稿。");
+    await page.locator(".agent-document-actions").getByRole("button",{name:"保存修订",exact:true}).click();
+    await expect.poll(async()=>(await host.read("hetu.documents.get",{document_id:source.document_id})).data.content).toContain("继续保存当前稿。");
+    expect((await host.sessions.get(host.work)).snapshot().terminal_connected).toBe(true);
+  }finally{await page.close();await host.close();}
+});
+
 test("文稿标签快捷键关闭后，相邻标签接回键盘焦点",async({page})=>{
   test.setTimeout(60000);const host=await sessionWorkspaceHost();
   try{
@@ -14,6 +48,9 @@ test("文稿标签快捷键关闭后，相邻标签接回键盘焦点",async({pa
     await expect(page.getByRole("textbox",{name:"文稿编辑",exact:true})).toContainText("原文稿保持。");
     const tab=page.getByRole("tab",{name:"第二章 焦点恢复",exact:true});await tab.focus();await expect(tab).toBeFocused();await tab.press(process.platform==="darwin"?"Meta+w":"Control+w");
     await expect(tab).toHaveCount(0);await expect(page.getByRole("tab",{name:host.documents[0].title,exact:true})).toBeFocused();
+    await directory.getByRole("searchbox",{name:"查找作品内容",exact:true}).fill("不存在");
+    await directory.getByRole("button",{name:"定位当前预览",exact:true}).click();
+    await expect(directory.getByRole("button",{name:host.documents[0].title,exact:true})).toBeFocused();
     expect((await host.sessions.get(host.work)).snapshot().terminal_connected).toBe(true);
   }finally{await page.close();await host.close();}
 });

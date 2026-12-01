@@ -27,7 +27,7 @@ function savedClosedPreviews(key:string):ClosedPreview[]{
 }
 const referenceType="application/x-hetu-work-reference";
 const entryKey=(entry:Entry)=>JSON.stringify([entry.kind,entry.id,entry.kind==="document"&&!entry.fixed?"author":entry.revision]);
-const fixedKey=(entry:Entry)=>JSON.stringify([entry.kind,entry.id,entry.revision]);
+const fixedKey=(entry:Entry)=>JSON.stringify([entry.kind,entry.id,entry.revision,entry.kind==="document"&&!!entry.fixed]);
 const dirtyViews=new Map<symbol,boolean>();
 
 /** 只呈现Core正式内容；临时预览和目录状态不拥有作品数据。 */
@@ -83,7 +83,7 @@ export function AgentContent({work,snapshot,sessionTitle,children,notify,reviewT
   useEffect(()=>{viewStorage.setItem("hetu-agent-directory-visible",String(visible));},[visible]);
   useLayoutEffect(()=>{if(active&&readingPanel.current){readingPanel.current.scrollTop=positions.current.get(active)??0;if(focusPreview.current===active){focusPreview.current=undefined;readingPanel.current.focus({preventScroll:true});}}},[active,reading]);
   useLayoutEffect(()=>{if(!surfaceActive||reading||navigationFocus.current!==active)return;const target=panel.current?.querySelector<HTMLElement>(".agent-content-document:not([hidden]) .cm-content,.agent-content-reading");if(target?.checkVisibility({visibilityProperty:true})){navigationFocus.current=undefined;target.focus({preventScroll:true});}});
-  useLayoutEffect(()=>{if(!locate.current||!directoryVisible)return;const row=[...directoryElement.current?.querySelectorAll<HTMLButtonElement>(".agent-content-entry")??[]].find(row=>row.dataset.entryId===locate.current);if(row){row.scrollIntoView({block:"nearest"});row.focus({preventScroll:true});locate.current=undefined;}});
+  useLayoutEffect(()=>{if(!locate.current||!directoryVisible)return;const row=[...directoryElement.current?.querySelectorAll<HTMLButtonElement>(".agent-content-entry")??[]].find(row=>row.dataset.entryId===locate.current);if(row?.checkVisibility({visibilityProperty:true})){row.scrollIntoView({block:"nearest"});row.focus({preventScroll:true});if(document.activeElement===row)locate.current=undefined;}});
   const remember=()=>{if(active&&readingPanel.current)positions.current.set(active,readingPanel.current.scrollTop);};
   useEffect(()=>()=>{generation.current++;readGeneration.current++;},[]);
   useEffect(()=>{if(closingDocuments)closeDialog.current?.showModal();},[closingDocuments]);
@@ -135,12 +135,14 @@ export function AgentContent({work,snapshot,sessionTitle,children,notify,reviewT
     if(!accept){remember();setRequested(entry);setActive(entryKey(entry));setReading(true);setReadError("");}
     const token=accept?readGeneration.current:++readGeneration.current,key=entryKey(entry),valid=()=>token===readGeneration.current&&(!accept||accept());
     try{
-      const cacheKey=fixedKey(entry);let preview=cache.current.get(cacheKey);
+      const cacheKey=fixedKey(entry);let preview=entry.kind==="document"&&!entry.fixed&&!accept?undefined:cache.current.get(cacheKey);
       if(!preview){
         if(entry.kind==="document"){
-          const value=data(await desktop.read("hetu.documents.get",{document_id:entry.id,revision_id:entry.revision}));
-          if(value.document.document_id!==entry.id||value.revision.revision_id!==entry.revision)throw Error("文稿修订已有变化，请刷新目录。");
+          const value=data(await desktop.read("hetu.documents.get",{document_id:entry.id,...(entry.fixed?{revision_id:entry.revision}:{})}));
+          if(value.document.document_id!==entry.id||entry.fixed&&value.revision.revision_id!==entry.revision)throw Error("文稿修订已有变化，请刷新目录。");
           if(work&&value.work_ref&&!sameWork(work,value.work_ref))throw Error("文稿不属于当前作品。");
+          // 普通目录是定位投影；打开当前稿时核验最新修订，固定历史预览保持原修订。
+          if(!entry.fixed)entry={...entry,revision:value.revision.revision_id,title:value.document.title};
           preview={entry,text:value.content,format:value.revision.source_format,pinned,...(entry.fixed?{reference:{document_id:entry.id,revision_id:value.revision.revision_id,sha256:value.revision.sha256}}:{})};
         }else{
           const value=await desktop.resources("get",{resource_id:entry.id,revision:entry.revision});
@@ -148,7 +150,7 @@ export function AgentContent({work,snapshot,sessionTitle,children,notify,reviewT
           preview={entry,text:value.resource.body,format:"markdown",pinned};
         }
         if(!valid())return false;
-        cache.current.set(cacheKey,preview);
+        cache.current.set(fixedKey(preview.entry),preview);
         while(cache.current.size>12)cache.current.delete(cache.current.keys().next().value!);
       }
       if(!valid())return false;

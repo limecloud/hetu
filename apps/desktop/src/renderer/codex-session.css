@@ -206,6 +206,10 @@ html[data-window-chrome] .agent-workspace-full .codex-session-header :is(button,
 .agent-content-document[hidden] { display:none; }
 .agent-document-host { display:flex; flex:1; min-width:0; min-height:0; flex-direction:column; overflow:hidden; }
 .agent-document-host > .document-layout { flex:1; height:auto; }
+.agent-document-body { display:flex; flex:1; min-width:0; min-height:0; }
+.agent-document-body > .document-layout { flex:1; min-width:0; height:auto; }
+.agent-document-search { flex:0 0 min(280px,45%); min-width:0; overflow:auto; padding:12px 8px; border-right:.5px solid var(--line); }
+.agent-document-search:empty { display:none; }
 .agent-document-host .manuscript-workspace { border-radius:0; }
 .agent-document-actions { display:flex; flex:none; align-items:center; gap:8px; min-height:36px; padding:4px 10px; border-bottom:.5px solid var(--line); font-size:12px; }
 .agent-document-actions > span:nth-child(2) { flex:1; }

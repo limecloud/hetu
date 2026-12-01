@@ -5,12 +5,27 @@ import os from "node:os";
 import path from "node:path";
 import {SessionMachine,readMachineRecord} from "../src/main/agent/agent-machine-service.ts";
 import {ProcessSession} from "../src/main/agent/process-session.ts";
+import {ExternalAgentSession} from "../src/main/agent/external-agent-session.ts";
 import {ExternalExecutionJournal} from "../src/main/external-execution.ts";
 import {acp,acpEffort} from "./fixtures/external-protocol-fixture.ts";
 import {TerminalWriteQueue} from "../src/renderer/external-terminal-write-queue.ts";
 import {readSessionToolReceipts} from "../src/main/agent/session-tool-receipts.ts";
 import {recordPath,atomicJson} from "../src/main/agent/session-storage.ts";
 import {createHash} from "node:crypto";
+
+test("即时ACP完成后发布持久受理快照，下一条请求可继续且不重复发送",{skip:process.platform==="win32",timeout:30000},async()=>{
+ const folder=await mkdtemp(path.join(os.tmpdir(),"hetu-acp-delivery-")),binary=path.join(folder,"opencode"),log=path.join(folder,"wire.jsonl");
+ const fixture=acp.replace("NODE",process.execPath).replace("FIXTURE_VERSION","2.0.14").replace(/ if\(v\.method==='session\/prompt'\).*\n/," if(v.method==='session/prompt'){send({method:'session/update',params:{sessionId:'session-fixed',update:{sessionUpdate:'agent_message_chunk',content:{type:'text',text:'固定回复'}}}});return send({id:v.id,result:{stopReason:'end_turn'}});}\n");
+ await writeFile(log,"");await writeFile(binary,fixture,{mode:0o700});
+ const previousBinary=process.env.HETU_OPENCODE_BIN,previousLog=process.env.TEST_PROTOCOL_LOG;
+ process.env.HETU_OPENCODE_BIN=binary;process.env.TEST_PROTOCOL_LOG=log;
+ const events:any[]=[],session=new ExternalAgentSession({id:"terminal-11111111-1111-4111-8111-111111111111",launch:{client:"opencode",surface:"gui",model:"test-model"},cwd:folder,profile:path.join(folder,"profile"),machineMcpBinary:path.join(folder,"hetu-mcp"),emit:event=>events.push(event)});
+ try{
+  await session.start();
+  for(const text of ["第一条","第二条"]){await session.updateDraft(text);const result=await session.send(text);assert.equal(result.state,"ready");assert.equal(events.at(-1).snapshot.state,"ready");assert.equal(events.at(-1).snapshot.draft,"");}
+  const wire=(await readFile(log,"utf8")).split("\n").filter(Boolean).map(line=>JSON.parse(line));assert.equal(wire.filter(row=>row.method==="session/prompt").length,2);
+ }finally{await session.stop();if(previousBinary===undefined)delete process.env.HETU_OPENCODE_BIN;else process.env.HETU_OPENCODE_BIN=previousBinary;if(previousLog===undefined)delete process.env.TEST_PROTOCOL_LOG;else process.env.TEST_PROTOCOL_LOG=previousLog;}
+});
 
 test("后台固定结果按摘要分页，不回显原输入，普通会话目录和读取不能解除限制",async()=>{
  const folder=await mkdtemp(path.join(os.tmpdir(),"hetu-background-result-")),profile=path.join(folder,"profile");

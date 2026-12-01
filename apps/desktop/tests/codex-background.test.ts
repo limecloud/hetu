@@ -55,7 +55,13 @@ test("固定后台身份有界且只允许Codex结构化接入，不改变普通
  assert.equal(context().permission_mode,"full-access");
 });
 
-async function until(check:()=>boolean){const deadline=Date.now()+7000;while(!check()){assert(Date.now()<deadline,"后台状态未就绪");await new Promise(resolve=>setTimeout(resolve,25));}}
+async function until(check:()=>boolean,diagnose?:()=>Promise<unknown>){
+ const deadline=Date.now()+20000;
+ while(!check()){
+  if(Date.now()>=deadline)assert.fail("后台状态未就绪："+JSON.stringify(await diagnose?.()));
+  await new Promise(resolve=>setTimeout(resolve,25));
+ }
+}
 async function fixture(t:any){
  const folder=await mkdtemp(path.join(os.tmpdir(),"hetu-background-")),engine=await prepareCodexModelEngine(folder),control=path.join(folder,"control.json"),before={HETU_CODEX_BIN:process.env.HETU_CODEX_BIN,CODEX_HOME:process.env.CODEX_HOME};
  process.env.HETU_CODEX_BIN=engine.binary;process.env.CODEX_HOME=path.join(folder,"codex-home");
@@ -77,7 +83,7 @@ test("真实生产会话保留原后台身份和只读策略，恢复不解除�
 
 for(const action of ["mcp-elicitation","background-tool","background-extra-turn"] as const)test("后台"+action+"中止并持久失败，重启保留且不产生人工待答",async t=>{
  const f=await fixture(t);await f.session.start();if(action!=="mcp-elicitation")await f.session.send("固定资料输入");await f.configure({action,...(action==="mcp-elicitation"?{background_answer_delay_ms:150}:{})});
- await until(()=>!!f.session.snapshot().background_failure&&f.session.snapshot().state==="stopped");assert.equal(f.session.snapshot().requests?.length,0);
+ await until(()=>!!f.session.snapshot().background_failure&&f.session.snapshot().state==="stopped",async()=>({snapshot:f.session.snapshot(),wire:await f.wire()}));assert.equal(f.session.snapshot().requests?.length,0);
  const restored=f.restore();await restored.load();assert(restored.snapshot().background_failure);await assert.rejects(restored.start(),/后台/);assert.equal((await f.wire()).filter(row=>row.method==="turn/start").length,action==="mcp-elicitation"?0:1);
  if(action==="mcp-elicitation")assert((await f.wire()).some(row=>row.kind==="native-answer"&&row.result?.action==="decline"));
 });

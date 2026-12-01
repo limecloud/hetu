@@ -34,7 +34,7 @@ test("阅读查找、后台正则、精确替换及本作品固定修订查询",
     await page.getByRole("button", {name: "搜索正文", exact: true}).click();
     const panel = page.getByRole("region", {name: "正文查找", exact: true}), query = page.getByRole("textbox", {name: "搜索正文内容", exact: true});
     await expect(page.locator(".agent-document-host").getByRole("region", {name: "正文查找", exact: true})).toBeVisible();
-    await expect(page.locator(".manuscript-paper .manuscript-search")).toHaveCount(1);
+    await expect(page.locator(".manuscript-paper .manuscript-search")).toHaveCount(0);
     await expect(page.getByRole("navigation", {name: "文稿目录", exact: true})).toBeHidden();
     expect((await page.locator(".manuscript-stage").boundingBox())!.height).toBeGreaterThan(300);
     await query.fill("灯塔"); await expect(panel).toContainText("1 / 3 处");

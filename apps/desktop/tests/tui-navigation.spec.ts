@@ -42,7 +42,7 @@ for(const [client,width] of [["codex",2560],["shell",980]] as const)test(`${clie
   const identity=(s:any)=>({session_id:s.session_id,thread_id:s.thread_id,generation:s.generation});
   const replay=async(work=false)=>(await get(work)).terminal_replay??"";
   const typeDraft=async(text:string,work=false)=>{await page.locator(".codex-terminal:visible .xterm-helper-textarea").focus();await page.keyboard.type(text);await expect.poll(()=>replay(work)).toContain(text);};
-  const reopenLibrary=async()=>{await page.getByLabel("更多操作",{exact:true}).click();await page.getByRole("button",{name:"打开终端工作区",exact:true}).click();};
+  const reopenLibrary=async()=>{await page.getByRole("complementary",{name:"创作库导航",exact:true}).getByRole("button",{name:"AI 工作区",exact:true}).click();await expect(page.getByRole("main",{name:"AI 工作区",exact:true})).toBeVisible();};
   const library=page.locator("main:has(.library-content)"),terminal=page.getByRole("main",{name:"AI 工作区",exact:true}),sessionNavigation=page.getByRole("complementary",{name:"会话导航",exact:true});
   await expect(page.getByRole("button",{name:"刷新创作库",exact:true})).toBeEnabled();await reopenLibrary();await create();
   const librarySession=await connected();await typeDraft("library-navigation-draft");

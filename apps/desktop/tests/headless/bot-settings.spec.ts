@@ -72,7 +72,7 @@ test("权限保存中关闭和离开受阻，失败保留选择并可沿原输�
   const group=page.getByRole("radiogroup",{name:"Bot 权限",exact:true}),full=group.getByRole("radio",{name:/^完全访问/});
   await page.evaluate(()=>{(window as any).botFixture.delay(true);(window as any).botFixture.refuse(true);});await full.click();await expect(group).toHaveAttribute("aria-busy","true");
   await page.keyboard.press("Escape");await expect(group).toBeVisible();await expect(page.getByRole("button",{name:"返回 Bot 设置",exact:true})).toBeDisabled();
-  await page.getByRole("tab",{name:"主页",exact:true}).click();await expect(group).toBeVisible();
+  await expect(page.getByRole("tab",{name:"主页",exact:true})).toBeDisabled();await expect(group).toBeVisible();
   expect(await page.evaluate(async()=>{try{await (window as any).botFixture.close();return "closed";}catch(error){return (error as Error).message;}})).toContain("正在保存");
   await page.evaluate(()=>(window as any).botFixture.release());await expect(group).toHaveAttribute("aria-busy","false");await expect(group.getByRole("alert")).toContainText("配置已变化");await expect(full).toHaveAttribute("aria-checked","true");
   await page.evaluate(()=>(window as any).botFixture.permission("auto"));await expect(group.getByRole("alert")).toContainText("配置已变化");await expect(full).toHaveAttribute("aria-checked","true");

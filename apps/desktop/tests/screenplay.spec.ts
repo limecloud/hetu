@@ -4,7 +4,7 @@ import {tmpdir} from "node:os";
 import path from "node:path";
 import {spawnSync} from "node:child_process";
 import {AppServer} from "../src/main/rpc.ts";
-import {navigate,openDirectory,documentAction} from "./navigation.ts";
+import {navigate,openDirectory,documentAction,closeApplication} from "./navigation.ts";
 
 test("剧本默认排版、单层目录、场次跳转、源码无损、批注坐标与编辑保存",async({},info)=>{
  test.setTimeout(120000);
@@ -73,7 +73,7 @@ test("剧本默认排版、单层目录、场次跳转、源码无损、批注�
   await page.getByRole("button",{name:"关闭批注",exact:true}).click();
   await documentAction(page,"查看原稿");
   const editor=page.getByRole("textbox",{name:"文稿编辑",exact:true});await editor.press("ControlOrMeta+Home");await expect(editor).toContainText("Title: 雾港");
-  await page.getByRole("tab",{name:"编辑",exact:true}).click();
+  await documentAction(page,"编辑");
   await expect(page.locator(".screenplay-editor")).toBeVisible();
   expect(await page.locator(".cm-scroller").evaluate(el=>getComputedStyle(el).overflowY)).toBe("visible");
   await openDirectory(page);await directory.getByRole("button",{name:"定位场次 1-3 INT. 灯塔 - DAY",exact:true}).click();
@@ -82,7 +82,7 @@ test("剧本默认排版、单层目录、场次跳转、源码无损、批注�
   await expect(editor).not.toContainText("Title:");
   await editor.press("ControlOrMeta+End");await editor.press("End");await editor.type("新对白。");await editor.press("ControlOrMeta+z");
   await editor.press("ControlOrMeta+s");
-  await expect(page.getByRole("status")).toContainText("已保存新修订");
+  await expect(page.getByRole("status").filter({hasText:"已保存新修订"})).toBeVisible();
   const preserved=await page.evaluate(async id=>(window as any).hetuDesktop.read("hetu.documents.get",{document_id:id}),document.document.document_id);expect(preserved.data.content).toBe(source);
   await editor.press("ControlOrMeta+End");await editor.type("新增动作。");
   await expect(page.locator(".save-state")).toContainText("有未保存修改");
@@ -90,9 +90,8 @@ test("剧本默认排版、单层目录、场次跳转、源码无损、批注�
   await expect.poll(async()=>{const result=await page.evaluate(async id=>(window as any).hetuDesktop.read("hetu.documents.get",{document_id:id}),document.document.document_id);return result.data.content;}).toBe(source+"新增动作。");
   const saved=await page.evaluate(async id=>(window as any).hetuDesktop.read("hetu.documents.get",{document_id:id}),document.document.document_id);
   expect(saved.data.content).toBe(source+"新增动作。");
-  await page.getByRole("tab",{name:"阅读",exact:true}).click();await expect(reader).toContainText("新增动作。");
-  if(!await page.getByRole("complementary",{name:"项目导航",exact:true}).isVisible())await page.getByRole("button",{name:"项目导航",exact:true}).click();
+  await documentAction(page,"阅读");await expect(reader).toContainText("新增动作。");
   await navigate(page,"返回创作库");await page.getByRole("button",{name:"打开作品 默认剧本",exact:true}).click();await navigate(page,"剧本");await expect(reader).toContainText("新增动作。");
   await expect.poll(()=>stage.evaluate(el=>el.scrollTop)).toBeGreaterThan(300);
- }finally{await app.close();}
+ }finally{await closeApplication(app);}
 });

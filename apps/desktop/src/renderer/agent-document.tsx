@@ -15,6 +15,7 @@ export function AgentDocument({work,entry,reference,active,notify,ai,reviewTask,
   onOpenDocument(id:string):Promise<void>;
 }){
   const parent=useWorkbench(),[tools,setTools]=useState<DocumentTools>(),[inspector,setInspector]=useState(false),[focus,setFocus]=useState(false);
+  const [searchTarget,setSearchTarget]=useState<HTMLDivElement|null>(null);
   const [sidebarLayer,setSidebarLayer]=useState(parent.sidebarLayer),[sidebarPanel,setSidebarPanel]=useState(parent.sidebarPanel);
   const handlers=useRef({onPin,onTitle,onTools,onDirty,onSaved});handlers.current={onPin,onTitle,onTools,onDirty,onSaved};
   useEffect(()=>{handlers.current.onTools(tools);},[tools]);
@@ -23,7 +24,7 @@ export function AgentDocument({work,entry,reference,active,notify,ai,reviewTask,
   const pin=useCallback(()=>handlers.current.onPin(),[]);
   const dirty=useCallback((value:boolean)=>{if(value)handlers.current.onPin();return handlers.current.onDirty(value);},[]);
   const saved=useCallback((value:any)=>handlers.current.onSaved(value),[]);
-  return <Workbench.Provider value={{...parent,sidebarLayer,setSidebarLayer,sidebarPanel,setSidebarPanel,directoryTarget:null,searchTarget:null,inspector,setInspector,focus,setFocus,setDocumentTools:setTools,setDocumentTab:title,pinDocumentTab:pin}}>
+  return <Workbench.Provider value={{...parent,sidebarLayer,setSidebarLayer,sidebarPanel,setSidebarPanel,directoryTarget:null,searchTarget,inspector,setInspector,focus,setFocus,setDocumentTools:setTools,setDocumentTab:title,pinDocumentTab:pin}}>
     <div className="agent-document-host" data-focus={focus}>
       {!reference&&<header className="agent-document-actions" aria-label="文稿操作">
         <span className="save-state" role="status">{!tools?"正在读取…":tools.composing?"正在输入…":tools.busy?"正在保存…":tools.dirty?"有未保存修改":"修订已保存"}</span>
@@ -31,8 +32,10 @@ export function AgentDocument({work,entry,reference,active,notify,ai,reviewTask,
         <button type="button" disabled={!tools||tools.busy||tools.composing} onClick={()=>tools?.ai()}>让 AI 处理</button>
         <button type="button" className="primary" disabled={!tools?.dirty||tools.busy||tools.composing} onClick={()=>void tools?.save()}>保存修订</button>
       </header>}
-      <Documents work={work} documentId={entry.id} documentResult={reference} notify={notify} ai={ai} reviewTask={reviewTask}
-        host={{active,initialRevisionId:reference?undefined:String(entry.revision),dirty,saved,openDocument:onOpenDocument}}/>
+      <div className="agent-document-body"><div ref={setSearchTarget} className="agent-document-search"/>
+        <Documents work={work} documentId={entry.id} documentResult={reference} notify={notify} ai={ai} reviewTask={reviewTask}
+          host={{active,initialRevisionId:reference?undefined:String(entry.revision),dirty,saved,openDocument:onOpenDocument}}/>
+      </div>
     </div>
   </Workbench.Provider>;
 }

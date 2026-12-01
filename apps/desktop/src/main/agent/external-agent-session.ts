@@ -123,7 +123,9 @@ export class ExternalAgentSession {
       if(options.model)await this.requestExternal("model",{model_id:options.model});
       if(options.reasoning_effort)await this.requestExternal("effort",{effort_id:options.reasoning_effort});
       if(options.command)await this.requestExternal("command",options.command);else await this.requestExternal("send",{data:text});pending.state="accepted";await this.#save();
-      if((this.#record.draft_version??0)===sentDraftVersion)await this.updateDraft("",[]);return this.snapshot();
+      if((this.#record.draft_version??0)===sentDraftVersion)await this.updateDraft("",[]);
+      // 协议事件可能早于投递回执；持久化受理后发布最终快照，解除原待核对状态。
+      const completed=this.snapshot();this.options.emit({type:"snapshot",snapshot:completed});return completed;
     }catch(error){pending.state="unknown";await this.#save();throw error;}
   }
   async updateDraft(text:string,refs?:AgentContextRef[],expected?:{surface?:AgentSurface;generation?:number}){
