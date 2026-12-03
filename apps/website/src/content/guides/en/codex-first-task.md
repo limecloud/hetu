@@ -1,8 +1,16 @@
 # Plan a book with Codex
 
-## Start with what you need
+## Try your first opening
 
-For a quick discussion, ask Codex to discuss without saving. Use the following save flow when you want to retain alternatives. Creating a work need not add an empty chapter or initial task.
+Connect your Agent and check that this conversation can call Hetu. The example uses Codex, and the same creative request works with another connected Agent. [Connection guide](agents.md)
+
+1. **Save two opening options.** Ask your Agent, “Create a sample novel in Hetu called The First Night Without Power. Save two opening options on the same task. A community pharmacist has to decide how to distribute the last box of medicine during a blackout. Start one option with an argument among residents and the other with a quiet stocktake. Read both options back, show me where to review them and give me what I need to resume this task. Leave the manuscript empty for now.”
+2. **Compare the options and leave feedback.** Open the task review panel and read both options. Select the one you want to revise, enter your feedback and choose “Request changes.” For example, “The second is closer. Have the pharmacist make a reasonable but unpopular decision, and save the argument for the end.”
+3. **Continue in a new conversation.** Give the continuation prompt from the review panel, or the task details from step one, to a new conversation in the same client. Ask your Agent to read the original task and saved feedback, then submit the revision to that task. Choose “Load latest results” in the panel to review it. For comparison, ask your Agent to open the earlier options.
+
+## Bring your own story
+
+For a quick discussion, ask Codex to discuss the idea without saving. Use the following steps when you want to keep alternatives for your own novel.
 
 Start with one small task: ask Codex to prepare titles, a synopsis and an opening conflict, then save the alternatives in Hetu Luoshu. You review the direction without entering the same details again.
 

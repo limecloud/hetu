@@ -102,7 +102,12 @@ for (const prefix of ['', '/en']) {
     await page.locator('[data-copy-install]').click();
     const copied = await page.evaluate(() => navigator.clipboard.readText());
     expect(copied).toContain('https://github.com/limecloud/hetu');
+    expect(copied).toContain('@limecloud/hetu');
     expect(copied).toContain(prefix ? 'Do not read my creative library' : '不读取创作库');
+    expect(copied).toContain(prefix ? 'create a work or task' : '不创建作品或任务');
+    const firstTask = page.locator('[data-first-creative-task]');
+    await expect(firstTask).toHaveAttribute('href', `${prefix}/docs/codex-first-task/`);
+    expect(copied).toContain(`https://hetu.limeai.run${prefix}/docs/codex-first-task/`);
     await expect(page.locator('[data-install-status]')).toHaveText(prefix ? 'Copied. Paste into Codex.' : '已复制，粘贴给 Codex。');
     await page.evaluate(() => { Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: () => Promise.reject(new Error('Clipboard unavailable')) } }); });
     await page.locator('[data-copy-install]').click();
@@ -111,6 +116,9 @@ for (const prefix of ['', '/en']) {
     await expect(prompt).toBeFocused();
     expect(await prompt.evaluate((text: HTMLTextAreaElement) => text.selectionEnd - text.selectionStart === text.value.length)).toBe(true);
     await expect(page.locator('[data-install-status]')).toHaveText(prefix ? 'Select and copy the prompt below.' : '请选择下方提示词复制。');
+    await firstTask.click();
+    await expect(page).toHaveURL(`${prefix}/docs/codex-first-task/`);
+    await expect(page.getByRole('heading', { name: prefix ? 'Try your first opening' : '试做第一个开篇' })).toBeVisible();
   });
 }
 
