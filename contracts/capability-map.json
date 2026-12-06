@@ -6,7 +6,7 @@
     "contracts/actions.json": "cd41327b29f60ef341ec95b0a000a55af92dd97c7e3091b1eeefd4e6b28ab87c",
     "contracts/tools/catalog.json": "a1100dc64123b433d7dd69019d245264abab3027be25db639ef5cbaf90066dd6",
     "core/src/application/agent_operations.rs": "21cceeca50ce1e332223649a66fcbe971b3ad2a5ea7d27051655b723978ba247",
-    "core/src/application/creative_tasks.rs": "0035a2be6ce98b6a437c5ebde4d5227c5349fb271211e03eed77b80086c08b5b",
+    "core/src/application/creative_tasks.rs": "fa01c8aff0a5da25e20eb81ba57309b9143d20325c1bd289bf7fff2c76127980",
     "core/src/application/mod.rs": "6a8bde3196c0231089bbbcb2fd5f8a6087739e4f8b9787c188f91fb4cf61ba57",
     "core/src/application/work_scope.rs": "a0a15b05b5cd24e28e399244992abbe3f0483765f3624e7185284e284a0d1736",
     "core/src/collaboration/authoring.rs": "914bcf0652ea0b2fa5a4d79b4dc443c36ab1ced6e7f4621be83132d83f47ce18",
