@@ -474,6 +474,10 @@ test("首次连接后重开原聊天保留编辑器、选区和撤销记录", as
     await setGate("release");
     await expect.poll(()=>session.snapshot(false).thread_id).toBeTruthy();
     await expect(draft).toHaveText("draft");
+    const connected=session.snapshot(false);
+    host.broadcast({type:"snapshot",snapshot:{...connected,thread_id:undefined,draft:""}});
+    host.broadcast({type:"snapshot",snapshot:connected});
+    await expect(draft).toHaveText("draft");
     await page.getByRole("tab",{name:"原工作面",exact:true}).click();
     await page.getByRole("tab",{name:"保留编辑状态",exact:true}).click();
     await expect(draft).toHaveText("draft");

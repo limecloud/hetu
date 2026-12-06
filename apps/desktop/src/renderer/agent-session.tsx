@@ -149,7 +149,12 @@ function AgentSessionPane({ work, notify, controls, activity, activityItem, layo
   }
   function accept(value:SessionSnapshot){
     const previous=current.current,changed=value.session_id!==previous.session_id||value.surface!==previous.surface||value.thread_id!==previous.thread_id;
-    if(value.session_id===previous.session_id&&(value.generation??0)<(previous.generation??0))return;
+    if(value.session_id===previous.session_id){
+      if((value.generation??0)<(previous.generation??0))return;
+      // 首次连接前的快照可能迟到，已确认的线程只在清除上下文时重置。
+      if(value.generation===previous.generation&&value.surface==="gui"&&previous.surface==="gui"&&
+        previous.thread_id&&!value.thread_id&&!value.conversation_cleared)return;
+    }
     const initial=firstChat.current;
     if(!initial||initial.id!==value.session_id||value.surface!=="gui"||initial.thread&&
       (initial.thread!==value.thread_id||initial.generation!==value.generation)){

@@ -27,6 +27,7 @@ test("旧终端身份核对失败只显示一次恢复状态，迟到快照不�
     await expect.poll(async()=>(await get()).state).toBe("ready");const original=await get(),guiDraft="保留原GUI草稿与原线程。",tuiDraft="保留原终端草稿。";
     expect(original.client).toBe("codex");expect(original.authentication?.state).toBe("ready");expect(original.thread_id).toBeTruthy();
     const input=page.getByRole("textbox",{name:"发送给 Agent",exact:true});await input.fill(guiDraft);await input.blur();await expect.poll(async()=>(await get()).gui_draft).toBe(guiDraft);
+    await page.evaluate(()=>window.hetuDesktop.agentSession("stop",{scope:"library"}));
     await closeApplication(app,"window");
     // 准备已正常退出的旧TUI记录；不建立执行端、不修改身份绑定或作品。
     const file=recordPath(profile,undefined,original.session_id),record=JSON.parse(await readFile(file,"utf8"));record.surface="tui";record.draft=tuiDraft;record.tui_draft=tuiDraft;await writeFile(file,JSON.stringify(record));

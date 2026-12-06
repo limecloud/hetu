@@ -447,7 +447,7 @@ export async function sessionWorkspaceHost(launch:SessionLaunch={client:"shell",
   });
   await new Promise<void>(resolve=>server.listen(0,"127.0.0.1",resolve));
   return {loseHomeReceipt(){loseHomeReceipt=true;},loseToolReceipt(){loseToolReceipt=true;},loseSkillReceipt(){loseSkillReceipt=true;},folder,work,preferences,documents:documents.data.documents,original:original.snapshot(),sessions,calls,read,settings,botRequest,collaboration,journal,failPreferenceReceipt(){failPreferenceReceipt=true;},failPreferenceRead(){failPreferenceRead=true;},
-    activity,
+    activity, broadcast,
     revealNotification(session_id:string){broadcast({type:"agent_attention_open",target:{session_id}});},
     botAttention(target?: Record<string, unknown>){return core.request("local_settings/host",{method:"bot_attention",input:target?{target}:{}});},
     openBotNotification(target: Record<string, unknown>){broadcast({type:"agent_attention_open",target});},
