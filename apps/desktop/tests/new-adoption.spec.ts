@@ -229,7 +229,7 @@ test(
       await page
         .getByRole("button", { name: "确认此预览", exact: true })
         .click();
-      await expect(page.getByRole("status")).toContainText("已取消");
+      await expect(page.locator(".author-adoption").getByRole("alert")).toContainText("已取消");
       expect(
         (await read("hetu.documents.list", { work_ref: novel.work_ref })).data
           .documents,

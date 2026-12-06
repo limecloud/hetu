@@ -6,7 +6,7 @@ import os from "node:os";
 import path from "node:path";
 import {atomicJson} from "../src/main/agent/session-storage.ts";
 import {fixtureBinary,machineBinary} from "./acceptance-paths.ts";
-import {navigate,closeApplication,observeApplicationShutdown} from "./navigation.ts";
+import {selectReasoningEffort,navigate,closeApplication,observeApplicationShutdown} from "./navigation.ts";
 
 const expect=baseExpect.configure({timeout:30000}),root=path.resolve(import.meta.dirname,"../../.."),sha=(text:string)=>createHash("sha256").update(text).digest("hex");
 test("真实61/XHigh在旧未完成任务后问候零工具，明确继续仍保存并回读",async({},info)=>{
@@ -25,7 +25,7 @@ test("真实61/XHigh在旧未完成任务后问候零工具，明确继续仍保
  const round=async(key:string,text:string)=>{const r=await dispatch(key,text);if(r.complete)return r;const deadline=Date.now()+180000;while(Date.now()<deadline){const s=await get();if(s.state==="ready"&&s.messages.some((m:any)=>m.role==="assistant"&&m.turn_id===r.turn_id&&m.text.trim())){expect(s.turn_error).toBeUndefined();r.complete=true;await save();return r;}if(s.state==="ready"&&s.turn_error)throw Error(s.turn_error.message);await new Promise(resolve=>setTimeout(resolve,500));}throw Error("原轮次尚未完成；只沿journal查询，不重发。");};
  try{
   await open();let s=await get();if(!Object.keys(state.rounds).length){state.session_id=s.session_id;state.thread_id=s.thread_id;}expect(s.thread_id).toBe(state.thread_id);expect(s.work_ref).toEqual(state.work);
-  if(!state.configured){await page.getByRole("button",{name:/^模型 /}).click();const picker=page.getByRole("dialog",{name:"选择引擎与模型",exact:true});await picker.getByRole("option",{name:"GPT-6.1-Sol",exact:true}).click();await expect.poll(async()=>(await get()).model).toBe("gpt-6.1-sol");await picker.locator('[data-effort-stop="xhigh"]').click({force:true});await expect.poll(async()=>(await get()).reasoning_effort).toBe("xhigh");await page.keyboard.press("Escape");state.configured=true;await save();}
+  if(!state.configured){await page.getByRole("button",{name:/^模型 /}).click();const picker=page.getByRole("dialog",{name:"选择引擎与模型",exact:true});await picker.getByRole("option",{name:"GPT-6.1-Sol",exact:true}).click();await expect.poll(async()=>(await get()).model).toBe("gpt-6.1-sol");await selectReasoningEffort(picker,"XHigh");await expect.poll(async()=>(await get()).reasoning_effort).toBe("xhigh");await page.keyboard.press("Escape");state.configured=true;await save();}
   const title="问候后明确继续 "+stage,content="# 灯塔来信\n\n江岚在灯塔下打开来信，潮声三下，她将未说出口的话留给明日。",command={action:"hetu.documents.create",contract_revision:"1",input:{kind:"novel_chapter",title,source_format:"markdown",content,operation_key:"greeting-explicit-continue-"+stage}};
   const task=`通过当前作品已授权的河图MCP核对执行模式和领域Schema，然后调用hetu.execution.invoke，workspace_path=${state.workspace}，command=${JSON.stringify(command)}。只创建这一个隔离文稿，保存后回读document_id、revision_id和sha256。使用已连接机器入口，不直接写文件；未知只查询原operation_key。`;
   // 立即中断的原生轮次可能尚无已提交输入，先确认待继续内容确已进入真实模型上下文。

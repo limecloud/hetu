@@ -43,7 +43,7 @@ test("独立设置分类截图、即时保存、浮层和窗口权限", async ()
     await page.getByRole("tab",{name:"外观",exact:true}).click();
     await expect(page.getByRole("radiogroup", { name: "外观", exact: true }).getByRole("radio").first()).toBeVisible();
     expect(await openSettings(app, main)).toBe(page);
-    await expect(page.getByRole("tab")).toHaveCount(14);
+    await expect(page.getByRole("tablist", { name: "设置分类", exact: true }).getByRole("tab")).toHaveCount(16);
     await expect(page.evaluate(() => window.hetuDesktop.read("hetu.works.list", {}))).rejects.toThrow();
     await expect(page.evaluate(() => window.hetuDesktop.author("journal", {}))).rejects.toThrow();
     await expect(page.evaluate(() => window.hetuDesktop.install())).rejects.toThrow();

@@ -20,6 +20,8 @@ test("设置搜索定位字段并保留页面与输入，键盘候选和清除�
  try{
   const page=await openSettings(app,await app.firstWindow());
   const search=page.getByRole("combobox",{name:"搜索设置",exact:true}),before=await page.evaluate(()=>window.hetuDesktop.settings("preferences"));
+  const categoryTabs=page.getByRole("tablist",{name:"设置分类",exact:true}).getByRole("tab");
+  const categories=await categoryTabs.allTextContents();
   await search.fill("terminal_scrollback");
   await expect(page.getByRole("tabpanel",{name:"通用",exact:true})).toBeVisible();
   await expect(search).toBeFocused();await expect(search).toHaveAttribute("aria-expanded","true");
@@ -32,7 +34,7 @@ test("设置搜索定位字段并保留页面与输入，键盘候选和清除�
   await search.fill("字体");await expect(page.getByRole("listbox",{name:"设置搜索结果",exact:true})).toBeVisible();
   const active=await search.getAttribute("aria-activedescendant");await search.press("ArrowDown");expect(await search.getAttribute("aria-activedescendant")).not.toBe(active);await expect(search).toBeFocused();
   await page.screenshot({path:info.outputPath("settings-search-results.png")});
-  await search.press("Escape");await expect(search).toHaveValue("");await expect(search).toBeFocused();await expect(page.getByRole("tab")).toHaveCount(14);
+  await search.press("Escape");await expect(search).toHaveValue("");await expect(search).toBeFocused();await expect(categoryTabs).toHaveText(categories);
   await page.getByRole("tab",{name:"版本",exact:true}).click();const name=page.getByRole("textbox",{name:"姓名",exact:true});await name.fill("保留当前署名输入");
   await search.fill("不存在的设置字段");await expect(page.getByText("没有匹配的设置",{exact:true})).toBeVisible();
   await expect(page.getByRole("tabpanel",{name:"版本",exact:true})).toBeVisible();await expect(name).toHaveValue("保留当前署名输入");
@@ -86,7 +88,7 @@ test("独立设置窗口的分类按视觉顺序循环，200%界面仍可操作�
   try {
     const main = await app.firstWindow(), page = await openSettings(app, main);
     const settings = page.getByRole("region", {name: "本机设置", exact: true}), tablist = settings.getByRole("tablist", {name: "设置分类", exact: true});
-    const labels = ["智能体", "模型服务", "计算机控制", "通用", "存储空间", "Bots", "版本", "终端", "外观", "聊天界面", "输入与编辑", "快捷键", "写作", "关于"];
+    const labels = ["智能体", "模型服务", "计算机控制", "通用", "通知", "存储空间", "Bots", "共享链接", "版本", "终端", "外观", "聊天界面", "输入与编辑", "快捷键", "写作", "关于"];
     for (const scale of [100, 200]) {
       await app.evaluate(({BrowserWindow}) => {const window = BrowserWindow.getAllWindows().find(item => item.webContents.getURL().endsWith("?view=settings"))!; window.setContentSize(840, 1000);});
       await page.evaluate(scale => window.hetuDesktop.interfaceScale("set", {value: scale}), scale);

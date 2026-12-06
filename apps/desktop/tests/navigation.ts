@@ -1,4 +1,4 @@
-import { expect, type Page, type FrameLocator, type ElectronApplication } from "@playwright/test";
+import { expect, type Page, type FrameLocator, type ElectronApplication, type Locator } from "@playwright/test";
 import {execFile} from "node:child_process";
 import {mkdir,writeFile} from "node:fs/promises";
 import path from "node:path";
@@ -9,6 +9,20 @@ export async function createTerminal(page:Page){
 }
 export async function switchAgentSurface(page:Page,surface:"gui"|"tui"){
   await page.getByRole("button",{name:surface==="gui"?"切换到聊天":"切换到终端",exact:true}).click();
+}
+/** 通过可访问的滑块逐档选择，等待每个异步设置实际生效。 */
+export async function selectReasoningEffort(picker: Locator, label: string) {
+  const slider = picker.getByRole("slider", { name: "推理强度", exact: true });
+  await expect(slider).toBeEnabled();
+  if (await slider.getAttribute("aria-valuetext") === label) return;
+  let level = Number(await slider.getAttribute("aria-valuemax"));
+  await slider.press("End");
+  await expect(slider).toHaveAttribute("aria-valuenow", String(level));
+  while (level > 0 && await slider.getAttribute("aria-valuetext") !== label) {
+    await slider.press("ArrowLeft");
+    await expect(slider).toHaveAttribute("aria-valuenow", String(--level));
+  }
+  await expect(slider).toHaveAttribute("aria-valuetext", label);
 }
 /** 先沿可见入口保存Bot草稿，再由夹具停止独立机器执行端。 */
 export async function closeExternalWorkspace(page:Page) {
@@ -27,11 +41,11 @@ export async function workspaceAction(page:Page,name:string) {
   await page.getByRole("button",{name,exact:true}).click();
 }
 
-/** 按实际可见的页头、状态、查找和诊断行核验终端占满剩余主区。 */
+/** 核验终端占满页头、状态和诊断行之外的主区，查找浮层覆盖在终端上。 */
 export async function terminalHeightUsage(page:Page) {
   const value=await page.locator(".codex-session-main:visible .codex-terminal:visible").evaluate(element=>{
     const main=element.closest(".codex-session-main")!,bounds=main.getBoundingClientRect(),terminal=element.getBoundingClientRect();
-    const rows=[...main.querySelectorAll<HTMLElement>(".codex-session-header,.agent-session-location,.notice,.agent-draft-bar,.codex-session-inline,.codex-terminal-toolbar,.codex-terminal-search,.codex-terminal-rendering,.codex-terminal-offline")].filter(row=>row.checkVisibility({visibilityProperty:true})).map(row=>{
+    const rows=[...main.querySelectorAll<HTMLElement>(".codex-session-header,.agent-session-location,.notice,.agent-draft-bar,.codex-session-inline,.codex-terminal-toolbar,.codex-terminal-rendering,.codex-terminal-offline")].filter(row=>row.checkVisibility({visibilityProperty:true})).map(row=>{
       const style=getComputedStyle(row);return {class:row.className,height:row.getBoundingClientRect().height+parseFloat(style.marginTop)+parseFloat(style.marginBottom)};
     });
     const remaining=bounds.height-rows.reduce((height,row)=>height+row.height,0);
@@ -70,8 +84,15 @@ export async function observeApplicationShutdown(application:ElectronApplication
 /** 走作者关闭窗口的路径，保留恢复稿落盘期间的调试连接。 */
 export async function closeApplication(application: ElectronApplication, via: "window" | "app" = "app") {
   const child = application.process();
-  const exitCode = () => child.exitCode;
-  if (exitCode() !== null) {expect(exitCode()).toBe(0); return;}
+  const confirmExit = async () => {
+    await expect.poll(() => child.exitCode, { timeout: 30000 }).toBe(0);
+    if (process.platform !== "win32") return;
+    // Windows 的命令包装进程已退出后，仍可能有子孙进程持有继承的管道句柄。
+    // 此时释放测试端读取句柄，避免 Playwright 等待与应用退出无关的 EOF。
+    child.stdout?.destroy();
+    child.stderr?.destroy();
+  };
+  if (child.exitCode !== null) {await confirmExit(); return;}
   await application.evaluate(({dialog})=>{
     const original=dialog.showMessageBoxSync;
     // 隔离验收关闭时明确选择保留恢复稿；其他作者决定继续走原确认。
@@ -79,9 +100,9 @@ export async function closeApplication(application: ElectronApplication, via: "w
   }).catch(async error=>{
     // 正常关窗可能先断开调试连接，再派发子进程exit；仍须核对真实退出码。
     if(!String(error).includes("Target page, context or browser has been closed"))throw error;
-    await expect.poll(()=>child.exitCode,{timeout:30000}).toBe(0);
+    await confirmExit();
   });
-  if(exitCode()!==null){expect(exitCode()).toBe(0);return;}
+  if(child.exitCode!==null){await confirmExit();return;}
   let probe:Promise<void>|undefined;
   const probeDirectory=process.env.HETU_SHUTDOWN_PROBE_DIRECTORY;
   if(probeDirectory){await mkdir(probeDirectory,{recursive:true});await observeApplicationShutdown(application,path.join(probeDirectory,`${child.pid}-events.jsonl`));}
@@ -136,7 +157,7 @@ end run`;
   const implementation=(application as any)._connection.toImpl?.(application);
   implementation?._nodeConnection?.close();
   }
-  try {await expect.poll(() => child.exitCode, {timeout: 30000}).toBe(0);}
+  try {await confirmExit();}
   catch (error) {
     const state = nativeState??await application.evaluate(({BrowserWindow, app}) => ({ready: app.isReady(), windows: BrowserWindow.getAllWindows().map(window => ({url: window.webContents.getURL(), visible: window.isVisible(), modal: window.isModal(), destroyed: window.isDestroyed()}))})).catch(() => ({disconnected: true}));
     throw new Error(`${(error as Error).message}\n关闭状态：${JSON.stringify({state,pid:child.pid,exit_code:child.exitCode,signal:child.signalCode,killed:child.killed,...(requestError?{request_error:(requestError as Error).message}:{})})}`);

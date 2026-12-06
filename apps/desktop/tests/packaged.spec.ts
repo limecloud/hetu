@@ -15,6 +15,7 @@ import { Client } from "@modelcontextprotocol/client";
 import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
 import { PluginPackage } from "../../../packages/plugin-host/src/package.ts";
 import { AppServer } from "../src/main/rpc.ts";
+import { pidAlive } from "../src/main/agent/pty-host-protocol.ts";
 import { sampleImage, sampleAudio } from "./fixtures/media.ts";
 import {fixtureBinary} from "./acceptance-paths.ts";
 
@@ -49,7 +50,7 @@ test("随包原生PTY执行命令、响应尺寸变化并在隐藏后保留同�
       clearInterval(timer);
       osc("133;D;37");
       osc("133;A");
-      process.stdout.write("\\nPACKAGED-OSC-FINISHED\\n");
+      process.stdout.write("\\nPACKAGED-OSC-FINISHED@" + process.pid + "\\n");
       // Keep the helper running so the original Shell cannot replace the observed exit code.
       setTimeout(() => {}, 30000);
     }, 25);
@@ -132,10 +133,15 @@ test("随包原生PTY执行命令、响应尺寸变化并在隐藏后保留同�
     await writeFile(finishFixture, "");
     await expect(status).toHaveText("命令退出码 37");
     await expect.poll(async () => (await get()).terminal_observation?.program).toBeUndefined();
+    const finishedProbe = async () => (await get()).terminal_replay?.match(/PACKAGED-OSC-FINISHED@(\d+)/)?.[1];
+    await expect.poll(finishedProbe).toBeTruthy();
+    const probePid = Number(await finishedProbe());
+    expect(pidAlive(probePid)).toBe(true);
     expect(identity(await get())).toEqual(identity(original));
     await page.screenshot({ path: info.outputPath("packaged-pty.png") });
     await page.evaluate(input => window.hetuDesktop.agentSession("stop", input), { scope: "library", session_id: original.session_id });
     expect((await get()).terminal_connected).toBe(false);
+    await expect.poll(() => [pidAlive(before.shell_pid), pidAlive(probePid)]).toEqual([false, false]);
     const rejected = await page.evaluate(async input => {
       try { await window.hetuDesktop.agentSession("terminal_input", input); return false; } catch { return true; }
     }, { scope: "library", session_id: original.session_id, generation: original.generation, data: "echo HETU_STALE_INPUT\r" });

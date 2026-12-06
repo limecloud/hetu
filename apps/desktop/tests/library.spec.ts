@@ -168,9 +168,11 @@ test(
       );
       expect(replacement.status, replacement.stderr).toBe(0);
       page = await launch();
-      await expect(
-        page.getByRole("button", { name: /雾港末班船/ }),
-      ).toBeDisabled();
+      const unavailable = page.getByRole("button", { name: "作品暂不可用 雾港末班船", exact: true });
+      await expect(unavailable).toBeVisible();
+      await unavailable.click({ button: "right" });
+      await expect(page.getByRole("menuitem", { name: "从创作库移除", exact: true })).toBeVisible();
+      await page.keyboard.press("Escape");
       await expect(
         page.getByText("此位置的工作区身份已变化，不能沿旧登记打开。", {
           exact: true,

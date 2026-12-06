@@ -102,7 +102,7 @@ test("真实字体目录、即时正文选用与独立窗口界面缩放保持�
     await page.screenshot({path: info.outputPath("interface-200.png")});
     const nativeWorkbench = await app.evaluate(async ({BrowserWindow}) => (await BrowserWindow.getAllWindows().find(win => !win.webContents.getURL().includes("?view=settings"))!.capturePage()).toPNG().toString("base64"));
     await writeFile(info.outputPath("interface-200-native.png"), Buffer.from(nativeWorkbench, "base64"));
-    await app.evaluate(({Menu}) => {const display = Menu.getApplicationMenu()!.items.find(item => item.label === "显示")!; display.submenu!.items.find(item => item.label === "恢复界面大小")!.click();});
+    await app.evaluate(({Menu}) => {const display = Menu.getApplicationMenu()!.items.find(item => item.label === "显示")!; display.submenu!.items.find(item => item.label === "恢复默认大小")!.click();});
     await expect.poll(() => app.evaluate(({BrowserWindow}) => BrowserWindow.getAllWindows()[0]!.webContents.getZoomFactor())).toBe(1);
     const actual = await page.evaluate(async id => (await (window as any).hetuDesktop.read("hetu.documents.get", {document_id: id})).data.content, id);
     expect(actual).toBe(source); expect(errors).toEqual([]);

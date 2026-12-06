@@ -3,7 +3,7 @@ import {test} from "@playwright/test";
 import {readFile,writeFile} from "node:fs/promises";
 import path from "node:path";
 import {launchBotModel} from "./fixtures/bot-model.ts";
-import {closeApplication} from "./navigation.ts";
+import {selectReasoningEffort,closeApplication} from "./navigation.ts";
 
 test("Codex宿主模型命令复用原弹层和来源，未知命令原文投递，原线程保持",async({},info)=>{
  test.setTimeout(180000);const r=await launchBotModel(info.outputDir);
@@ -11,7 +11,7 @@ test("Codex宿主模型命令复用原弹层和来源，未知命令原文投递
  const wire=async()=>(await readFile(r.modelWire,"utf8")).split("\n").filter(Boolean).map(line=>JSON.parse(line));
  try{
   const create=r.page.getByRole("dialog",{name:"创建会话",exact:true});await create.getByRole("combobox",{name:"会话作品",exact:true}).selectOption({label:"外部执行隔离小说"});
-  await create.getByRole("button",{name:/^引擎(?: |$)/}).click();await create.getByRole("tab",{name:"Codex",exact:true}).click();await create.getByRole("option",{name:"gpt-6.1-sol",exact:true}).click();await create.locator('[data-effort-stop="xhigh"]').click({force:true});await create.getByRole("button",{name:"打开聊天",exact:true}).click();await expect(create).toHaveCount(0);
+  await create.getByRole("button",{name:/^引擎(?: |$)/}).click();await create.getByRole("tab",{name:"Codex",exact:true}).click();await create.getByRole("option",{name:"gpt-6.1-sol",exact:true}).click();await selectReasoningEffort(create,"XHigh");await create.getByRole("button",{name:"打开聊天",exact:true}).click();await expect(create).toHaveCount(0);
   const input=r.page.getByRole("textbox",{name:"发送给 Agent",exact:true});await expect(input).toBeVisible();await expect.poll(async()=>(await get()).state).toBe("ready");const original=await get();
   await r.page.getByLabel("附加上下文",{exact:true}).click();await r.page.locator(".agent-chat-attach").getByRole("button",{name:"作品资料",exact:true}).click();await expect.poll(async()=>(await get()).context_refs.length).toBe(1);const refs=(await get()).context_refs;
   await input.fill("/");const menu=r.page.getByRole("listbox",{name:"命令建议",exact:true});await expect(menu.getByRole("option")).toHaveCount(8);await expect(menu.getByRole("option").filter({hasText:"/mcp"})).toHaveCount(1);

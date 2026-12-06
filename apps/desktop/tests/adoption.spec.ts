@@ -106,7 +106,7 @@ test("局部采纳固定中文与emoji选区、拒绝伪造和旧坐标、保留
     await page
       .getByRole("button", { name: "预览选中片段", exact: true })
       .click();
-    await expect(page.locator(".notice[role=status]")).toContainText("写作稿已变化");
+    await expect(page.locator(".partial-adoption").getByRole("alert")).toContainText("写作稿已变化");
     await page
       .getByRole("button", { name: "重新读取局部采纳对照", exact: true })
       .click();

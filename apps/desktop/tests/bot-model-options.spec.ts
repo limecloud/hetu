@@ -5,7 +5,7 @@ import {spawnSync} from "node:child_process";
 import path from "node:path";
 import {launchBotModel} from "./fixtures/bot-model.ts";
 import {createExecutionChat} from "./fixtures/execution-workspace.ts";
-import {closeApplication,openSettings,closeSettings} from "./navigation.ts";
+import {selectReasoningEffort,closeApplication,openSettings,closeSettings} from "./navigation.ts";
 import {machineBinary} from "./acceptance-paths.ts";
 
 type Fixture=Awaited<ReturnType<typeof launchBotModel>>;
@@ -24,7 +24,7 @@ const cli=(r:Fixture,input:any)=>{
  const result=spawnSync(machineBinary("hetu"),["--client","generic","--collaboration-dir",r.collaboration,"call","hetu.bots.request","--input","-"],{input:JSON.stringify({...input,work_ref:r.work}),encoding:"utf8",env:{...process.env,HETU_LOCAL_SETTINGS_DIR:path.join(r.profile,"local-settings")},timeout:30000});return JSON.parse(result.stdout);
 };
 async function model(picker:Locator,effort="XHigh",fast=true){
- await picker.getByRole("option",{name:"gpt-6.1-sol",exact:true}).click();await picker.locator('[data-effort-stop="'+effort.toLowerCase()+'"]').click({force:true});
+ await picker.getByRole("option",{name:"gpt-6.1-sol",exact:true}).click();await selectReasoningEffort(picker,effort);
  const speed=picker.getByRole("button",{name:"Fast",exact:true});if(await speed.getAttribute("aria-pressed")!==String(fast))await speed.click();
  await expect(picker.getByRole("slider",{name:"推理强度",exact:true})).toHaveAttribute("aria-valuetext",effort);await expect(speed).toHaveAttribute("aria-pressed",String(fast));
 }
