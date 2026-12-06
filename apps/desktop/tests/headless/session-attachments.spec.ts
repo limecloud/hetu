@@ -446,6 +446,52 @@ for(const transition of ["连接失败后重试","连接在途时关闭","在后
   });
 }
 
+test("首次连接后重开原聊天保留编辑器、选区和撤销记录", async ({page}) => {
+  const host=await sessionWorkspaceHost({client:"codex",surface:"gui",title:"原工作面"});
+  const control=path.join(host.folder,"control.json");
+  const setGate=(thread_start_gate:"hold"|"release")=>atomicJson(control,{unique_native_thread:true,thread_start_gate});
+  try {
+    await connectSessionWorkspacePage(page,host);
+    await setGate("hold");
+    await page.getByRole("button",{name:"新建会话",exact:true}).click();
+    const dialog=page.getByRole("dialog",{name:"创建会话",exact:true});
+    const title=dialog.getByRole("textbox",{name:"会话名称",exact:true});
+    await title.fill("保留编辑状态");
+    await expect(dialog.getByRole("button",{name:"创建",exact:true})).toBeEnabled();
+    await title.press("ControlOrMeta+Enter");
+    await expect(dialog).toHaveCount(0);
+    const session=await host.sessions.get(host.work);
+    const draft=page.locator(".agent-chat:visible").getByRole("textbox",{name:"发送给 Agent",exact:true});
+    expect(session.snapshot(false).thread_id).toBeUndefined();
+    await draft.pressSequentially("draft");
+    await draft.press("Shift+ArrowLeft");
+    const selected=await draft.evaluate(node=>{
+      const editor=(node as any).editor;
+      (window as any).__firstThreadEditor=editor;
+      return editor.state.selection.toJSON();
+    });
+    expect(selected.anchor).toBeGreaterThan(selected.head);
+    await setGate("release");
+    await expect.poll(()=>session.snapshot(false).thread_id).toBeTruthy();
+    await expect(draft).toHaveText("draft");
+    await page.getByRole("tab",{name:"原工作面",exact:true}).click();
+    await page.getByRole("tab",{name:"保留编辑状态",exact:true}).click();
+    await expect(draft).toHaveText("draft");
+    const recovered=await draft.evaluate(node=>{
+      const editor=(node as any).editor;
+      return {same:editor===(window as any).__firstThreadEditor,selection:editor.state.selection.toJSON()};
+    });
+    expect(recovered).toEqual({same:true,selection:selected});
+    await draft.press("ControlOrMeta+z");
+    await expect(draft).toHaveText("");
+    expect((await host.wire()).filter(row=>row.method==="turn/start")).toHaveLength(0);
+  } finally {
+    await setGate("release");
+    await page.close();
+    await host.close();
+  }
+});
+
 test("终端的 Agent 快捷提示词在新聊天中等待原生线程并只发送一次", async ({page}) => {
   const host = await sessionWorkspaceHost({client:"codex",surface:"tui",title:"原终端"});
   const control = path.join(host.folder,"control.json");

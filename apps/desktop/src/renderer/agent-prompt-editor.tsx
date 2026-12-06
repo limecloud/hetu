@@ -52,7 +52,7 @@ function select(editor:Editor,from:number,to=from){
  const doc=editor.state.doc;editor.view.dispatch(editor.state.tr.setSelection(TextSelection.create(doc,promptTextPosition(doc,from),promptTextPosition(doc,to,from===to?"before":"after"))));
 }
 const sameRefs=(a:readonly AgentSkillRef[],b:readonly AgentSkillRef[])=>a.length===b.length&&a.every(skill=>b.some(other=>skill.name===other.name&&skill.path===other.path));
-type Props={quickCommandItems?():ContextMenuItem[];scope:string;value:string;skills?:readonly AgentSkillRef[];label:string;placeholder:string;onChange(text:string,skills:AgentSkillRef[]):void;onSelect():void;onFocus():void;onBlur():void;onKeyDown(event:React.KeyboardEvent):void;onCompositionStart():void;onCompositionEnd():void;onError(message:string):void;"aria-autocomplete"?:"list";"aria-controls"?:string;"aria-activedescendant"?:string};
+type Props={quickCommandItems?():ContextMenuItem[];scope:string;connectedScope?:string;value:string;skills?:readonly AgentSkillRef[];label:string;placeholder:string;onChange(text:string,skills:AgentSkillRef[]):void;onSelect():void;onFocus():void;onBlur():void;onKeyDown(event:React.KeyboardEvent):void;onCompositionStart():void;onCompositionEnd():void;onError(message:string):void;"aria-autocomplete"?:"list";"aria-controls"?:string;"aria-activedescendant"?:string};
 
 /** 使用 Tiptap 纯文字模型；私有草稿仍只保存原文及确切技能路径。 */
 export const AgentPromptEditor=forwardRef<AgentPromptInput,Props>(function AgentPromptEditor(props,inputRef){
@@ -78,7 +78,7 @@ export const AgentPromptEditor=forwardRef<AgentPromptInput,Props>(function Agent
   onSelectionUpdate(){live.current.onSelect();},
   onFocus(){live.current.onFocus();live.current.onSelect();},
   onBlur(){live.current.onBlur();},
- });
+ },props.connectedScope);
  const {editor,mounted}=owned;
  const adopted=useRef<{text:string;skills:readonly AgentSkillRef[]}>({text:promptText(editor.state.doc),skills:promptSkillRefs(editor.state.doc)});
  useImperativeHandle(inputRef,()=>({
