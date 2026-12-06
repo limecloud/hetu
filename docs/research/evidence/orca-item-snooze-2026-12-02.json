@@ -1,0 +1,236 @@
+{
+  "schema_version": 1,
+  "state": "installed_and_verified",
+  "scope": "Bot单项/批量事项自定义延后；保持原状态、线程、草稿和单项/父键。",
+  "reference": {
+    "git_sha": "0ebba154500614b001e56b29465e0399049f31d8",
+    "sources": {
+      "snooze-dialog": {
+        "evidence_id": "ev_1273547bd53673b82ceecad29d2c122084c30c50ad128b766ba6176d8d7b9f41",
+        "path": "/Users/coso/Documents/dev/js/orca/src/renderer/src/components/bots/items/BotItemSnoozeDialog.tsx",
+        "sha256": "f80abe73fd91029806d61b4520e61aae1a6485291bbc22b77a81cbdb6c7eae30",
+        "coverage": {
+          "examined": 177,
+          "status": "complete",
+          "total": 177
+        }
+      },
+      "snooze-time": {
+        "evidence_id": "ev_3195be1ae5204bfe9c65c4f1939195a868ea7ef5319e392128da46a13dbfb12b",
+        "path": "/Users/coso/Documents/dev/js/orca/src/shared/bots/bot-item-snooze.ts",
+        "sha256": "b1330c9b5e8533677b9f4282ad2f6a541316ed4c7697616faf7811effeae7d19",
+        "coverage": {
+          "examined": 134,
+          "status": "complete",
+          "total": 134
+        }
+      },
+      "month-calendar": {
+        "evidence_id": "ev_19a054c8d03f91b1d123518f21ca3e12cf37caed49b0ea5d558f78232b341865",
+        "path": "/Users/coso/Documents/dev/js/orca/src/renderer/src/components/ui/month-calendar.tsx",
+        "sha256": "119be143126605653bc1281b984b2e55ba7666c16a61d7ee56e636c4a5421371",
+        "coverage": {
+          "examined": 207,
+          "status": "complete",
+          "total": 207
+        }
+      },
+      "ask-contract": {
+        "evidence_id": "ev_4f62fb1f78677e37ef833b63b11011360bbc84ac5683079c5494e7d797121c0c",
+        "path": "/Users/coso/Documents/dev/js/orca/src/shared/bots/bot-item-ask.ts",
+        "sha256": "b84d249bfd62c1b4a2034dab38e8d12508657050d4228992c051b2c1e6e47b7b",
+        "coverage": {
+          "examined": 260,
+          "next_offset": 260,
+          "status": "partial",
+          "total": 361
+        }
+      },
+      "ask-contract-tail": {
+        "evidence_id": "ev_230abd5511ff71354fe6784edbf73ba0d2b65cad3691c6e937a101514b40d082",
+        "path": "/Users/coso/Documents/dev/js/orca/src/shared/bots/bot-item-ask.ts",
+        "sha256": "b84d249bfd62c1b4a2034dab38e8d12508657050d4228992c051b2c1e6e47b7b",
+        "coverage": {
+          "offset": 260,
+          "examined": 101,
+          "total": 361,
+          "end_reached": true
+        }
+      }
+    },
+    "native_visual_verified": false
+  },
+  "implementation": {
+    "methods": [
+      "items_snooze",
+      "items_snooze_many"
+    ],
+    "new_machine_actions": false,
+    "local_timezone_only_in_picker": true,
+    "core_max_days": 365,
+    "quarter_hour_slots": true,
+    "preset_then_month_grid": true,
+    "fixed_item_refs": true,
+    "unknown_only_original_key": true,
+    "new_model_inputs": 0
+  },
+  "validation": {
+    "node_time_boundaries": {
+      "passed": 3,
+      "log": "/Users/coso/.codex/verification/hetu-orca-item-actions-2026-12-02/node-snooze.log"
+    },
+    "initial_gui_tui_and_recovery": {
+      "passed": 3,
+      "report": "/Users/coso/.codex/verification/hetu-orca-item-actions-2026-12-02/headless-fixed-core.json"
+    },
+    "dst_midnight_keyboard": {
+      "passed": 1,
+      "report": "/Users/coso/.codex/verification/hetu-orca-item-actions-2026-12-02/headless-time-progress.json"
+    },
+    "final_candidate_pending": false,
+    "candidate_items": {
+      "passed": 26,
+      "failed": 0,
+      "skipped": 0,
+      "flaky": 0,
+      "test_files": {
+        "bot-item-snooze.spec.ts": 4,
+        "bot-items-batch.spec.ts": 4,
+        "bot-items.spec.ts": 18
+      },
+      "report": "/Users/coso/.codex/verification/hetu-orca-item-actions-2026-12-02/frozen/package-items.json",
+      "sha256": "54b36fcb4ea35177df201dbb25655ada736a6144b96b2e5bbe5958d6132ef3aa"
+    },
+    "installed_snooze": {
+      "passed": 4,
+      "failed": 0,
+      "skipped": 0,
+      "flaky": 0,
+      "test_files": {
+        "bot-item-snooze.spec.ts": 4
+      },
+      "report": "/Users/coso/.codex/verification/hetu-orca-item-actions-2026-12-02/frozen/installed-snooze.json",
+      "sha256": "e27b86400e6a09239bcd749d54a32e7ae0c3444b2b9b46644c9155d818acd0ab"
+    },
+    "node_final": {
+      "passed": 10,
+      "new_time_boundaries": 3,
+      "log": "/Users/coso/.codex/verification/hetu-orca-item-actions-2026-12-02/frozen/node-snooze.log"
+    },
+    "integrity": {
+      "source_sha256": "14dc94d89d4dc6601f24b4e385c3b74dc36a5492b53fe38e3d4c57b142abfc73",
+      "source_files": 3316,
+      "artifacts": 3159,
+      "signature_verified": true,
+      "source_mcp_private_inputs": []
+    },
+    "installed_inventory_verified_after_tests": true,
+    "new_model_inputs": 0,
+    "final_report": {
+      "path": "/Users/coso/.codex/verification/hetu-orca-item-actions-2026-12-02/final-validation.json",
+      "sha256": "563a3bd33ecba565555542b25bb77c75d34eb128c7ff4b87ca71800176d3e4e7"
+    },
+    "final_gates": {
+      "docs-check-final.log": {
+        "passed": true,
+        "path": "/Users/coso/.codex/verification/hetu-orca-item-actions-2026-12-02/docs-check-final.log",
+        "sha256": "baaf6b7b08c6a551a212d5dc11fcd6094e7a15bab71131449ce39d78f240485b"
+      },
+      "capability-final.log": {
+        "passed": true,
+        "path": "/Users/coso/.codex/verification/hetu-orca-item-actions-2026-12-02/capability-final.log",
+        "sha256": "0a290158f76b29bce06ee0505bff2ee5daced0e452e7f8c4d22e52abf0deba80"
+      },
+      "writing-methods-final.log": {
+        "passed": true,
+        "path": "/Users/coso/.codex/verification/hetu-orca-item-actions-2026-12-02/writing-methods-final.log",
+        "sha256": "42eb2486f223188d7d09cc7ee354ab642cd34bd81657ced128b00a3af4825c86"
+      },
+      "diff-check-final.log": {
+        "passed": true,
+        "path": "/Users/coso/.codex/verification/hetu-orca-item-actions-2026-12-02/diff-check-final.log",
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      }
+    },
+    "source_equivalence": {
+      "source_sha256": "14dc94d89d4dc6601f24b4e385c3b74dc36a5492b53fe38e3d4c57b142abfc73",
+      "runtime_source_files": 3316,
+      "source_equivalent": true,
+      "derived_manifest_differences": {}
+    }
+  },
+  "initial_environment_failures": [
+    {
+      "report": "/Users/coso/.codex/verification/hetu-orca-item-actions-2026-12-02/headless-source.json",
+      "reason": "先前Chromium缓存缺失，未启动浏览器；按锁定版本在本轮目录恢复。"
+    },
+    {
+      "report": "/Users/coso/.codex/verification/hetu-orca-item-actions-2026-12-02/headless-browser-restored.json",
+      "reason": "当前安装已被另一份较早实现替换，items_add合同拒绝；随后使用已验证f8ced726固定Core完成源码测试。"
+    }
+  ],
+  "installed_baseline_review": {
+    "source_maps": "/Users/coso/.codex/verification/hetu-orca-item-actions-2026-12-02/installed-sourcemap-comparison.json",
+    "diff": "/Users/coso/.codex/verification/hetu-orca-item-actions-2026-12-02/installed-source-differences.diff",
+    "snapshot": "/Users/coso/.codex/verification/hetu-orca-item-actions-2026-12-02/frozen/installed-before-artifacts.json",
+    "policy": "原子覆盖前再核对当前安装完整清单，保留旧包与作者资料；若再变动则停止覆盖核对。"
+  },
+  "remaining": [
+    "结构化多问题、推荐/多选及快捷回复完整合同",
+    "附件",
+    "PTY在线迁移/VT wrap与新版侧栏",
+    "其他引擎、连接器、访问分享通知、原生及跨平台完整验收"
+  ],
+  "candidate": {
+    "manifest": "/Users/coso/.codex/verification/hetu-orca-item-actions-2026-12-02/frozen/package/hetu-dev-LKzubO/manifest.json",
+    "app": "/Users/coso/.codex/verification/hetu-orca-item-actions-2026-12-02/frozen/package/hetu-dev-LKzubO/package/Hetu-darwin-arm64/Hetu.app",
+    "source_sha256": "14dc94d89d4dc6601f24b4e385c3b74dc36a5492b53fe38e3d4c57b142abfc73",
+    "version": "0.17.7"
+  },
+  "installation": {
+    "state": "installed",
+    "source_sha256": "14dc94d89d4dc6601f24b4e385c3b74dc36a5492b53fe38e3d4c57b142abfc73",
+    "target": "/Applications/Hetu.app",
+    "previous_application": "/Applications/.Hetu.previous-828dea52fb574fbfaa1bfbdb22ff8941.app",
+    "author_pids_at_swap": [],
+    "atomic_swap": true,
+    "previous_retained": true,
+    "artifacts": 3159,
+    "protected_json": 10215,
+    "user_json_unchanged_during_swap": true,
+    "author_window_restarted": false,
+    "author_window_retained": true,
+    "author_main_processes_at_swap": 0
+  },
+  "unchanged_runtime_reuse": {
+    "core_passed": 117,
+    "mcp_app_passed": 4,
+    "real_codex_zero_input_restores": 2,
+    "new_execution": false,
+    "proof": "/Users/coso/.codex/verification/hetu-orca-item-actions-2026-12-02/frozen/unchanged-runtime-proof.json",
+    "basis": "Existing Core and host execution source sets unchanged; new shared helper is renderer-only. MCP HTML bytes and every runtime source digest identical. The only extra manifest digest difference is the exactly verified test script addition."
+  },
+  "guard_failures_preserved": [
+    {
+      "log": "/Users/coso/.codex/verification/hetu-orca-item-actions-2026-12-02/frozen/build-and-validate.log",
+      "reason": "26条矩阵已通过；MCP清单中的package.json摘要因只增test:external测试命令而不同，逐字段证明后复用运行验收。"
+    },
+    {
+      "reason": "Live MCP resource manifest still carried the preceding package.json digest. Guard refused before any installation journal or copy. The official task-view build regenerated the derived manifest; candidate/source/runtime equality then passed.",
+      "log": "/Users/coso/.codex/verification/hetu-orca-item-actions-2026-12-02/frozen/installation-driver-first.log",
+      "regeneration_log": "/Users/coso/.codex/verification/hetu-orca-item-actions-2026-12-02/task-view-live-final.log"
+    }
+  ],
+  "visual": {
+    "headless_light_and_dark_narrow_screenshots_reviewed": true,
+    "native_same_viewport": false,
+    "screenshots": [
+      "/Users/coso/.codex/verification/hetu-orca-item-actions-2026-12-02/frozen/package-items-results/bot-item-snooze-gui-单项与批量自定义延后共用月历，键盘、返回和浅暗窄窗保持原线程/gui-calendar-dark.png",
+      "/Users/coso/.codex/verification/hetu-orca-item-actions-2026-12-02/frozen/package-items-results/bot-item-snooze-gui-单项与批量自定义延后共用月历，键盘、返回和浅暗窄窗保持原线程/gui-calendar-light.png",
+      "/Users/coso/.codex/verification/hetu-orca-item-actions-2026-12-02/frozen/package-items-results/bot-item-snooze-tui-单项与批量自定义延后共用月历，键盘、返回和浅暗窄窗保持原线程/tui-calendar-dark.png",
+      "/Users/coso/.codex/verification/hetu-orca-item-actions-2026-12-02/frozen/package-items-results/bot-item-snooze-tui-单项与批量自定义延后共用月历，键盘、返回和浅暗窄窗保持原线程/tui-calendar-light.png"
+    ]
+  },
+  "complete_orca": false,
+  "cross_platform_verified": false
+}

@@ -1,0 +1,91 @@
+{
+  "date": "2026-12-06",
+  "host": {
+    "version": "0.17.7",
+    "platform": "Darwin",
+    "arch": "arm64",
+    "node": "25.0.0",
+    "mode": "source-debug",
+    "binary_sha256": {
+      "hetu": "e4b648d3a13269f6727903f23ef89b0b6897043328002b9cefa2c03275e70a68",
+      "hetu-mcp": "06e49b413c7fe3390f74325ccc3ecfab684a8fe28286f4bd1b7b8425e011f2ef",
+      "hetu-app-server": "fa615feb73e17519f6fee02128f13a83840cf3bbbd5e25b438c5e2410206abf8",
+      "hetu-plugin": "3910b7e2662c56569df0d1a82d3b58039e7459778e8c58507cba38c188540114"
+    },
+    "plugin_manager_sha256": "aa963742e556871f2f7be09219146a1ec74e22c96a2fd251515651c53202683e"
+  },
+  "machine_runs": [
+    {
+      "plugin_id": "org.wordflowlab.reader-review",
+      "version": "0.1.0",
+      "source_commit": "923e2c258a3fb5366662afca3d0c246533def82b",
+      "archive_sha256": "f34d871f9e3cca690306e5ccfbb96446574b40b852b0ba8fa3a7237d2afcd8e4",
+      "package_sha256": "9b354d5494d2158da3431b67bd76ad326c617dc08c9908dc594d6b1a1fb454ab",
+      "declared_actions_verified": 22,
+      "source_test_url": "https://github.com/wordflowlab/hetu-reader-review/blob/923e2c258a3fb5366662afca3d0c246533def82b/tests/machine.integration.ts",
+      "test_sha256": "fe3879d79ce9b5830f1e9604ede648263218217482f11450025feb468c466e69",
+      "harness_sha256": "c3732fd0cc70cf844de1679bfaa5577f1ab32cf0cf19225203ac371de508a347",
+      "case": "正式机器入口全动作、固定成果、恢复与热插拔",
+      "duration_ms": 121697.39975,
+      "delivery": {
+        "file": "试读包.html",
+        "sha256": "40bbbd9a454e4b646fcfc6b453ded512542e49600851545469a0ed6873965c28",
+        "bytes": 2632,
+        "remote_resource_links": [],
+        "embedded_images": 0
+      }
+    },
+    {
+      "plugin_id": "org.wordflowlab.comic-studio",
+      "version": "0.1.0",
+      "source_commit": "3eba8bf2200d81772e3e9b8affb8659aed344f18",
+      "archive_sha256": "d28cfecf6b58930165aa33b800b02d4f623689a0a85efd015d244f2663901101",
+      "package_sha256": "7e18dc9956a2678171c5692eef3c512315e0a40447d507c1bb292214fe284420",
+      "declared_actions_verified": 22,
+      "source_test_url": "https://github.com/wordflowlab/hetu-comic-studio/blob/3eba8bf2200d81772e3e9b8affb8659aed344f18/tests/machine.integration.ts",
+      "test_sha256": "c6000d73eeef5e13eb6cd8c4121f247dbc3ff278372a90b4da0009b4b70315f2",
+      "harness_sha256": "fd871e85303fa2b34d89bd399d2a15b2815fc92475b579bd84b8a64fc3186cde",
+      "case": "正式机器入口全动作、固定成果、恢复与热插拔",
+      "duration_ms": 305215.903125,
+      "delivery": {
+        "file": "漫画.html",
+        "sha256": "34bb9c98769f93f947d9cca7199cdcc1ca48ab451f7bc22c322e08c743393ad9",
+        "bytes": 271233,
+        "remote_resource_links": [],
+        "embedded_images": 2
+      }
+    },
+    {
+      "plugin_id": "org.wordflowlab.audio-drama",
+      "version": "0.1.0",
+      "source_commit": "5e55c7c02928f96801dedbe0cbaef29bc1fc2d40",
+      "archive_sha256": "5bb4e2f79a9c46c1aff8150929e6b2e8cea2b462077d530d06017ac5e2932df0",
+      "package_sha256": "95ab0357cce70a38643070f144a3b7a1c7a7d697b3573b1c0cc67c728584fa23",
+      "declared_actions_verified": 24,
+      "source_test_url": "https://github.com/wordflowlab/hetu-audio-drama/blob/5e55c7c02928f96801dedbe0cbaef29bc1fc2d40/tests/machine.integration.ts",
+      "test_sha256": "03590ba674b2ba5b2fef56166895298a16e1ebb049002b491d687e0cf5e93fa9",
+      "harness_sha256": "f3cfa4f9544577321414ffd5472e67b47b10e02dc721aae50800497135dd17ed",
+      "case": "正式机器入口全动作、固定成果、恢复与热插拔",
+      "duration_ms": 228412.714417,
+      "delivery": {
+        "file": "有声剧混音.wav",
+        "sha256": "5b6614a2736c2b568d04434d25ef630ac36ce9fa14b524b85cd5ee6963a1301e",
+        "bytes": 164940,
+        "pcm": {
+          "channels": 2,
+          "sample_rate_hz": 8000,
+          "frames": 41224,
+          "bytes_per_sample": 2,
+          "all_frames_read": true
+        }
+      }
+    }
+  ],
+  "fixture_adjustments": [
+    "隔离测试副本按当前固定摘要读取大结果，沿原调用读回已保存的大回执，专业测试断言沿各包固定提交。"
+  ],
+  "remaining": [
+    "真实 Electron 及 Codex 图形宿主",
+    "对实际作者作品的内容判断与试听"
+  ]
+}

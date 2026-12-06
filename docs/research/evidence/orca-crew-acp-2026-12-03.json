@@ -1,0 +1,145 @@
+{
+  "date": "2026-12-03",
+  "orca_revision": "0ebba154500614b001e56b29465e0399049f31d8",
+  "orca_evidence": [
+    "ev_9c545b5666a76eb45881c78efc148ae6c9b8394b6cd1258f3959e72acfc5e951",
+    "ev_47a4c593126267c9155ce27ad6bda071072e3e1d7d5a158518d708a2f7179d20",
+    "ev_b10927e21ae0c827f73ed6ab3be8bb1b8c029adf9cf491ab111bd86d705d53a8"
+  ],
+  "source": {
+    "platform": "macOS arm64",
+    "model_transport": "isolated loopback providers with fixed replies",
+    "coordinator": "Codex protocol fixture",
+    "gemini": {
+      "cli_version": "0.68.0",
+      "evidence": "ev_8c726482a5d5e879766a120aab2b322f235cc9834f49c65380cf2c4e4ebe0166",
+      "model_requests": 1
+    },
+    "opencode": {
+      "cli_version": "2.0.18",
+      "evidence": "ev_1bcd57ea782a0f64f8edda7c5ea302e10db1e870ffa3c31b2d73f1d3e7095d08",
+      "model_requests": 2
+    },
+    "verified": [
+      "Public MCP launches a dedicated structured worker in the original work.",
+      "Public CLI and MCP read the same dispatch, ACP turn and structured worker report.",
+      "Same-key replay returns the original dispatch.",
+      "An ACP fixture verifies original approval, exact-key replay, lost response remains unknown, and restart reads the original ledger without sending new prompts."
+    ],
+    "external_regressions_passed": 106
+  },
+  "candidate": {
+    "source_sha256": "0c79a3ba84475f3ac063366d4a6e6a0d7ec36254950795d176fb8eb6ec731fb0",
+    "artifacts": 3751,
+    "signature_verified": true,
+    "package_evidence": "ev_13d6456c40f7730ce50bb639711543a97469a82ae132ae4d346f5e1b31c09478",
+    "gemini_evidence": "ev_00bc6b2a02940c1680d32ea7d9d4c257b7e761fea54a3bc18f56d089924898df",
+    "opencode_evidence": "ev_bc2b0f54ebeb1935cbc50d7b4eaaa96483a593f4c5a643d2c628018327fd366e"
+  },
+  "headless": {
+    "browser": "Playwright Chromium Headless Shell 156.0.8078.4",
+    "existing_cases_passed": 19,
+    "new_opencode_panel_case_passed": 1,
+    "observed_failures": [
+      "The default Playwright browser directory lacked the locked browser. Reran with the matching browser in an isolated cache.",
+      "The new browser assertion initially looked for report text in a collapsed details element. The targeted rerun opened the report and passed."
+    ]
+  },
+  "native_history_probe": {
+    "gemini": {
+      "evidence": "ev_667c6bdd23f6b5307cc1510e2d02e23574240af303f1d9493583860c021766a9",
+      "adds_session_context_prefix": true,
+      "reports_user_item_id": false
+    },
+    "opencode": {
+      "evidence": "ev_dcbba47e8ee29c3f3c8cea2bcb09f11a8eb9c2a818f44b481abdbf6f85722f34",
+      "reports_exact_prompt": true,
+      "reports_user_item_id": true
+    },
+    "restored_same_native_thread": true,
+    "report_replayed_for_both": true,
+    "new_model_requests_during_restore": 0
+  },
+  "missing_receipt_recovery": {
+    "platform": "macOS arm64",
+    "fixture": "Real installed CLI engines with loopback models. Removed the Hetu delivery settlement and assignment report in isolated storage, restarted the control host, restored through public MCP and read the original dispatch through CLI and MCP.",
+    "gemini": {
+      "cli_version": "0.68.0",
+      "input_confirmed": true,
+      "settlement": "unknown",
+      "evidence": "ev_3415f242e63901406036ec2513b04a443c5d768d5d446a2943af3bedb6be5b73",
+      "native_code_evidence": [
+        "ev_3ced947f488fc576b4b21f457aea7fb3d05f86633dd07deb1661cfe9b61a929a",
+        "ev_e55e5b5739e34d387499d506d02a5cc0fa6421d844153240ab86619635bcc1c0",
+        "ev_0a39fa2681d5427419963da5be9b153a6f4a4191786f42191dd2e5a449fe5a04"
+      ]
+    },
+    "opencode": {
+      "cli_version": "2.0.18",
+      "input_confirmed": true,
+      "settlement": "finished",
+      "original_report_identity_preserved": true,
+      "evidence": "ev_df142ea4ddd2dd6b1b76849df533d55ad1f1cdd1fb9760218df5838aed0fdfa0"
+    },
+    "new_model_requests_during_restore_and_replay": 0,
+    "external_regressions_passed": 107,
+    "candidate": {
+      "source_sha256": "cf6aa94b7e5f1dc6528ebdd4439a841ec86f616e364bd9251f7e656436943cff",
+      "artifacts": 3751,
+      "signature_verified": true,
+      "package_evidence": "ev_8d5c2cbd646810a5fa6044d4b781164194af7c97848eab03c3e939c6447cabc3",
+      "gemini_evidence": "ev_341a709d65b82e4b332573921a6c56116144be47523272d3efe8a49720ef7227",
+      "opencode_evidence": "ev_4ccf42982612b784eb0e3a369a24e1607ed30effeebfda8f182b1f75da772d3c"
+    }
+  },
+  "native_inbox": {
+    "platform": "macOS arm64",
+    "source": { "gemini": "ev_17d123ff89024aecddfb5e7fab8a91627203ae6822227891c47dbc12929be560", "opencode": "ev_10b4292f91049deca9dcd614bf9df3d5784fa61200154a413c05a7385a595670", "opencode2": "ev_00e21c868a5f0ba24b28898d15667777ce34b98a77655194018b01dade6437d4" },
+    "candidate": {
+      "source_sha256": "909d80cc15db2270f19ea92a25465dc29918cbebc3500e810808c20de7a10241",
+      "artifacts": 3751,
+      "signature_verified": true,
+      "package_evidence": "ev_8aec887bbab428705c2e426704d1ed18296106c4f8c769469149111bf8ccf295",
+      "gemini_evidence": "ev_ad95abec4c68c9f94f44fc5bb84b685fbfac48a4e8489163b7054db63218348a",
+      "opencode_evidence": "ev_2b6daa612eb9ca773f3a2124d3d838461c722449d6d27231ffbca02c6ebb55fe",
+      "opencode2_evidence": "ev_a4eeeb397301a454cd092868490b9e66f87ea2508799ceabd25419c07ffd1bdb"
+    },
+    "cli_versions": { "gemini": "0.68.0", "opencode": "2.0.18", "opencode2": "2.0.18" },
+    "verified": [
+      "Public MCP sends a fixed message to the original dispatch, and CLI and MCP read the same recipient and receipt.",
+      "A saved draft holds the original message. Clearing the draft wakes the same native thread once.",
+      "A queued message acknowledged by the author does not enter the provider.",
+      "A receiver reopened in the original native thread reads the original delivery turn and acknowledgement without new model requests.",
+      "The protocol regression covers pending approval, interrupted receipt, exact-key replay and cold read without duplicate submission."
+    ],
+    "external_regressions_passed": 107,
+    "headless_crew_cases_passed": 20
+  },
+  "execution_resource": {
+    "platform": "macOS arm64",
+    "orca_evidence": "ev_8b1b965ea0679c7c3691c2215297d9e9c45d519c21d2b43b4cf04a39bdf4db35",
+    "source": { "gemini": "ev_928914fd8566e565f0567656c3fd6b18e5e8d5efa2905f6d40b9dffd137e04bf", "opencode": "ev_9e82df444ca3f7b95a5b8b225a6853c1c6bd615a6efdaab6dd9339f2967b2fb5", "opencode2": "ev_2edd6a2901b2beec74e7cb54231a94a1c37bfdf09692ceacbc7bf3da494da8ca" },
+    "candidate": {
+      "source_sha256": "59206a62742840a4f2295086793b7de1e912a7cef8b3fda6ea278177edffce51",
+      "artifacts": 3751,
+      "signature_verified": true,
+      "package_evidence": "ev_43ec97330e6e5512bfc7f9142ed13cbefa1f4d1e1bd49a18e113d23122ad2d4e",
+      "gemini_evidence": "ev_71173e1e1c8e866ead6fce6d7cb68ddefaf532cf7398fdbc6467fa62a4cde4e8",
+      "opencode_evidence": "ev_421edbced28680865f60c3fe93e2e6ca5d361a49a6f0a468efcca7ccc8e12dee",
+      "opencode2_evidence": "ev_b46b454e1561695e36a1aa3fbce5dcbe6f7cdeb8ca2a32df60462136cc210f06"
+    },
+    "opencode_real_clock_evidence": "ev_c78fdb1ef0a4e0ebcae7ab2f5a9842fe1674a8b59c3c21b56df7c57e61fd15dc",
+    "verified": [
+      "The original dedicated dispatch supports keep-open, draft protection, process and group exit, and same-key lookup.",
+      "When the final close receipt is missing, the persisted close intent remains pending while the original process lives. Exit settles the original receipt.",
+      "The original dispatch report and note receipts survive reopening the same native thread with a new child. Reading the old release does not stop the new child.",
+      "The headless clock asserts the two-minute boundary from the last note. An actual OpenCode run observes auto-close, group exit, and reopen without additional model requests."
+    ],
+    "external_regressions_passed": 108,
+    "headless_crew_cases_passed": 20
+  },
+  "pending": [
+    "Gemini final settlement after loss of the original ACP prompt response",
+    "Actual desktop GUI, installed package and other platforms"
+  ]
+}

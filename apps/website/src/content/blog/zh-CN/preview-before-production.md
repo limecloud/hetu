@@ -4,6 +4,39 @@
 
 如果直接生成精致画面，等结果回来才发现切镜顺序错了，可能要把好看的片段也一起重做。先用适合当前问题的材料看一遍，能让修改更具体。
 
+## 把真相推迟两集，先看要动哪里
+
+在短剧示例《雾港》里，渡船人原本在第 4 集坦白自己是江岚的父亲。新方案让观众先看到江岚收起半封旧信，到第 6 集才拼出真相。
+
+先让 Agent 对照已有剧本和镜头。第 4 集移走直接揭晓的对白。第 5 集把「爸，你还敢回来？」改成「你还敢回来？」，试用已有的四秒反应镜头。第 6 集等两半旧信拼合后，由渡船人亲口揭晓。镜头缺少场次登记时，把它列为待核对项。
+
+第 4 集揭晓，观众带着已知的关系看第 5 集的对峙。移到第 6 集，同一个反应镜头会让人猜江岚认出了谁。下面两版都在第 6 集揭晓，第 5 集的反应镜头都从第 8 秒开始。听过脚步声后，留意江岚开口前的停顿让你猜到了什么。
+
+<div class="case-screenings">
+  <figure>
+    <figcaption id="fog-harbor-pause-4s">停顿四秒 · 全片 21 秒</figcaption>
+    <video controls playsinline preload="none" width="720" height="404" poster="/media/fog-harbor/reaction.jpg" src="/media/fog-harbor/pause-4s.mp4" aria-labelledby="fog-harbor-pause-4s">
+      <track kind="captions" src="/media/fog-harbor/pause-4s-zh-CN.vtt" srclang="zh-CN" label="简体中文" default>
+      <track kind="captions" src="/media/fog-harbor/pause-4s-en.vtt" srclang="en" label="English">
+      <a href="/media/fog-harbor/pause-4s.mp4">打开四秒停顿预演</a>
+    </video>
+  </figure>
+  <figure>
+    <figcaption id="fog-harbor-pause-2s">停顿两秒 · 全片 19 秒</figcaption>
+    <video controls playsinline preload="none" width="720" height="404" poster="/media/fog-harbor/reaction.jpg" src="/media/fog-harbor/pause-2s.mp4" aria-labelledby="fog-harbor-pause-2s">
+      <track kind="captions" src="/media/fog-harbor/pause-2s-zh-CN.vtt" srclang="zh-CN" label="简体中文" default>
+      <track kind="captions" src="/media/fog-harbor/pause-2s-en.vtt" srclang="en" label="English">
+      <a href="/media/fog-harbor/pause-2s.mp4">打开两秒停顿预演</a>
+    </video>
+  </figure>
+</div>
+
+两秒版用的是原反应镜头的前两秒。两版用插画、对白字幕和临时环境音呈现，方便比较停顿和揭晓的节奏。制作有演员的片段时，还要看眼线、嘴形、声音与前后镜头能否接上。
+
+《雾港》最终保留四秒的预演。原片第 0–4 秒用在第 5 集预演的第 3–7 秒，在上方的合并看片版中对应第 8–12 秒。可以在河图的「复用来源」核对区间，在「认可历史」回看当时的决定。 [在河图认可并回看预演](/docs/video/)
+
+选定后，可以留一句理由「让观众在第 5 集起疑，等第 6 集拼合旧信再给答案」。下一次改相关场次时，Agent 能沿着这版剧本和意见继续。若这项选择也要约束整条悬疑线，可以将它保存为适用于这条线的创作约束。 [跨集修改怎么交给 Agent](/docs/screenplays/)
+
 ## 每种材料，回答一个问题
 
 先读剧本，可以判断人物为什么来到这里、对白有没有说破秘密。动态分镜配上临时声音，可以尝试停顿、切镜与揭示时机。
@@ -34,7 +67,7 @@
 
 最后交付时，除了确认的成片，还要核对源素材、字幕、音轨和可编辑工程。一次预演的价值，是让你看清问题、作出选择，并带着成果继续。
 
-具体协作方式见[从预演到成片](/docs/video/)。本文的门口场景是方法示例，不是已完成的视频案例，也不承诺生成效果或节省金额。
+《雾港》使用插画、字幕和临时环境音验证揭晓节奏。 [从预演到成片](/docs/video/)
 
 
 ## 从这篇文章带走什么

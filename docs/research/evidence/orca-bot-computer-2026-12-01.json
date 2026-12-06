@@ -1,0 +1,168 @@
+{
+  "date": "2026-12-01",
+  "state": "installed_verified_native_visual_pending",
+  "reference": {
+    "source": "/Users/coso/Documents/dev/js/orca/src/renderer/src/components/bots/settings-view/BotComputerPage.tsx",
+    "computer_evidence_id": "ev_fe16f57572e410f4047bff5d4fa441fad3dc5c710f12621acf45289ea6a36514",
+    "rows": "/Users/coso/.codex/verification/hetu-orca-computer-info-2026-12-01/reference-rows.json",
+    "runtime_visual_verified": false
+  },
+  "implementation": [
+    "Core可信设置只读原主聊天和固定角色，不扩展公开Bot协议",
+    "主进程读取真实主机、本机账户与经过Bot及WorkRef核对的原聊天工作目录",
+    "Bot资料目录与执行目录分开呈现，不为缺失记录推导替代目录",
+    "两设置宿主复用内页、复制、原位错误恢复和返回焦点"
+  ],
+  "validation": {
+    "node_version": "25.0.0",
+    "unit_passed": 23,
+    "types_passed": true,
+    "core": {
+      "passed": 2,
+      "scope": "bot_settings模块"
+    },
+    "headless": {
+      "distinct_passed": 6,
+      "combined_reports": [
+        "headless-source-final.json",
+        "headless-source-narrow-navigation.json"
+      ],
+      "original_failures_retained": [
+        "headless-source.json",
+        "headless-source-final.json",
+        "headless-source-narrow-toggle.json"
+      ],
+      "narrow_flow": "自动收起右栏后关闭导航覆盖层，再通过页头重开设置"
+    },
+    "package": {
+      "source_sha256": "fece6e0cc45e5df9f092db916f3cef2eae3d1310497349c3fe64d4fbd5e68305",
+      "source_files": 3289,
+      "artifacts": 3159,
+      "signature_verified": true,
+      "brand_icon_verified": true,
+      "runtime_flows": {
+        "startTime": "2026-12-01T02:47:03.308Z",
+        "duration": 115610.935,
+        "expected": 10,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      },
+      "mcp_reflow_and_private_boundary": {
+        "startTime": "2026-12-01T02:48:59.713Z",
+        "duration": 132647.488,
+        "expected": 2,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      },
+      "real_codex_restore": {
+        "stage": "package",
+        "root": "/Users/coso/.codex/verification/hetu-orca-computer-info-2026-12-01/real-home-package-8ay3Gr",
+        "collaboration": "/Users/coso/.codex/verification/hetu-orca-computer-info-2026-12-01/real-home-package-8ay3Gr/collaboration",
+        "cases": [
+          {
+            "surface": "gui",
+            "session_id": "terminal-9c0f08a0-652a-4e46-8be9-00d24a6f646f",
+            "thread_id": "01a22f83-7c79-7f71-9ad3-8c92cfd02e5b",
+            "original_context_retained": true,
+            "original_thread_restored": true,
+            "stored_draft_retained": true,
+            "new_chat_received_latest": true,
+            "topic_fixed": true,
+            "model": "gpt-6.1-sol",
+            "effort": "xhigh",
+            "model_proof": false,
+            "explicit_model_inputs": 0
+          },
+          {
+            "surface": "tui",
+            "session_id": "terminal-ab2f9253-8fa2-4c42-bcfd-81ab8b04b478",
+            "thread_id": "01a22f83-a0fe-7042-afd8-ad5e1cf438d9",
+            "original_context_retained": true,
+            "original_thread_restored": true,
+            "stored_draft_retained": true,
+            "new_chat_received_latest": true,
+            "topic_fixed": true,
+            "model": "gpt-6.1-sol",
+            "effort": "xhigh",
+            "model_proof": false,
+            "explicit_model_inputs": 0
+          }
+        ],
+        "explicit_model_inputs": 0,
+        "desktop": false
+      },
+      "actual_model_inputs": 0,
+      "machine_passed": 10,
+      "native_computer_not_run": 1
+    },
+    "installation": {
+      "state": "installed",
+      "source_sha256": "fece6e0cc45e5df9f092db916f3cef2eae3d1310497349c3fe64d4fbd5e68305",
+      "target": "/Applications/Hetu.app",
+      "previous_application": "/Applications/.Hetu.previous-0fd9d9454a514cc9bb284dcc22d40cc2.app",
+      "author_pids_at_swap": [
+        1409
+      ],
+      "atomic_swap": true,
+      "previous_retained": true,
+      "artifacts": 3159,
+      "protected_json": 10211,
+      "user_json_unchanged_during_swap": true,
+      "author_window_restarted": false,
+      "author_window_retained": true,
+      "flows": {
+        "startTime": "2026-12-01T02:54:36.226Z",
+        "duration": 167517.573,
+        "expected": 10,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      },
+      "read_only_final_reverification": "installation-final-integrity.log"
+    },
+    "actual_model_inputs": 0,
+    "desktop_build": {
+      "passed": true,
+      "reader_entrypoint_import_fixed": true,
+      "original_failed_logs": [
+        "build-desktop.log",
+        "build-desktop-correct-directory.log"
+      ]
+    },
+    "resource_build": {
+      "passed": true,
+      "original_failed_log": "package.log",
+      "correction": "重新构建共享MCP资源，再运行--check装配"
+    },
+    "test_evolution": {
+      "source_distinct_flows": 6,
+      "final_package_flows": 10,
+      "final_installed_flows": 10,
+      "installed_added_assertion": "返回前必须实际有非零滚动，防止零位置使恢复断言空过；安装十条全部单次通过。",
+      "original_failures_retained": [
+        "build-desktop.log",
+        "build-desktop-correct-directory.log",
+        "package.log",
+        "headless-source.json",
+        "headless-source-final.json",
+        "headless-source-narrow-toggle.json"
+      ]
+    },
+    "mcp_coverage": "本轮随包独立MCP App浅暗320/480业务、设置与零私有执行两条；此前两条完整stdio/官方Codex业务仅保留原证据，不转记为本候选重跑。",
+    "system_clipboard": "未操作作者剪贴板；无头宿主核验完整复制参数与反馈。",
+    "native_electron_started": false
+  },
+  "records": "/Users/coso/.codex/verification/hetu-orca-computer-info-2026-12-01",
+  "boundaries": [
+    "本机账户不表示Orca或Cloud账号，也不表示Agent引擎登录",
+    "电脑控制仍只归全局设置；本页不执行电脑动作",
+    "未启动原生Electron或改变作者当前窗口",
+    "Look around、Items及完整Orca GUI仍进行中",
+    "原生同视口、真实MCP图形宿主、输入法、读屏及Windows/Linux未由本项验证"
+  ],
+  "whole_gui_completed": false,
+  "source_checks": "/Users/coso/.codex/verification/hetu-orca-computer-info-2026-12-01/source-checks.json",
+  "source_sha256": "fece6e0cc45e5df9f092db916f3cef2eae3d1310497349c3fe64d4fbd5e68305"
+}

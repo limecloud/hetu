@@ -32,6 +32,13 @@ export function json(value, status = 200, headers = {}) {
 }
 export async function body(request, max = 65536) {
   check(request.headers.get('content-type')?.split(';')[0] === 'application/json', 'invalid_content_type', 415);
+  try { return JSON.parse(await textBody(request, max)); }
+  catch (error) { if (error instanceof ServiceError) throw error; throw new ServiceError('invalid_json'); }
+}
+export async function textBody(request, max) {
+  return new TextDecoder('utf-8', { fatal: true }).decode(await bytesBody(request, max));
+}
+export async function bytesBody(request, max) {
   check(Number(request.headers.get('content-length') || 0) <= max, 'input_too_large', 413);
   const reader = request.body?.getReader();
   check(reader, 'invalid_input');
@@ -44,6 +51,5 @@ export async function body(request, max = 65536) {
   }
   const bytes = new Uint8Array(size); let offset = 0;
   for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.length; }
-  try { return JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes)); }
-  catch { throw new ServiceError('invalid_json'); }
+  return bytes;
 }

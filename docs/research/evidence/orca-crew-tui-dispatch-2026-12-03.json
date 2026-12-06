@@ -1,0 +1,55 @@
+{
+  "reference": {
+    "orca_commit": "0ebba154500614b001e56b29465e0399049f31d8",
+    "terminal_sources": "ev_fb10b93b5bbc16c1b45f82722142edcc4472da1eb54ac7d2706826a0b733d7b2",
+    "finding": "fnd_43"
+  },
+  "verification": {
+    "craft_evidence": "ev_e315388beedb418031de8dab08c1452fb535f4b47b90bacc29e1a299d024363f",
+    "native_engine": "Codex CLI 0.172.0",
+    "native_source_local_requests": 1,
+    "native_candidate_local_requests": 1,
+    "external_model_calls": 0,
+    "source_headless_passed": 26,
+    "candidate_headless_passed": 26,
+    "agent_tests_passed": 267,
+    "targeted_pty_and_business_tests_passed": 10,
+    "observations": [
+      "已有草稿和旧代次被拒绝。清空终端后对固定操作键只创建一个原生轮次。",
+      "终端输入记录确认派发未插入文字或提交键。",
+      "只中断确切轮次，终端会话继续连接，切回聊天保留原草稿。"
+    ],
+    "initial_failures": [
+      "原补丁的类型引用未导入，自动粘贴合并提交键也触及已有手工入口。修正后桌面构建与手工草稿验证通过。",
+      "首次无头用例打开了最近的执行终端。改为从协调会话开始后通过。",
+      "原生隔离脚本首次引用了错误的宿主文件名。改用 agent-codex-desktop.cjs 后源码与随包回环通过。"
+    ]
+  },
+  "candidate": {
+    "version": "0.17.7",
+    "platform": "macOS arm64",
+    "source_sha256": "bfa7e3978fc72051307efddb924e2937c47b2279816b06743b26dfd4daa98e28",
+    "app_artifact_count": 3751,
+    "signing": "ad-hoc-development",
+    "code_signature_verified": true,
+    "installed": false,
+    "original_install_source_prefix": "8f8bb517",
+    "native_electron_window_launched": false
+  },
+  "claude_terminal_probe": {
+    "engine": "Claude Code 2.1.332",
+    "craft_evidence": "ev_8f5f59dda7c01a3df807126ad28865951a3347b5cfeb6aa147424095220dc826",
+    "finding": "fnd_45",
+    "loopback_model_calls": 1,
+    "external_model_calls": 0,
+    "trust_and_key_dialogs_enable_bracketed_paste": true,
+    "observed_native_events": ["SessionStart", "UserPromptSubmit", "Stop", "SessionEnd"],
+    "stop_matches_original_session_and_prompt": true,
+    "submit_matches_original_input_digest": true,
+    "crew_integration_verified": false
+  },
+  "outstanding": [
+    "无结构化协议的其他 PTY 引擎派发及原生受理、退出和输出归档",
+    "真实桌面及其他平台验收"
+  ]
+}

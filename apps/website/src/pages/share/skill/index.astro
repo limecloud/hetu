@@ -1,0 +1,88 @@
+---
+import Layout from "../../../layouts/Console.astro";
+---
+<Layout locale="zh-CN">
+  <main class="skill-share" data-skill-share>
+    <h1 data-title>技能分享</h1>
+    <p data-description></p>
+    <p data-notes hidden></p>
+    <p role="status" data-status>正在读取分享链接…</p>
+    <button type="button" data-download hidden>下载技能包</button>
+  </main>
+</Layout>
+<script>
+  const page = document.querySelector<HTMLElement>("[data-skill-share]")!;
+  const title = page.querySelector<HTMLElement>("[data-title]")!;
+  const description = page.querySelector<HTMLElement>("[data-description]")!;
+  const notes = page.querySelector<HTMLElement>("[data-notes]")!;
+  const status = page.querySelector<HTMLElement>("[data-status]")!;
+  const button = page.querySelector<HTMLButtonElement>("[data-download]")!;
+  const share = location.hash.slice(1);
+  const endpoint = "/api/hetu/skill-shares/" + share;
+  const hex = /^[a-f0-9]{64}$/;
+  const read = (suffix = "") => fetch(endpoint + suffix, { credentials: "omit", cache: "no-store" });
+  const digest = async (data: Uint8Array<ArrayBuffer>) => Array.from(
+    new Uint8Array(await crypto.subtle.digest("SHA-256", data)), byte => byte.toString(16).padStart(2, "0")
+  ).join("");
+
+  async function load() {
+    if (!hex.test(share)) {
+      status.textContent = "分享链接无效。";
+      return;
+    }
+    try {
+      const response = await read();
+      if (!response.ok) {
+        status.textContent = response.status === 404 ? "分享已停止或链接无效。" : "暂时无法读取分享。";
+        return;
+      }
+      const item = await response.json();
+      if (item.share_id !== share || !hex.test(item.version_id) || !hex.test(item.archive_sha256) ||
+          !/^[a-z0-9][a-z0-9-]{0,63}$/.test(item.name) || !Number.isSafeInteger(item.archive_size) ||
+          item.archive_size <= 0 || item.archive_size > 40 * 1024 * 1024 || item.chunk_size !== 128 * 1024) {
+        throw Error();
+      }
+      title.textContent = item.name;
+      description.textContent = item.description;
+      notes.textContent = item.release_notes;
+      notes.hidden = !item.release_notes;
+      status.textContent = "";
+      button.hidden = false;
+      button.onclick = async () => {
+        button.disabled = true;
+        try {
+          const archive = new Uint8Array(item.archive_size);
+          for (let offset = 0, part = 0; offset < archive.length; offset += item.chunk_size, part++) {
+            status.textContent = "正在下载技能包…";
+            const response = await read("/parts/" + part + "?version=" + item.version_id);
+            if (response.status === 404 || response.status === 409) {
+              status.textContent = "分享版本已变化，请刷新页面。";
+              return;
+            }
+            if (!response.ok) throw Error();
+            const chunk = await response.json();
+            const bytes = Uint8Array.from(atob(chunk.data), character => character.charCodeAt(0));
+            if (chunk.part !== part || bytes.length !== Math.min(item.chunk_size, archive.length - offset) ||
+                await digest(bytes) !== chunk.sha256) throw Error();
+            archive.set(bytes, offset);
+          }
+          if (await digest(archive) !== item.archive_sha256) throw Error();
+          const url = URL.createObjectURL(new Blob([archive], { type: "application/gzip" }));
+          const anchor = document.createElement("a");
+          anchor.href = url;
+          anchor.download = item.name + ".tar.gz";
+          anchor.click();
+          setTimeout(() => URL.revokeObjectURL(url), 1000);
+          status.textContent = "技能包已下载。";
+        } catch { status.textContent = "无法核对下载的技能包，请重试。"; }
+        finally { button.disabled = false; }
+      };
+    } catch { status.textContent = "无法核对分享内容。"; }
+  }
+  void load();
+</script>
+<style>
+  .skill-share { max-width: 680px; margin-inline: auto; padding: 48px 24px; }
+  p { white-space: pre-wrap; overflow-wrap: anywhere; }
+  button { font: inherit; padding: 8px 16px; }
+</style>

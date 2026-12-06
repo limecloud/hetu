@@ -41,6 +41,20 @@ Feedback can be plain: “Hear the footsteps before the cut,” “This subtitle
 
 Story problems return to the script; staging problems to the preview; appearance problems to references; subtitle or mixing problems to the relevant text or audio. Local revisions preserve usable clips, earlier versions and billing records.
 
+## Try your existing footage before planning new shots
+
+Open the video result, enter the start and end times in the script comparison section and select the clip. Return to the script in the same workspace to check the attached footage and its interval before preparing the comparison.
+
+When a script moves a reveal, ask your Agent to try the reusable shots in the new order and record their versions and intervals. Play the surrounding shots and check performance, eyelines, lip movement, sound and subtitles. Select the shots that work in the new edit and hand off the specific shots that need new footage. Ask the Agent to return the edit with the reused clips and any places that still need work.
+
+Open the reuse sources on the new video result. Jump to the start of the reused interval in the original footage or in the current edit, then play the surrounding footage to check the cut. The copied delivery list includes the recorded intervals.
+
+If your Agent linked a script scene to the preview, expand the script source below the player to check the action and dialogue in the draft used for that version.
+
+## Approve and revisit a preview
+
+In the video workspace, choose the episode and the version you watched. Select the preview approval below the player, check the version name, enter your decision, and confirm that version. The approval history shows your decision when you return. If you are watching another version of the episode, open the approved version directly from the notice below the player.
+
 ## Verify both the finished video and the project
 
 Watch the complete picture, listen to dialogue, music and effects, and check subtitles, timing and continuity. A download link or a few stills cannot replace viewing. Successful playback cannot replace your creative judgment.

@@ -1,0 +1,55 @@
+{
+  "reference": {
+    "orca_commit": "0ebba154500614b001e56b29465e0399049f31d8",
+    "mailbox_reader_and_acknowledgement": "ev_89c7d59236c69d1c7564549b2031e8046a4ff611de253c56f21ae37ed837d3a0",
+    "mailbox_delivery_receipt": "ev_fda10ee874a9207e5928237bcf9921ccf872d5a8b0aa35e7ae94b875f8812f40",
+    "terminal_notice_submission": "ev_e1af311377ee6fdf9c9eedb400a84ff3b9467a978f3852f07275a9fef66feba8",
+    "terminal_delivery_hold": "ev_d4286cbd858550a387a3b9180888b1b5af2ac1859932396a3da113c0c7e5d88d"
+  },
+  "verification": {
+    "source_cli_mcp_with_loopback_codex": "ev_94908f1a057dc7486191901075b371e97db1f78a1bea1a8ac09f94f67d72713a",
+    "candidate_cli_mcp_with_bundled_node_and_loopback_codex": "ev_a195c965e01fe3e014621b0e672c373b1d63d0976105dc9bd40c5e53a83fd4e1",
+    "core_external_execution_passed": 123,
+    "core_run": "ev_9e5733b178c6734fcccd164bfd03265f630a2a9e3d2c20638ecba32d1983d598",
+    "desktop_external_execution_passed": 99,
+    "desktop_external_execution_run": "ev_e516453b484c12f69b58b70e531994bd1764c67036ab5412d684ff4a3b8ece9b",
+    "hosted_headless_crew_passed": 8,
+    "hosted_headless_crew_run": "ev_ffe45de27870233cb93a5dcb2e4e6c0f0ad14a21845f790da582fa9c189d1e34",
+    "external_model_calls": 0,
+    "initial_public_harness": "ev_c60b93e5b463db384a7c7c35e6b5f4198a85b5112cdb10654dbe145c15bd0ea1",
+    "initial_native_harness": "ev_25c52bafa0420f8685179fe85af44549c585496ce500751bf781e398cf2aade6",
+    "harness_corrections": "公开验收改用 read 查询代次。真实回环夹具按原 Unicode 文本匹配请求。"
+  },
+  "installed_codex_desktop_upgrade": {
+    "version": "0.17.7",
+    "source_sha256": "bd5fc3630f1faf142fbe55c5049655634026fee8ba9c016831b10088a8c002ed",
+    "platform": "macOS arm64",
+    "codex_cli": "0.173.0",
+    "model_configuration": "gpt-5.4",
+    "provider": "isolated localhost WebSocket fixture",
+    "installation_artifacts_verified": 3176,
+    "previous_app_retained": false,
+    "external_execution_regressions_passed": 37,
+    "verified": ["same App Server and native thread across isolated package replacement", "new Crew helper started from fixed resources", "authorized native model turn received the exact original report", "unpublished report remained pending during the dispatch write lease", "reread matched the published report and timestamp", "old input generation rejected", "repeat confirmation returned the original receipt"],
+    "loopback_model_requests": 3,
+    "external_model_requests": 0,
+    "remaining": ["native desktop window", "external model provider"],
+    "craft_anything": {
+      "receipt_race_baseline": "ev_0b0bb01534804babe5d4805e4d57025b21201fcbbf56145bca04db814513256e",
+      "source": "ev_2a102cbd965fbee07af57993e17165bdb3e18fec56f94c87943dc37b43a44f64",
+      "candidate": "ev_10a2f63ddd080de7803c9ac96c4c8739a9e019b539dd3a0fdfbae08b987db99a",
+      "installation": "ev_68c8f0f32f9c3ca31feeeeda152c8823c63a31a9a324e44d23c098f66d730bb7",
+      "installed": "ev_f8008400635c8d1b4a717448f7100a3bb6d044e465b46b4542491d938409ca58",
+      "external_execution": "ev_db22d54009358bd34a969495cc0c575013d74bd79b89820de959ccf45c26347c"
+    }
+  },
+  "candidate": {
+    "version": "0.17.7",
+    "platform": "macOS arm64",
+    "source_sha256": "cdea737a792dcc90f9804edf8b3a0f3c989eab98bed1f65e0057ff154640186a",
+    "artifact_count": 3163,
+    "integrity": "ev_cb9322e212e0f1b0f7037aaeafea7f2563a7cbb1c9ef5ab71c1bae34b1f00ed7",
+    "installed": false,
+    "native_electron_window_launched": false
+  }
+}

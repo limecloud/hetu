@@ -1,0 +1,31 @@
+{
+  "reference": {
+    "orca_commit": "0ebba154500614b001e56b29465e0399049f31d8",
+    "orca_approval_access": "ev_b67fbcf9cf6dcc494213ae46dd04961c42bf1165ed44fc42e5b142b661cae0a1",
+    "codex_version": "0.172.0",
+    "dynamic_tools_probe": "ev_cde5c5bc55c4342f77027adfea94ac0439798c64a02eb18be92ce26c0276de2b",
+    "mcp_call_and_native_item": "ev_48d47b95783390c6a16372958160fe19421c26ecf1eb6bac3c5d3f04c07a3756"
+  },
+  "verification": {
+    "agent_session_node_passed": 9,
+    "source_crew_passed": 4,
+    "candidate_crew_passed": 4,
+    "installed_crew_passed": 4,
+    "installed_crew_run": "ev_16e6126d6cd887f4dbaccfc86833f10bb7da7ec558ea615bae96a62ae34f9670",
+    "installed_codex_with_loopback_provider": "ev_f3bfb8c5c68c30a14f7e2daaf6f607037a37bcfee8b56bc4976e5ea9a208e9af",
+    "first_registration_merge_failure": "ev_4b44776cbaf92ab9179f3304daff4f6d37838ca0bd9d0ed9543addc00f066c8b",
+    "registration_correction": "将 Crew 和原有 Hetu MCP 分别登记在 App Server 启动配置。原线程重开后两者都通过原生模型工具目录发现。",
+    "external_model_calls": 0
+  },
+  "installation": {
+    "version": "0.17.7",
+    "source_sha256": "7dab42dd46b24bdce353b4e379c044c12d487a263c3718a0366e28142f5363c9",
+    "bundle": "/Applications/Hetu.app",
+    "rollback_bundle": "/Applications/Hetu.previous-7dab42dd.app",
+    "receipt": "ev_b987c3ed2cbe339e0273dd7b3db93fc9493b5ca62fa80624f995ba7c09c12d69",
+    "artifact_count": 3163,
+    "author_json_count": 10215,
+    "author_json_identical": true,
+    "native_electron_window_launched": false
+  }
+}

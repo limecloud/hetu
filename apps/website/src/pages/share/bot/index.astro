@@ -1,0 +1,75 @@
+---
+import Console from '../../../layouts/Console.astro';
+---
+<Console locale="zh-CN">
+  <section class="shared-bot" aria-labelledby="shared-bot-title">
+    <h1 id="shared-bot-title">Bot 分享</h1>
+    <p id="shared-bot-description" role="status">正在读取分享链接…</p>
+    <div id="shared-bot-parts"></div>
+  </section>
+</Console>
+<script>
+  const heading = document.querySelector<HTMLElement>("#shared-bot-title")!;
+  const status = document.querySelector<HTMLElement>("#shared-bot-description")!;
+  const parts = document.querySelector<HTMLElement>("#shared-bot-parts")!;
+  let sequence = 0;
+  async function readShare() {
+    const request = ++sequence;
+    heading.textContent = "Bot 分享";
+    status.textContent = "正在读取分享链接…";
+    parts.replaceChildren();
+    const link = window.location.hash.slice(1);
+    if (!/^[a-f0-9]{64}$/.test(link)) {
+      status.textContent = "分享链接不完整。";
+      return;
+    }
+    try {
+      const response = await fetch("/api/hetu/bot-shares/" + link, { credentials: "omit", cache: "no-store" });
+      if (request !== sequence) return;
+      if (response.status === 404) {
+        status.textContent = "分享链接已停止或无法找到。";
+        return;
+      }
+      if (!response.ok) throw Error();
+      const published = await response.json();
+      if (published.share_id !== link || typeof published.content !== "string") throw Error();
+      const bytes = new TextEncoder().encode(published.content);
+      const digest = await crypto.subtle.digest("SHA-256", bytes);
+      const hash = Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, "0")).join("");
+      if (hash !== published.content_sha256) throw Error();
+      const payload = JSON.parse(published.content);
+      if (request !== sequence) return;
+      if (payload.version !== 1) throw Error();
+      heading.textContent = payload.identity[0];
+      status.textContent = payload.identity[1];
+      for (const part of payload.parts) {
+        if (part.kind === "identity" || (part.kind === "note" && !part.documents[0]?.content)) continue;
+        const details = document.createElement("details");
+        const summary = document.createElement("summary");
+        summary.textContent = part.title;
+        details.append(summary);
+        for (const file of part.documents) {
+          const pre = document.createElement("pre");
+          pre.textContent = file.content;
+          details.append(pre);
+        }
+        parts.append(details);
+      }
+    } catch {
+      if (request === sequence) status.textContent = "暂时无法核对分享内容，请刷新后重试。";
+    }
+  }
+  window.addEventListener("hashchange", () => void readShare());
+  void readShare();
+</script>
+<style>
+  .shared-bot {
+    margin: 0 auto;
+    width: min(100% - 40px, 680px);
+    padding-block: 24px;
+    overflow-wrap: anywhere;
+  }
+  details { padding-block: 8px; }
+  summary { cursor: pointer; }
+  pre { margin: 8px 0 0; white-space: pre-wrap; font: inherit; font-size: .875rem; }
+</style>

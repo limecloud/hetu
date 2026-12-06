@@ -47,7 +47,9 @@ fn main() {
         json!({"project_ref":{"video_project_id":video["project"]["video_project_id"],"revision":video["project"]["revision"],"sha256":video["sha256"]},"title":"雨夜","brief":"渡口灯光","operation_key":"video-episode"}),
     );
     let file = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../desktop/tests/fixtures/preview.mp4");
+        .parent()
+        .expect("app-server has a workspace apps directory")
+        .join("desktop/tests/fixtures/preview.mp4");
     let scan = call(&kernel, "assets.inspect", json!({"file_path":file}));
     let asset = call(
         &kernel,

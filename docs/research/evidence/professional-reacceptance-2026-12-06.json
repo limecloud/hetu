@@ -1,0 +1,241 @@
+{
+  "date": "2026-12-06",
+  "host": {
+    "version": "0.17.7",
+    "platform": "Darwin",
+    "arch": "arm64",
+    "node": "25.0.0",
+    "mode": "source-debug",
+    "binary_sha256": {
+      "hetu": "21b3e30b64eda6b0f0522fc155e8b36a1a921437bd00beffb7227ecc95a0f9ab",
+      "hetu-mcp": "4e60d0a372cfb7efa3471fbb043fa32c61d101e1fdaa64c75b496622b1f72041",
+      "hetu-app-server": "ab685242545ca03b5298ab6a9fc9f197f5fcb27b61d29e10e31a91e86cbf04f5",
+      "hetu-plugin": "92371cb877447fe0427f6a2c509121bd82f288605481129beef7095d255546c5"
+    },
+    "plugin_manager_sha256": "aa963742e556871f2f7be09219146a1ec74e22c96a2fd251515651c53202683e"
+  },
+  "machine_runs": [
+    {
+      "plugin_id": "org.wordflowlab.story-research",
+      "version": "0.1.0",
+      "source_commit": "2f8195cb7a20fa280cd7ead134f9d988fba23e48",
+      "archive_sha256": "41187357c1f391d4cdd3a7f93741e9972ce1f60a001a0fbb6305cec21c8d885a",
+      "package_sha256": "5adeffdf4bfe4f71ac614204bfe77825747164fa4705f6b9ec52a1d908b5bf9f",
+      "declared_actions_verified": 18,
+      "source_test_url": "https://github.com/wordflowlab/hetu-story-research/blob/2f8195cb7a20fa280cd7ead134f9d988fba23e48/tests/machine.integration.ts",
+      "test_sha256": "4576c08996316440de84bcf6ef78dd42e0cb13ae0d9613d528270b46902b2490",
+      "cases": [
+        {
+          "name": "稳定MCP/CLI全动作、Skill、专业闭环、固定导出与热插拔",
+          "duration_ms": 136883.189083
+        }
+      ]
+    },
+    {
+      "plugin_id": "org.wordflowlab.character-lab",
+      "version": "0.1.0",
+      "source_commit": "923482752db23cec279fced68d8ac7e3edfcb9b8",
+      "archive_sha256": "cf0bf4ca21d7eff32d317a618e5cf64bd8b1d0177f18a55f6613a30a5c32b681",
+      "package_sha256": "d3404b533b5e8a03e45e84eb23f5d4a99209568a0d8e09e03b13a0b05d6a4944",
+      "declared_actions_verified": 22,
+      "source_test_url": "https://github.com/wordflowlab/hetu-character-lab/blob/923482752db23cec279fced68d8ac7e3edfcb9b8/tests/machine.integration.ts",
+      "test_sha256": "4576c08996316440de84bcf6ef78dd42e0cb13ae0d9613d528270b46902b2490",
+      "cases": [
+        {
+          "name": "稳定MCP/CLI全动作、Skill、专业闭环、固定导出与热插拔",
+          "duration_ms": 174667.348333
+        }
+      ]
+    },
+    {
+      "plugin_id": "org.wordflowlab.story-analysis",
+      "version": "0.1.0",
+      "source_commit": "2df3135f0ce67f256c648d17ddef27f53abd60c2",
+      "archive_sha256": "fdbe2135ac2ddb789e6788ff2637149fef8aae03dbf573c5ee801bca0a6f769b",
+      "package_sha256": "fb117ee372a4fce7cde8cb1afd997f3d0b168066af2b1334171e721dfcd21009",
+      "declared_actions_verified": 23,
+      "source_test_url": "https://github.com/wordflowlab/hetu-story-analysis/blob/2df3135f0ce67f256c648d17ddef27f53abd60c2/tests/machine.integration.ts",
+      "test_sha256": "4576c08996316440de84bcf6ef78dd42e0cb13ae0d9613d528270b46902b2490",
+      "cases": [
+        {
+          "name": "稳定MCP/CLI全动作、Skill、专业闭环、固定导出与热插拔",
+          "duration_ms": 176406.510875
+        }
+      ]
+    },
+    {
+      "plugin_id": "org.wordflowlab.adaptation-studio",
+      "version": "0.1.0",
+      "source_commit": "97c85295477c9ee19ace53dd48982f85f09825d4",
+      "archive_sha256": "fb570034b3e75c660f84892d9b4e3f1922050e75a1fa2024ef0f253e5183fe27",
+      "package_sha256": "354d2fb5e325828e0b189bac79eff50be3ee312466c0a437c73f3ca907b061e1",
+      "declared_actions_verified": 21,
+      "source_test_url": "https://github.com/wordflowlab/hetu-adaptation-studio/blob/97c85295477c9ee19ace53dd48982f85f09825d4/tests/machine.integration.ts",
+      "test_sha256": "c3dd3b16162b78e97072fb9af53d70069862d0b23e693fea63f1bb35705fb66e",
+      "cases": [
+        {
+          "name": "正式机器入口全动作、固定成果、恢复与热插拔",
+          "duration_ms": 150294.593584
+        }
+      ]
+    },
+    {
+      "plugin_id": "org.wordflowlab.script-supervisor",
+      "version": "0.1.0",
+      "source_commit": "adb06003bf0aa4a1e3a37055d7089602400876d1",
+      "archive_sha256": "3a354dff0fc3568b2aa7c5fb0a6c7cadf5e7b1feb255009f14ad8f4b97bc5abb",
+      "package_sha256": "c7d2c3c11041ff19851d9fe85a48f28c74f972f965ed6547a3326e9a7431dfd0",
+      "declared_actions_verified": 31,
+      "source_test_url": "https://github.com/wordflowlab/hetu-script-supervisor/blob/adb06003bf0aa4a1e3a37055d7089602400876d1/tests/machine.integration.ts",
+      "test_sha256": "545699c6e5ddd91f662e7c698b245e56234f2950905575547c9c6d760f56cfa3",
+      "cases": [
+        {
+          "name": "正式制品全部专业动作、固定来源、返工、CLI/MCP与完整生命周期",
+          "duration_ms": 230486.538583
+        }
+      ]
+    },
+    {
+      "plugin_id": "org.wordflowlab.director-stage",
+      "version": "0.2.1",
+      "source_commit": "23bfaaeeb97d360863e7ff1859556e722f515741",
+      "archive_sha256": "43153a24597604fb70391f907a324bfdf2a8fd97ff8c426e7b207610793f6737",
+      "package_sha256": "bf0544d37b1bc9c67cd0a93fa0297a720e7a46fc73dcb21596885e62cac0a8c6",
+      "declared_actions_verified": 27,
+      "source_test_url": "https://github.com/wordflowlab/hetu-director-stage/blob/23bfaaeeb97d360863e7ff1859556e722f515741/tests/machine.integration.ts",
+      "test_sha256": "3908cabd9eb2116c4b5677603b48ed3082718ce1d00cdef1928d2bf75584bbe7",
+      "cases": [
+        {
+          "name": "真实MCP全动作、Skill、固定渲染计划、CLI互读、热插拔与数据恢复",
+          "duration_ms": 165003.822542
+        },
+        {
+          "name": "正式宿主固定脚本资料及错误摘要、跨作品和缺字段拒绝",
+          "duration_ms": 80740.133125
+        }
+      ]
+    }
+  ],
+  "render": {
+    "recorded_at": "2026-12-05T21:04:13.837Z",
+    "status": "passed",
+    "platform": "darwin",
+    "presets": 18,
+    "cameras": 2,
+    "non_uniform_pixel_colors": 536,
+    "frames": 6,
+    "full_decode": true,
+    "negative_checks": [
+      "renderer_integrity",
+      "occupied_output",
+      "missing_browser_receipt"
+    ],
+    "glb_cameras": 2,
+    "glb_animations": 1,
+    "media_bytes": 12494,
+    "artifact_sha256": {
+      "sequence-mp4/previs.mp4": "6568bd765c2640585741b7d9a86907ad09b1d6dac4f945bf58b4611e5f8f2e76",
+      "cameras-png/camera-01.png": "175e252ad3e56e41df8ba23ce5916ebfc928dfb724d291e7ceb2c6721c7dff1e",
+      "cameras-png/camera-02.png": "12f304745e9d039ab2962e9569c3a9c18ac1ea878e2aa9132767e9e1c53bb5ab",
+      "glb-glb/scene.glb": "8a5c9e2fa176090087a4b2ad662887e6e1c2c074cd65dc7baed490cff8a0e53a"
+    },
+    "source_test_url": "https://github.com/wordflowlab/hetu-director-stage/blob/23bfaaeeb97d360863e7ff1859556e722f515741/tests/render.integration.ts"
+  },
+  "fixture_adjustments": [
+    {
+      "scope": [
+        "story-research",
+        "character-lab",
+        "story-analysis"
+      ],
+      "file": "tests/support/machine.ts",
+      "change": "保留现行 MCP 摘要回包，按确切摘要读取所需能力字段和只读分页。写入大回执按回包指针回读原操作。专业断言沿固定提交。",
+      "first_failure": "创作研究台旧夹具读取摘要中的 actions 字段失败，发生在首个专业动作之前。"
+    },
+    {
+      "scope": "novel_combination",
+      "first_failures": [
+        "安装验证拒绝软链接包根",
+        "隔离副本缺少规划和审校的模型源码",
+        "审校副本缺少生成的 validators.ts"
+      ],
+      "change": "解析固定包根，从目录登记的提交准备模型源码，执行审校的生成脚本。每个固定安装绑定先发现一次专业能力，保留其能力摘要用于后续操作。"
+    }
+  ],
+  "remaining": [
+    "当前制品的真实 Electron 和 Codex 图形工作面",
+    "同版正式安装及目标系统复验",
+    "实际创作模型和作者决定"
+  ],
+  "novel_combination": {
+    "date": "2026-12-05T21:14:56.765Z",
+    "source_build": true,
+    "core_version": "hetu 0.17.7",
+    "package_sha256": "fb117ee372a4fce7cde8cb1afd997f3d0b168066af2b1334171e721dfcd21009",
+    "upstream_package_shas": [
+      {
+        "plugin_id": "org.wordflowlab.story-research",
+        "package_sha256": "5adeffdf4bfe4f71ac614204bfe77825747164fa4705f6b9ec52a1d908b5bf9f",
+        "version": "0.1.0",
+        "archive_sha256": "41187357c1f391d4cdd3a7f93741e9972ce1f60a001a0fbb6305cec21c8d885a",
+        "source_commit": "2f8195cb7a20fa280cd7ead134f9d988fba23e48"
+      },
+      {
+        "plugin_id": "org.wordflowlab.character-lab",
+        "package_sha256": "d3404b533b5e8a03e45e84eb23f5d4a99209568a0d8e09e03b13a0b05d6a4944",
+        "version": "0.1.0",
+        "archive_sha256": "cf0bf4ca21d7eff32d317a618e5cf64bd8b1d0177f18a55f6613a30a5c32b681",
+        "source_commit": "923482752db23cec279fced68d8ac7e3edfcb9b8"
+      },
+      {
+        "plugin_id": "org.wordflowlab.novel-planner",
+        "package_sha256": "a38c3204bbb35fb075690f4ff2c991c63a136e09b34b8c24d67c93115de5df0c",
+        "version": "0.3.0",
+        "archive_sha256": "e42db055ee5f24d5be283fe7e5333c5dcf197d0b17994fda3ccfd4d2fd04d7e4",
+        "source_commit": "e4d057ea8d66332452785d5c491929fb8714aba1"
+      },
+      {
+        "plugin_id": "org.wordflowlab.novel-review",
+        "package_sha256": "f5eceea32772e9028ddaf36607ceb2c4eddd0a70eb17373e4c4bf871c21c18f4",
+        "version": "0.2.0",
+        "archive_sha256": "29cee6a6f2fc67ca66ad5b0f2943e2e0194320aee091436be8776d5c1329c603",
+        "source_commit": "aace07aa0739ab94e2dde580fc2964dc2758d324"
+      }
+    ],
+    "stages": [
+      "research",
+      "characters",
+      "analysis",
+      "book-volume-chapter",
+      "candidate",
+      "review",
+      "new-source-impact"
+    ],
+    "fixed_basis": [
+      {
+        "object_id": "ext_a6d3e53a-13e9-46f6-b17a-e4775a6afa4a",
+        "owner_plugin_id": "org.wordflowlab.story-research",
+        "revision": 1,
+        "sha256": "4f89d57ee8058dadaa659f76db358a929153ed74152e229ffdb0c36154b98682"
+      },
+      {
+        "object_id": "ext_b6b4acdf-18f0-41d6-9f7d-7c0bdfa4ec02",
+        "owner_plugin_id": "org.wordflowlab.character-lab",
+        "revision": 1,
+        "sha256": "ef890028e6337b82231854e8d29127ff98e1c87b4135e11f3cc5071f4740ce73"
+      },
+      {
+        "object_id": "ext_1b7378de-68aa-451e-8b91-e1cee81c590f",
+        "owner_plugin_id": "org.wordflowlab.story-analysis",
+        "revision": 1,
+        "sha256": "b891520193d9cd75f4f8d813ecff4d058052c3a8eba6c22b56bd95cc944e8d6d"
+      }
+    ],
+    "old_basis_survived_upstream_revision": true,
+    "adopted": false,
+    "finalized": false,
+    "source_test_url": "https://github.com/wordflowlab/hetu-story-analysis/blob/2df3135f0ce67f256c648d17ddef27f53abd60c2/tests/cross.integration.ts",
+    "test_sha256": "05ce118e62a18bf84e94e7b2d7ff79a6faf308afe52c1dbe6869fe3ce7138307",
+    "duration_ms": 149209.223291
+  }
+}

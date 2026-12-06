@@ -1,0 +1,65 @@
+{
+  "date": "2026-12-03",
+  "reference": "0ebba154500614b001e56b29465e0399049f31d8",
+  "native_probe": {
+    "clear_emits_start_with_new_uuid": true,
+    "history_browser_changes_selected_uuid_before_a_new_hook": true,
+    "stop_of_original_process_emits_current_uuid": true
+  },
+  "source": {
+    "history": {
+      "engine": "Gemini CLI 0.68.0",
+      "clear_adopted_new_uuid": true,
+      "previous_input_generation_rejected": true,
+      "native_history_selection_confirmed_at_exit": true,
+      "loopback_stream_requests": 2,
+      "original_dialog_restored_without_additional_stream_request": true
+    },
+    "followup": {
+      "engine": "Gemini CLI 0.68.0",
+      "clear_adopted_new_uuid": true,
+      "previous_input_generation_rejected": true,
+      "native_history_selection_confirmed_by_next_turn": true,
+      "loopback_stream_requests": 3,
+      "original_dialog_restored_without_additional_stream_request": true
+    }
+  },
+  "candidate": {
+    "build_sha256": "5293734340c8f84c344e9bdea96589495ec300ac2ec34980b9492136dac2e171",
+    "artifacts": 3751,
+    "signature_verified": true,
+    "results": {
+      "history": {
+        "engine": "Gemini CLI 0.68.0",
+        "clear_adopted_new_uuid": true,
+        "previous_input_generation_rejected": true,
+        "native_history_selection_confirmed_at_exit": true,
+        "loopback_stream_requests": 2,
+        "original_dialog_restored_without_additional_stream_request": true
+      },
+      "followup": {
+        "engine": "Gemini CLI 0.68.0",
+        "clear_adopted_new_uuid": true,
+        "previous_input_generation_rejected": true,
+        "native_history_selection_confirmed_by_next_turn": true,
+        "loopback_stream_requests": 3,
+        "original_dialog_restored_without_additional_stream_request": true
+      }
+    }
+  },
+  "regressions": {
+    "external": 103,
+    "engine_and_pty": 13
+  },
+  "installed_build": "e3536096",
+  "validation_scope": {
+    "platform": "macOS arm64",
+    "model_service": "isolated loopback",
+    "background_summary_requests_observed": true
+  },
+  "pending": [
+    "Immediate native history selection acknowledgement without a later lifecycle hook",
+    "Gemini Crew and OpenCode product PTY restoration",
+    "native Electron screens and other platforms"
+  ]
+}

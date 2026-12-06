@@ -1,0 +1,285 @@
+{
+  "schema_version": 1,
+  "date": "2026-12-01",
+  "state": "installed_scoped_validation_passed",
+  "scope": "Orca Look around与建议工作包，完整GUI目标继续开放。",
+  "reference": {
+    "source_root": "/Users/coso/Documents/dev/js/orca",
+    "craft_project": "/Users/coso/.codex/verification/hetu-orca-bot-access-2026-11-30/craft.cany",
+    "sources": [
+      {
+        "path": "/Users/coso/Documents/dev/js/orca/src/renderer/src/components/bots/BotUpNextSection.tsx",
+        "sha256": "f5a45082fc9b908e47af46a68b7896897e198829ba0097a5e0827f4dd502fe97",
+        "evidence_id": "ev_f10722e65ece77fd09061c4ad5b61368a2b100ff45748b6c4d4ddb7889412087",
+        "scope": "source_observation"
+      },
+      {
+        "path": "/Users/coso/Documents/dev/js/orca/src/renderer/src/components/settings/bots/BotLookAroundSection.tsx",
+        "sha256": "bb981586428d7cd7ea93570e78752b88da36950690ed675c4b59019c5940a512",
+        "evidence_id": "ev_7241acfb0573f9e01a606d1fe28df6ce7bbe03c4f110853bf01fdb448bfa816a",
+        "scope": "source_observation"
+      }
+    ]
+  },
+  "implementation": [
+    "巡视复用固定Bot、WorkRef、原线程与单轮阶段，期限十分钟，原键恢复。",
+    "受管只读MCP逐请求核验原Bot与作品；原生读取沿独立策略。",
+    "建议按28px紧凑单行全部展示，悬停与聚焦显示说明和操作；开始仅放入原主聊天草稿。",
+    "草稿修改核对版本，未确认放入的开始决定保持可恢复；忽略独立持久。",
+    "巡视重点36px单行输入，工作日共享开关；隐藏面板停止页面轮询。",
+    "按确切method缩减Schema编译，仍核验原字段、oneOf及范围；短事务复用原有有界锁等待。",
+    "Core意图先于宿主回执时保留unknown，不补发原阶段；隐藏工作面同步关闭body中的建议浮层。"
+  ],
+  "validation": {
+    "core_before_final_lock": {
+      "passed": 97,
+      "failed": 0,
+      "log": "/Users/coso/.codex/verification/hetu-orca-look-around-2026-12-01/core-lock-corrected.log",
+      "final_lock_change_pending": false
+    },
+    "node_external": {
+      "passed": 23,
+      "failed": 0,
+      "log": "/Users/coso/.codex/verification/hetu-orca-look-around-2026-12-01/external-receipt-final.log",
+      "covers_operation_before_host_receipt": true
+    },
+    "node_quote_policy": {
+      "passed": 2,
+      "failed": 0,
+      "log": "/Users/coso/.codex/verification/hetu-orca-look-around-2026-12-01/look-quotes-platform-tests.log"
+    },
+    "node_session_regression": {
+      "passed": 76,
+      "failed": 4,
+      "log": "/Users/coso/.codex/verification/hetu-orca-look-around-2026-12-01/node-final.log",
+      "failures": "四项原时限失败已分别复核通过；保留完整首轮失败和分组复核事实，不表述为单次全过。",
+      "rechecked": {
+        "background_tool": {
+          "passed": 1,
+          "failed": 3,
+          "log": "/Users/coso/.codex/verification/hetu-orca-look-around-2026-12-01/node-failures-rechecked.log"
+        },
+        "quiet_goal_receipts": {
+          "passed": 3,
+          "failed": 0,
+          "log": "/Users/coso/.codex/verification/hetu-orca-look-around-2026-12-01/node-goals-quiet.log"
+        },
+        "timeouts_unchanged": true
+      }
+    },
+    "real_codex": {
+      "model": "gpt-6.1-sol",
+      "reasoning_effort": "xhigh",
+      "successful_run": "/Users/coso/.codex/verification/hetu-orca-look-around-2026-12-01/real-look-5voq3z/journal.json",
+      "accepted_inputs_in_successful_run": 1,
+      "proof": {
+        "mcp_document_read": true,
+        "native_file_read": true,
+        "work_bytes_unchanged": true,
+        "native_file_unchanged": true,
+        "suggestions": 1,
+        "tool_calls": 8,
+        "deadline_ms": 1796101930322,
+        "started_ms": 1796101330322
+      },
+      "stopped": true,
+      "service_closed": true,
+      "original_failed_run": {
+        "accepted_inputs": 1,
+        "failure": "后台运行出现了未允许的工具事件，已中止原运行，没有应用资料或建议。",
+        "original_run": "botrun_9c74ab7b-d520-4897-9b19-43585b62d034",
+        "thread": "01a22fec-a4a8-7a81-9ce6-2c762e6bbd50",
+        "completed_tool_calls": [
+          {
+            "kind": "mcpToolCall",
+            "server": "hetu_background_read",
+            "name": "hetu_inspect_collaboration",
+            "state": "completed"
+          },
+          {
+            "kind": "mcpToolCall",
+            "server": "hetu_background_read",
+            "name": "hetu_inspect_collaboration",
+            "state": "completed"
+          },
+          {
+            "kind": "mcpToolCall",
+            "server": "hetu_background_read",
+            "name": "hetu_call_action",
+            "state": "completed"
+          },
+          {
+            "kind": "mcpToolCall",
+            "server": "hetu_background_read",
+            "name": "hetu_call_action",
+            "state": "completed"
+          },
+          {
+            "kind": "mcpToolCall",
+            "server": "hetu_background_read",
+            "name": "hetu_call_action",
+            "state": "completed"
+          },
+          {
+            "kind": "mcpToolCall",
+            "server": "hetu_background_read",
+            "name": "hetu_call_action",
+            "state": "completed"
+          }
+        ],
+        "native_rejected_command": "cat \"public-read-only.txt\"",
+        "status": "failed",
+        "execution_stopped": true,
+        "service_closed": true,
+        "resolution": "按原词法支持双引号常量；未重发原请求。修复后使用新的隔离运行验收。"
+      },
+      "actual_accepted_inputs_total": 2,
+      "same_artifact_as_final_package": false,
+      "artifact_scope": "修复双引号读取策略后的源码运行；之后增加短事务竞争与回执缺失修复，未再次发送真实模型输入。新候选另验零输入线程和草稿恢复。"
+    },
+    "source_component": {
+      "report": "/Users/coso/.codex/verification/hetu-orca-look-around-2026-12-01/headless-corrected.json",
+      "passed": 2,
+      "failed": 3,
+      "corrections_pending": [],
+      "latest_full_group": {
+        "status": "passed",
+        "passed": 5,
+        "failed": 0,
+        "skipped": 0,
+        "flaky": 0,
+        "report": "/Users/coso/.codex/verification/hetu-orca-look-around-2026-12-01/source-receipt-final.json",
+        "includes_hidden_portal_and_tooltip": true,
+        "includes_cas_lost_receipt_reload": true,
+        "previous_full_group": {
+          "report": "/Users/coso/.codex/verification/hetu-orca-look-around-2026-12-01/source-poll-final.json",
+          "passed": 4,
+          "failed": 1
+        },
+        "correction_evidence": "/Users/coso/.codex/verification/hetu-orca-look-around-2026-12-01/receipt-race-diagnosis.json"
+      }
+    },
+    "mcp_regression": {
+      "passed": 52,
+      "failed": 2,
+      "unit_passed": 10,
+      "log": "/Users/coso/.codex/verification/hetu-orca-look-around-2026-12-01/mcp-current.log",
+      "final_focused": {
+        "passed": 8,
+        "failed": 0,
+        "log": "/Users/coso/.codex/verification/hetu-orca-look-around-2026-12-01/mcp-final-focused.log",
+        "includes_six_read_only_flows_and_two_original_timeouts": true
+      },
+      "timeouts_unchanged": true
+    },
+    "package": {
+      "manifest": "/Users/coso/.codex/verification/hetu-orca-look-around-2026-12-01/package-resources-current/hetu-dev-wTVOrd/manifest.json",
+      "app": "/Users/coso/.codex/verification/hetu-orca-look-around-2026-12-01/package-resources-current/hetu-dev-wTVOrd/package/Hetu-darwin-arm64/Hetu.app",
+      "source_sha256": "cd4cf19d768b58e121648e5ab5c6d0e4879440b07480ff673475c727b1867844",
+      "source_files": 3298,
+      "artifacts": 3159,
+      "signature_verified": true,
+      "source_mcp_private_inputs": [],
+      "headless_state": "passed",
+      "headless_report": "/Users/coso/.codex/verification/hetu-orca-look-around-2026-12-01/headless-package.json",
+      "headless_expected": 20,
+      "native_electron_started": false,
+      "mcp_expected": 4,
+      "icon": "/Users/coso/.codex/verification/hetu-orca-look-around-2026-12-01/package-icon.json",
+      "headless_passed": 20,
+      "headless_failed": 0,
+      "headless_skipped": 0,
+      "headless_flaky": 0,
+      "mcp_full_and_reflow": {
+        "passed": 4,
+        "failed": 0,
+        "skipped": 0,
+        "flaky": 0,
+        "report": "/Users/coso/.codex/verification/hetu-orca-look-around-2026-12-01/mcp-package.json",
+        "transports": [
+          "stdio",
+          "official-codex-app-server"
+        ],
+        "private_execution_initialized": false
+      },
+      "machine": {
+        "passed": 10,
+        "native_computer_not_run": 1,
+        "report": "/Users/coso/.codex/verification/hetu-orca-look-around-2026-12-01/machine-package/machine-acceptance.json",
+        "cleanup": "/Users/coso/.codex/verification/hetu-orca-look-around-2026-12-01/machine-package-cleanup.json"
+      },
+      "real_codex_restore": {
+        "passed": 2,
+        "surfaces": [
+          "gui",
+          "tui"
+        ],
+        "model_inputs": 0,
+        "report": "/Users/coso/.codex/verification/hetu-orca-look-around-2026-12-01/real-home-package.json"
+      }
+    },
+    "installed": {
+      "source_sha256": "cd4cf19d768b58e121648e5ab5c6d0e4879440b07480ff673475c727b1867844",
+      "installed_headless": 20,
+      "mcp_package_equality_reuse": 4,
+      "real_codex_restore": 2,
+      "restore_model_inputs": 0,
+      "work_package_model_inputs": 2,
+      "machine_passed": 10,
+      "native_computer_not_run": 1,
+      "installation": "/Users/coso/.codex/verification/hetu-orca-look-around-2026-12-01/installation.json",
+      "headless_report": "/Users/coso/.codex/verification/hetu-orca-look-around-2026-12-01/headless-installed.json",
+      "headless_failed": 0,
+      "headless_skipped": 0,
+      "headless_flaky": 0,
+      "real_codex_restore_report": "/Users/coso/.codex/verification/hetu-orca-look-around-2026-12-01/real-home-installed.json",
+      "machine_report": "/Users/coso/.codex/verification/hetu-orca-look-around-2026-12-01/machine-installed/machine-acceptance.json",
+      "machine_cleanup": "/Users/coso/.codex/verification/hetu-orca-look-around-2026-12-01/machine-installed-cleanup.json",
+      "artifacts": 3159,
+      "protected_json": 10211,
+      "author_json_unchanged": true,
+      "author_window_retained": true,
+      "author_window_restarted": false,
+      "previous_retained": true,
+      "mcp_reuse_basis": "安装前后及最终签名复核中3159应用文件/链接与候选完全相同，四条MCP旅程复用同一候选固定证据。"
+    },
+    "node_activity": {
+      "passed": 9,
+      "failed": 0,
+      "log": "/Users/coso/.codex/verification/hetu-orca-look-around-2026-12-01/activity-notification-tests.log"
+    },
+    "draft_recovery": {
+      "passed": 1,
+      "failed": 0,
+      "report": "/Users/coso/.codex/verification/hetu-orca-look-around-2026-12-01/draft-recovery-fixed.json",
+      "unsent": true,
+      "one_append_after_reopen": true
+    },
+    "core_final": {
+      "passed": 99,
+      "failed": 0,
+      "log": "/Users/coso/.codex/verification/hetu-orca-look-around-2026-12-01/core-poll-final.log",
+      "covers_short_page_read_and_same_key_decision": true,
+      "concurrent_stop_wins_over_late_poll": true,
+      "external_requests_retried": false
+    },
+    "typescript": {
+      "passed": true,
+      "log": "/Users/coso/.codex/verification/hetu-orca-look-around-2026-12-01/types-resumed-final.log"
+    },
+    "package_assembly_first_attempt": {
+      "status": "rejected",
+      "log": "/Users/coso/.codex/verification/hetu-orca-look-around-2026-12-01/package.log",
+      "reason": "共享CSS源变化后MCP生成资源摘要未同步；标准build:task-view重建后另装配当前唯一候选。"
+    },
+    "headless_scope": "真实组件与样式从同一冻结源码编译，使用包内及安装目录配套Node、CLI/MCP与Core；没有直接启动签名Electron renderer，原生窗口、系统输入与视觉不由此替代。"
+  },
+  "installed_baseline": "cd4cf19d768b58e121648e5ab5c6d0e4879440b07480ff673475c727b1867844",
+  "limitations": [
+    "未在本工作包启动Electron、占用系统焦点或剪贴板。",
+    "原生同视口、系统输入／读屏、真实MCP图形宿主及Windows/Linux仍分别未验证。",
+    "Items、连接器、访问／分享／通知与其余Orca GUI仍开放。",
+    "本增量未关闭所有控件细节：Orca设置标题的动态状态说明和完整Select样式仍需按参考组件复拍，不以尺寸断言冒充整体视觉一致。"
+  ],
+  "whole_gui_completed": false
+}

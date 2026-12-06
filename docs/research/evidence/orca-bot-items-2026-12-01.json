@@ -1,0 +1,673 @@
+{
+  "schema_version": 1,
+  "state": "installed_author_cleanup_verified",
+  "scope": "Bot执行事项、原主页列表与详情、状态决定及原线程回复；完整Orca目标继续开放",
+  "reference": {
+    "craft_project": "/Users/coso/.codex/verification/hetu-orca-bot-access-2026-11-30/craft.cany",
+    "sources": {
+      "contract": {
+        "evidence_id": "ev_4d436563141d2a66f662e61cf5423cab9a23c2c5ef61679bcb731737b4c763c0",
+        "sha256": "57203701f8ebdea3984006bd683e7e4ed132d4402a573bb065322f17bb45931b",
+        "record": "/Users/coso/.codex/verification/hetu-orca-look-around-2026-12-01/craft-next-items-contract.json"
+      },
+      "contract-rest": {
+        "evidence_id": "ev_ad0a80efbebb2b5e85c73ee328df78b1e5ace85fa9f3aae534a2fe68427cfcae",
+        "sha256": "57203701f8ebdea3984006bd683e7e4ed132d4402a573bb065322f17bb45931b",
+        "record": "/Users/coso/.codex/verification/hetu-orca-look-around-2026-12-01/craft-next-items-contract-rest.json"
+      },
+      "groups": {
+        "evidence_id": "ev_0014c631391fed211d49c03947dea5b1f7bfa8aad2d34dd451a869a2ee36a25a",
+        "sha256": "15d8b092ab82474ee8f8051cf8da26a91bec8be9ae3c18127465dd1060b7b958",
+        "record": "/Users/coso/.codex/verification/hetu-orca-look-around-2026-12-01/craft-next-items-groups.json"
+      },
+      "row": {
+        "evidence_id": "ev_468c680217f87237a568a3e2577bab72c9dc0c5a082303f7f60245798230295d",
+        "sha256": "32389fd54a119a099326981d19bd86be1827afcbc7d3eff207aac404aeabaab5",
+        "record": "/Users/coso/.codex/verification/hetu-orca-look-around-2026-12-01/craft-next-items-row.json"
+      },
+      "list": {
+        "evidence_id": "ev_958f6652265228b83a32ec5bdd6d0eb8e16725ce18a740273b8fc47a9a642464",
+        "sha256": "00d8785bb21be0cc51a04e5e5ceecd637e9d94bcf415624c79a93069dfaf9f0e",
+        "record": "/Users/coso/.codex/verification/hetu-orca-look-around-2026-12-01/craft-next-items-list.json"
+      },
+      "writes": {
+        "evidence_id": "ev_41bac45efb9d777c4a0a57c07302af4a5875367f7e8f91cf603a6c1a6f41170b",
+        "sha256": "a128362828e7d329c793ee053d266bac0d8749d3be1734ab5176a3d097102cd0",
+        "record": "/Users/coso/.codex/verification/hetu-orca-look-around-2026-12-01/craft-next-items-writes.json"
+      },
+      "view": {
+        "evidence_id": "ev_8d46de08c8da683f7eef7f6265375743593e83be04ddb5d50a263345a5fbe09c",
+        "sha256": "cb313a4699abd7091322845b9775cf25c290deb81be096da2b01e78b83f8ea51"
+      },
+      "header": {
+        "evidence_id": "ev_dd2be1b0092cb26cf0edc68e71b36c14fff62908ee7ec63da93f53a5ee212b00",
+        "sha256": "b4f53cf6cdc6c441463ad0789781016063d32e70b0c34cc8d654bde0b527d371"
+      },
+      "gutter": {
+        "evidence_id": "ev_737d9412cd8d016f91a4d0bee5d9a8a88724e4880b66454b4777e7c2d6ec07f1",
+        "sha256": "8c765f0624e0273999a11ddcb900cde6084d6dd9e8709a31664bff05cb9a0e4f"
+      },
+      "closed-comments": {
+        "evidence_id": "ev_5fbdadd83a6dfb05e4aaf6800334fdaf92036c0971e9199e3205055b2cab8f23",
+        "sha256": "7782a8c36742e270f91f6520228d0dc4679c20da74df6645c362a5944a779755"
+      }
+    },
+    "native_visual_verified": false,
+    "source_fixture_startup": {
+      "result": "unavailable_missing_dependencies",
+      "record": "/Users/coso/.codex/verification/hetu-orca-items-2026-12-01/orca-fixtures-list.log",
+      "dependency": "playwright-core",
+      "target_reinstalled": false
+    }
+  },
+  "implementation": {
+    "owner": "hetu.bots.request",
+    "states": [
+      "planned",
+      "working",
+      "waiting",
+      "needs_you",
+      "done",
+      "canceled"
+    ],
+    "derived_groups": [
+      "snoozed",
+      "stale",
+      "closed"
+    ],
+    "agent_actor": "authenticated client with verified original chat source; not claimed native Bot identity",
+    "private_author_methods": [
+      "items_reply",
+      "items_snooze",
+      "items_seen",
+      "items_draft_get",
+      "items_draft_put"
+    ],
+    "reply_adapter": "managed Codex App Server; no alternate chat or inference loop",
+    "reply_commit": "comment, event, fixed host intent and receipt in one transaction; unknown queries original key",
+    "mcp_app_private_execution": false,
+    "files": {
+      "core/src/external_execution/bot_items.rs": "cb52af69d63506a24890ca4e3337543eaa09914444266062e37e48111a5cad30",
+      "core/src/external_execution/bot_item_replies.rs": "ad160dd77b686d25f0f678e269806b0d85383e8d58c3fff5bf192e8aae545589",
+      "core/src/external_execution/bot_items_tests.rs": "5684a65bdb2eb486b6e93f562f4ac21c0d111f179a6de3a8804216c0f49ec0eb",
+      "apps/desktop/src/main/bot-item-drafts.ts": "6699c9e5e0614c6ea6de6d41ded1b30a81d61caacfd1ea657edd94ec9fb65eb1",
+      "apps/desktop/src/main/execution-settings.ts": "0c545bdcd0b9292e8abbb583a6116d262683dbbee54b265a68c8ac5abf71aae1",
+      "apps/desktop/src/main/agent/agent-machine-service.ts": "ef4bba4d5533b3fdccc506e01d6e9ff6f79f175724ffad3f71431f8164ef4a72",
+      "apps/desktop/src/main/agent/codex-session.ts": "c3d1ccdf77ba0c75180a3a074894f24fdb43f28f41ee139748994dca899ac1fb",
+      "apps/desktop/src/renderer/bot-items-panel.tsx": "acfeec8688709816b6c2da8d7e0d82f5526fa66cc605d94034c209b14e52be44",
+      "apps/desktop/src/renderer/bot-item-comment.tsx": "c5f1edcb9b7c97be471f197ac697c3c4d0807c2ab635d76f4ffc704aaec3c705",
+      "apps/desktop/src/renderer/bot-item-markdown.tsx": "db53474d3d86314e1c9c71d2b729487698a059a15ad0f895ec2f0b1e3ac78201",
+      "apps/desktop/src/renderer/bot-items.css": "53876f33860dff8bd48466ef97e687342058245668d614b3945b1d1df579cf64",
+      "apps/desktop/src/renderer/codex-terminal.tsx": "932701713ef641c306b9c25dc59b4217fc1b475a38d910d00e1c7ea9c326ec1c",
+      "contracts/schemas/external-execution.schema.json": "a623e0b10b9cca0b327de68a325412000c0a0cc3fb9ce064c74e4420c58e57ee"
+    },
+    "closed_item_comments": true,
+    "agent_cannot_reopen_owner_cancellation": true
+  },
+  "validation": {
+    "directory": "/Users/coso/.codex/verification/hetu-orca-items-2026-12-01",
+    "core": {
+      "passed": 110,
+      "record": "core-closed-comments-final.log",
+      "item_cases": 11
+    },
+    "node": {
+      "passed": 98,
+      "record": "node-final.log",
+      "item_draft_and_input_owner_cases": 5
+    },
+    "headless_items": {
+      "passed": 8,
+      "record": "headless-focus-fixed.json",
+      "full_final_matrix": "recovery-final/headless-package.json",
+      "full_final_matrix_state": "passed",
+      "candidate_matrix_expected": 32,
+      "previous_candidate_matrix": {
+        "record": "headless-package.json",
+        "passed": 32,
+        "unexpected": 0,
+        "skipped": 0,
+        "flaky": 0
+      },
+      "candidate_matrix_passed": 32
+    },
+    "real_codex": {
+      "record": "real-replies-source.json",
+      "model": "gpt-6.1-sol",
+      "effort": "xhigh",
+      "explicit_inputs": 2,
+      "cases": [
+        {
+          "surface": "gui",
+          "result": true,
+          "original_thread": true,
+          "stored_draft": true,
+          "stopped_and_reopened": true,
+          "item_events": 2,
+          "tools": 0
+        },
+        {
+          "surface": "tui",
+          "result": true,
+          "original_thread": true,
+          "stored_draft": true,
+          "stopped_and_reopened": true,
+          "item_events": 2,
+          "tools": 0
+        }
+      ],
+      "desktop_started": false,
+      "original_runtime_sha256": {
+        "hetu": "9e33a42854de7be2d7077e8e32b16988173e7e0e9657bdda871ef86be87565f9",
+        "hetu-app-server": "ade2de37f447e49ade528a7186259bae025013db13dcce72a2ee133e79a2f556"
+      },
+      "scope": "two distinct item replies, one per surface; does not prove native IME or every native composer buffer"
+    },
+    "docs": "docs-final.log",
+    "capability_map": "consistent",
+    "installation": {
+      "candidate_prepared": true,
+      "candidate": {
+        "manifest": "/Users/coso/.codex/verification/hetu-orca-items-2026-12-01/recovery-final/package-version-confirmed/hetu-dev-CIBqkv/manifest.json",
+        "app": "/Users/coso/.codex/verification/hetu-orca-items-2026-12-01/recovery-final/package-version-confirmed/hetu-dev-CIBqkv/package/Hetu-darwin-arm64/Hetu.app",
+        "source_sha256": "35a3005ee42c34043947563825f8e12c6e03ed0b1fcb2058c69515d81bdc4f98"
+      },
+      "bundle_version": "0.17.4",
+      "current_installed_source": "cd4cf19d768b58e121648e5ab5c6d0e4879440b07480ff673475c727b1867844",
+      "previous_candidate_ready": {
+        "record": "ready-to-install.json",
+        "source_sha256": "7d561e707e0998c08e2f056408a33c1b449628a2f6af8bba26d689786be3e5e4",
+        "installed": false
+      },
+      "current_candidate_state": "installed_with_two_matrix_failures_under_investigation",
+      "current_source_version": "0.17.4",
+      "previous_candidate": {
+        "manifest": "/Users/coso/.codex/verification/hetu-orca-items-2026-12-01/package/hetu-dev-zxn32Y/manifest.json",
+        "app": "/Users/coso/.codex/verification/hetu-orca-items-2026-12-01/package/hetu-dev-zxn32Y/package/Hetu-darwin-arm64/Hetu.app",
+        "source_sha256": "7d561e707e0998c08e2f056408a33c1b449628a2f6af8bba26d689786be3e5e4"
+      },
+      "install_receipt": {
+        "state": "installed",
+        "source_sha256": "35a3005ee42c34043947563825f8e12c6e03ed0b1fcb2058c69515d81bdc4f98",
+        "target": "/Applications/Hetu.app",
+        "previous_application": "/Applications/.Hetu.previous-fb682ddd984a4d078f27a86560c31112.app",
+        "author_pids_at_swap": [
+          1409
+        ],
+        "atomic_swap": true,
+        "previous_retained": true,
+        "artifacts": 3159,
+        "protected_json": 10211,
+        "user_json_unchanged_during_swap": true,
+        "author_window_restarted": false,
+        "author_window_retained": true
+      },
+      "installed_matrix": {
+        "record": "recovery-final/headless-installed.json",
+        "passed": 30,
+        "unexpected": 2,
+        "skipped": 0,
+        "flaky": 0,
+        "cases": [
+          "建议草稿冲突及丢回执后重开",
+          "settings 记忆整理查看与撤销"
+        ]
+      }
+    },
+    "mcp_read_only": {
+      "passed": 6,
+      "record": "mcp-final.log"
+    },
+    "package_integrity": {
+      "source_sha256": "35a3005ee42c34043947563825f8e12c6e03ed0b1fcb2058c69515d81bdc4f98",
+      "source_files": 3308,
+      "artifacts": 3159,
+      "signature_verified": true,
+      "source_mcp_private_inputs": [],
+      "record": "recovery-final/package-integrity.json"
+    },
+    "incremental_corrections": {
+      "record": "look-regressions-corrected.json",
+      "passed": 3,
+      "scope": "closed item MCP comments, unknown draft restoration, delayed old suggestion read"
+    },
+    "draft_submission_recovery": {
+      "node": {
+        "passed": 5,
+        "record": "node-submitted-draft-corrected.log"
+      },
+      "headless": {
+        "passed": 3,
+        "record": "source-submitted-draft.json"
+      },
+      "behavior": "回执交付和原键恢复先清除已提交同文稿，其他窗口新稿保持",
+      "explicit_model_inputs": 0,
+      "craft_evidence_ids": [
+        "ev_f3183f8347dffa479cffc5142745c23877d4992232df27ffdea5d1a287926417",
+        "ev_1e4375e6e0c9f83ba4a344de8452f924b41731fbb566b7692b88b02e6e55fb5a"
+      ]
+    },
+    "skill": {
+      "validator": "skill-creator quick_validate.py",
+      "result": "valid",
+      "capability_map": "consistent",
+      "isolated_yaml_dependency": true
+    },
+    "mcp_app": {
+      "record": "recovery-final/mcp-package.json",
+      "passed": 4,
+      "skipped": 0,
+      "unexpected": 0,
+      "flaky": 0,
+      "private_execution_initialized": false
+    },
+    "final_real_codex_restore": {
+      "record": "recovery-final/real-home-package.json",
+      "passed": 2,
+      "explicit_model_inputs": 0
+    },
+    "final_machine": {
+      "record": "recovery-final/machine-package/machine-acceptance.json",
+      "passed": 10,
+      "native_computer_not_run": 1,
+      "explicit_model_inputs": 0
+    },
+    "link_iteration": {
+      "state": "candidate_matrix_running",
+      "directory": "next-links",
+      "reference_evidence": [
+        "ev_febf976b147f081d648fc54fd5e571836e16716254ae2baec2b1ab44f94e80aa",
+        "ev_71df01a001b855588a6341c2b669ec2e1b5b0901bb0d98a8fd0c57c567cf75fe",
+        "ev_36c2e8d8a745617c757a24b194e5bfa9b7b2df9f27316249a324486a5504402e"
+      ],
+      "isolated_source": {
+        "record": "next-links/source-accessible.json",
+        "passed": 3,
+        "explicit_model_inputs": 0
+      },
+      "preserved_failures": [
+        "next-links/source-isolated.json",
+        "next-links/core-undo-lock-before.log",
+        "next-links/core-undo-lock-reproduced.log",
+        "next-links/source-linked-hover.json"
+      ],
+      "scope": "URL标签与完整分页，原生系统浏览器及其他类型链接另验",
+      "source_component": [
+        "apps/desktop/src/renderer/bot-item-links.tsx",
+        "apps/desktop/src/renderer/bot-item-links.css"
+      ],
+      "core_lock": {
+        "before": "next-links/core-undo-lock-reproduced.log",
+        "old_error": "hetu.workspace_busy",
+        "after": "next-links/core-external-final.log",
+        "external_execution_passed": 112,
+        "one_original_key": true,
+        "craft_evidence_ids": [
+          "ev_90654614fe5116329478dae9b5059c9b918e8d3210ad0b0795ce238d3fc83704",
+          "ev_5049415b381f715184a7df43038cb291a14ee02eb76baf8d8daed345aa953071"
+        ]
+      },
+      "source_pending_host_matrix": {
+        "record": "next-links/source-linked-hover.json",
+        "passed": 2,
+        "unexpected": 2,
+        "reason": "两条链接断言未计入关闭活动栏后重新装配的三次固定读取；原数据与分页均正确，已补精确11次断言。",
+        "look_hover_passed": true,
+        "item_revision_conflict_passed": true
+      },
+      "candidate": {
+        "manifest": "/Users/coso/.codex/verification/hetu-orca-items-2026-12-01/next-links/package/hetu-dev-joNaTc/manifest.json",
+        "app": "/Users/coso/.codex/verification/hetu-orca-items-2026-12-01/next-links/package/hetu-dev-joNaTc/package/Hetu-darwin-arm64/Hetu.app",
+        "source_sha256": "96eac57ad364703f0e004ebde590c93b38ab26cedbf862ec1c7efecdb4eabbf7"
+      },
+      "source_headless_expectation_correction": "关闭活动栏会卸载详情；重开按原引用读取最新50项，八次完整分页加三次重开读取共11次，不记为额外模型输入。",
+      "candidate_matrix": {
+        "record": "next-links/headless-package.json",
+        "passed": 35,
+        "unexpected": 0,
+        "skipped": 0,
+        "flaky": 0
+      },
+      "mcp_superseded": {
+        "record": "next-links/mcp-superseded.json",
+        "passed": 1,
+        "unexpected": 1,
+        "interrupted": 1,
+        "not_run": 1,
+        "reason": "活源码资源清单被并行版本更新；固定二进制的HTML和资源URI一致，校验已改为独立固定清单。"
+      }
+    },
+    "list_refresh": {
+      "state": "source_verified",
+      "reference": "ev_ee3beed06d819c002d27c90785773a207b406be121247faca9428330f04d440c",
+      "source": "apps/desktop/src/renderer/use-bot-items.ts",
+      "before": {
+        "record": "next-links/list-before.json",
+        "unexpected": 2,
+        "observed": "65条已展开事项刷新后缩回50条"
+      },
+      "after": {
+        "record": "next-links/list-corrected.json",
+        "passed": 2,
+        "unexpected": 0,
+        "skipped": 0,
+        "flaky": 0,
+        "explicit_model_inputs": 0
+      },
+      "scope": "刷新保持当前已加载页，固定同目录版本、时刻和未读水位；分页冲突保留完整旧列表。",
+      "craft_evidence_ids": [
+        "ev_ee3beed06d819c002d27c90785773a207b406be121247faca9428330f04d440c",
+        "ev_8b9368dcd89d8cf4a0a81a94cac5564f1dc5809f69c8938a70116984ea91c0c4"
+      ]
+    },
+    "final_candidate": {
+      "directory": "next-links/final-list",
+      "candidate": {
+        "manifest": "/Users/coso/.codex/verification/hetu-orca-items-2026-12-01/next-links/final-list/package-source-confirmed/hetu-dev-iNJkKT/manifest.json",
+        "app": "/Users/coso/.codex/verification/hetu-orca-items-2026-12-01/next-links/final-list/package-source-confirmed/hetu-dev-iNJkKT/package/Hetu-darwin-arm64/Hetu.app",
+        "source_sha256": "0c0982797310af5ea3d08a0551d32750f838f5c71a35a3ae08ef8881fb3c9f53"
+      },
+      "version": "0.17.5",
+      "source_files": 3310,
+      "state": "package_isolated_matrix_running",
+      "expected_package_matrix": 37,
+      "mcp_manifest_snapshot": {
+        "path": "apps/mcp/resources/workbench.manifest.json",
+        "sha256": "8a20606a937dec52385e506973ba8f026951cce69e808e368da0678aede2ef8f",
+        "resource_uri": "ui://hetu/workbench/2/c88a6e9103fae10f0b5a4cac619220f17140f4f0f4504d2bfb0da082720c81e3",
+        "state": "verified_for_fixed_package",
+        "source_sha256": "0c0982797310af5ea3d08a0551d32750f838f5c71a35a3ae08ef8881fb3c9f53",
+        "package_version": "0.17.5"
+      },
+      "first_matrix": {
+        "record": "next-links/final-list/headless-package.json",
+        "passed": 3,
+        "unexpected": 3,
+        "interrupted": 1,
+        "not_run": 30
+      },
+      "active_matrix": "next-links/final-list/headless-package-isolated.json",
+      "test_host_shutdown": {
+        "source": "apps/desktop/tests/headless/session-workspace-host.ts",
+        "behavior": "关闭时先围栏新请求，等待在途RPC及服务退出后最后关闭本轮Bot宿主；自有残留服务核对lease和endpoint后正常停止。",
+        "author_application_touched": false
+      },
+      "package_integrity": {
+        "record": "next-links/final-list/package-integrity.json",
+        "source_files": 3310,
+        "artifacts": 3159,
+        "signature_verified": true,
+        "mcp_private_inputs": []
+      },
+      "availability_test_correction": {
+        "case": "gui 真实事项分组、详情、状态与延后回读，返回焦点并保持原线程和未发送稿",
+        "observed": "前一决定未确认时summary仍aria-disabled，重排后标题拦截点击。",
+        "fix": "先核对延后入口可用，再悬停并断言操作层pointer-events为auto；15秒动作时限保持。",
+        "source": "apps/desktop/tests/headless/bot-items.spec.ts",
+        "state": "focused_recheck_pending"
+      },
+      "url_visual_review": {
+        "images": [
+          {
+            "path": "/Users/coso/.codex/verification/hetu-orca-items-2026-12-01/next-links/final-list/headless-package-isolated/bot-items-tui-事项链接沿固定分页完整打开，溢出焦点与浅暗窄窗保持原聊天/link-detail-tui-dark.png",
+            "sha256": "9cd7af6a456403f3b390c459f29ab5e30bb06e47bbe4d803dec6c61f78e1989c"
+          },
+          {
+            "path": "/Users/coso/.codex/verification/hetu-orca-items-2026-12-01/next-links/final-list/headless-package-isolated/bot-items-tui-事项链接沿固定分页完整打开，溢出焦点与浅暗窄窗保持原聊天/link-detail-tui-light.png",
+            "sha256": "f3db515aabaed25ad4898328f944bd60bd50801ecbb455655e0ea95f318ed929"
+          },
+          {
+            "path": "/Users/coso/.codex/verification/hetu-orca-items-2026-12-01/next-links/final-list/headless-package-isolated/bot-items-gui-事项链接沿固定分页完整打开，溢出焦点与浅暗窄窗保持原聊天/link-detail-gui-light.png",
+            "sha256": "e5c2f04fbf8dafaa25d6708f47ea3758e148c3aa8b8d021b06c1e3793897ffd9"
+          },
+          {
+            "path": "/Users/coso/.codex/verification/hetu-orca-items-2026-12-01/next-links/final-list/headless-package-isolated/bot-items-gui-事项链接沿固定分页完整打开，溢出焦点与浅暗窄窗保持原聊天/link-detail-gui-dark.png",
+            "sha256": "29c818373034f8367e9aec8063c52e891b45e9a3379fa11c166046661b88e845"
+          }
+        ],
+        "observed": "浅暗详情中两行链接及+N收敛，标题、状态及原评论留在同一活动栏。",
+        "native_orca_same_viewport_verified": false
+      }
+    },
+    "author_cleanup": {
+      "state": "installed_verified",
+      "directory": "next-links/author-cleanup",
+      "user_request": "能不显示给用户的就删除",
+      "design_owner": "docs/10-原生客户端与交互设计.md",
+      "source_reference": {
+        "record": "next-links/author-cleanup/craft-header.json",
+        "evidence_id": "ev_cde721d748ef98f82920713c303b2114170491dd6e9f258994027c217168bfe1",
+        "scope": "Orca Header静态读取，河图删除元信息为作者本轮决定，不冒称Orca原样行为"
+      },
+      "changes": [
+        "不显示编号、技术客户端名、创建及更新流水和长时间戳",
+        "不重复跳转当前聊天或显示不可打开的来源对话",
+        "只展示实际评论与必要发送失败及未知提示",
+        "参考资料默认折叠，不发起链接分页",
+        "处理目标按需展开，Escape逐层返回",
+        "原资料读取失败后按相同固定版本重试"
+      ],
+      "source_reference_flow": {
+        "record": "next-links/author-cleanup/references-corrected.json",
+        "passed": 1,
+        "unexpected": 0,
+        "skipped": 0,
+        "flaky": 0,
+        "surface": "gui",
+        "links": 127,
+        "collapsed_link_page_reads": 0,
+        "complete_link_page_reads": 8,
+        "original_chat_and_draft_preserved": true,
+        "themes": [
+          "light",
+          "dark"
+        ]
+      },
+      "preserved_failures": [
+        "next-links/author-cleanup/items-source.json",
+        "next-links/author-cleanup/references-focused.json",
+        "next-links/author-cleanup/source-resumed.json",
+        "next-links/author-cleanup/package-interrupted.json",
+        "next-links/author-cleanup/headless-package-isolated.json",
+        "next-links/author-cleanup/headless-focused.json",
+        "next-links/author-cleanup/slow-reading-before.json",
+        "next-links/author-cleanup/reading-fixed/superseded-validation-selection.json"
+      ],
+      "current_install_unchanged": false,
+      "explicit_model_inputs": 0,
+      "files": {
+        "apps/desktop/src/renderer/bot-items-panel.tsx": "0cd98a0ef51030ad7fa56e9a47fe37bf4e82e8619203191a9e39f26b5a1a88b8",
+        "apps/desktop/src/renderer/bot-items.css": "ef6f0f3e00888700adac31f6ac2b7eeb6c2b198438867792e4b1dcfd63f44289",
+        "apps/desktop/src/renderer/bot-item-links.tsx": "6908df4199a235185ce2a2ffc097647c756f2b8fad392a6749475bc50f20789a",
+        "apps/desktop/src/renderer/bot-item-links.css": "fe4bfc91f5276075d374db47baf4523fd03c354fb1826177f9d62808b6198d5c",
+        "apps/desktop/src/renderer/bot-upkeep-settings.tsx": "2d270f9b238513b9e15b7908bf332d0ec2d3775704064cf9b3f2032997a17582",
+        "apps/desktop/tests/headless/bot-upkeep-reading.spec.ts": "091640879d9c49168a99d678cb61f18c60873c139b2794d75c5baef9ede68d09"
+      },
+      "source_functional": {
+        "records": [
+          "next-links/author-cleanup/source-resumed.json",
+          "next-links/author-cleanup/tui-isolated.json"
+        ],
+        "distinct_passed": 3,
+        "scope": [
+          "GUI事项状态、延后、键盘及浅暗窄窗",
+          "TUI事项状态、延后、键盘及浅暗窄窗",
+          "资料首次读取失败同版本重试及版本冲突保留意见"
+        ],
+        "original_failed_cases_preserved": 1,
+        "resumed_group_stats": {
+          "passed": 2,
+          "failed": 1
+        },
+        "tui_isolated_stats": {
+          "passed": 1,
+          "failed": 0
+        },
+        "action_and_case_timeouts_unchanged": true,
+        "explicit_model_inputs": 0
+      },
+      "candidate": {
+        "manifest": "/Users/coso/.codex/verification/hetu-orca-items-2026-12-01/next-links/author-cleanup/package-resumed/hetu-dev-KGzMI0/manifest.json",
+        "app": "/Users/coso/.codex/verification/hetu-orca-items-2026-12-01/next-links/author-cleanup/package-resumed/hetu-dev-KGzMI0/package/Hetu-darwin-arm64/Hetu.app",
+        "source_sha256": "4e2de673820d33aedf2f8de6e3bd2cd8166709ea69285dcfd49f0c6e91cf09ed"
+      },
+      "package_integrity": {
+        "record": "next-links/author-cleanup/package-integrity.json",
+        "source_files": 3310,
+        "artifacts": 3159,
+        "signature_verified": true,
+        "mcp_private_inputs": []
+      },
+      "candidate_matrix": {
+        "record": "next-links/author-cleanup/headless-package-isolated.json",
+        "passed": 33,
+        "unexpected": 4,
+        "skipped": 0,
+        "flaky": 0,
+        "item_cases_passed": 13,
+        "focused_regressions": "running",
+        "timeouts_unchanged": true
+      },
+      "reading_correction": {
+        "reference_record": "next-links/author-cleanup/craft-slow-reading-proof.json",
+        "craft_evidence_id": "ev_db90deba700a64755b44bc33b9064cccee963297a7a54da2947875b115418788",
+        "before": {
+          "record": "next-links/author-cleanup/slow-reading-before.json",
+          "failed": 1,
+          "read_count": 8
+        },
+        "after": {
+          "record": "next-links/author-cleanup/slow-reading-final.json",
+          "passed": 2,
+          "read_count": 2
+        },
+        "actual_memory": {
+          "record": "next-links/author-cleanup/slow-reading-business-source.json",
+          "passed": 1,
+          "save_review_undo": true
+        },
+        "final_candidate": {
+          "manifest": "/Users/coso/.codex/verification/hetu-orca-items-2026-12-01/next-links/author-cleanup/reading-fixed/package/hetu-dev-vLLXKq/manifest.json",
+          "app": "/Users/coso/.codex/verification/hetu-orca-items-2026-12-01/next-links/author-cleanup/reading-fixed/package/hetu-dev-vLLXKq/package/Hetu-darwin-arm64/Hetu.app",
+          "source_sha256": "ba8649442ec74b2d11b6fe86dd6059e004873b6ba5ee226569db409cbedaf8b2"
+        },
+        "integrity": {
+          "source_sha256": "ba8649442ec74b2d11b6fe86dd6059e004873b6ba5ee226569db409cbedaf8b2",
+          "source_files": 3310,
+          "artifacts": 3159,
+          "signature_verified": true,
+          "source_mcp_private_inputs": []
+        },
+        "changed_source_files": [
+          "apps/desktop/src/renderer/bot-upkeep-settings.tsx"
+        ],
+        "candidate_memory_cases": {
+          "record": "next-links/author-cleanup/reading-fixed/headless-package-memory.json",
+          "passed": 6,
+          "unexpected": 0,
+          "skipped": 0,
+          "flaky": 0
+        },
+        "retained_non_memory_cases": {
+          "record": "next-links/author-cleanup/reading-fixed/retained-non-memory-cases.json",
+          "passed": 33,
+          "basis": "only memory settings source changed; native binaries and execution modules equal; original reports kept"
+        },
+        "candidate_scope": "six current affected tests plus 33 retained unchanged tests; not a single 39-test all-pass matrix",
+        "candidate_validation_ready": {
+          "source_sha256": "ba8649442ec74b2d11b6fe86dd6059e004873b6ba5ee226569db409cbedaf8b2",
+          "package_headless": 6,
+          "retained_non_memory_cases": 33,
+          "total_distinct_cases": 39,
+          "mcp_full_and_reflow": 4,
+          "real_codex_restore": 2,
+          "restore_model_inputs": 0,
+          "work_package_model_inputs": 0,
+          "machine_passed": 10,
+          "native_computer_not_run": 1,
+          "package_case_basis": "headless-package-memory.json; retained-non-memory-cases.json"
+        },
+        "mcp_app": {
+          "record": "next-links/author-cleanup/reading-fixed/mcp-package.json",
+          "passed": 4,
+          "unexpected": 0,
+          "skipped": 0,
+          "flaky": 0,
+          "private_execution_initialized": false
+        },
+        "real_codex_restore": {
+          "record": "next-links/author-cleanup/reading-fixed/real-home-package.json",
+          "passed": 2,
+          "explicit_model_inputs": 0
+        },
+        "machine": {
+          "record": "next-links/author-cleanup/reading-fixed/machine-package/machine-acceptance.json",
+          "passed": 10,
+          "native_computer_not_run": 1,
+          "explicit_model_inputs": 0,
+          "own_service_cleanup": "next-links/author-cleanup/reading-fixed/machine-package-cleanup.json"
+        }
+      },
+      "installation": {
+        "state": "installed",
+        "source_sha256": "ba8649442ec74b2d11b6fe86dd6059e004873b6ba5ee226569db409cbedaf8b2",
+        "target": "/Applications/Hetu.app",
+        "previous_application": "/Applications/.Hetu.previous-9faf32df6fed40ffae88c916e029b6ba.app",
+        "author_pids_at_swap": [
+          1409
+        ],
+        "atomic_swap": true,
+        "previous_retained": true,
+        "artifacts": 3159,
+        "protected_json": 10210,
+        "user_json_unchanged_during_swap": true,
+        "author_window_restarted": false,
+        "author_window_retained": true
+      },
+      "installed_artifact_equivalence": {
+        "record": "next-links/author-cleanup/reading-fixed/installed-package-equivalence.json",
+        "all_equal": true,
+        "files_and_links": 3159
+      },
+      "installed_smoke": {
+        "record": "next-links/author-cleanup/reading-fixed/headless-installed-smoke.json",
+        "passed": 2,
+        "unexpected": 0,
+        "skipped": 0,
+        "flaky": 0,
+        "scope": "安装位置Node/Core/CLI加相同冻结源码组件；未启动Electron原生窗口"
+      },
+      "docs_final": "next-links/author-cleanup/reading-fixed/docs-final.log",
+      "capability_map": "consistent",
+      "remaining": "完整Orca GUI及原生同视口、系统输入、读屏和跨平台沿原open列表继续；此增量安装完成不关闭全目标"
+    },
+    "current_install": {
+      "version": "0.17.5",
+      "source_sha256": "ba8649442ec74b2d11b6fe86dd6059e004873b6ba5ee226569db409cbedaf8b2",
+      "owner": "validation.author_cleanup",
+      "installation_record": "next-links/author-cleanup/reading-fixed/installation.json",
+      "full_orca_complete": false
+    }
+  },
+  "preserved_failures": [
+    "headless-first.json",
+    "headless-narrow-corrected.json",
+    "headless-recovery.json",
+    "headless-public-mcp.json",
+    "headless-replies-first.json",
+    "headless-replies-final.json",
+    "core-replies-first.log",
+    "core-replies-final.log",
+    "source-complete.json",
+    "source-final.json",
+    "source-items-look-final.json",
+    "recovery-final/package/hetu-dev-oIfFA9/source-changes.json",
+    "recovery-final/headless-installed.json"
+  ],
+  "open": [
+    "Items批量选择与快捷回复、附件和链接完整工作面",
+    "其他引擎的事项回复",
+    "连接器、访问、分享、通知及其余Orca GUI",
+    "Orca原生同视口、系统输入与读屏、真实MCP图形宿主及Windows/Linux"
+  ]
+}

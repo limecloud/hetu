@@ -1,0 +1,35 @@
+{
+  "reference": {
+    "orca_commit": "0ebba154500614b001e56b29465e0399049f31d8",
+    "retained_worker_and_resume_sources": "ev_982362a155b70e5f890b36076e6bf6c7237f51a0261d25f5b95b32a8396119c2"
+  },
+  "verification": {
+    "craft_evidence": "ev_f5403dae20c62607fa07673abceb08505a5b421828a8726effa873a47af2380c",
+    "engine": "Claude Code 2.1.332",
+    "source_and_candidate_public_cli_mcp_loopback_passed": true,
+    "source_and_candidate_headless_workbench_loopback_passed": true,
+    "source_headless_crew_and_pty_tests_passed": 26,
+    "source_targeted_pty_and_business_tests_passed": 12,
+    "observations": [
+      "同一 Claude 会话 UUID 和 PID 接收两项任务，原生轮次各自独立。",
+      "草稿或旧代次阻止继续。后续派发同键重读返回原轮次。",
+      "第二项继承保留决定和关闭权，首项继续提供原回报。",
+      "第二项可关闭原进程组并读回终端归档。"
+    ],
+    "external_model_calls": 0
+  },
+  "candidate": {
+    "version": "0.17.7",
+    "platform": "macOS arm64",
+    "source_sha256": "8ac3e0cc54d7b5ea72375e99c05fd15155004aff8e196218f5eee47e323e2282",
+    "artifacts_verified": 3751,
+    "code_signature_verified": true,
+    "installed": false,
+    "installed_source_prefix": "8f8bb517",
+    "native_electron_window_launched": false
+  },
+  "outstanding": [
+    "已关闭 Claude 终端的原生会话恢复及收件",
+    "其他提供方和原生跨平台验收"
+  ]
+}

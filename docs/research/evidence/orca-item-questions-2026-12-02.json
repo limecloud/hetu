@@ -1,0 +1,245 @@
+{
+  "schema_version": 1,
+  "state": "installed_and_verified_incremental_scope",
+  "goal": "完整对齐Orca，没有完成不要停止",
+  "reference": {
+    "git_sha": "0ebba154500614b001e56b29465e0399049f31d8",
+    "sources": {
+      "ask": {
+        "evidence_id": "ev_b0fcaf6faa65f25264b72216089ed6c946ce916021957c307a09b12f2cd66863",
+        "path": "/Users/coso/Documents/dev/js/orca/src/shared/bots/bot-item-ask.ts",
+        "sha256": "b84d249bfd62c1b4a2034dab38e8d12508657050d4228992c051b2c1e6e47b7b",
+        "coverage": {
+          "examined": 361,
+          "status": "complete",
+          "total": 361
+        }
+      },
+      "folded": {
+        "evidence_id": "ev_7f44d9b432ebae549e03349da447693a939b6cefa43e5071231e708ff0fc5df7",
+        "path": "/Users/coso/Documents/dev/js/orca/src/renderer/src/components/bots/items/BotItemFoldedAnswer.tsx",
+        "sha256": "ac7364651fabccad5d41e4b38564a3b4392b5990bf07d1adefb4033aeb8aef18",
+        "coverage": {
+          "examined": 131,
+          "status": "complete",
+          "total": 131
+        }
+      },
+      "rows": {
+        "evidence_id": "ev_2139e3559a57a15498da95eeb377ecf6fc422043c4dff90721bb56a7255b6bc8",
+        "path": "/Users/coso/Documents/dev/js/orca/src/renderer/src/components/bots/items/BotItemQuickReplyRows.tsx",
+        "sha256": "84d555145d9d7da9ae5331dab684106edb529957e441301156ef321aea6ad5fe",
+        "coverage": {
+          "examined": 353,
+          "status": "complete",
+          "total": 353
+        }
+      },
+      "steps": {
+        "evidence_id": "ev_a8bf515bc8eece111ea4fe2d30b8103574cb78bdd3409f118f2cc9c613cc4907",
+        "path": "/Users/coso/Documents/dev/js/orca/src/renderer/src/components/bots/items/BotItemQuestionStep.tsx",
+        "sha256": "5386587030c173d738431a2d780a38a31d688ed2e70a1a0f779a8d725c83aece",
+        "coverage": {
+          "examined": 347,
+          "status": "complete",
+          "total": 347
+        }
+      },
+      "placement": {
+        "evidence_id": "ev_b0f03749fb62db1d19d18373b8b215a073f3459c3b6748fd4f64ae5cbc501624",
+        "path": "/Users/coso/Documents/dev/js/orca/src/renderer/src/components/bots/use-bot-row-card-placement.ts",
+        "sha256": "5e38d4d14b5decd4337c8524dc8edac6622b1588267d03a17fc1945a7d50f898",
+        "coverage": {
+          "examined": 137,
+          "status": "complete",
+          "total": 137
+        }
+      },
+      "hover": {
+        "evidence_id": "ev_e922e5015f295c81c04c97c322246b11b3eef9af5110e901d083947cc42661bf",
+        "path": "/Users/coso/Documents/dev/js/orca/src/renderer/src/components/ui/hover-card.tsx",
+        "sha256": "56286feb449a8b088bbd1ad8c8d2b62f3438527d8a25776e942070c4423b8fe6",
+        "coverage": {
+          "examined": 142,
+          "status": "complete",
+          "total": 142
+        }
+      },
+      "grace": {
+        "evidence_id": "ev_3a2333b8c68e503e93b0270f59470d0518587a552886204cf6e2e31f610a4ea4",
+        "path": "/Users/coso/Documents/dev/js/orca/src/renderer/src/components/bots/bot-row-card-grace.ts",
+        "sha256": "e426ced62248123879f8f25ca5c5f8334f8d46d77bf58c3ed70fcffd294da625",
+        "coverage": {
+          "examined": 46,
+          "status": "complete",
+          "total": 46
+        }
+      }
+    },
+    "native_visual_verified": false
+  },
+  "implementation": {
+    "scope": [
+      "显式ask与原问题事件",
+      "推荐、多选、手写及部分答案一次投递",
+      "本机逐题草稿CAS、旧题恢复及未知原键",
+      "Orca问题行与建议共用悬停预览",
+      "纯文字首行标签与代码字面保持"
+    ],
+    "new_inference_loop": false,
+    "mcp_app_private_execution_modules": false
+  },
+  "validation": {
+    "core_external_passed": 121,
+    "node_passed": 14,
+    "earlier_source_six_cases": {
+      "passed": 6,
+      "report": "/Users/coso/.codex/verification/hetu-orca-complete-2026-12-02/headless-answer-handoff.json"
+    },
+    "frozen_source_files": 5011,
+    "frozen_workbench_matrix": {
+      "state": "interrupted_with_failures",
+      "expected": 39,
+      "passed_before_interruption": 32,
+      "new_question_cases_passed": 8,
+      "log": "/Users/coso/.codex/verification/hetu-orca-complete-2026-12-02/questions-frozen/headless-items.log",
+      "driver_log": "/Users/coso/.codex/verification/hetu-orca-complete-2026-12-02/questions-frozen/validation-driver.log",
+      "final_json_report_written": false,
+      "note": "日志记录前32条通过，随后深页用例及浏览器启动失败，进程最终由SIGTERM中断；浏览器关闭与信号来源尚未确认，不能据此认定产品根因或整轮通过。"
+    },
+    "final_ui_freeze": {
+      "frozen_source_files": 5012,
+      "freeze": "/Users/coso/.codex/verification/hetu-orca-complete-2026-12-02/questions-final/freeze.json",
+      "current_files_matching_at_resume": 5012,
+      "current_files_changed_at_resume": 0,
+      "current_files_missing_at_resume": 0,
+      "node_passed": 14,
+      "typescript_passed": true,
+      "package_state": "interrupted_by_sigterm",
+      "package_driver_log": "/Users/coso/.codex/verification/hetu-orca-complete-2026-12-02/questions-final/package-driver.log",
+      "package_verified": false,
+      "installed": false
+    },
+    "final_candidate_pending": false,
+    "new_real_model_inputs": 0,
+    "native_electron_started": false
+  },
+  "failures_preserved": [
+    {
+      "report": "/Users/coso/.codex/verification/hetu-orca-complete-2026-12-02/headless-source.json",
+      "reason": "同级问题卡片与评论编辑器使用相同React key，真实刷新复制控件，改为独立questions前缀。"
+    },
+    {
+      "report": "/Users/coso/.codex/verification/hetu-orca-complete-2026-12-02/headless-unique-keys.json",
+      "reason": "操作已显示但原保存未结束；数字键落进共同回复框，现消费忙时快捷键并等待真实控件启用。"
+    },
+    {
+      "report": "/Users/coso/.codex/verification/hetu-orca-complete-2026-12-02/headless-ready-controls.json",
+      "reason": "手写交接时编辑器发送早于答案保存结束，现联动onWorking和发送禁用。"
+    },
+    {
+      "report": "/Users/coso/.codex/verification/hetu-orca-complete-2026-12-02/headless-preview.json",
+      "reason": "本轮可变源码试验混用了已加载的旧宿主模块和新renderer字段；其手写草稿被旧校验拒绝。工作面焦点预览按实际键盘模态修正，随后冻结整份源码验证，旧报告不计为最终通过。"
+    },
+    {
+      "report": "/Users/coso/.codex/verification/hetu-orca-complete-2026-12-02/questions-frozen/headless-items.log",
+      "reason": "39条组合回归在32条通过后出现深页及浏览器失败，最终SIGTERM中断，未生成最终JSON报告；需先定位中断及浏览器关闭原因，再验证最终UI代次。"
+    },
+    {
+      "report": "/Users/coso/.codex/verification/hetu-orca-complete-2026-12-02/questions-final/package-driver.log",
+      "reason": "最终5012文件代次的类型检查和14项Node通过，但打包进程被SIGTERM中断，尚无通过验证的新候选或安装。"
+    },
+    {
+      "report": "/Users/coso/.codex/verification/hetu-orca-resume-2026-12-02/mcp-app.json",
+      "reason": "复制的旧baseline_fixture嵌入已删除源码根中的视频素材路径；当前冻结根重编示例后，原媒体与界面断言保留。"
+    },
+    {
+      "report": "/Users/coso/.codex/verification/hetu-orca-resume-2026-12-02/mcp-app-current.json",
+      "reason": "三条stdio/浅暗窄窗通过；官方Codex在验证脚本指定的Homebrew入口spawn ENOENT。文件存在但绝对解释器已移除，改用产品发现的Bun Codex0.172.0，单独完整补验通过；明确两轮覆盖，不冒充单次四条全绿。"
+    },
+    {
+      "report": "/Users/coso/.codex/verification/hetu-orca-resume-2026-12-02/real-engine.log",
+      "reason": "独立验证器嵌套生成代码转义错误，未启动真实引擎；改为直接按Node TypeScript入口调用冻结生产适配器。"
+    },
+    {
+      "report": "/Users/coso/.codex/verification/hetu-orca-resume-2026-12-02/real-engine-current.log",
+      "reason": "验证器手写会话标识不满足既有格式；改用原会话分配器后完成真实引擎两项零模型恢复。"
+    },
+    {
+      "report": "/Users/coso/.codex/verification/hetu-orca-resume-2026-12-02/mcp-codex-current.log",
+      "reason": "验证器grep按标题前缀锚定，未匹配包含文件名的完整标题，零用例未算通过；修正选择后完整官方传输单项通过。"
+    }
+  ],
+  "craft_memory": {
+    "resume_backup": "/Users/coso/.codex/verification/hetu-orca-item-actions-2026-12-02/craft-resume-complete-goal.json",
+    "current_evidence_export": "/Users/coso/.codex/verification/hetu-orca-complete-2026-12-02/craft-evidence-recovered.json",
+    "resume_review": {
+      "project": "/Users/coso/.codex/verification/hetu-orca-bot-access-2026-11-30/craft.cany",
+      "findings": [
+        "fnd_3",
+        "fnd_4"
+      ],
+      "evidence_ids": [
+        "ev_d646379ca54155fc4ab547703e3e564b9f591f7ccef79efb0884951a0f00bb5e",
+        "ev_c3c870bcadedcdcd654d8441bf09becfd4dfd7311254d92b8633c067cfcce545",
+        "ev_4bef547197f13a43ecfed3eda134de053ab71ed0917aba7421e3553680179765",
+        "ev_e42c7fcb92984a6c633f8fb95d989a457b36c54569286a6e8d90efd94ec17fc3",
+        "ev_fac1fb487280410762e29902038bfaada452b8b4764b93a7c411dfd910b762bb"
+      ],
+      "note": "本次MCP连接未绑定项目，原.cany调查仍保留，已通过官方CLI --project读取并更新；未将空连接误认作旧项目丢失。"
+    },
+    "note": "续写期间一次读取返回新的空调查状态，原因未确认；旧导出JSON保留，当前结论只引用本轮已登记证据。"
+  },
+  "resume_validation": {
+    "directory": "/Users/coso/.codex/verification/hetu-orca-resume-2026-12-02",
+    "source_report": "/Users/coso/.codex/verification/hetu-orca-resume-2026-12-02/headless-final-items.json",
+    "source_workbench_passed": 40,
+    "question_cases_passed": 9,
+    "source_failed": 0,
+    "source_skipped": 0,
+    "source_flaky": 0,
+    "source_scope": "固定源码组件及真实Core/PTY；不代表实际Electron窗口",
+    "source_evidence_id": "ev_9dc556644bdbf865c203cfc6d18043bdc382ee6177df1f894b96acc18ae8f885",
+    "map_correction": "仅更新hetu-manage来源摘要，255项动作保持；新冻结与原最终UI运行逻辑和测试逐项相同。",
+    "candidate_source_sha256": "7daea0e298fd5bff257419c0cd65dea9e0a361702f290026e612b9315e79bab2",
+    "candidate_source_files": 3323,
+    "candidate_artifacts": 3159,
+    "candidate_signature_verified": true,
+    "package_questions_state": "passed",
+    "package_questions_passed": 9,
+    "package_questions_log": "/Users/coso/.codex/verification/hetu-orca-resume-2026-12-02/package-questions.log",
+    "machine_checks_passed": 10,
+    "native_computer_checks_not_run": 1,
+    "mcp_app_state": "passed_across_two_runs",
+    "mcp_app_first_report": "/Users/coso/.codex/verification/hetu-orca-resume-2026-12-02/mcp-app.json",
+    "mcp_app_first_failure": "四项均在页面业务前被旧baseline_fixture内嵌的已删除素材路径阻断；已在当前冻结根重编示例，保留原失败及全部业务断言。",
+    "mcp_app_current_log": "/Users/coso/.codex/verification/hetu-orca-resume-2026-12-02/mcp-app-current.log",
+    "installed": true,
+    "new_paid_model_inputs": 0,
+    "native_electron_started": false,
+    "installed_question_cases_passed": 9,
+    "mcp_app_unique_cases_passed": 4,
+    "mcp_app_single_matrix_pass": false,
+    "mcp_app_proof": "/Users/coso/.codex/verification/hetu-orca-resume-2026-12-02/mcp-validation.json",
+    "real_codex_version": "0.172.0",
+    "real_engine_zero_model_checks_passed": 2,
+    "real_engine_scope": "隔离本机无认证提供方，仅握手、原线程、GUI/TUI及停止恢复，不证明作者账号或实际模型答复",
+    "completed_report": "/Users/coso/.codex/verification/hetu-orca-resume-2026-12-02/completed.json",
+    "author_json_unchanged": 10215,
+    "author_main_processes_at_swap": 0,
+    "previous_application": "/Applications/.Hetu.previous-68d3be1c75814ebf918399771b0e4805.app",
+    "website_guides": [
+      "apps/website/src/content/guides/zh-CN/agents.md",
+      "apps/website/src/content/guides/en/agents.md"
+    ],
+    "website_build_pages": 227,
+    "website_deployed": false
+  },
+  "complete_orca": false,
+  "remaining": [
+    "图片、文件及结构化问题附件",
+    "PTY在线迁移/VT wrap、新版worker/crew侧栏",
+    "其他引擎、连接器、访问分享通知",
+    "原生同视口、系统输入、实际MCP图形宿主及跨平台"
+  ]
+}

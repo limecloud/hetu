@@ -1,0 +1,28 @@
+{
+  "reference": {
+    "orca_commit": "0ebba154500614b001e56b29465e0399049f31d8",
+    "orca_approval_access": "ev_b67fbcf9cf6dcc494213ae46dd04961c42bf1165ed44fc42e5b142b661cae0a1"
+  },
+  "verification": {
+    "core_settings_passed": 20,
+    "core_settings_run": "ev_ef6442160fdfb79f404d3a376f7e5fededfb08012f8ac6b8c1adafca65ff3f87",
+    "node_session_and_request_passed": 12,
+    "source_crew_passed": 4,
+    "candidate_crew_passed": 4,
+    "installed_crew_passed": 4,
+    "installed_crew_run": "ev_74b5e12c723bc183fa3fef3048792269f8bb90767f3d465b85584932c5c74c8f",
+    "installed_codex_with_loopback_provider": "ev_b3df0045870f8820f30cefa4e7f2941f3320921c66dc3a5e1a520890fe6fade4",
+    "external_model_calls": 0
+  },
+  "installation": {
+    "version": "0.17.7",
+    "source_sha256": "61c1ba01fbf481168361b17130e306709e649334ec4317a7007579838ef0cb16",
+    "bundle": "/Applications/Hetu.app",
+    "rollback_bundle": "/Applications/Hetu.previous-61c1ba01.app",
+    "receipt": "ev_d8e5ca7141ac67489513f1aa3e98d921f178a95c889aefb9fda5882f505a2e0f",
+    "artifact_count": 3163,
+    "author_json_count": 10215,
+    "author_json_identical": true,
+    "native_electron_window_launched": false
+  }
+}

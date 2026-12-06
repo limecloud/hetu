@@ -75,7 +75,7 @@ for (const file of files.filter(name => name.endsWith('.html'))) {
     const url = new URL(match[0].replaceAll('&amp;', '&'), 'https://hetu.limeai.run');
     if (versions[url.pathname] && url.searchParams.get('v') !== versions[url.pathname]) errors.push(`资产缺少正确版本：${path.relative(root, file)} → ${url.pathname}`);
   }
-  for (const match of html.matchAll(/(?:href|src)="([^"]+)"/g)) {
+  for (const match of html.matchAll(/(?:href|src|poster)="([^"]+)"/g)) {
     const href = match[1].replaceAll('&amp;', '&');
     if (/^(https?:|mailto:|data:|javascript:)/.test(href)) continue;
     const pagePath = '/' + path.relative(root, file).replaceAll(path.sep, '/');

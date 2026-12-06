@@ -1,0 +1,559 @@
+{
+  "schema_version": 1,
+  "state": "installed_increment_verified_full_orca_open",
+  "scope": "更新Orca来源、事项聊天回跳、评论时序与三处Markdown；完整GUI对齐保持开放",
+  "reference": {
+    "craft_project": "/Users/coso/.codex/verification/hetu-orca-bot-access-2026-11-30/craft.cany",
+    "refresh": {
+      "source_root": "/Users/coso/Documents/dev/js/orca",
+      "git_sha": "4f4bcfaa7b18761bd266988123561dd2da98ee4d",
+      "package_version": "1.4.214",
+      "git_status_clean": true,
+      "historical_git_baseline": "34e4ec6f5a723c1998f98a897880b90a86369954",
+      "historical_changed_files": 9433,
+      "historical_change_groups": {
+        ".github": 45,
+        "(root)": 10,
+        "cloud": 27,
+        "config": 188,
+        "docs": 29,
+        "mobile": 1674,
+        "native": 30,
+        "resources": 6,
+        "skill-guides": 9,
+        "skill-stubs": 2,
+        "skills": 11,
+        "src": 7370,
+        "tests": 32
+      },
+      "renderer_sources": 12432,
+      "renderer_tsx": 3813,
+      "reference_paths_examined": 23,
+      "reference_states": {
+        "changed_from_recorded_reference": 11,
+        "matches_a_recorded_reference": 12
+      },
+      "limitations": [
+        "historical Git baseline is the recorded Nov29 source; not asserted to be the immediately preceding whole-tree snapshot",
+        "per-file reference comparison covers only hashes already recorded in repository evidence",
+        "source inventory does not prove native rendering, behavior or installation"
+      ]
+    },
+    "sources": {
+      "chat-link": {
+        "path": "src/renderer/src/components/bots/items/BotItemChatLink.tsx",
+        "sha256": "61e8f5fd8c4c71a2ce4ce25dedd57dafc788c7e2b3f60b4e046ebb931d4d1cb2",
+        "evidence_id": "ev_f5b6004b2487865e9c33e0768b3effa1c4d3954d8c251bc7efc2487a05c4710a",
+        "coverage": {
+          "examined": 35,
+          "status": "complete",
+          "total": 35
+        }
+      },
+      "chat-target": {
+        "path": "src/renderer/src/components/bots/items/bot-item-chat-target.ts",
+        "sha256": "5ece50d1c3392b05da2c4ca7a19c5853db26e061edc87072340e0c4186434fdd",
+        "evidence_id": "ev_a2d178cf7ebf354788872d25bf6d406d7ed7be669e3c6982721355d24ba6eaef",
+        "coverage": {
+          "examined": 23,
+          "status": "complete",
+          "total": 23
+        }
+      },
+      "item-view": {
+        "path": "src/renderer/src/components/bots/items/BotItemView.tsx",
+        "sha256": "cb313a4699abd7091322845b9775cf25c290deb81be096da2b01e78b83f8ea51",
+        "evidence_id": "ev_082556a3f6d8490b8ca4f0c9dc1adfd06c7e3f90200e752d0bbbdd08f2e5bcc7",
+        "coverage": {
+          "examined": 230,
+          "next_offset": 230,
+          "status": "partial",
+          "total": 416
+        },
+        "additional_pages": [
+          {
+            "offset": 230,
+            "evidence_id": "ev_4fea118fc81ad270f11c17a104feee811121d584a684e0482017d6c4563a3aa6",
+            "coverage": {
+              "examined": 186,
+              "status": "complete",
+              "total": 416
+            }
+          }
+        ],
+        "combined_coverage": {
+          "status": "complete",
+          "examined": 416,
+          "total": 416,
+          "basis": "original zero-offset page and adjacent continuation page; same source sha256"
+        }
+      },
+      "activity": {
+        "path": "src/renderer/src/components/bots/items/BotItemActivityList.tsx",
+        "sha256": "5bd6420a965668be90a43ed73c3662fa8740a2b041c44d301793af6c49a6a472",
+        "evidence_id": "ev_8370f3764988e42d9e0bd27e25fc952a211cbcd1d521cc277a68754d7f2d1ade",
+        "coverage": {
+          "examined": 230,
+          "next_offset": 230,
+          "status": "partial",
+          "total": 413
+        },
+        "additional_pages": [
+          {
+            "offset": 230,
+            "evidence_id": "ev_8072bc0a24ded0065f07526bfb09253eda53142264167eb092c095da274a596c",
+            "coverage": {
+              "examined": 183,
+              "status": "complete",
+              "total": 413
+            }
+          }
+        ],
+        "combined_coverage": {
+          "status": "complete",
+          "examined": 413,
+          "total": 413,
+          "basis": "original zero-offset page and adjacent continuation page; same source sha256"
+        }
+      },
+      "comment": {
+        "path": "src/renderer/src/components/bots/items/BotItemCommentCard.tsx",
+        "sha256": "aded5d30046fa89bf4e4bda8f73bb1700772a1ccd47e409ef8ff9c1b709e213c",
+        "evidence_id": "ev_c59912d79006134fe276439be29f51bcdc261803473f9bb2390c98921ce9a5a7",
+        "coverage": {
+          "examined": 230,
+          "next_offset": 230,
+          "status": "partial",
+          "total": 296
+        },
+        "additional_pages": [
+          {
+            "offset": 230,
+            "evidence_id": "ev_500ecac043e5e4ad3de252457a8a95731ef50784686e89be1af527600287d337",
+            "coverage": {
+              "examined": 66,
+              "status": "complete",
+              "total": 296
+            }
+          }
+        ],
+        "combined_coverage": {
+          "status": "complete",
+          "examined": 296,
+          "total": 296,
+          "basis": "original zero-offset page and adjacent continuation page; same source sha256"
+        }
+      },
+      "markdown-breaks": {
+        "path": "src/renderer/src/lib/markdown/remark-line-breaks.ts",
+        "sha256": "94d997598e15c44594c185962a3b5335c284c6fec44518e8ca1eb22984d1affd",
+        "evidence_id": "ev_c3d31c76fc06642b360f0f321617a72e0788af61dbe85217aceee877be1c058c",
+        "coverage": {
+          "examined": 72,
+          "status": "complete",
+          "total": 72
+        }
+      },
+      "terminal-handover": {
+        "path": "src/main/daemon/terminal-host/terminal-host-session-handover.ts",
+        "sha256": "4aca90ffa85cbb909e6f611d5a59a3e962682dae0c3de44c3916ad9a7d3e0ada",
+        "evidence_id": "ev_ba68accd3a7cb4177dbf33946bb63892bda81de1a9ea57fde9cb6790cfbe82b8",
+        "coverage": {
+          "examined": 94,
+          "status": "complete",
+          "total": 94
+        }
+      },
+      "worker-hover": {
+        "path": "src/renderer/src/components/native-chat/tools/tasks/dock/use-worker-dock-popover.ts",
+        "sha256": "bac0554ef41adfe85c26bb3acb6051fe2bf56d50cce9cc652bf029798fb792de",
+        "evidence_id": "ev_28420747a9af16398f19a37a8b2ec7adea660d34d9cdca865f9504afb54b1c31",
+        "coverage": {
+          "examined": 211,
+          "status": "complete",
+          "total": 211
+        }
+      },
+      "markdown-plugins": {
+        "path": "src/renderer/src/components/comment-markdown/comment-markdown-remark-plugins.ts",
+        "sha256": "c4d842add123cf4233e88cf530f659fa5d916fed6f019c3d3b204b84cc22583c",
+        "evidence_id": "ev_bc04dfc183bc8a8256c822f135e54e0361236fcc155ad626139d3f469e7d18f5",
+        "coverage": {
+          "examined": 16,
+          "status": "complete",
+          "total": 16
+        }
+      },
+      "markdown-tests": {
+        "path": "src/renderer/src/components/comment-markdown/comment-markdown-remark-plugins.test.ts",
+        "sha256": "4a945b09aad5db0dbccfe98f26939c3476ee18ee9d62549e1bddbfc89c74ec93",
+        "evidence_id": "ev_6d1a13da2b08e0ea559658d7079e68cd615b2a671e3e6033594fe3ea44ff322b",
+        "coverage": {
+          "examined": 90,
+          "status": "complete",
+          "total": 90
+        }
+      },
+      "markdown-preview": {
+        "path": "src/renderer/src/components/editor/markdown-preview/render-tree/markdown-preview-plugins.ts",
+        "sha256": "f9d940499ef8c6a7525923ec7c92df659b834c26f8a7378059e2329f5e7c7536",
+        "evidence_id": "ev_f434dc8a4914754c4609d59699ff7f7f5a3d9491248640797382cc1a198cae1e",
+        "coverage": {
+          "examined": 90,
+          "status": "complete",
+          "total": 90
+        }
+      },
+      "item-activity-order": {
+        "path": "src/shared/bots/bot-item-activity.ts",
+        "sha256": "f25dd7e195f68f1221f8c967c289b74caaf3e86e0d2ac12b4ed0ba907f9a30aa",
+        "evidence_id": "ev_e2089e45881fac37964e1b18ea26fa4d8e8b629a5efe7074d42cc94f7bde7009",
+        "coverage": {
+          "examined": 246,
+          "status": "complete",
+          "total": 246
+        }
+      },
+      "bot-avatar": {
+        "path": "src/shared/bots/bot-avatar-color.ts",
+        "sha256": "ed5ad19b6dfd21c951f792280821ea7ace639ec0e69b92212b6dcfca10adf47d",
+        "evidence_id": "ev_8d7406a83eba3ead4a30a68d53eded15746e48207797dfa0e966146b5e33cbee",
+        "coverage": {
+          "examined": 34,
+          "status": "complete",
+          "total": 34
+        }
+      },
+      "new-bot": {
+        "path": "src/renderer/src/components/bots/NewBotDialog.tsx",
+        "sha256": "74a2221e71f60b47e67f66b5ef1209fb4c3a70817235e9ebd52a24cf756f79eb",
+        "evidence_id": "ev_79d92f9927be2bced4fbea9f44c125a56009b96e4f485ffaceed38af0f7bf5a7",
+        "coverage": {
+          "examined": 260,
+          "next_offset": 260,
+          "status": "partial",
+          "total": 442
+        }
+      },
+      "bot-sidebar": {
+        "path": "src/renderer/src/components/bots/BotSidebarRow.tsx",
+        "sha256": "7ac997142ca904e113f3896c236b9855802140432e29cc5ac074c87308e0b714",
+        "evidence_id": "ev_35ccee87118322ea930e41f53e110618785948dfe8e4ca8d88082e403963448c",
+        "coverage": {
+          "examined": 222,
+          "status": "complete",
+          "total": 222
+        }
+      },
+      "up-next": {
+        "path": "src/renderer/src/components/bots/BotUpNextSection.tsx",
+        "sha256": "e860b55cc8126d576c6daf9f08eb5d41b42f4192609c32a1627d12897d1d359d",
+        "evidence_id": "ev_aa29958109ab369e1fb43c0c5567e9dcf743ec558eb666970cab921565ad495c",
+        "coverage": {
+          "examined": 260,
+          "next_offset": 260,
+          "status": "partial",
+          "total": 343
+        }
+      },
+      "settings-sidebar": {
+        "path": "src/renderer/src/components/settings/navigation/SettingsSidebar.tsx",
+        "sha256": "7b1bfaafc2b4af450b543ad06a58faa76447cbd85b1f3a6ff69f2b73c88f670e",
+        "evidence_id": "ev_2d132a142b39b93630a4aa625bc0aed02440dfb0617e196d40007391249ebcec",
+        "coverage": {
+          "examined": 260,
+          "next_offset": 260,
+          "status": "partial",
+          "total": 403
+        }
+      },
+      "dialog": {
+        "path": "src/renderer/src/components/ui/dialog.tsx",
+        "sha256": "8664b3df15116133fec1f234c02c5bbb9673d83badb0743d2c08e4ab9ea7b66b",
+        "evidence_id": "ev_7d73b8f1f00a4c9c95ae7fd1c53ab09d8dd4e3da1aa0d38ea5b561963e6125b2",
+        "coverage": {
+          "examined": 260,
+          "next_offset": 260,
+          "status": "partial",
+          "total": 403
+        }
+      }
+    },
+    "snapshot": {
+      "path": "/Users/coso/.codex/verification/hetu-orca-source-update-2026-12-01/source-files.json",
+      "sha256": "fac008b0059b1fbc33a38aa06ff58412a2792ac753df31a344cd00ac19742fdd",
+      "evidence_id": "ev_322ee40fef0bbeabf0b09fb0f3c05b36ad8c273f78ce9d5d5aa65a91457ea61f"
+    },
+    "native_visual_verified": false
+  },
+  "implementation": {
+    "chat_target": "Core只读投影；仅原记录确证缺失时使用同客户端、Bot及WorkRef主聊天；原source/item_ref不改写",
+    "reply": "首次意图固定实际目标、线程与代次，提交前再核验；未知恢复不重新解析目标或重发",
+    "comments": "现有事件跨页按时间先后，作者署名你；本次新增旅程验证，不声称改写了事件存储",
+    "markdown": "聊天、事项与Bot资料共用GFM(singleTilde=false)及迭代换行插件；保留代码、禁用HTML与远程图片",
+    "dependency_added": false,
+    "mcp_app_agent_shell": false,
+    "idle_gui": "现有items活动回读原GUI会话；合并在途读取并恢复可见时回读，保留输入和待答表单",
+    "reply_display": "新回复使用事项标题，不向作者展示内部事项编号；原生固定提示与Core审计保留编号。",
+    "files": {
+      "core/src/external_execution/bot_items.rs": "f539f92682bd7715ed23e2d9c442927997801a1465baacdf4f89ab247ed9a99d",
+      "core/src/external_execution/bot_item_replies.rs": "c1e351ccd5fca0b485c9b0bca1744cd886544ec89a0d1536cd70ef4431c83005",
+      "core/src/external_execution/bot_items_tests.rs": "99642effe57e21d27db736d5d4ecf6b0e27a9311a0b362fde6cdaf4ca364cd0b",
+      "apps/desktop/src/renderer/agent-markdown.ts": "27bdf5145d5bebf9e1b32eaabc6756b8e4f65bbe93a9cfeddf1f008e172333f9",
+      "apps/desktop/src/renderer/agent-chat.tsx": "b5439599652d0a1e97cfda717777eab5ad59949ec42724ffd0a7f3cb5f56624e",
+      "apps/desktop/src/renderer/bot-items-panel.tsx": "45b21101b464a54e903ca435f569c35761e777cf9fd367abfcf6a9859939b6fb",
+      "apps/desktop/src/renderer/bot-item-markdown.tsx": "9a2c8f6e89e4088393fd12eedea2caef2ac5e860e0a10073fdcbee8a56436574",
+      "apps/desktop/src/renderer/bot-home-document.tsx": "fec13b3dc0f77b720513018e2bf5e419b7833683f43287db0ed82d00f4ec71cd",
+      "apps/desktop/src/renderer/bot-chat-pane.tsx": "2d73933e50b493fee3857e310894b37ace92fa4088cb4e591a376de3c228b0ea",
+      "apps/desktop/src/shared/bot-items.ts": "3dbb0c0d5361b4c15c21cc4dd4efd1cea504f3c9ffa89cef8e4404bbd1c4ec2f",
+      "apps/desktop/tests/agent-markdown.test.ts": "6af12c0c73b5ce78f48736c654c9a2797ce8d7165dceaf5cf41e545f9cf1c2b8",
+      "apps/desktop/tests/headless/bot-items.spec.ts": "3a99a01c7a6ca29d169207eaf0ef31e9b0de1693fb73f44bb9f7fab8c62c2f08",
+      "apps/desktop/tests/external-execution.test.ts": "aac493b5fc86da2f846221a216f3879a75bbe53a8f381052402a6a5bf3e6a65d"
+    }
+  },
+  "validation": {
+    "core_items": {
+      "passed": 13,
+      "failed": 0,
+      "record": "/Users/coso/.codex/verification/hetu-orca-source-update-2026-12-01/core-items.log"
+    },
+    "markdown_unit": {
+      "passed": 2,
+      "failed": 0,
+      "record": "/Users/coso/.codex/verification/hetu-orca-source-update-2026-12-01/markdown-unit.log"
+    },
+    "desktop_build": {
+      "state": "passed",
+      "record": "/Users/coso/.codex/verification/hetu-orca-source-update-2026-12-01/desktop-build.log"
+    },
+    "headless": {
+      "state": "passed",
+      "expected": 63,
+      "stats": {
+        "startTime": "2026-12-01T13:53:55.578Z",
+        "duration": 618579.315,
+        "expected": 63,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      },
+      "record": "/Users/coso/.codex/verification/hetu-orca-source-update-2026-12-01/frozen-generation/package-complete.json",
+      "identity": "/Users/coso/.codex/verification/hetu-orca-source-update-2026-12-01/frozen-generation/package-complete-identity.json",
+      "browser": "Chrome158; no cross-page iframe workflow in these 63 tests",
+      "single_run": true
+    },
+    "node_regression": {
+      "state": "passed",
+      "passed": 33,
+      "failed": 0,
+      "record": "/Users/coso/.codex/verification/hetu-orca-source-update-2026-12-01/node-corrected.log",
+      "initial_failure_retained": "/Users/coso/.codex/verification/hetu-orca-source-update-2026-12-01/node-targeted.log",
+      "correction": "等待原公开完成事件，区分发送受理与整轮完成；仍核对空草稿、持久accepted与两次原输入。"
+    },
+    "package": {
+      "state": "verified_installed",
+      "candidate": {
+        "manifest": "/Users/coso/.codex/verification/hetu-orca-source-update-2026-12-01/frozen-generation/package-runtime-fixed/hetu-dev-SVumms/manifest.json",
+        "app": "/Users/coso/.codex/verification/hetu-orca-source-update-2026-12-01/frozen-generation/package-runtime-fixed/hetu-dev-SVumms/package/Hetu-darwin-arm64/Hetu.app",
+        "source_sha256": "610e23cc52662a37513c153ebc6017fdad9bdd86d64f5a7aa00fc2d18ac8ebff"
+      },
+      "integrity": {
+        "source_sha256": "610e23cc52662a37513c153ebc6017fdad9bdd86d64f5a7aa00fc2d18ac8ebff",
+        "source_files": 3311,
+        "artifacts": 3159,
+        "signature_verified": true,
+        "source_mcp_private_inputs": []
+      },
+      "frozen_source": "/Users/coso/.codex/verification/hetu-orca-source-update-2026-12-01/frozen-generation/snapshot.json",
+      "live_source_equivalence": "/Users/coso/.codex/verification/hetu-orca-source-update-2026-12-01/frozen-generation/live-source-equivalence.json"
+    },
+    "installed": {
+      "state": "installed",
+      "source_sha256": "610e23cc52662a37513c153ebc6017fdad9bdd86d64f5a7aa00fc2d18ac8ebff",
+      "target": "/Applications/Hetu.app",
+      "previous_application": "/Applications/.Hetu.previous-c083bad016d842bc83e0593056d65909.app",
+      "author_pids_at_swap": [
+        79134
+      ],
+      "atomic_swap": true,
+      "previous_retained": true,
+      "artifacts": 3159,
+      "protected_json": 10210,
+      "user_json_unchanged_during_swap": true,
+      "author_window_restarted": false,
+      "author_window_retained": true,
+      "installed_version": "0.17.7",
+      "brand_icon_sha256": "4c4d4344306863b7829e0b8cd02bc87707586e4cf7cd090e1a8d32d3b7f2a84c",
+      "matching_icon_files": [
+        "electron.icns"
+      ],
+      "window_restarted": false,
+      "smoke_report": "/Users/coso/.codex/verification/hetu-orca-source-update-2026-12-01/frozen-generation/installed-update.json",
+      "smoke_state": "passed",
+      "smoke_cases": 5,
+      "smoke_stats": {
+        "startTime": "2026-12-01T14:30:28.838Z",
+        "duration": 67343.164,
+        "expected": 5,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      },
+      "identity": "/Users/coso/.codex/verification/hetu-orca-source-update-2026-12-01/frozen-generation/installed-update-identity.json",
+      "smoke_browser": "matching Playwright Chromium156"
+    },
+    "new_real_model_inputs": 0,
+    "core_external": {
+      "passed": 114,
+      "failed": 0,
+      "record": "/Users/coso/.codex/verification/hetu-orca-source-update-2026-12-01/core-external-final.log",
+      "final_after_chat_label": "passed"
+    },
+    "superseded_candidate": {
+      "candidate": "/Users/coso/.codex/verification/hetu-orca-source-update-2026-12-01/candidate-before-chat-label.json",
+      "source_sha256": "9bb6439c05bd6a93d2b9821750352bb4dfb7daf61b93c88f8a774444d25f5309",
+      "reading_passed": 1,
+      "full_matrix": {
+        "passed": 14,
+        "interrupted_remaining": 46,
+        "failures": 0,
+        "record": "/Users/coso/.codex/verification/hetu-orca-source-update-2026-12-01/package-full.json"
+      },
+      "reason": "截图复核发现回复气泡残留技术编号，正常中断自有Playwright后修正；旧包和报告全部保留。"
+    },
+    "typescript": {
+      "state": "passed",
+      "record": "/Users/coso/.codex/verification/hetu-orca-source-update-2026-12-01/typescript-final.log"
+    },
+    "failure_history": {
+      "records": "/Users/coso/.codex/verification/hetu-orca-source-update-2026-12-01/iteration-findings.json",
+      "superseded_validation": "/Users/coso/.codex/verification/hetu-orca-source-update-2026-12-01/superseded-numbered-chat-validation.json",
+      "quiet_gui_reply_negative": "/Users/coso/.codex/verification/hetu-orca-source-update-2026-12-01/headless-reading.json",
+      "original_node_failure": "/Users/coso/.codex/verification/hetu-orca-source-update-2026-12-01/node-targeted.log",
+      "original_browser_missing": "/Users/coso/.codex/verification/hetu-orca-source-update-2026-12-01/headless-update.json"
+    },
+    "concurrent_source": {
+      "record": "/Users/coso/.codex/verification/hetu-orca-source-update-2026-12-01/concurrent-source-change.json",
+      "before_freeze": {
+        "passed": 37,
+        "interrupted_or_not_run": 23,
+        "record": "/Users/coso/.codex/verification/hetu-orca-source-update-2026-12-01/package-complete.json",
+        "usable_as_final_validation": false
+      },
+      "frozen_root": "/Users/coso/.codex/verification/hetu-orca-source-update-2026-12-01/frozen-generation/source",
+      "snapshot": "/Users/coso/.codex/verification/hetu-orca-source-update-2026-12-01/frozen-generation/snapshot.json",
+      "version": "0.17.7",
+      "isolated_build_directory": "/Users/coso/Library/Caches/hetu-orca-source-update-frozen-build",
+      "additional_terminal_ready_cases": 3
+    },
+    "frozen_candidate": {
+      "candidate": {
+        "manifest": "/Users/coso/.codex/verification/hetu-orca-source-update-2026-12-01/frozen-generation/package-runtime-fixed/hetu-dev-SVumms/manifest.json",
+        "app": "/Users/coso/.codex/verification/hetu-orca-source-update-2026-12-01/frozen-generation/package-runtime-fixed/hetu-dev-SVumms/package/Hetu-darwin-arm64/Hetu.app",
+        "source_sha256": "610e23cc52662a37513c153ebc6017fdad9bdd86d64f5a7aa00fc2d18ac8ebff"
+      },
+      "version": "0.17.7",
+      "headless_expected": 63,
+      "report": "/Users/coso/.codex/verification/hetu-orca-source-update-2026-12-01/frozen-generation/package-complete.json",
+      "dependency_resolution": "/Users/coso/.codex/verification/hetu-orca-source-update-2026-12-01/frozen-generation/workspace-dependency-paths.json",
+      "runtime_dependency_failure_retained": "/Users/coso/.codex/verification/hetu-orca-source-update-2026-12-01/frozen-generation/package-reviewed.log",
+      "build_directory": "/Users/coso/Library/Caches/hetu-orca-source-update-frozen-build",
+      "native_window_started": false,
+      "state": "verified_installed",
+      "headless_stats": {
+        "startTime": "2026-12-01T13:53:55.578Z",
+        "duration": 618579.315,
+        "expected": 63,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      },
+      "integrity": {
+        "source_sha256": "610e23cc52662a37513c153ebc6017fdad9bdd86d64f5a7aa00fc2d18ac8ebff",
+        "source_files": 3311,
+        "artifacts": 3159,
+        "signature_verified": true,
+        "source_mcp_private_inputs": []
+      }
+    },
+    "node_frozen": {
+      "passed": 38,
+      "failed": 0,
+      "record": "/Users/coso/.codex/verification/hetu-orca-source-update-2026-12-01/frozen-generation/node-final.log",
+      "includes_terminal_snapshot_tests": true
+    },
+    "core_source_match": {
+      "record": "/Users/coso/.codex/verification/hetu-orca-source-update-2026-12-01/core-external-final.log",
+      "all_core_source_hashes_match_frozen": true
+    },
+    "mcp_initial": {
+      "record": "/Users/coso/.codex/verification/hetu-orca-source-update-2026-12-01/frozen-generation/mcp-package.json",
+      "passed": 0,
+      "failed": 4,
+      "failure": "原Chrome158在专业工具子页面关闭后没有向原iframe送达指针事件；重复点击假设已撤回。",
+      "correction": "仅改验收浏览器为匹配Playwright的Chromium156；导航助手临时改动已撤回。",
+      "new_report": "/Users/coso/.codex/verification/hetu-orca-source-update-2026-12-01/frozen-generation/mcp-package-navigation-fixed.json",
+      "runtime_candidate_changed": false,
+      "correction_withdrawn": true,
+      "previous_hypothesis": "refuted: selecting the already-active layer is idempotent; trace before click was false",
+      "second_failed_report": "/Users/coso/.codex/verification/hetu-orca-source-update-2026-12-01/frozen-generation/mcp-package-navigation-fixed.json",
+      "browser_evidence": "/Users/coso/.codex/verification/hetu-orca-source-update-2026-12-01/frozen-generation/navigation-browser-proof.json",
+      "final_report": "/Users/coso/.codex/verification/hetu-orca-source-update-2026-12-01/frozen-generation/mcp-package-supported.json",
+      "final_browser": "Chromium156 bundled with Playwright build1248",
+      "runtime_and_navigation_helper_changed": false
+    },
+    "mcp_app": {
+      "state": "passed",
+      "stats": {
+        "startTime": "2026-12-01T14:17:15.751Z",
+        "duration": 739414.583,
+        "expected": 4,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      },
+      "record": "/Users/coso/.codex/verification/hetu-orca-source-update-2026-12-01/frozen-generation/mcp-package-supported.json",
+      "browser": "Playwright1248 Chromium156",
+      "runtime_and_test_helper_original": true,
+      "previous_browser_failures_retained": true
+    },
+    "real_codex": {
+      "passed": 2,
+      "explicit_model_inputs": 0,
+      "record": "/Users/coso/.codex/verification/hetu-orca-source-update-2026-12-01/frozen-generation/real-home-package.json",
+      "scope": "real Codex GUI/TUI session start/stop/reopen and fixed original context/draft; no new model reply"
+    },
+    "machine": {
+      "passed": 10,
+      "native_computer_not_run": 1,
+      "record": "/Users/coso/.codex/verification/hetu-orca-source-update-2026-12-01/frozen-generation/machine-package/machine-acceptance.json",
+      "own_service_cleanup": "/Users/coso/.codex/verification/hetu-orca-source-update-2026-12-01/frozen-generation/machine-package-cleanup.json"
+    },
+    "completion": {
+      "receipt": "/Users/coso/.codex/verification/hetu-orca-source-update-2026-12-01/frozen-generation/completed.json",
+      "ready": "/Users/coso/.codex/verification/hetu-orca-source-update-2026-12-01/frozen-generation/ready-to-install.json",
+      "native_electron_started": false,
+      "author_window_restarted": false,
+      "new_real_model_inputs": 0
+    },
+    "final_validation": "/Users/coso/.codex/verification/hetu-orca-source-update-2026-12-01/final-validation.json"
+  },
+  "remaining": [
+    "PTY宿主在线迁移与VT wrap新实现尚未接入",
+    "worker悬停更新尚未接入",
+    "事项批量操作、快捷回复、附件",
+    "其他引擎、连接器、访问分享与通知的完整对齐",
+    "更新后同版本原生视觉、系统输入、剪贴板、读屏与真实MCP图形宿主",
+    "Windows和Linux目标系统矩阵"
+  ],
+  "full_orca_parity_complete": false,
+  "craft_final": {
+    "finding": {
+      "finding_id": "fnd_28",
+      "revision": 84
+    },
+    "record": "/Users/coso/.codex/verification/hetu-orca-source-update-2026-12-01/craft-finding-final.json",
+    "hypothesis": "hyp_2 supported",
+    "handoff": "/Users/coso/.codex/verification/hetu-orca-source-update-2026-12-01/handoff-final.json"
+  }
+}

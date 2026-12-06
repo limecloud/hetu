@@ -1,0 +1,276 @@
+{
+  "date": "2026-12-06",
+  "host": {
+    "version": "0.17.7",
+    "platform": "Darwin",
+    "arch": "arm64",
+    "node": "25.0.0",
+    "mode": "source-debug",
+    "binary_sha256": {
+      "hetu": "e4b648d3a13269f6727903f23ef89b0b6897043328002b9cefa2c03275e70a68",
+      "hetu-mcp": "06e49b413c7fe3390f74325ccc3ecfab684a8fe28286f4bd1b7b8425e011f2ef",
+      "hetu-app-server": "fa615feb73e17519f6fee02128f13a83840cf3bbbd5e25b438c5e2410206abf8",
+      "hetu-plugin": "3910b7e2662c56569df0d1a82d3b58039e7459778e8c58507cba38c188540114"
+    },
+    "plugin_manager_sha256": "aa963742e556871f2f7be09219146a1ec74e22c96a2fd251515651c53202683e"
+  },
+  "machine_runs": [
+    {
+      "plugin_id": "org.wordflowlab.story-translation",
+      "version": "0.1.0",
+      "source_commit": "a0ba48d98e9324fd0721186fb8579f19aaed0c7d",
+      "archive_sha256": "66157ad348c3ab8a2a086fe39fe93dbc3fb3254db296e7d461de8ae31f350704",
+      "package_sha256": "59080c4c196a79bdd09c50ebbd2a99d46a43dc561575a785fb9b8eed78ec3148",
+      "declared_actions_verified": 20,
+      "source_test_url": "https://github.com/wordflowlab/hetu-story-translation/blob/a0ba48d98e9324fd0721186fb8579f19aaed0c7d/tests/machine.integration.ts",
+      "test_sha256": "7282e1bccebf8a8040edafacfb4ac95a33d6fdbda2e02bf9a6d8a65d7f6a516d",
+      "harness_sha256": "085cebe0ff3f470844480c2369cdcbbf11c72dc7623bf69e21ab092e7c378ea2",
+      "cases": [
+        {
+          "name": "真实稳定CLI/MCP全动作、专业流程、固定导出、恢复及热插拔",
+          "duration_ms": 81007.392083
+        }
+      ]
+    },
+    {
+      "plugin_id": "org.wordflowlab.subtitle-studio",
+      "version": "0.1.0",
+      "source_commit": "3f806ea49b3c7f38911aa3fd00499dec00759954",
+      "archive_sha256": "de7ea2c1e7e3271f1136e0077c81777fa6aec9b34bef808f2d67d53fe704c1bc",
+      "package_sha256": "5c9baeffe35b436d7504752db9fa5c2613fa65418fcbea921c4bfef9dd5a84d8",
+      "declared_actions_verified": 23,
+      "source_test_url": "https://github.com/wordflowlab/hetu-subtitle-studio/blob/3f806ea49b3c7f38911aa3fd00499dec00759954/tests/machine.integration.ts",
+      "test_sha256": "527635d79d240578c74256834d272275891d652672af7c56d3a45a4f969c7df1",
+      "harness_sha256": "331e6f3b50a3328cf648158a38752950cf850f87fd1adba9c40b8097934e00e9",
+      "cases": [
+        {
+          "name": "正式机器入口全动作、固定成果、恢复与热插拔",
+          "duration_ms": 144750.199833
+        }
+      ]
+    },
+    {
+      "plugin_id": "org.wordflowlab.book-export",
+      "version": "0.1.0",
+      "source_commit": "034fc53d8d3182cd317cb5fe5f366a0e574cea8c",
+      "archive_sha256": "b3e1cecf241916aa92fccc9e1ebdec6cc67d5f0376c4c7621d4e905d643ddce7",
+      "package_sha256": "e9dfd676d26c6ec450f21cdce83599b921492ca46e1a29a414400433a09c3e68",
+      "declared_actions_verified": 18,
+      "source_test_url": "https://github.com/wordflowlab/hetu-book-export/blob/034fc53d8d3182cd317cb5fe5f366a0e574cea8c/tests/machine.integration.ts",
+      "test_sha256": "5d3d6e306e9c0d9acb5eb728fe547b84fe018841b21f831a98eeafe9c5863e16",
+      "harness_sha256": "32cbbba54d487355585f3996813dd0c95c226b79be487a48a49170973fd05e10",
+      "cases": [
+        {
+          "name": "真实稳定CLI/MCP全动作、专业流程、固定导出、恢复及热插拔",
+          "duration_ms": 98363.506
+        }
+      ]
+    },
+    {
+      "plugin_id": "org.wordflowlab.production-planner",
+      "version": "0.1.0",
+      "source_commit": "9aba92415de7fed0727cb937292fa2cf72d8a8c8",
+      "archive_sha256": "c44f1b79c75a6e521653e8b71762a67ce02b48f9e0c05597f3f5baf3c4158144",
+      "package_sha256": "892e50ccb90398d5b67214bcb961c8dea70d335bf87b7b7112848cba0474540e",
+      "declared_actions_verified": 32,
+      "source_test_url": "https://github.com/wordflowlab/hetu-production-planner/blob/9aba92415de7fed0727cb937292fa2cf72d8a8c8/tests/machine.integration.ts",
+      "test_sha256": "0fae5b0974b45dfc82dbd564346bc898c0097160a3111ce15c7c4c17aaf9adf4",
+      "harness_sha256": "b703101744f50b7b61586860a683a903c2af4c88c4896ec1f1e9751316312427",
+      "cases": [
+        {
+          "name": "正式CLI/MCP全动作、来源、估算、返工与热插拔",
+          "duration_ms": 236568.764167
+        }
+      ]
+    }
+  ],
+  "production_combination": {
+    "source_test_url": "https://github.com/wordflowlab/hetu-production-planner/blob/9aba92415de7fed0727cb937292fa2cf72d8a8c8/tests/cross.integration.ts",
+    "test_sha256": "e50942c0f9959b1431dc8a738855071bac043461918ee91b9972490f4138a5d8",
+    "cases": [
+      {
+        "name": "独立视频固定脚本到美术、导演和视听，改稿复核与候选接续",
+        "duration_ms": 227397.924583
+      },
+      {
+        "name": "独立剧本固定资料、候选与错误管理引用拒绝",
+        "duration_ms": 19199.466333
+      }
+    ],
+    "video": {
+      "recorded_at": "2026-12-05T21:47:34.922Z",
+      "host_version": "hetu 0.17.7",
+      "package_sha256": "892e50ccb90398d5b67214bcb961c8dea70d335bf87b7b7112848cba0474540e",
+      "peers": [
+        {
+          "slug": "art-direction",
+          "version": "0.1.0",
+          "package_sha256": "54f05a084e642455f90defc9a2fc8da9c71b9d4204e8f51b176843d5f3673682",
+          "archive_sha256": "3deb17b09640d4ab8ac3557294c68f6137fadbecdfc0fd1b877e02cbef171db9",
+          "source_commit": "74b768a18e05cda4885ce409003cf01b477c6312"
+        },
+        {
+          "slug": "director-stage",
+          "version": "0.2.1",
+          "package_sha256": "bf0544d37b1bc9c67cd0a93fa0297a720e7a46fc73dcb21596885e62cac0a8c6",
+          "archive_sha256": "43153a24597604fb70391f907a324bfdf2a8fd97ff8c426e7b207610793f6737",
+          "source_commit": "23bfaaeeb97d360863e7ff1859556e722f515741"
+        },
+        {
+          "slug": "video-studio",
+          "version": "0.1.0",
+          "package_sha256": "ef99e6eb1767342f4c1994a0b9ed1b3c684dd8c25f513e7e4ea7db2add5d32f5",
+          "archive_sha256": "e7e792767e2eb4d13e3fe7e78c422673693ef83cb6cbccee1ee6ce60f13aec7b",
+          "source_commit": "448ac7ff3a71ddfc91f9aa9664f6d26ec483c41c"
+        }
+      ],
+      "stages": [
+        "独立视频建立固定脚本参考稿，回读实际字节后拆解制作需求",
+        "美术设定台接收固定筹备依据并保存服装和道具要求，不伪造图像",
+        "导演布景台保存人物、旧桌和带固定脚本来源的镜头，回读真实专业工程",
+        "视听制作接收两场动作与声音要求；筹备新修订固定回读三个下游成果",
+        "新固定脚本先预览影响，复读第二场再准备后续候选，原作品正文保持"
+      ],
+      "downstream_fixed_results": [
+        {
+          "owner_plugin_id": "org.wordflowlab.art-direction",
+          "object_id": "ext_62bcc975-c7f0-41c2-8afb-ebaf7903df05",
+          "revision": 1,
+          "sha256": "4eaf61734de9d7cfa3dff695afc9c3b5dea35228ec386a411716475415a7ca54"
+        },
+        {
+          "owner_plugin_id": "org.wordflowlab.director-stage",
+          "object_id": "ext_dfbfd101-3308-4aff-a5d0-94ebc748d868",
+          "revision": 1,
+          "sha256": "f8e16ecbe9890296a3864797123fc3792aef18300995aacb7aebbaf410af844a"
+        },
+        {
+          "owner_plugin_id": "org.wordflowlab.video-studio",
+          "object_id": "ext_f6a8ef23-19b5-4758-a154-7cd8a20c9ad4",
+          "revision": 1,
+          "sha256": "e50f420171d2653c88809bcf7f6dd83b7ef7ffc3b9ffdd4df2ba095fd357b723"
+        }
+      ],
+      "adopted": false,
+      "finalized": false,
+      "limits": [
+        "专业工程接续不等于真实拍摄、图像生成或成片认可",
+        "未执行付费生成、外部发送、采纳或定稿"
+      ]
+    },
+    "drama": {
+      "recorded_at": "2026-12-05T21:47:54.131Z",
+      "host_version": "hetu 0.17.7",
+      "package_sha256": "892e50ccb90398d5b67214bcb961c8dea70d335bf87b7b7112848cba0474540e",
+      "work_ref": {
+        "workspace_id": "workspace_79590add-049f-4e5c-9ce3-0cb7ecea3f73",
+        "kind": "drama",
+        "object_id": "drama_2bb0f29f-2c3b-47ee-92c2-47745188d54f"
+      },
+      "project_ref": {
+        "object_id": "ext_ba6a65f3-5d39-43d8-bd65-ebeda4a828f8",
+        "revision": 1,
+        "sha256": "f1c24754705c6be30d21dc007f5bb5d374892aff9132c4e6410ada941dbb164d"
+      },
+      "fixed_resource": true,
+      "independent_candidate": true,
+      "wrong_work_rejected": true,
+      "adopted": false,
+      "finalized": false
+    }
+  },
+  "book_formats": {
+    "files": [
+      {
+        "file": "书稿交付样本.html",
+        "bytes": 1501,
+        "sha256": "981847c6069f01019aca1bf1065c8fcb07d977343cca1f1c265ab2440d3b3c65"
+      },
+      {
+        "file": "书稿交付样本.epub",
+        "bytes": 2074,
+        "sha256": "b0ed496cd278b1cffdacb0b5f8029225efca6db65294d6c2b4c7b18fc77df866"
+      },
+      {
+        "file": "书稿交付样本.pdf",
+        "bytes": 14548,
+        "sha256": "cbf9b1e159989bd937b5c41824a959b263d9fa254252e9d325d914c8088b5434"
+      }
+    ],
+    "epub": {
+      "entries": 6,
+      "spine_documents": 1,
+      "zip_crcs_verified": true
+    },
+    "pdf": {
+      "pages": [
+        {
+          "page": 1,
+          "fonts": [
+            {
+              "name": "HetuExportSansSC-Regular-250",
+              "type": "Type0",
+              "size": 13428
+            }
+          ],
+          "text_characters": 27,
+          "raster_sha256": "97043ae168fb9029c2a8c7733a7560344754b36f9dcbb3d9a68dec49ea19862c"
+        },
+        {
+          "page": 2,
+          "fonts": [
+            {
+              "name": "HetuExportSansSC-Regular-250",
+              "type": "Type0",
+              "size": 13428
+            }
+          ],
+          "text_characters": 76,
+          "raster_sha256": "976f2de0177fad2adbefa8134a3243d1ffff24befd5506cf9f99958ea426b630"
+        }
+      ],
+      "page_number_labels": [
+        "1",
+        "2"
+      ],
+      "all_pages_visually_reviewed": true,
+      "renderer": "PyMuPDF 2.2"
+    }
+  },
+  "production_artifact": {
+    "file": "制片筹备包.html",
+    "bytes": 2841,
+    "sha256": "f62211d7277511fbec5ef62632f909614a9f0141c1f9fd9aac7dd6efb2932c7e"
+  },
+  "caption_formats": {
+    "files": [
+      {
+        "file": "字幕.srt",
+        "bytes": 136,
+        "sha256": "e37411598055f7d277cb91590947b5eb2a2e311d23f868c33729e80a45bef8ee"
+      },
+      {
+        "file": "字幕.vtt",
+        "bytes": 144,
+        "sha256": "dc692903684d9685f72b12b36c08c968420287a812d9f3a625774936532b3594"
+      },
+      {
+        "file": "字幕.ass",
+        "bytes": 664,
+        "sha256": "4eba968f117c77f65e93b18e97bc61bf0f53bf3370d4c322638751da9fef1f56"
+      }
+    ],
+    "cues_per_file": 2,
+    "cue_text_consistent": true
+  },
+  "fixture_adjustments": [
+    "当前构建入口和四款专业包从固定版本重新准备。",
+    "旧机器夹具按固定摘要与原操作回读。",
+    "书稿交付夹具首轮缺少 fflate，按固定 npm 锁文件在隔离副本安装依赖后复验。只增加编译样本保存。"
+  ],
+  "remaining": [
+    "原生图形宿主与辅助功能",
+    "同版正式安装及目标系统",
+    "创作模型和作者决定"
+  ]
+}

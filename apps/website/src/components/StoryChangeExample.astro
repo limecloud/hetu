@@ -1,0 +1,51 @@
+---
+import { route, type Locale } from '../lib/site';
+
+interface Props { locale: Locale; }
+const { locale } = Astro.props;
+const en = locale === 'en';
+const episodes = en ? [
+  ['Episode 4', 'Keep the half-letter at the ferry landing and hold back the ferryman’s confession.'],
+  ['Episode 5', 'Cut “Dad” from the doorway scene and try the existing reaction shot.'],
+  ['Episode 6', 'Put the halves of the letter together, then reveal who the ferryman is.'],
+] : [
+  ['第 4 集', '在渡口留下半封旧信，把渡船人的身份留到后面揭晓。'],
+  ['第 5 集', '删去门口对峙中的「爸」，用江岚已有的反应镜头试剪。'],
+  ['第 6 集', '等两半旧信拼合，再揭晓渡船人是谁。'],
+];
+---
+
+<section class="section story-change" id="story-change" aria-labelledby="story-change-title">
+  <div class="section-head">
+    <div><h2 id="story-change-title">{en ? 'What if the truth comes out two episodes later?' : '把真相晚两集揭晓，会牵动哪些戏？'}</h2></div>
+  </div>
+  <p class="section-intro">
+    {en
+      ? 'In Fog Harbor, the ferryman’s identity stays hidden until episode 6. Ask your Agent to trace the clues in the scripts and find footage for a rough cut. Review the affected scenes and clips before choosing what to revise.'
+      : '短剧《雾港》把渡船人的身份留到第 6 集揭晓。请 Agent 沿着原剧本找线索，从现有素材里找可试剪的镜头。读完受影响的场次、看过片段，再决定怎么改。'}
+  </p>
+  <dl>
+    {episodes.map(([title, detail]) => <div><dt>{title}</dt><dd>{detail}</dd></div>)}
+  </dl>
+  <a class="text-link" href={route(locale, 'blog/preview-before-production')}>
+    {en ? 'Read how the example works' : '读完整创作案例'} <span aria-hidden="true">→</span>
+  </a>
+</section>
+
+<style>
+  .story-change dl { margin: 24px 0; }
+  .story-change dl > div {
+    display: grid;
+    grid-template-columns: minmax(100px, 12%) 1fr;
+    gap: 20px;
+    padding: 14px 0;
+    border-bottom: .5px solid var(--line);
+    font-size: 14px;
+    line-height: 1.7;
+  }
+  .story-change dt { font-weight: 600; }
+  .story-change dd { margin: 0; color: var(--muted); }
+  @media (max-width: 760px) {
+    .story-change dl > div { grid-template-columns: 1fr; gap: 2px; }
+  }
+</style>

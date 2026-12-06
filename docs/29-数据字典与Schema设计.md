@@ -2,7 +2,29 @@
 
 ## 外部执行记录
 
+Bot事项沿原Bot受管存储的`items/`维护稳定`botitem`身份及全宿主连续序号，记录原Bot、WorkRef、来源客户端／聊天／线程与固定角色引用。保存状态为`planned|working|waiting|needs_you|done|canceled`，`item_ref={bot_id,item_id,revision,sha256}`用于每次修改及长文本读取。目录、事项、事件和原操作回执原子提交；事件保留真实Agent客户端或可信作者身份，不接受输入自报actor。标题、说明、完成标准、评论分别最多200／20000／2000／8000个Unicode字符；等待说明为单行200字，需要作者时必须有确切问题。
+
+延后时间不改变事项状态，过期后按原活动或唤回时刻计算；默认五天无更新归长期未更新，计划事项为十五天。关闭项归已关闭，明确重新打开时清除旧关闭说明。已读水位固定列表目录修订，旧列表不能把新事件标为已读；作者自己的事件不计Agent新活动。列表、链接与事件同时按条目和字节预算分页，长说明／问题／评论按固定事项修订与摘要读取，不能静默截断或将旧坐标套用新版本。执行事项记录不保存正文或媒体的第二份事实，关闭不构成作品采纳或定稿。
+
+评论在开放及关闭状态均可保存，保持原状态、关闭说明及关闭时刻；作者取消的事项只允许作者明确恢复。作者回复事件引用同事务的原投递回执，送达为`unknown|accepted|rejected`，受理另有原线程及`turn_id`；评论保存与模型回复不相互推导。尚未提交的评论按确切Bot及事项保存独立草稿修订，不占用聊天草稿或事项事件水位。
+
+事项详情的`chat_target`为实时只读投影：`session_id`、`is_home`及`fallback`来自Core核对的聊天记录，缺少可用主聊天时为null，不改变`source`或`item_ref`。来源记录仍存在时核验其原身份，确证缺失才查询原客户端的当前主聊天；损坏、读错或跨作品分别失败。回复意图保存实际目标、角色快照与线程，同键恢复不重新计算目标，也不因投影变化改写原审计来源。
+
+批量状态与延后的`expected_item_refs`固定同Bot的一至一百个不同事项版本。父回执的`result.items`逐项返回`item_ref`与`event_id`，并返回最终`catalog_revision`、`sent=false`及`work_completion_authority=false`；没有独立子操作键。批量复用原事项字段和事件格式，不新建事项副本、会话或作品事实。选择快照属于界面状态，不能因后台刷新自动替换其中的固定版本。
+
+结构化问题在原事项保存可选`ask`及`ask_event_id`，旧记录缺省不补写这些字段，原摘要保持。`ask`的上下文、问题、选项、推荐索引及多选按30的预算核验；普通`question`是同一结构的文字投影。原提问事件保存结构，作者回复事件的`reply_to`固定问题事件、逐题答案和明确跳过；问题已答投影从这些原事件及投递回执读取，不另存一份权威完成状态。旧问题的本机选择及手写草稿按其事件隔离，替换问题不将旧坐标、答案或输入套到新题。
+
+巡视配置使用Bot的可选`look_around:{enabled,every,weekdays_only,focus,since_ms?}`。`every`为`every-4h|every-2h|twice-daily|mornings`，本机时段分别是8／12／16／20点、8至20点每两小时、8／13点、8点；重点最多500个Unicode字符。缺省按已开启、每四小时、仅工作日和空重点读取，不改写旧Bot字节；首次已受理的作者对话后一个完整间隔才到期。明确重新开启时由Core固定新的`since_ms`，不接受机器自报起点。没有巡视运行适配的引擎不自动执行。
+
+巡视状态按原客户端及Bot保存首次对话锚点、已占时段、原活动／上次运行、休眠／用量中断与建议目录。只补当天最近时段，原运行未停止或有未知投递时不占新时段。运行复用固定Bot、原线程、阶段回执与单次输入，`background_run.kind`为`look-around`，绝对期限为10分钟；原记忆整理继续两分钟。巡视只读真实工具与命令，最后回复的建议不视为作品候选或正式任务。
+
+每次巡视最多五条建议，`title/why/ask`分别最多80／400／2000字，`link`可选。目录保留`open/started/dismissed/replaced`及原运行和处理时间，当前建议全部显示。链接忽略查询、锚点及GitHub PR／Issue或Linear实体之后的子路径，同链接去重；已忽略建议的原身份及标题抑制记录独立保留30天。开始只将原建议的`ask`放入该Bot原主聊天的未发送草稿，不自动投递、清空已有草稿或创建任务；失败沿原决定及草稿恢复。忽略只更新确切建议，不影响其他建议或既有成果。
+
+开始决定在建议上保留原`start_request`，作为`pending_starts`独立回读；宿主成功放入并回读草稿后，使用原开始操作键登记`placed`回执，才收起继续入口。此回执只确认草稿交接，不表示请求已发送或创作已完成。宿主以原会话、输入代次与`expected_draft_version`核验后追加请求，已有文字保持；回执丢失时先读取原草稿，已有原请求则不重复追加。切换Bot、主聊天替换或并发修改时保留原建议和未发送稿。
+
 计划配置使用Bot的可选`memory_upkeep:{enabled,every,since_ms?}`，`every`仅为`night|week`。缺省字段按关闭读取，不补写旧配置；`since_ms`由Core在明确开启时固定，公开创建和更新只接受`enabled/every`，不能自报开始时间。启用中的频率更新保留原开始时间，关闭后重新开启固定新的范围起点。配置仍参与原Bot修订和CAS，不获得其他聊天、作品或费用范围。
+
+计划状态按客户端与Bot保存已检查夜晚、原活动／上次运行、成功时段、连续失败及各聊天的成功用户项身份和正文摘要。运行同时保存原时段、启用起点及手动标记；状态与新运行在同一Core事务占用。只采集起点之后或成功用户项之后的新作者输入，不以改名、窗口尺寸或保存时间判断新聊天。应用资料并确认执行端停止后才推进成功锚点；用量中断单独记录，不增加连续失败，未知阶段不能被停止成功掩盖或释放为新投递。
 
 Bot资料保存于受管`homes/<bot_id>/`，目录头持有独立`home_revision`，SOUL.md、MEMORY.md及`memory/<topic>.md`各自具有`file_ref:{bot_id,path,revision,sha256}`。未显式保存的SOUL以当前简介为初始文本、其余以空文本呈现，不为读取创建资料；首次写入同时保存原始版本。正文、目录头、不可变版本、历史和原操作回执在同一Core事务落盘。路径只能是固定文件或安全主题名（Unicode字母、数字、下划线及连字符，最多80字符），不接收任意本机路径；主题归档保留旧版。
 
@@ -19,6 +41,8 @@ Bot资料保存于受管`homes/<bot_id>/`，目录头持有独立`home_revision`
 Bot专属工具使用独立`tools_ref:{bot_id,revision,sha256}`，与角色`bot_ref`分别执行CAS；工具变更不改写原聊天角色快照。受管`tool-profiles/<bot_id>.json`保存工具名、传输、启动配置及不可变credential_ref，环境变量和HTTP头原值只进入独立0600凭据文件。公开工具配置投影仅含名称、传输及私密字段掩码，URL／命令／参数仅由可信作者设置读取，原操作账本仅存摘要和结果，不存输入或凭据。缺省空目录具有稳定初始引用，凭据变化推进工具目录修订；旧凭据为原操作恢复保留。`tools_put.previous_name`可选，提供时固定要编辑的原项，`name`为目标名称；原项必须存在，目标不可占用另一项，替换及凭据保留在一次目录CAS和事务中完成，仅推进一次目录修订。`server.args`始终保存精确字符串数组，空字符串、空格及反斜杠不重新解释。
 
 Bot技能来源使用独立`skills_ref:{bot_id,revision,sha256}`，保存在`skill-profiles/<bot_id>.json`，不推进角色修订。自身来源保存不可变技能包身份、文件摘要及数量；受管包只接收安全相对路径、固定base64字节与逐文件摘要，保留旧包供原操作恢复。项目来源仅由可信作者设置从已登记项目选择固定路径，公共动作不接收本机路径。公开投影去除路径，原生宿主只读取确切Bot的获选来源，实际内容摘要与配置引用分别记录。Bot专属聚合技能根按Bot及内容摘要隔离，不写共同cwd或引擎全局目录；来源文件本身保持只读。
+
+Bot电脑资料是可信桌面投影，不是作品或会话的新事实源。`BotComputerInfo`包含当前`bot_ref`、系统`host:{name,platform,account}`、Bot资料`home_path`和原主聊天`chat`，固定`read_only:true`。`chat.status`区分`no-chat/missing-record/ready`，仅`ready`附带从原记录核对的`cwd`；已有聊天保留其`session_id/provider_id/surface`。本机账户不表示云端或引擎登录，资料目录不表示执行目录；读取不写回原记录，路径不进入公开Bot协议或MCP App。
 
 以下记录归本机外部执行应用服务，独立于作品文件和提供方历史；精确输入归 `contracts/schemas/external-execution.schema.json`，实现与验收归38及20。
 
@@ -66,13 +90,13 @@ MCP变更在同一`command_operations`中使用`command:mcp`，保存原`name/en
 
 ## 本机设置
 
-本机设置存储`schema_version=7`，由`local_settings`唯一拥有。`preferences.reading_profiles.novel/screenplay`分别保存完整的`font_family`、`font_name`、`font_size`、`line_height`、`paragraph_spacing`、`line_width`及`first_line_indent`；`document_theme`为跟随／清纸／暖纸／夜墨，`focus_paragraph`、`typewriter_scroll`及`smart_pairs`是独立开关。`preferences.agent_session`保存独立会话偏好，默认值唯一来自`contracts/agent-session-defaults.json`。具体枚举、长度和数值约束以`contracts/actions.json`为准，不将字体、滚动或主题写入作品。
+本机设置存储`schema_version=8`，由`local_settings`唯一拥有。`preferences.reading_profiles.novel/screenplay`分别保存完整的`font_family`、`font_name`、`font_size`、`line_height`、`paragraph_spacing`、`line_width`及`first_line_indent`；`document_theme`为跟随／清纸／暖纸／夜墨，`focus_paragraph`、`typewriter_scroll`及`smart_pairs`是独立开关。`preferences.agent_session`保存独立会话偏好，默认值唯一来自`contracts/agent-session-defaults.json`。具体枚举、长度和数值约束以`contracts/actions.json`为准，不将字体、滚动或主题写入作品。
 
 `preferences.shortcuts`是可选的独立输入偏好，包含`bindings`与`terminal_policy`，并可用`remembered`保留被停用的原组合；缺失时按`contracts/shortcut-defaults.json`解析默认，不自动改写旧文件。`bindings`按确切动作ID保存按键组合列表，空列表表示停用，缺失动作表示继承默认；每个组合固定物理按键`code`及实际启用的`primary/ctrl/alt/shift/meta`修饰项。数字标签使用`Digit1-9`整组。`terminal_policy`为`app-first|terminal-first`。配置只改变输入派发，不修改执行模式、作品授权、线程或历史；动作ID、组合格式、重复、数量及原生保留组合均在保存前核验。实际配置、用户编辑稿与最后已知配置分开，失败和未知结果不能以默认值覆盖。
 
 `hetu.local_settings.prepare`按`kind`使用互斥、闭合的输入分支：偏好要求`patch`，套件要求`agent_client/suite_id`并按需设置`install`及单一作品范围，机器连接只接收`agent_client`，存储清理要求`selected_ids/storage_snapshot`；各分支共用`summary/operation_key`。字段定义仍由同一Schema拥有，未指定必需项或混入其他类型字段在准备前拒绝，不创建方案、不占用原准备键或改变设置。客户端是否实际支持安装由运行时能力核验，不因Schema参数有效就保证安装可用；已有固定方案、存储版本和恢复身份不变。
 
-`preferences.execution_mode` 只接受 `auto|confirm`，新安装与首次补入执行策略的旧设置默认 `auto`，已有显式选择保持。执行策略与阅读档案同属本机设置，只有这一份事实源；CLI、MCP 和 Skills 读取实际值，不缓存另一套默认。第一、二版先补齐执行策略，第三版补入完整会话偏好并到第五版；第四版只新增`terminal_focus_on_hover=false`，保留其他会话偏好、策略修订、关联及安装记录。迁移固定原字节到`migrations/v<原版本>/settings.json`，与新设置原子提交；推进设置修订使旧CAS过期，重开不重复迁移。未知版本、缺字段、非法值或不同迁移原件均拒绝并保留原文件。
+`preferences.execution_mode` 只接受 `auto|confirm`，新安装与首次补入执行策略的旧设置默认 `auto`，已有显式选择保持。执行策略与阅读档案同属本机设置，只有这一份事实源；CLI、MCP 和 Skills 读取实际值，不缓存另一套默认。第一、二版先补齐执行策略，第三版补入完整会话偏好并到第五版；第四版补入`terminal_focus_on_hover=false`，第七版补入`chat_line_height=1.5`，保留其他会话偏好、策略修订、关联及安装记录。迁移固定原字节到`migrations/v<原版本>/settings.json`，与新设置原子提交；推进设置修订使旧CAS过期，重开不重复迁移。未知版本、缺字段、非法值或不同迁移原件均拒绝并保留原文件。
 
 更新档案使用字段级深合并，只改变本次明确字段，不替换另一类型或未指定字段；相同字段仍受整体修订CAS约束。修订1公开入口的旧字体／字号／额外行距／缩进字段在边界转为小说档案，读取投影按需计算旧字段，不持久化第二份值；旧字段与同次新档案字段混用时拒绝，避免优先级不明。
 
@@ -253,6 +277,10 @@ DispositionRecord 包含 `schema_version, report_id, finding_id, revision, expec
 字幕资产采用`schema_version=3.0.0,kind=caption,blob.media_type=text/vtt,blob.validation=utf8_webvtt`，必须有不可变`work_ref`；WebVTT原字节不超过1MiB，完整UTF-8、文件头及控制字符核验不等于专业字幕解析或音画对齐。旧1.0／2.0素材与music／visual线索保持原义，不能将旧记录改成字幕。
 
 视频成果带字幕时采用`schema_version=2.0.0,caption_tracks[]`，每轨为`id,label,language,asset_ref,source_object_ref?`，最多16轨且ID唯一。`asset_ref`固定同作品的WebVTT资产；可选专业来源为`owner_plugin_id,object_id,revision,sha256`，只核验保留记录及摘要，不把来源声明当作字幕对声证明。新增或更换字幕创建新成果，旧成果、旧字幕及位置意见不改写。字幕字节按既有`hetu.assets.read_blob`读取；专业原工程及SRT／ASS仍归原插件。
+
+记录复用片段的视频成果采用 `schema_version=2.1.0`。`clip_mappings[]` 保存同一视频作品的 `source_media_ref` 及来源区间 `source_range`、产出区间 `output_range`。两端使用各自固定媒体的流时基，区间含开始、到结束前。每份成果最多登记 100 条不同映射，支持同时保存字幕。可选 `impact_handoff` 固定所选候选及继续意见的引用，正文与意见仍由原任务保存。记录随成果一起入事务，历史版本沿原摘要读取。
+
+关联视频返工意见的成果采用 `schema_version=2.3.0`。`revision_source` 保存原 `feedback_id`、修订、摘要及可选本版区间。原意见固定所属前版、开始和结束刻度以及时基。本版区间使用本版时基。前版和本版必须属于同一视频分集，原意见正文按原记录回读。
 
 ## 9. 操作、审计与本机授权
 
@@ -587,9 +615,13 @@ TaskGrant、CheckoutRecord 和 ContinuationReceipt 留在本机私有存储或�
 | 表面切换记录 | 原／目标表面、原线程、切换原键、轮次边界、输入权释放、只读观察／回退引擎退出、连接结果及代次 | 冻结投递后交接；非当前TUI只读保留原生草稿；失败保留原会话；新线程必须标为新建并保留接续来源 |
 | PTY运行投影 | 受管进程引用、cols／rows、连接状态、退出结果、有限scrollback及回放标识 | 终端输出和回放不证明消息受理、线程恢复或Core保存；不作为作品事实 |
 | 本机会话内线程投影 | 当前thread ID及`threads`中的历史thread ID、消息、工具、名称、未发送草稿与固定引用 | 仅同一WorkRef内原生新建／恢复；成功响应、占用与私有存储先完成再交输入权。线程历史不扩展作品权限，也不加载其他本机会话或外部线程 |
-| 会话草稿与阅读位置 | 会话ID、未发送文本、草稿修订、固定来源标签、消息锚点／终端视口 | 每次修改推进本机草稿修订；历史回读不清除新草稿，发送受理只消费原修订。切换作品不丢草稿、不将旧附件带入新会话；秘密授权不进入标签 |
+| 会话草稿与阅读位置 | 会话ID、未发送文本、草稿修订、固定来源标签、受管附件引用、消息锚点／终端视口 | 每次修改推进本机草稿修订；历史回读不清除新草稿，发送受理只消费原修订。切换作品不丢草稿、不将旧附件带入新会话；秘密授权不进入标签 |
+
+第 2 版宿主记录保存上传最后活动时间，用于清扫尚未引用的上传。附件认领后以旧宿主可读取的第 1 版记录持久保留原引用和字节。没有可信活动时间的原第 1 版记录继续保留。清扫区目录仍使用原附件标识，按原记录接续清理。
+
+执行附件引用为`attachment_id/name/mime_type/byte_length/sha256`，不接收调用者提供的宿主路径。存储Owner固定`work_ref`及`session_id`，或`bot_id/item_id`；接收聊天的认领记录不改原Owner或字节。上传记录固定声明长度、原开始键、已落盘分块摘要和已接收偏移；提交后引用不可变。每块最多384KiB原字节／512KiB规范base64，空文件也须空append。读取按偏移分块，符号链接、硬链接、摘要或真实图片格式不符均拒绝；提交不等于向模型发送。单宿主最多1024份保留上传、声明字节合计2GiB，达到预算后明确失败并保留原记录，不静默清除草稿或未知操作。
 | 会话成果回读投影 | 原工具／轮次、Core动作、固定成果引用、回读状态、标题与导航目标 | 仅从受管河图MCP真实回执提取，使用当前Codex精确授权重新读取；不信聊天末句，不复制领域头。失败、旧版与未支持回读分别显示；投影不持久化成作品事实 |
-| 会话外观偏好 | 独立GUI字体／字号／代码字号／宽度／对比度、跟随终端；TUI字体／行高／光标／历史／渲染与行为 | 归共享local_settings；与文稿排版、窗口缩放及执行策略分离；字段默认和范围见10 |
+| 会话外观偏好 | 独立GUI字体／字号／代码字号／正文行高／宽度／对比度、跟随终端；TUI字体／行高／光标／历史／渲染与行为 | 归共享local_settings；与文稿排版、窗口缩放及执行策略分离；字段默认和范围见10 |
 
 新增各行是本轮目标数据语义，不能据此推定安装版已输出对应字段。实现时进入已有本机设置或会话存储的版本化Schema，不向作品本体新增聊天实体，不让Skills直接改私有记录。会话外观偏好与默认表面沿同一设置修订CAS更新，缺省采用10的默认值；保留既有显式字体和字号，非法值有可见修复结果。迁移只执行一次并可沿原键恢复，不清理引擎认证、旧会话或作品。
 
@@ -692,6 +724,8 @@ AssetDesign与AssetSelection继续拥有资料设计和用途选用，MediaArtif
 | conversation_decision | channel、authorization_note、原管理绑定、proposal_sha256、decision、recorded_by／at | 登记者为Agent，不冒充作者；登记本身不执行 |
 | 文稿快照决定 | snapshot_id、SHA、仓库实例、客户端／授权修订、真实指令 | 独立私密授权Store；900秒期限，原键回读不延长决定 |
 | 模型设置回执 | 客户端、原键、输入摘要、旧设置SHA和真实指令 | 与connection.json同事务；回执仅含非敏感设置与新摘要，密钥不进入回执 |
+| Linear 授权操作 | 河图账号、设备、Bot、操作键、站点、OAuth Client、actor 与可选工作区 | 网站保存 PKCE 验证值和状态，换码认领时清除验证值。状态按原操作回读 |
+| Linear 本人工作区与安装 | 本人链接固定河图账号、Linear 工作区和成员。安装固定 OAuth Client、工作区和应用身份 | 本人目录投影身份。安装在网站独立保管加密凭据，设备和作品均不持有令牌 |
 | 插件安装状态 | 包快照路径／SHA、显式启用选择、依赖状态、操作回执 | 同一PluginInstallations Owner；进程锁、CAS、原键与原输入摘要；GUI不能覆盖另一入口的新状态 |
 | 插件会话授权 | WorkRef、插件ID／SHA、类型Schema、objects权限及原管理绑定 | 作品外私密Store；原管理授权撤销／重授后旧授权不可复活 |
 
@@ -795,3 +829,41 @@ erDiagram
 作品选择使用已有WorkRef和创作库登记，不向SessionLaunch增加任意workspace_path或cwd。会话范围固定后不能原地换作品。非Codex回执文件仅保存AgentTool公开投影，记录本会话真实tools/call的ID、名称、完成状态与脱敏结果，限定条数与字节预算；management_ref、Token和密码不入投影。该文件不构成领域数据库或保存权威，成果展示必须重新验证归属、固定修订及摘要。
 
 存储空间复用本机设置方案，新增storage_cleanup类型，固定profile身份、候选相对路径、文件身份／大小／SHA-256和选择摘要。只认宿主固定缓存目录与removed会话，拒绝链接、硬链接、待恢复投递及有草稿记录。执行结果逐文件持久化，已完成项不再次删除新文件，丢回执沿原方案和执行键恢复。
+
+## 固定交接与成果回传的数据设计
+
+首期沿现有文件和事务模型。图中实体描述原记录关系和界面投影。
+
+```mermaid
+erDiagram
+    WORK ||--o{ TASK : "拥有"
+    TASK ||--|{ REQUEST : "固定请求修订"
+    TASK ||--|| TASK_STATE : "当前观察状态"
+    REQUEST ||--o{ FEEDBACK : "固定公开意见"
+    REQUEST ||--o{ SUBMISSION : "接收批次"
+    TASK_STATE ||--o{ SUBMISSION : "按提交顺序引用"
+    SUBMISSION ||--|{ CANDIDATE : "包含"
+    OPERATION ||--o| SUBMISSION : "记录提交结果"
+    WORK ||--o{ VIDEO_MEDIA : "拥有固定媒体"
+    VIDEO_MEDIA ||--o{ CLIP_MAPPING : "作为本版"
+    VIDEO_MEDIA ||--o{ CLIP_MAPPING : "作为来源"
+    CANDIDATE o|--o{ VIDEO_MEDIA : "关联所选方案"
+    FEEDBACK o|--o{ VIDEO_MEDIA : "关联继续意见"
+```
+
+| 记录或投影 | 固定身份 | 保存与读取 |
+| --- | --- | --- |
+| 原任务与请求 | `WorkRef`、`TaskLocator`、完整 `TaskRef` | 固定请求保存可改范围与参考来源。同一任务的请求修订历史可读。交接可引用原 `FeedbackRef` |
+| 任务观察状态 | 任务标识、状态修订及摘要 | 当前头沿 `.hetu/tasks/<task_id>/state.json` 核验，`submission_refs` 保存已提交引用和顺序 |
+| 提交批次与候选 | `SubmissionRef` 的 `submission_id`、`sha256` 和原请求引用 | 批次沿 `.hetu/tasks/<task_id>/submissions/<submission_id>.json` 读取。候选正文仍走原固定文件及读取合同，批次保留其引用的公开意见 |
+| 改动方案的费用 | 候选中的 `impact_costs` 与对应任务来源序号 | 预计新增支出及已发生费用各保留原金额字串、币种和依据。其来源属于同一固定候选，随批次摘要核验 |
+| 改动比较的起始选段 | 请求的 `target_ref` 和可选 `focus_range` | 起始选段保存原稿的 UTF-8 半开字节范围及原句，随请求摘要核验。缺省时以整集为起点 |
+| 原操作回执 | 调用主体、原动作、`operation_key` 与输入摘要 | 沿原操作账本核验。同键同输入返回原提交。事务按现有规则恢复 |
+| 待审提示与确切跳转 | `WorkRef`、原 `TaskRef`、`SubmissionRef` | 从已提交记录派生。当前视图记忆已观察引用及当前选中批次。界面状态可丢弃，重开时从原任务恢复 |
+| 改动影响比较中的视频片段 | `video_clip` 来源的 `work_ref`、`media_ref`、`start_tick`、`end_tick` | 任务来源保存固定引用及片段元数据摘要，媒体记录与字节仍归视频作品。候选通过固定来源序号引用，任务详情按同一序号派生已核验的流时基，用于显示区间。片段详情仍按原引用读取 |
+| 用于后续创作的公开意见 | 原 `FeedbackRef`、所选 `CandidateRef`、`future_resource_ref` | 意见固定当时的理由、`future_constraint` 的范围及约束，并指向同事务保存的资料草稿。资料后续修订归作品资料，采用时生成独立修订 |
+| 交付文件的片段来源 | 来源和本版的固定媒体、区间及可选 `impact_handoff` | 视频成果持有来源映射。候选、意见及历史各从原任务回读。交付清单提供两端时基及对应区间 |
+
+任务状态中的提交引用用于枚举，界面用作品、任务、请求修订及完整提交引用完成去重和定位。状态修订变化还可能来自工作稿或公开意见，展示新稿前必须核验提交引用。`received_at` 用于显示时间，提交顺序沿任务状态记录。
+
+固定历史和尚无提交的旧任务沿现有读取逻辑处理。首期无需新数据库表、第二份完成文件或作品迁移。读取失败保留已显示批次。正在编辑的正文和意见由各自工作面的既有草稿机制保存。

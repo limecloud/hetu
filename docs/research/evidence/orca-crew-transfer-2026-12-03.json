@@ -1,0 +1,40 @@
+{
+  "reference": {
+    "orca_commit": "0ebba154500614b001e56b29465e0399049f31d8",
+    "resource_ownership_transfer": "ev_d39a567d370debb3887ebe2708f37393fa02172fa350d5cc3c729141174a2c42",
+    "dispatch_transaction": "ev_609edca734a2e7f2f5f2a8451d40e898a0cdd263ce4e315a5696f25c437ca2c1"
+  },
+  "verification": {
+    "agent_tests_passed": 265,
+    "agent_tests": "ev_7d83b6a8db8ed8a3ccf065e3c065960663dc364f21b3453e7509a5d3af39dbb4",
+    "external_execution_tests_passed": 99,
+    "external_execution": "ev_c49174399e6fae3939ab494b222c218136d23f1f2fe10e276edb77caa5b44596",
+    "source_headless_passed": 23,
+    "source_headless": "ev_154c376c05305011be24db710d0fd88787647e22df1f0c6054d9424579a7c5a7",
+    "source_native": "ev_b102eb330ea6a8c4f7393dad648cea9bc39afec9f60408efe01aacfa35f23158",
+    "candidate_headless_passed": 23,
+    "candidate_headless": "ev_a7f9e4b10b577061445ed4245866e5ea2c6e91d9662d4b5e33d4829a53b9530f",
+    "candidate_native": "ev_873ad305404a73f7c6a81fd3152cf9ea9d6f9b8c7e58dfabbbb6bd86929559be",
+    "external_model_calls": 0,
+    "initial_wire_assertion": "ev_18e66e61245f0cfce1cb789821d190849bb5c02c501d8ab734e5a8b0fd16021a",
+    "initial_receipt_test": "ev_08c8aa313d03c33d3b5563922238ec977b14a2cfd8b29ce3d93a7394c55abd18",
+    "corrected_receipt_test": "ev_9eefa7992b8f873dd824bca4afd9f990c028b8658c58551456767f8d35e144fb",
+    "corrections": [
+      "按原执行线程统计派发，排除独立协调线程收到报告后开启的轮次。",
+      "丢失后续派发回执前先等待原报告持久化，明确区分前序轮次结束与后续投递未知。"
+    ]
+  },
+  "candidate": {
+    "version": "0.17.7",
+    "platform": "macOS arm64",
+    "source_sha256": "e37f491ec0f0f5ea62bb5f2e4d7b3b4f257845c0459222beb953750a65627be3",
+    "app_artifact_count": 3163,
+    "integrity": "ev_0c89a3a4037b58954933b0670922e675895c5fb8ec52619ce04260563e92e6d3",
+    "installed": false,
+    "original_install_source_prefix": "8f8bb517",
+    "native_electron_window_launched": false
+  },
+  "open": [
+    "当前证据覆盖受管 Codex 聊天同进程后续派发。无窗口执行端、终端资源及实际桌面继续验收。"
+  ]
+}

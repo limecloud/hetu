@@ -99,6 +99,10 @@
 .journal-article h2 { line-height: 1.65; }
 .journal-article blockquote { margin: 32px 0; padding: 24px 0; border-block: 0.5px solid var(--jade-6); color: var(--jade-12); }
 .journal-article blockquote p:last-child { margin-bottom: 0; }
+.case-screenings { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 20px; margin-block: 24px; }
+.case-screenings figure { margin: 0; min-width: 0; }
+.case-screenings figcaption { font-size: 14px; font-weight: 600; margin-bottom: 8px; }
+.case-screenings video { display: block; width: 100%; height: auto; aspect-ratio: 720 / 404; border-radius: 8px; background: #000; }
 .journal-related { margin-top: 56px; padding-top: 32px; border-top: 0.5px solid var(--line); }
 .journal-related h2, .journal-invitation h2 { font-size: 24px; font-weight: 600; margin-bottom: 24px; }
 .journal-related > div { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 48px; }

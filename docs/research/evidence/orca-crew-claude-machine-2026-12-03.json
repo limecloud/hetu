@@ -1,0 +1,35 @@
+{
+  "reference": {
+    "orca_commit": "0ebba154500614b001e56b29465e0399049f31d8",
+    "retained_worker_and_resume_sources": "ev_982362a155b70e5f890b36076e6bf6c7237f51a0261d25f5b95b32a8396119c2"
+  },
+  "verification": {
+    "craft_evidence": "ev_09f3f19597dc8b1eacbb07332b6bfe7e6e8a33439ac1cd2f572c454f5c6b357c",
+    "engine": "Claude Code 2.1.332",
+    "source_external_execution_tests_passed": 100,
+    "core_external_execution_tests_passed": 123,
+    "public_cli_and_stdio_mcp": [
+      "MCP 启动，CLI 只读同一派发。隔离终端由作者输入路径处理原生信任提示，再用同一键继续。",
+      "改动任务、跨作品、跨机器客户端和旧代次均被拒绝。confirm 拦截继续派发，允许读取原派发与归档。",
+      "每次验收只有一次本地模型请求。按原派发读取原进程组退出和终端归档。"
+    ],
+    "real_auto_release_ms_after_report": {
+      "source": 122176,
+      "candidate": 135826,
+      "source_after_controller_restart": 120839
+    },
+    "source_controller_restart_preserved_original_pid_and_report": true,
+    "engine_alive_before_120_seconds": true,
+    "external_model_calls": 0
+  },
+  "candidate": {
+    "platform": "macOS arm64",
+    "version": "0.17.7",
+    "source_sha256": "8840338d37473f182e07433b28f74ccf1c0ecbf81d92f8ac8ea333b5b6528488",
+    "artifacts_verified": 3751,
+    "signing": "ad-hoc-development",
+    "installed": false,
+    "installed_source_prefix": "8f8bb517",
+    "native_electron_window_launched": false
+  }
+}

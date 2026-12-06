@@ -4,6 +4,39 @@ That single comment can change a scene’s suspense. The immediate question is w
 
 If polished generation comes first, a misplaced cut can make beautiful footage expensive to revise. Use material that lets you inspect the decision you are actually making.
 
+## Move the reveal two episodes later
+
+In the short-drama example Fog Harbor, the ferryman originally tells Jiang Lan that he is her father in episode 4. In the revised version, viewers see her pocket half of an old letter and discover the truth in episode 6.
+
+Ask the Agent to compare the scripts with the available shots. Move the confession out of episode 4. In the doorway scene in episode 5, change “Dad, how dare you come back?” to “How dare you come back?” and try the existing four-second reaction shot. In episode 6, put the halves of the letter together before the ferryman says who he is. Flag any shot whose link to a script scene still needs checking.
+
+With the reveal in episode 4, viewers know the relationship going into the confrontation. With the reveal in episode 6, the same reaction shot makes viewers wonder whom Jiang Lan recognized. Both cuts below reveal the truth in episode 6, and both reach the reaction shot at 0:08. After the footsteps, notice what you suspect before Jiang Lan speaks.
+
+<div class="case-screenings">
+  <figure>
+    <figcaption id="fog-harbor-pause-4s">Four-second pause · 21-second cut</figcaption>
+    <video controls playsinline preload="none" width="720" height="404" poster="/media/fog-harbor/reaction.jpg" src="/media/fog-harbor/pause-4s.mp4" aria-labelledby="fog-harbor-pause-4s">
+      <track kind="captions" src="/media/fog-harbor/pause-4s-en.vtt" srclang="en" label="English" default>
+      <track kind="captions" src="/media/fog-harbor/pause-4s-zh-CN.vtt" srclang="zh-CN" label="简体中文">
+      <a href="/media/fog-harbor/pause-4s.mp4">Open the four-second pause cut</a>
+    </video>
+  </figure>
+  <figure>
+    <figcaption id="fog-harbor-pause-2s">Two-second pause · 19-second cut</figcaption>
+    <video controls playsinline preload="none" width="720" height="404" poster="/media/fog-harbor/reaction.jpg" src="/media/fog-harbor/pause-2s.mp4" aria-labelledby="fog-harbor-pause-2s">
+      <track kind="captions" src="/media/fog-harbor/pause-2s-en.vtt" srclang="en" label="English" default>
+      <track kind="captions" src="/media/fog-harbor/pause-2s-zh-CN.vtt" srclang="zh-CN" label="简体中文">
+      <a href="/media/fog-harbor/pause-2s.mp4">Open the two-second pause cut</a>
+    </video>
+  </figure>
+</div>
+
+The shorter cut uses the first two seconds of the original reaction shot. Both cuts use illustrations, dialogue captions and temporary sound to help you judge the timing of the pause and the reveal. For acted footage, also check eyeline, lip movement, sound and the neighboring shots.
+
+Fog Harbor kept the four-second pause for the preview. The first four seconds of the source shot play from 0:03 to 0:07 in the episode 5 preview and from 0:08 to 0:12 in the combined cut above. In Hetu, open the reuse details to check both intervals, or open the approval history to revisit the decision. [Approve and revisit a preview in Hetu](/en/docs/video/)
+
+Once you choose, record the reason in a sentence. “Let the audience suspect it in episode 5, then answer the question when the letter comes together in episode 6.” The next Agent can start from that script and note. If you want the same choice to guide the rest of the mystery, save it as a constraint for that storyline. [Hand off a change that spans episodes](/en/docs/screenplays/)
+
 ## Different material answers different questions
 
 Read the script to judge motivation and whether dialogue reveals too much. Use an animatic with temporary sound to explore pauses, cuts and reveals.
@@ -34,7 +67,7 @@ Before generation, agree on outgoing content, model mode, duration, sound and sp
 
 Before delivery, verify the confirmed video along with source media, subtitles, audio and an editable project. A useful preview helps you see the problem, choose a direction and continue the work.
 
-See [From preview to finished video](/en/docs/video/) for the workflow. The doorway example illustrates a method; it is not a completed production case or a promise of savings or generated quality.
+Fog Harbor tests the timing of the reveal with illustrations, subtitles and temporary sound. [From preview to finished video](/en/docs/video/)
 
 
 ## Use only what this work needs

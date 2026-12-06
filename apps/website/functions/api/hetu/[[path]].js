@@ -1,3 +1,5 @@
 import { handle } from '../../../server/router.mjs';
 
-export const onRequest = ({ request, env }) => handle(request, env);
+export const onRequest = context => handle(
+  context.request, context.env, task => context.waitUntil(task),
+);

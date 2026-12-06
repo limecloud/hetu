@@ -1,0 +1,98 @@
+{
+  "date": "2026-12-03",
+  "reference": {
+    "orca_commit": "0ebba154500614b001e56b29465e0399049f31d8",
+    "craft_evidence": "ev_982362a155b70e5f890b36076e6bf6c7237f51a0261d25f5b95b32a8396119c2",
+    "implementation_paths": [
+      "closed-worker-terminal.ts",
+      "worker-follow-up-placement.ts"
+    ]
+  },
+  "verification_evidence": "ev_fd97a73dd428e28f0680366cf7e3cf73a53b20e4de70e929e3b33b321c6feceb",
+  "findings": [
+    "fnd_50"
+  ],
+  "source": {
+    "desktop_typecheck_and_build": true,
+    "core_machine_binaries_build": true,
+    "node_pty_helper_and_business_checks": 15,
+    "headless_workbench_regression": 23,
+    "native_public_cli_mcp": {
+      "engine": "Claude Code 2.1.332",
+      "public_cli_and_mcp": true,
+      "same_original_pty_pid": true,
+      "same_original_native_session": true,
+      "distinct_original_turns": true,
+      "author_draft_blocks_followup": true,
+      "retention_inherited": true,
+      "only_successor_may_close": true,
+      "original_report_remains_readable": true,
+      "successor_archive_read": true,
+      "original_native_uuid_reopened": true,
+      "distinct_author_owned_pty": true,
+      "stale_generation_rejected": true,
+      "same_key_does_not_restart": true,
+      "third_request_contains_original_conversation": true,
+      "loopback_requests": 3
+    },
+    "native_headless_workbench": {
+      "headless_agent_crew_provider_picker": true,
+      "same_pty_pid_for_both_real_claude_tasks": true,
+      "transferred_resource_visible": true,
+      "successor_closes_and_archives": true,
+      "opens_released_claude_conversation": true,
+      "opens_in_active_workspace": true
+    }
+  },
+  "candidate": {
+    "integrity": {
+      "source_sha256": "5cad957756429352e41077b3f91b8a05885d30e5394f74a071ece2944da632dd",
+      "artifacts": 3751,
+      "code_signature_verified": true,
+      "version": "0.17.7",
+      "platform": "darwin",
+      "arch": "arm64"
+    },
+    "native_public_cli_mcp": {
+      "engine": "Claude Code 2.1.332",
+      "public_cli_and_mcp": true,
+      "same_original_pty_pid": true,
+      "same_original_native_session": true,
+      "distinct_original_turns": true,
+      "author_draft_blocks_followup": true,
+      "retention_inherited": true,
+      "only_successor_may_close": true,
+      "original_report_remains_readable": true,
+      "successor_archive_read": true,
+      "original_native_uuid_reopened": true,
+      "distinct_author_owned_pty": true,
+      "stale_generation_rejected": true,
+      "same_key_does_not_restart": true,
+      "control_broker_crash_reconnects_same_pty": true,
+      "third_request_contains_original_conversation": true,
+      "loopback_requests": 3
+    },
+    "native_headless_workbench": {
+      "headless_agent_crew_provider_picker": true,
+      "same_pty_pid_for_both_real_claude_tasks": true,
+      "transferred_resource_visible": true,
+      "successor_closes_and_archives": true,
+      "opens_released_claude_conversation": true,
+      "opens_in_active_workspace": true
+    }
+  },
+  "observed_failures": [
+    "长沙箱目录使 Claude 缩短历史目录名。原固定路径探测遇到 ENAMETOOLONG 后提前返回，修正为继续按原 UUID 查找提供方缩短的目录。",
+    "工作面首轮运行目录错误，改从 apps/desktop 运行后通过。一轮机器验收使用了前次请求计数文件，改用独立路径后通过。",
+    "首轮打包遇到旧 MCP 工作台清单。重新生成后仅清单摘要变化，HTML 及其他资源逐项一致，候选装配通过。",
+    "两次源码控制端专项的独立运行分别碰上打包重链 CLI 和前序派发在预算内未结算。最终随包 CLI／MCP 完整复验覆盖控制端退出和原 PID 接回。"
+  ],
+  "model_transport": "本机隔离 SSE 回环。两次原任务及一次手动接续。重开本身零请求，手动请求包含前两次的原生历史。",
+  "installed_build": "8f8bb517",
+  "pending": [
+    "覆盖安装",
+    "真实 Electron 窗口和系统输入",
+    "Claude Crew 收件",
+    "其他提供方及系统"
+  ]
+}

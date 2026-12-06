@@ -1,0 +1,954 @@
+{
+  "reference_commit": "0ebba154500614b001e56b29465e0399049f31d8",
+  "reference_evidence": "ev_5e13c8b066dec0d7897534f9279b5846d09497b1c1876649f545a1dad971f3f3",
+  "truncated_checkpoint_text_intensity": {
+    "baseline": "锁定的 xterm 序列化器在切换粗体和暗淡属性时使用 SGR 22，原包复现两个缓冲区的属性丢失",
+    "macos_install": {"version": "0.17.7", "source_sha256": "625a52782db39439e497c20326cf991d420e1d4b5fdf70a741efd4340108955d", "bundle_entries": 3176, "previous_bundle_retained": false},
+    "regression": {"terminal_node_passed": 28, "chromium_passed": 8, "installed_pty_passed": 2, "agent_parallel_passed": 299, "agent_parallel_failed": 1, "failed_case_focused_retry_passed": true},
+    "mcp_workbench": {"previous_candidate_stdio_passed": 3, "machine_artifacts_byte_identical": true, "full_journey_first_attempt_missing_fixture": true},
+    "craft_anything": {
+      "finding": "fnd_95",
+      "installed_pty": "ev_0d77a000af8aacd68b5717b807f2378484e17cf958dffb4ea62919db40b6d778",
+      "installation": "ev_85c1a9d38f7ef1b55af8a7468474179c15fa78102435acad55eb99edae15baeb",
+      "chromium": "ev_96f218125e52ccbddfd30eb59921de1dce6a8d1bd83c2a35af528052b7d34f7b",
+      "agent_timeout": "ev_94c3c1a0db5fcf849ab84784418f73c5c176da17c004af420568d1183a5f3027",
+      "agent_focused_retry": "ev_6277f5124274b4f2a938b0cc113c8a11cb12a1fba48d5d31d03dbe95cb856013",
+      "mcp_full_journey": "ev_22f54fe583af63500a0ae7b3fe2e768c12eca76850698b3ac0c41efebda21ce0",
+      "mcp_machine_artifacts": "ev_8c1bd504948b51c113764f9e68ed38c30097e3cd0995092d52047498a2456f0c"
+    }
+  },
+  "truncated_checkpoint_wraps": {
+    "baseline": "旧安装制品丢失首条保留行的续行标记。xterm 对照还复现全行擦除后的续行多出连字符。",
+    "verified": ["真实受管 PTY 的首条截断历史", "普通屏和备用屏的宽字符、擦空续行与显式换行", "控制端重接保留同一 PTY PID", "继续收取输出及 10、15、7 列的缓冲行和光标一致"],
+    "headless_terminal_passed": 8,
+    "agent_regression_passed": 300,
+    "macos_install": {"version": "0.17.7", "source_sha256": "d6e9a28009b9801d57defbbfabc9a348d66652e03ca738be2151beb89f555dd1", "bundle_entries": 3176, "previous_bundle_retained": false},
+    "craft_anything": {
+      "finding": "fnd_94",
+      "old_installed_pty": "ev_d26d00d572c7619de8aa8061b123372267a59dce907b7972a8f7254b961c961c",
+      "new_installed_pty": "ev_d7f135e69b22ab9eadaee802e410c6b73e4dce062a1bf33f785102c2704c7eaa",
+      "headless": "ev_f70edeeffebadc2edb9c187d038522474033257cb3c41eeb004c5f7b809fa1bf",
+      "installation": "ev_9c1ff31fade630d5b2fb30458e2fda986649514d37fcc5d8336972aa7d7b6ba8"
+    }
+  },
+  "worker_dock_hover_and_keyboard": {
+    "hover_open_ms": 150,
+    "hover_close_ms": 240,
+    "headless_passed": 4,
+    "verified": ["悬停从摘要进入列表", "鼠标固定及外部点击收起", "键盘焦点保留和返回", "聊天内 Esc 收起面板且零 turn/interrupt"],
+    "macos_install": {"source_sha256": "836f904f8d7dd7a87a478005ac6ed9b91b89d0be58b664350b9a629741b0de53", "bundle_entries": 3176, "previous_bundle_retained": false},
+    "craft_anything": {"finding":"fnd_92","reference":"ev_b5aecfa42588003fbd8f2d8785084e90cc9683dd649ff64b88a9b6f08cb9a461","tests":"ev_3203f6e7f513d8897ab342d9ccf87b94162da6734c12a1d24b79a7bda1f5e275","installed":"ev_acb2235bdecaf2ae41c46763527c47fa4bb0535572c013ce834479e9c9598a72"}
+  },
+  "native_linux_arm64_development_package": {
+    "environment": "Colima ARM64、Ubuntu 22.04 ARM64、Xvfb、Openbox、GTK、X11、原生 Electron 42.11.18 和 Node 25.0.0",
+    "source_sha256": "60af2b1e8609ff7ab7591fc67ba6143c9003de7cd3191b4343af68c173a97e74",
+    "bundle_entries": 2975,
+    "rust_profile": "dev",
+    "verified": ["原生 node-pty 和四个 Rust 机器程序", "X11 PNG 逐像素复制及 UTF-8/CRLF 逐字节复制", "GTK 打开、保存取消及原字节保存", "真实 Codex 单次环回及原线程、原附件重开", "原 Shell 及宿主 PID、未提交输入、输出回放、旧代次拒绝和显式回收", "随包 CLI 执行模式、App Server 握手、MCP 发现及插件 CLI 帮助"],
+    "harness_recovery": ["默认优化的 hetu-core 遇到 OOM，使用单作业开发包", "容器 PID 1 未回收孤儿进程，隔离运行使用 tini 子进程回收", "容器 64 MiB 共享内存不足导致 Chromium 字体服务退出，隔离 Electron 使用 --disable-dev-shm-usage"],
+    "craft_anything": {"finding":"fnd_93","bundle":"ev_24c7160b5af58075d2c5bd5eb710f4b4ed516d0b9a665bff4ec9648c06bdbbaf","attachments":"ev_0ff180d1703d3f6a7592ac0ff779d5b139d1126bdf923bcfcd473039995c5bb9","shell":"ev_ef2ccd32e0c5287d72f7f4577d291a7c32eece48a8f2b43069338311edf23555","machines":"ev_54483a236f3e15259143b51042dbeb70c6cadb5dfe70367ad32f0b6df89dde28"}
+  },
+  "pty_hook_runtime_across_app_replacement": {
+    "date": "2026-12-04",
+    "platform": "macOS arm64, bundled Node, actual PTY, isolated Claude protocol fixture",
+    "verified": ["old application path with Node removed", "same host and engine PID", "same Claude thread and exact prompt closure receipt", "hook runtime removed after explicit stop"],
+    "desktop_build": "passed",
+    "agent_regression_passed": 294,
+    "focused_final_passed": 1,
+    "native_engine_upgrade": {
+      "versions": ["Claude Code 2.1.332", "Gemini CLI 0.68.0"],
+      "verified": ["same host and engine process after replacing the old runtime path", "explicit /clear returns a new native SessionStart in the original PTY"],
+      "model_requests": 0
+    },
+    "macos_candidate": {
+      "version": "0.17.7",
+      "source_sha256": "167e2cbda84fb84e29235e9c45e28e27b2422f60f6af4ba15a0dbf7c71d068cc",
+      "signing": "ad-hoc-development",
+      "manifest_artifacts_verified": 3762,
+      "bundled_pty_regression_passed": 4,
+      "native_engine_upgrade_passed": 2
+    },
+    "claude_crew_inbox": {
+      "engine": "Claude Code 2.1.332",
+      "verified": ["removed bundled Node, PTY worker and hook entry from the isolated original application", "old inbox helper exited and native MCP reconnect launched a new helper from the retained runtime", "original PTY host, engine, thread and dispatch remained", "native tool received the fixed message body, acknowledgement remained readable after stop"],
+      "loopback_requests": 4,
+      "prior_probes": ["first-page terminal replay truncated the MCP server list", "unconditional Escape and immediate input did not submit the follow-up", "final probe fixed output pagination and waited for the original native prompt before submitting"]
+    },
+    "first_attempts": ["fixture used the wrong settlement assertion and a non-UUID prompt", "subsequent full PTY run exceeded the host startup deadline once", "initial Gemini probe could not resolve the source native module from its relocated fixture"],
+    "remaining": ["actual desktop reopen across upgrade", "authorized Codex Crew message read after helper relaunch", "ordinary Hetu MCP relay and Windows and Linux native scope"],
+    "craft_anything": {
+      "orca_daemon_preservation": "ev_1eb7c5cfc11c20b26c1c264e96d5114859f5aa8f90e53b6dd0d0ef7b911bf1fc",
+      "orca_hook_runtime": "ev_5adf031db65a3ab5e10d1ae24d738789d2034a6494af2bb5b35ffa83ab6e3b2b",
+      "focused_final": "ev_52901ce69063232c95fdd78c03ecda492cb49356920baf56781cfe66fefa233c",
+      "gemini_engine": "ev_33eef268f9f9771138aff4364c202c40ac6ec9531e3ca57cae733524890e256b",
+      "claude_engine": "ev_ea6d0acc5e61b45b39887d7a56910a51ccbfa80e6f0222d3d1fc236e74ee0bed",
+      "macos_candidate_manifest": "ev_0f9845313d4c8e0734e86eca6c601ce0df879aa0fab8baef32775ddf16f3fd67",
+      "packaged_pty": "ev_a7362487e9ab9e1287e863a1a0f9a7e1d390f65b3721af8a283c38fe66cf678f",
+      "packaged_gemini": "ev_071472ea62531cdc622034c4cf57371749b0eb9cd2fe20fef7edd50581333d1b",
+      "packaged_claude": "ev_dd9020498001dbc22ed5e302cce4ef84588de075fc19bb4fddec4fb3a37833f7",
+      "claude_crew_inbox": "ev_c83046079d0f08f11bfdfd09f540400cb543bd9e88e23bc2db7839eac07ee667",
+      "agent_suite": "ev_5e079984e598538a8d0d1ff5df47a8b5d1f829776c607b43241ac4321d5a61c5",
+      "desktop_build": "ev_5eaab63c9d85c4c9ad5fd0fdf2e3d9e2462ea7ca92e4935c70e3aeafb3957157"
+    }
+  },
+  "codex_crew_helper_across_app_replacement": {
+    "date": "2026-12-04",
+    "platform": "macOS arm64",
+    "baseline": "Original launch configuration could not restart the helper once the old bundled Node was moved, returning ENOENT.",
+    "verified": ["standalone Crew helper program and per-host Node copied before the App Server starts", "same host and engine and native thread after moving the old application files", "new input generation", "four Crew tools from the original launch configuration", "runtime directory removed after explicit stop and controller detach"],
+    "source_agent_passed": 295,
+    "installed_focused_passed": 3,
+    "installed_local_build": {
+      "version": "0.17.7",
+      "source_sha256": "2da8bb11a75fbcc22bf4df80a39caa9c3fedf57e266456af54e7b4d44932e5d5",
+      "candidate_manifest_artifacts_verified": 3764,
+      "installed_bundle_entries_verified": 3176,
+      "profile_json_entries_compared": 1755,
+      "profile_json_unchanged": true,
+      "previous_app_retained": false,
+      "legacy_host_switch_in_installed_bundle": false
+    },
+    "real_codex_0_173_0": {
+      "before_explicit_tool_call": "Reload, tool discovery and a loopback turn alone did not provide a new PID.",
+      "verified": ["native reload followed by an explicit read_messages call started a replacement helper", "same App Server PID, host PID and thread with a new input generation", "the replacement helper refused a call outside the authorized turn", "original runtime cleared after stop"],
+      "model_requests": 0,
+      "loopback_catalog_probe": "GET /v1/responses",
+      "remaining": "Read a fixed Crew message through a valid model tool call following the native helper relaunch."
+    },
+    "craft_anything": {
+      "before": "ev_ac6374fb7e306db20d63b63aab13cc4f3c750fe635b75d173f1b933247890fe2",
+      "after": "ev_7d765235e5b9f3127ad388b184ea8b8634b79b5288465ab78b482d534ff42d19",
+      "installation": "ev_ce004248b6d04dbad6dd852d147b7fde3f0086270cf5f5ea460cb05e06965717",
+      "installed_regression": "ev_d76da5908a228c6aa552bbd74875b23c941b3c9d33998e7fa8738f6a4ca9993c",
+      "native_relaunch_initial_probe": "ev_cea12f88bc174b0e6578e6586b6c6dff1ec8087faeb1d4771966c613c26ddbfe",
+      "native_relaunch_verified": "ev_56607292bfa3a4098aedcfc94d695978893e55feef6a6334a7219de79723ee82"
+    }
+  },
+  "ordinary_hetu_mcp_relay_across_app_replacement": {
+    "date": "2026-12-04",
+    "baseline": "The installed relay listed 15 native MCP tools. After moving the old resources it failed at the old Node path. Keeping only Node and the relay entry still failed to start the original hetu-mcp child.",
+    "craft_anything": "ev_afbe53f0b3d5bef0cdeaa8f32919d345decebc9b6b6127257af94a3f4437ef51",
+    "source_relay_environment": {
+      "verified": ["Claude, Gemini and OpenCode use the same scoped relay configuration", "only approved Hetu settings cross the relay", "installed MCP and Core read the intended confirm setting and plugin directory", "confirmed mode blocks test write before applying it", "auto write and same-key recovery after relay reconnect", "same-key different-content conflict", "fixed revision and original receipt recovered"],
+      "before": "ev_9e69ce459459f4004306a674ed4aae1f6c107c9510bd954622f3238de498d5cd",
+      "after": "ev_265a5657f075160f39c08a8550b2940c45aaef12d340c6940250b3e4dc6273dc",
+      "focused_tests": "ev_3e0fa68e2e41aaff4d8d7261d4e54a023633f8c40eed17331b7ae3f70d489b19",
+      "agent_regression_passed": 295
+    },
+    "desktop_terminal_native_reconnect": {
+      "source_sha256": "f62a006fd307dffd0445898eba6710d27d38f529c3c458d80d7b02826f624f73",
+      "version": "0.17.7",
+      "platform": "macOS arm64",
+      "engine": "Claude Code 2.1.332",
+      "baseline": "The original independent PTY and Claude engine survived, but the native Reconnect action failed after withdrawing the old package.",
+      "verified": ["same desktop session controller code and packaged programs", "same PTY host and native engine PID with a fresh input generation", "native /mcp menu restarted the original ordinary Hetu MCP client", "a real tool call read the original confirm setting and returned a persisted receipt", "explicit stop removed the per-terminal runtime", "independent session broker still started a real Shell after package replacement and reclaimed its own runtime"],
+      "loopback_model_messages": 2,
+      "agent_regressions_passed": 295,
+      "private_stdio_regressions_passed": 6,
+      "installed_bundle_entries_verified": 3176,
+      "previous_app_retained": false,
+      "remaining": ["actual Electron window restart", "ordinary Codex MCP", "cross-platform and unexpected-exit cleanup"],
+      "craft_anything": {
+        "baseline": "ev_d112c0854b96395375cb9bb11c5e60d75fb8699cd374798f18af01906dbe834d",
+        "installed_native_reconnect": "ev_8daf1ba88841ea63df5ea170de378c795ba2d92dd40c1138f3054e764d25d48c",
+        "installation": "ev_544d600f96f6e7844e1d178501d80eb239a05e7dbef311ca7f5b3dbc5b91aa78",
+        "independent_session_broker_regression": "ev_16c3ad6ca28747d11f45aedfebb0a28486c95d65e4737a845de4425b6ae5aece"
+      }
+    },
+    "codex_desktop_native_reconnect": {
+      "source_sha256": "e759ce424e08594e8c8faa029f35b868735cec1be102610aa4a527c3d3eb0750",
+      "version": "0.17.7",
+      "platform": "macOS arm64",
+      "engine": "Codex 0.173.0",
+      "baseline": "Native tool startup reported ENOENT after removal of the original application resources.",
+      "verified": ["same App Server and thread under a fresh input generation", "native ordinary Hetu MCP call returned original confirm setting", "plugin manager inspection used the retained bundle", "Crew helper started from the same retained resources", "missing coordinator turn still rejected", "explicit stop removed the retained runtime"],
+      "agent_regressions_passed": 295,
+      "installed_bundle_entries_verified": 3176,
+      "previous_app_retained": false,
+      "model_requests": 0,
+      "remaining": ["authorized model read of Crew inbox after replacement", "actual Electron restart", "native cleanup on remaining platforms"],
+      "craft_anything": {
+        "baseline": "ev_eba89e730b7386f1af74e54d4ad4296187b4beceb815b1097d7b40c556876738",
+        "installed_protocol": "ev_d0a095ae080ac45aaf192f290ac846b9985e075880292bab63bf98aa5c30a4d8",
+        "installation": "ev_d419b6ddbc58240ac47a9fe15ebee88f0b516452e3ecd0852590415543215fc6"
+      }
+    },
+    "independent_session_broker_crash": {
+      "verified": ["explicit stop of original isolated Shell", "SIGKILL of exact idle session broker", "original command key recovered the same session from a new broker", "old runtime persisted after new broker stopped"],
+      "craft_anything": "ev_162fac30fc51304becdedc07636e0f6c3e6763cc79d6fc10a5d642b79d7acdb3",
+      "startup_handoff_installation": {
+        "baseline_version": "0.17.7/bd5fc363",
+        "version": "0.17.7",
+        "source_sha256": "768d19f644b07fc24dfcfd01d27811e77f7fd0195a689876faec2392995e6184",
+        "installed_bundle_entries_verified": 3176,
+        "previous_app_retained": false,
+        "verified": [
+          "复制进程中断后回收原暂存目录",
+          "宿主尚未监听时等待已登记的原进程",
+          "已登记宿主退出后按原键恢复同一会话",
+          "活跃 Shell 保持原 PTY 和引擎 PID，接收新输入并在退出后释放运行时"
+        ],
+        "external_execution_regressions_passed": 123,
+        "library_state_checks_passed": 7,
+        "shared_mcp_menu_checks_passed": 1,
+        "installed_stdio_reflow_checks_passed": 2,
+        "windows_x64_process_query": "type-checked only",
+        "codex_loopback": {"version": "0.173.0", "requests": 3, "external_model_requests": 0},
+        "craft_anything": {
+          "baseline": "ev_f07921d6c0d3aba6c2dff983025ce9bb6c19f246071e786ac972d43ff7f1a7d3",
+          "source": "ev_3cd363293eb22009d71dbeb6969142b7f5ddc924c7abc250b69d29902ee9faab",
+          "source_active_pty": "ev_c0ab79a1d6cd72d35500e91e282cb0e20ece4b8862711103370d01e029108668",
+          "candidate": "ev_cf9ded38acacc69dfdab96fe211565abcb436a26f73136b78836b47b54bdafac",
+          "candidate_active_pty": "ev_6b11e3d690a8d8429fdfc8113d2db43782cb4bcdd197dc642ea9b87ae04bc9e2",
+          "installation": "ev_e9883864b4f4c909524a20b0803d1e4017b3e7011d4b1aa807b7f947c917355d",
+          "installed_fault_injection": "ev_e95df6656c934c578e6f049416ffb29acc42cb436cdfdaf3b870ce149c124554",
+          "installed_active_pty": "ev_e9f08d23b9c3efef3c3a36049edf33bef32de5c48e24acd90bf9346ca12a88d6",
+          "installed_idle": "ev_a3943a85674da1c9ed6e8a4eb2c716d793bb2623b3615311a47da3c559e37066",
+          "installed_codex_crew": "ev_94bfe3dfc6c94f5ae2e295727fbe8994b02154d43ef30e29aa3d446cb9bddecc",
+          "external_regression": "ev_1d817409fe922f935c6ab28d2b592353fa520e57c96a7bbab327856fd0b9c57e",
+          "library_state": "ev_26d9613883dd7e739c37d9c4fd991704de31b4fb177d691bd87b0196b34d35f2",
+          "shared_mcp_context_menu": "ev_1734bed12ed6274615ff79ef3ef5904640d2521ba634c428fa6ac4cbdce72b6d",
+          "installed_stdio_reflow": "ev_8ce620a4066724f2c769b876f3e895e26e4523197455a9f626e9feb22028e440",
+          "windows_x64_process_query_type_check": "ev_8d088a640c6460298d0564f7b2440b4211e115db3e4249a48d9d2fc7e9d94979"
+        }
+      },
+      "idle_cleanup_installation": {
+        "source_sha256": "17886d693191e3723cf2bd261fb78f6b7b92c8af47a9abb97ae06a5caebb3551",
+        "version": "0.17.7",
+        "installed_bundle_entries_verified": 3176,
+        "previous_app_retained": false,
+        "external_execution_regressions_passed": 121,
+        "verified": ["reclaimed idle runtime after SIGKILL and same-key session recovery", "reattached to the same host and engine PID after SIGKILL of the active session broker", "delivered new input to the original shell", "observed the old active runtime still on disk after terminal stop"],
+        "craft_anything": {
+          "installation": "ev_7aaa8feb19720137a1013728c58fd5282f2a2977efaa32a3cc0b15270e4df7bc",
+          "idle": "ev_59e650d322f0deb29df7232a99e5f6b1db3b7d4fa22f0fb5c3cc97a177ce7430",
+          "active": "ev_3df4b00cc01c98f483c004c346b9e13ef965d05d229cb787ab07403a595598f9",
+          "external_execution": "ev_0a65463d625ee32f9479b91dc803f5de094bec671c67d1810d8954d652abb1d1"
+        }
+      },
+      "terminal_release_installation": {
+        "source_sha256": "262950c594f6baad8526cb81860deec88d537327cf9aecd206b6f8ae294e11b2",
+        "version": "0.17.7",
+        "installed_bundle_entries_verified": 3176,
+        "previous_app_retained": false,
+        "verified": ["recovered the same session by the original key", "reclaimed the idle runtime after broker SIGKILL", "preserved the original Shell and PTY host PID while reattaching after active broker SIGKILL", "delivered input to the same Shell", "reclaimed both runtime directories after their owners released them"],
+        "external_execution_regressions_passed": 122,
+        "pty_regressions_passed": 17,
+        "library_state_checks_passed": 7,
+        "shared_mcp_menu_checks_passed": 1,
+        "agent_suite_initial_passed": 292,
+        "agent_suite_initial_failed": 3,
+        "agent_failure_rechecks_passed": 3,
+        "agent_suite_sequential_passed": 295,
+        "remaining": ["reclaim desktop worker runtime after the worker itself exits abnormally", "Windows native runtime and full desktop package upgrade", "authorized Codex Crew inbox read after replacement"],
+        "craft_anything": {
+          "installation": "ev_590c2bb098a993287948860529fae2b30f7c5e499ac76ee1dab4c4754aff6452",
+          "installed_idle": "ev_43a0e6d1320ade78984df332244a03db0992318a1ea9b083428ef4f25db48757",
+          "installed_active": "ev_8afec0f738dcdc47da8b7ca061528f3ff655f67435db56e3343b0ee51329005e",
+          "external_execution": "ev_ecadba27a05b93818209a96c2f8960dd8c6123cacc95f9875a7c750ed95d65b0",
+          "pty": "ev_519eed3b916ae501049e952e2c14685fe9d15d055381580148feee33dc2a6d1d",
+          "library": "ev_2c044a5ff21f1764474dd2881a642a3cc44a7ccb85021b1640087e5ce368d7b2",
+          "menu": "ev_54b0529540b629378d356c513b7a7e9c93aabe936447bd73c6af26513893b0b8",
+          "agent_failure_rechecks": "ev_c268f7a429f4e40df8cd5ccbc815eef5755d301a4026c5961d09992c58115cd5",
+          "agent_suite_sequential": "ev_a15242438f303eadf9273d009c0c7e5d9d52c73234b4f9e17455e6433e243590",
+          "installed_codex_reconnect": "ev_ba6bd45d6a351e384b5eaadc8e30dffc60849e0d29aa701cc578027198b2e2c8",
+          "desktop_codex_worker_crash_baseline": "ev_ea5829eaecb0c1c31650bd70da4992246a32dd83a0d4febee19982922cfea80e"
+        }
+      }
+    },
+    "desktop_codex_worker_crash_recovery": {
+      "source_sha256": "647f88d38e18cbd8fe44b3a865f088408c71800c3cf2b20c5e836d20120de99d",
+      "version": "0.17.7",
+      "platform": "macOS arm64",
+      "engine": "Codex 0.173.0",
+      "installed_bundle_entries_verified": 3176,
+      "previous_app_retained": false,
+      "agent_suite_sequential_passed": 296,
+      "verified": ["isolated released and running process groups", "worker SIGKILL in GUI and TUI", "original guard, App Server, helpers and TUI exited", "reclamation of the original fixed runtime on reopening the original thread", "ordinary and Crew MCP restarted on the same App Server after package replacement"],
+      "model_requests": 0,
+      "remaining": ["resource reclamation for a crashed ordinary desktop PTY host", "Windows native lifecycle and full desktop package upgrade"],
+      "craft_anything": {
+        "negative_codex": "ev_ea5829eaecb0c1c31650bd70da4992246a32dd83a0d4febee19982922cfea80e",
+        "installation": "ev_0109bd1649caeb233b43d2bd7f52138fc62acb5d71446138e02a1e6b80d00aba",
+        "installed_gui": "ev_f095352370b9e93b3e18e2938f0b493d1b819aae6aabb71cd77a1dfbe58b1a10",
+        "installed_tui": "ev_c39e6182819562a6585132469baba385fc794576f06250a213c579857c891d84",
+        "installed_upgrade": "ev_75eb0cd2a12606774a1db0f1e3d128e0d7c611582e345abe2eb5523467855365",
+        "agent_suite": "ev_d07dbeca96d09d5ad9f135654d1f2e0a6858296f225ab4c34b6e9217a58c9162",
+        "ordinary_pty_baseline": "ev_f10aea24651cc9c2b0b9e9136d15c3cc65290f6dcbf3eb58a1450c1affe8aa07"
+      }
+    },
+    "desktop_ordinary_pty_worker_crash_recovery": {
+      "source_sha256": "fe898c1a42a4e1c8406f41f79637b6b7618d493ca4da6a58130c617969c8110c",
+      "version": "0.17.7",
+      "platform": "macOS arm64",
+      "engine": "Claude Code 2.1.332",
+      "installed_bundle_entries_verified": 3176,
+      "previous_app_retained": false,
+      "pty_regressions_passed": 18,
+      "external_execution_regressions_passed": 122,
+      "agent_suite_sequential_passed": 297,
+      "verified": ["reattached the original live PTY after controller detach", "original engine group and ordinary MCP exited after worker SIGKILL", "reopened the original Claude thread with persisted history and rejected the old input generation", "reclaimed both the stale and normally stopped runtimes", "restarted ordinary MCP in the native menu after package replacement and read the original confirm setting"],
+      "remaining": ["reclaim partially staged desktop runtime after the App Server itself is killed", "actual Electron window replacement and native Windows lifecycle"],
+      "craft_anything": {
+        "installation": "ev_3627ef706c8d1228a3f7bcd40ffb503a39e5acafd583135c4bd3c7c11b6be425",
+        "installed_worker_crash": "ev_fef21f5710bf102ce5a4db7425c4c7ffbac19a762ab51e1251783e7f6bf5cbeb",
+        "installed_native_thread_history": "ev_b0200c2d5b1fa53e803bf91d3652022436a6587a2357c0bb8e34abdcdbd9fc26",
+        "installed_upgrade": "ev_12318506986aea0ac8cafce43a5e98b49b4700f7bccd21a9a1f05464b430fc99",
+        "agent_suite": "ev_4a581a744fbcf8fc702937de89decfee1c42bbc85a7ceb7b6eb9eb983ec1a464",
+        "incomplete_stage_baseline": "ev_02c277e5809f8766602595f6efbd007f34b9ba7fce2f3e992be6da42743d32a9"
+      }
+    },
+    "desktop_runtime_staging_recovery": {
+      "source_sha256": "86398e586c61a9f55cd0f68f430ffbefb62c65c7052638d64a296061fca857fb",
+      "version": "0.17.7",
+      "platform": "macOS arm64",
+      "installed_bundle_entries_verified": 3176,
+      "previous_app_retained": false,
+      "focused_codex_pty_regressions_passed": 94,
+      "private_stdio_passed": 7,
+      "verified": ["preserved the staging directory while its writer was alive", "reclaimed partial staging after SIGKILL of the App Server", "saved the verified parent before publishing", "reclaimed the published directory after the caller exited before activating any runtime process", "restored the original Claude history and Codex TUI threads in the signed candidate", "restarted ordinary and Crew MCP at the installed path after withdrawing the previous resource path"],
+      "remaining": ["actual Electron window replacement", "Windows native lifecycle", "MCP inbox read by an authorized model through the restarted Codex helper"],
+      "craft_anything": {
+        "installation": "ev_7dcb3175088d9b8ac49430e9056f8194623fc682dc6ec24e2718a30efc5c333f",
+        "baseline": "ev_02c277e5809f8766602595f6efbd007f34b9ba7fce2f3e992be6da42743d32a9",
+        "installed_stage_crash": "ev_4abe444e2c0dcd1b46a96a49e0588187377e387b2a71026c08294092f3336ca4",
+        "installed_claude_upgrade": "ev_74699eb4a03f00e9164e4c057fdde1b206b758a506f465e9bcf95f28064b4035",
+        "installed_codex_upgrade": "ev_7b51bbb71b11d96eecb8a587de972bdecc1e4d38f48bd0a7051fa8c9a4da9d9d",
+        "candidate_claude_history": "ev_c40783a970a0f3b48ffbbfa3aed298eff3b28a31ebafc705a9a8902f47b90f53",
+        "candidate_codex_tui": "ev_29a206dcd600f50c8186c5910d11093d89812c5454980e3c878b411cebc81ff1",
+        "focused_suite": "ev_223935f6d6451fc31606a56d54190e705c1119f30a2eb7dfb206ca27675f3dec",
+        "private_stdio": "ev_359331aa26bd07da707dcda03f1b62053379caeb7d8d12e33b622a751eddea81"
+      }
+    },
+    "independent_session_broker": {
+      "verified": ["created a new managed session from an isolated copy of the bundled machine runtime", "original broker PID could still return the list after that runtime was retired", "same instance could not start a PTY after the Node path was removed"],
+      "craft_anything": "ev_fa20fbb4cd56ec7ad836809da26b1a78ce82609a35b34bc5018f8a44203dea38",
+      "installed_fix": {
+        "source_sha256": "b3e960ac280b4d0cce5082c6820f1be454cbf3aee0f631774fc2f57ad6892043",
+        "version": "0.17.7",
+        "verified": ["original broker PID and session creation key after withdrawing the original application resources", "started and stopped a real Shell and observed the submitted command output", "restarted the real ordinary MCP relay with the configuration emitted for a running Claude terminal", "recovered the original write key, exact document revision and relay receipt", "plugin inspection continued", "stopping Claude left the fixed runtime available until the same broker shut down", "normal broker shutdown removed its runtime"],
+        "installed_bundle_entries_verified": 3176,
+        "previous_app_retained": false,
+        "installation_scope": "application bundle only",
+        "upgrade_regressions_passed": 2,
+        "external_execution_regressions_passed": 119,
+        "remaining": ["direct desktop launch and upgrade", "Claude's native menu reconnect for ordinary MCP", "native runtime cleanup on Windows and Linux"],
+        "craft_anything": {
+          "upgrade_result": "ev_2118135f28616ac6964b62d6fd07ba8698766884b1c94e80068f4d78222e5825",
+          "installation": "ev_3c7d6e844be506a193fe3710a67ae0db8a949496c5a917dd1a236dc2f674f607",
+          "upgrade_regressions": "ev_726b15761220cbb44b1a1bbf07a51af25edc8263107af736a8538359d12d6e46",
+          "external_execution_regressions": "ev_ed271e1d812bd5be3cab88f5678a36e0dc301f5d0c99615a1abc9f9a50aed07f"
+        }
+      }
+    }
+  },
+  "baseline_pty": {
+    "path": "/Users/coso/.codex/verification/hetu-orca-provider-images-2026-12-02/vt-replay-pty.json",
+    "sha256": "7791a906d5868e8de9ac048cb7bc6000969b256650fc78291ae4b341ca578165"
+  },
+  "node": {
+    "path": "/Users/coso/.codex/verification/hetu-orca-provider-images-2026-12-02/vt-final-node.log",
+    "sha256": "289e79b8a56d9122ed0d337108b0c17949be348bc55556b9e1c077c6486414c7",
+    "passed": 8
+  },
+  "focused_headless": {
+    "path": "/Users/coso/.codex/verification/hetu-orca-provider-images-2026-12-02/vt-final-focused.json",
+    "sha256": "29c93c07a547ce933408a8a0dfafb3c630914f0240177aa9bd508ca725684103",
+    "passed": 13
+  },
+  "status": "installed_verified_terminal_replay",
+  "runtime_scope": "Use original PTY dimensions and byte stream timing at each output offset for replay within retention budget.",
+  "remaining": [
+    "checkpoint capture after old VT bytes are evicted",
+    "online process and terminal ownership transfer",
+    "native and platform-specific parity"
+  ],
+  "source_sha256": "0b409df733f866ed8311f90c8b690408cf3670b5660230bfc9fba19146078326",
+  "installation": {
+    "path": "/Users/coso/.codex/verification/hetu-orca-terminal-replay-2026-12-02/installation.json",
+    "sha256": "3769c895342cc80688898a3cec52ad8fe42ce333285c1bc2209c9e9b4c9784e8"
+  },
+  "integrity": {
+    "path": "/Users/coso/.codex/verification/hetu-orca-terminal-replay-2026-12-02/integrity.json",
+    "sha256": "ad621ae5b8f97dcf7b705bd86fb41c654be3c8453455a6d3a8b62c09c74def2a"
+  },
+  "agent": {
+    "path": "/Users/coso/.codex/verification/hetu-orca-terminal-replay-2026-12-02/agent.log",
+    "sha256": "442ec976b0c0bacab29b19cd00e6e9bce338d3a4cc324d936e4ff5e58cb9eb1b",
+    "passed": 250
+  },
+  "bot": {
+    "path": "/Users/coso/.codex/verification/hetu-orca-provider-images-2026-12-02/vt-final-bot.json",
+    "sha256": "5e8a3d726a154db5460086e8f6a08cbd48294d423dbed1f1139b649878585f50",
+    "passed": 15
+  },
+  "packaged_terminal": {
+    "path": "/Users/coso/.codex/verification/hetu-orca-terminal-replay-2026-12-02/packaged-terminal.json",
+    "sha256": "cc701290881b125380da8637608494ed29f1e94f795fa183548a43faef75dce8",
+    "passed": 13
+  },
+  "mcp_reflow": {
+    "path": "/Users/coso/.codex/verification/hetu-orca-terminal-replay-2026-12-02/mcp-reflow.json",
+    "sha256": "c29facdc8ed0b28610df7297fd7262ea02cfc984888fa11a677e1941fd280c50",
+    "passed": 2
+  },
+  "installed": {
+    "path": "/Users/coso/.codex/verification/hetu-orca-terminal-replay-2026-12-02/installed-terminal.json",
+    "sha256": "72069bd54d41918d26e3b2e0ca8942637d7042fd9b296f5565f0b84f5a0cb668",
+    "passed": 3
+  },
+  "previous_failed_run": {
+    "path": "/Users/coso/.codex/verification/hetu-orca-provider-images-2026-12-02/vt-size-headless.json",
+    "sha256": "f583df9dcbf5e6c5cae1742d62ec2628b72c66ff6cbdfbf2890a2e3cc92dd512",
+    "reason": "tests read the live source between edits; one TUI case hit an incomplete declaration"
+  },
+  "checkpoint_prototype": {
+    "path": "/Users/coso/.codex/verification/hetu-orca-provider-images-2026-12-02/vt-checkpoint-registers-prototype.json",
+    "sha256": "3e84a25e737e17ea04b490b5318ee5d26394fbc4a08b92a2d4fe186d08719ea1",
+    "passed": 5
+  },
+  "native_window_started": false,
+  "real_model_requests": 0,
+  "rolling_output": {
+    "status": "installed_verified_continuous_terminal_output",
+    "source_sha256": "01679d105c5c62a93fa832e6d9235bf5a95b7910d8934358d39da466f5352793",
+    "version": "0.17.7",
+    "installation": {
+      "path": "/Users/coso/.codex/verification/hetu-orca-terminal-stream-2026-12-02/installation.json",
+      "sha256": "763a5d11eec9ee0cb091582de2691cd0aa70524565649f8b6019dbe15db8e902"
+    },
+    "integrity": {
+      "path": "/Users/coso/.codex/verification/hetu-orca-terminal-stream-2026-12-02/integrity.json",
+      "sha256": "ad39452fe9ae1ddc4a3329556ab3a4e1d3789e24af8068bc202228f94155cf79"
+    },
+    "node": {
+      "path": "/Users/coso/.codex/verification/hetu-orca-terminal-replay-2026-12-02/continuous-final-node.log",
+      "sha256": "274cc170163e617c1503af3e3d2487877f7ba4a37285e3a8a2ca8b46405430cc",
+      "passed": 9
+    },
+    "machine": {
+      "path": "/Users/coso/.codex/verification/hetu-orca-terminal-stream-2026-12-02/machine.log",
+      "sha256": "fbe181b9017b55e8d18cca88ab4d50775e597240ce1fd6e0d1429fb7a6d7e07e",
+      "passed": 1
+    },
+    "external": {
+      "path": "/Users/coso/.codex/verification/hetu-orca-terminal-stream-2026-12-02/external.log",
+      "sha256": "e0edc4f2a4617f7a36ce2bd5bcb556b637c97ab565ff5534360f21a79877e724",
+      "passed": 98
+    },
+    "source_headless": {
+      "path": "/Users/coso/.codex/verification/hetu-orca-terminal-replay-2026-12-02/continuous-headless.json",
+      "sha256": "9a63b0d2a3e49e5394f4a1206739184c23dfd4be758cdb46d2ffd74a823df32d",
+      "passed": 14
+    },
+    "candidate_terminal": {
+      "path": "/Users/coso/.codex/verification/hetu-orca-terminal-stream-2026-12-02/packaged-terminal.json",
+      "sha256": "ded24df8ef22ca5755c1471914310ed68f6eb1e430e64a9e61871ca615ed180f",
+      "passed": 14
+    },
+    "candidate_mcp": {
+      "path": "/Users/coso/.codex/verification/hetu-orca-terminal-stream-2026-12-02/mcp-reflow.json",
+      "sha256": "ff64b561addb011ba5d414b3c80cb5c6e5a548e21f0a8406f03a247b83a12451",
+      "passed": 2
+    },
+    "installed_terminal": {
+      "path": "/Users/coso/.codex/verification/hetu-orca-terminal-stream-2026-12-02/installed-terminal.json",
+      "sha256": "635bfe1bfcaeb8858e2cc0cdf915e49f3cef5f11b4e8ff3e0d08a95baaf27c31",
+      "passed": 3
+    },
+    "native_window_started": false,
+    "real_model_requests": 0,
+    "completion": {
+      "path": "/Users/coso/.codex/verification/hetu-orca-terminal-stream-2026-12-02/completed.json",
+      "sha256": "1b1ebcdd87fe6715c1860e2f02d9090d6f64200c0f01514f804ce732e08dd07f"
+    }
+  },
+  "screen_checkpoint": {
+    "status": "installed_verified_vt_checkpoint",
+    "source_sha256": "c0f19914c955181543e5547a34300f7f10e5b152f31288cb8b6ebd638dd398a0",
+    "version": "0.17.7",
+    "installation": {
+      "path": "/Users/coso/.codex/verification/hetu-orca-vt-checkpoint-2026-12-02/installation.json",
+      "sha256": "11526e971e4c3fb8d96e3d6ad97b8d588f2b35fee3be21a567f63893620f9d8c"
+    },
+    "integrity": {
+      "path": "/Users/coso/.codex/verification/hetu-orca-vt-checkpoint-2026-12-02/integrity.json",
+      "sha256": "cfead7d846b1cd8649b3b5e12d33ef2d33461351d842a9aab8152a0fb6aee615"
+    },
+    "node": {
+      "agent.log": {
+        "path": "/Users/coso/.codex/verification/hetu-orca-vt-checkpoint-2026-12-02/agent.log",
+        "sha256": "ae1ca51119187b71a137d7b3371e5cf081b8c6bbcecdc69e0c973a1abf6dc66e",
+        "passed": 253
+      },
+      "external.log": {
+        "path": "/Users/coso/.codex/verification/hetu-orca-vt-checkpoint-2026-12-02/external.log",
+        "sha256": "df1e531663c22af43a6eb49fdf3c51275f39e9ab90a4c9ae0a87e53d8d5198a7",
+        "passed": 98
+      },
+      "terminal-final-node.log": {
+        "path": "/Users/coso/.codex/verification/hetu-orca-vt-checkpoint-2026-12-02/terminal-final-node.log",
+        "sha256": "6cf0425802902ecf47a16088d0ed3f25cf86b541f961c1cf5c4fe4ad40de9bfd",
+        "passed": 11
+      }
+    },
+    "source_bot": {
+      "path": "/Users/coso/.codex/verification/hetu-orca-vt-checkpoint-2026-12-02/bot-final.json",
+      "sha256": "0d72949e75c7314d82fdf4370272afedc26a83a554261723bec8d4e6ecaf0e41",
+      "passed": 1
+    },
+    "candidate_terminal": {
+      "path": "/Users/coso/.codex/verification/hetu-orca-vt-checkpoint-2026-12-02/packaged-terminal.json",
+      "sha256": "d9dd744a0b991f81b5fb55ab808913bfb65da5f2e45d9ea7860fa420603bebd8",
+      "passed": 15
+    },
+    "candidate_bot": {
+      "path": "/Users/coso/.codex/verification/hetu-orca-vt-checkpoint-2026-12-02/packaged-bot.json",
+      "sha256": "d77b626574ebee14235790350f898c2894591c4a993f6dc73a2765d9a7416480",
+      "passed": 1
+    },
+    "candidate_mcp": {
+      "path": "/Users/coso/.codex/verification/hetu-orca-vt-checkpoint-2026-12-02/mcp-reflow.json",
+      "sha256": "e14c83a01ffcd892b8ee01b239453b5a6d988940283ab1959560583d3b11f547",
+      "passed": 2
+    },
+    "installed": {
+      "path": "/Users/coso/.codex/verification/hetu-orca-vt-checkpoint-2026-12-02/installed-terminal.json",
+      "sha256": "5155a1648e271d85637f52bfc91780f01476af89f830560be2125457fe9d521f",
+      "passed": 3
+    },
+    "original_failures": [
+      {
+        "path": "/Users/coso/.codex/verification/hetu-orca-vt-checkpoint-2026-12-02/bot-checkpoint.json",
+        "sha256": "daef2e07f4a3a1189775afb115614c0f828cb1661251b4ebcd1b30b1ec6013ab",
+        "reason": "same sequence short tail conflicted with recovery suffix"
+      },
+      {
+        "path": "/Users/coso/.codex/verification/hetu-orca-vt-checkpoint-2026-12-02/bot-recheck.json",
+        "sha256": "2ac3162e81d2ab2df1078a3093643549c26b6594a6edf2a2d99d9df05990d75d",
+        "reason": "rolling output invalidated a pinned pagination read and stopped polling"
+      },
+      {
+        "path": "/Users/coso/.codex/verification/hetu-orca-vt-checkpoint-2026-12-02/package-node25.log",
+        "sha256": "589c7838cf1d40ae7a5a66b24c4bc08c0c2122fc1ac754c0edc0c2bb137ef3fd",
+        "reason": "resource manifests needed regeneration after additions to package-lock"
+      }
+    ],
+    "remaining": [
+      "PTY host migration with live process and single owner",
+      "native desktop and target platform validation",
+      "checkpoint parity for OSC links, palettes, and other terminal state not covered by tests"
+    ],
+    "reference_evidence": [
+      "ev_486d5359aac1c53466688d4afefff934d7e9a20168e116956f64abc2bda88c60",
+      "ev_16eb5842910bd8e1847f1989fc106f89599fa58f7bd5afea0a59926cb0cfda4b",
+      "ev_473ba9380b402026d26b877a79fb1a5033f78d06c2488dab1df5312aa56c7b7b"
+    ],
+    "native_window_started": false,
+    "real_model_requests": 0,
+    "completion": {
+      "path": "/Users/coso/.codex/verification/hetu-orca-vt-checkpoint-2026-12-02/completed.json",
+      "sha256": "3e7b39d23d03ac8d3d7221867eea4fec55f5ef9966e28b608f87e81be21c9d5f"
+    }
+  },
+  "desktop_cli_pty_host": {
+    "status": "installed_verified_desktop_cli_pty_adoption",
+    "source_sha256": "dec43ac130e1c8cc9f4d618c9d01a3a9894f0ce71856e962713ddfdc063b5768",
+    "version": "0.17.7",
+    "scope": "macOS desktop ProcessSession with isolated profiles and a real local Shell. Codex and Core-owned Bot execution keep their existing lifecycle.",
+    "craft_evidence": [
+      "ev_b4427e41138c7ccde658c83e063996984a6ba99b3d05f8793ae9a9062bc9ac9e",
+      "ev_c480a76924d04be541cb7c97992c57dd2936147fa589681867477784e564587f"
+    ],
+    "integrity": {
+      "path": "/Users/coso/.codex/verification/hetu-orca-pty-host-2026-12-02/integrity.json",
+      "sha256": "6c1bb1408e47c0142057c5a91c0d948a709acb730bff7b87866afda026fec833"
+    },
+    "installation": {
+      "path": "/Users/coso/.codex/verification/hetu-orca-pty-host-2026-12-02/installation.json",
+      "sha256": "0fdf15763a02930a4c4f12e770b6fa66a9b5feb12af0fc10500dcd2c7c883f97"
+    },
+    "source": {
+      "agent": {
+        "path": "/Users/coso/.codex/verification/hetu-orca-pty-host-2026-12-02/agent.log",
+        "sha256": "8913002ee7f84b000be3fc1580a5d0c14bfcd36cdbceb9136e7b6bb5524628a9",
+        "passed": 255
+      },
+      "external": {
+        "path": "/Users/coso/.codex/verification/hetu-orca-pty-host-2026-12-02/external.log",
+        "sha256": "3c45d9485199e6fb016be4f543add317f0d796e57cfeeb0e6496aa0f9004a908",
+        "passed": 98
+      },
+      "headless_workspace": {
+        "path": "/Users/coso/.codex/verification/hetu-orca-pty-host-2026-12-02/headless.json",
+        "sha256": "7f92db8512a7d843b7946979ff3c8e485b35b75910378c44b56f9de380a2e43f",
+        "passed": 6
+      }
+    },
+    "candidate": {
+      "workbench": {
+        "passed": 15,
+        "report": "/Users/coso/.codex/verification/hetu-orca-pty-host-2026-12-02/packaged-terminal.json",
+        "sha256": "ef715dab0c1376e944a3538b7cf9baf6001f5c59637ae5eb6c8d6d0b857b0b5b"
+      },
+      "workspace": {
+        "passed": 6,
+        "report": "/Users/coso/.codex/verification/hetu-orca-pty-host-2026-12-02/packaged-workspace.json",
+        "sha256": "ef8c2e529933aad56156bd76b60283a5f0b033b06aeccb9c12b22b45eccf9d75"
+      },
+      "mcp": {
+        "passed": 2,
+        "report": "/Users/coso/.codex/verification/hetu-orca-pty-host-2026-12-02/mcp-reflow.json",
+        "sha256": "2ef65e7e7942b09c4723e7d7e002e38e872cddd21c82ce86467dcbf37d3dba9e"
+      },
+      "native_pty": {
+        "passed": 4,
+        "report": "/Users/coso/.codex/verification/hetu-orca-pty-host-2026-12-02/packaged-native.log",
+        "sha256": "143f6c7065934c638b04989ca14b30590da31d23f77e3953d530ed7703b66d26"
+      }
+    },
+    "installed": {
+      "pty": {
+        "path": "/Users/coso/.codex/verification/hetu-orca-pty-host-2026-12-02/installed-pty.log",
+        "sha256": "04363f10a9972a91da39c1d408005d268b426d3b538032d36c00e928cbb5fa66",
+        "passed": 4
+      },
+      "workspace": {
+        "path": "/Users/coso/.codex/verification/hetu-orca-pty-host-2026-12-02/installed-workspace.json",
+        "sha256": "c9bd540e7036d3d335bfb77d6483159194fa7bb51dc94c4818629b5e7ecca348",
+        "passed": 3
+      }
+    },
+    "verified": [
+      "graceful and forced controller exit",
+      "same host PID and Shell PID",
+      "same Shell variable and continuous output cursor",
+      "original dimensions and rollover checkpoint reopening",
+      "competing connection rejected while original writer still succeeds",
+      "stale input and resize rejected",
+      "explicit stop observed original Shell PID exit"
+    ],
+    "desktop_window_started": false,
+    "real_model_requests": 0,
+    "remaining": [
+      "Codex App Server and native TUI bridge adoption",
+      "OSC 8 URLs and dynamic palette checkpoint",
+      "packaged native Electron restart",
+      "Windows and Linux adoption"
+    ],
+    "completion": {
+      "path": "/Users/coso/.codex/verification/hetu-orca-pty-host-2026-12-02/completed.json",
+      "sha256": "d9a779b5be5419fa43f1cf9cecea5e4d87859a991d6cfcaf03153eea0ede96d9"
+    }
+  },
+  "osc_checkpoint": {
+    "status": "installed_verified_osc_checkpoint",
+    "source_sha256": "2a0269120c47a0307b09748ba9dd3e97134a9986f9dd498d30c99a15593a2261",
+    "version": "0.17.7",
+    "craft_evidence": [
+      "ev_c6a471bb7c141458225679cc2de61b8bc58f804b6bc0b1e9d0944043e5809397",
+      "ev_454e05a7122ce8f3444730166e8f822aca82805e21fc4d8fbd90603aabccade0",
+      "ev_3747d3db4f1d4b876f8151b23e6f89bfc2eb9de190e35788548d775f6334bd91"
+    ],
+    "integrity": {
+      "path": "/Users/coso/.codex/verification/hetu-orca-osc-checkpoint-2026-12-02/integrity.json",
+      "sha256": "7716e5e6ab0f28ee00cb3ca207a1f567f9aaf883590c747c1a4fe20b78540a6a"
+    },
+    "installation": {
+      "path": "/Users/coso/.codex/verification/hetu-orca-osc-checkpoint-2026-12-02/installation.json",
+      "sha256": "d57e47fe8d765af6def4ecbf35f215e41d32b43faec959ea79f95473a5b3b358"
+    },
+    "source": {
+      "agent": {
+        "path": "/Users/coso/.codex/verification/hetu-orca-osc-checkpoint-2026-12-02/agent.log",
+        "sha256": "ad3a5bb6c2c576d8521fc7bba7d97835dc5cdb88a0bc027a0eb777556ace19db",
+        "passed": 257
+      },
+      "external": {
+        "path": "/Users/coso/.codex/verification/hetu-orca-osc-checkpoint-2026-12-02/external.log",
+        "sha256": "cd4ddd74f1a156e203cbc580f68185dcfb7bfa59c3b109f39c74bf3aab57379d",
+        "passed": 98
+      },
+      "headless_terminal": {
+        "path": "/Users/coso/.codex/verification/hetu-orca-osc-checkpoint-2026-12-02/headless-final.json",
+        "sha256": "aa08645ddd38ae2172c9012aad317b98232635d3468cd756d33c14f264471d31",
+        "passed": 7
+      }
+    },
+    "candidate": {
+      "workbench": {
+        "passed": 16,
+        "report": "/Users/coso/.codex/verification/hetu-orca-osc-checkpoint-2026-12-02/packaged-terminal.json",
+        "sha256": "9e8c96564193dfd336b124b6fd14ded9253b17d76c3ca2f86ccb072a356289c8"
+      },
+      "workspace": {
+        "passed": 6,
+        "report": "/Users/coso/.codex/verification/hetu-orca-osc-checkpoint-2026-12-02/packaged-workspace.json",
+        "sha256": "4b1447acab8cb654b93853bb91e11d511466a84f1eae28d8851343ec61767d0a"
+      },
+      "mcp": {
+        "passed": 2,
+        "report": "/Users/coso/.codex/verification/hetu-orca-osc-checkpoint-2026-12-02/mcp-reflow.json",
+        "sha256": "54b7e72fa75ca2042b2612a9ca1bb89fe23a15baf146ed41bea95a00b0d9bb99"
+      },
+      "native_pty": {
+        "passed": 6,
+        "report": "/Users/coso/.codex/verification/hetu-orca-osc-checkpoint-2026-12-02/packaged-native.log",
+        "sha256": "a125b7f93164e55d4715821f85746c65ce31570f0709a44bf9ea6ed8c804a369"
+      }
+    },
+    "installed": {
+      "pty": {
+        "path": "/Users/coso/.codex/verification/hetu-orca-osc-checkpoint-2026-12-02/installed-pty.log",
+        "sha256": "25fdda194330fb9d4da2420639dcc19315c1104afa3224a619507b07ecc2439f",
+        "passed": 6
+      },
+      "headless_terminal": {
+        "path": "/Users/coso/.codex/verification/hetu-orca-osc-checkpoint-2026-12-02/installed-terminal.json",
+        "sha256": "c24f08149e62a06cdeec5e81587953e5aebd84fba76ff09589799c6d179bd48e",
+        "passed": 3
+      }
+    },
+    "fixture_failures": [
+      {
+        "path": "/Users/coso/.codex/verification/hetu-orca-osc-checkpoint-2026-12-02/contrast-fixture-trace.zip",
+        "sha256": "742ab3be746e1ff4c9fa655e5104353adb452994e952b7461805785cfed47d7b",
+        "cause": "xterm minimum contrast correctly rendered inline color, the initial selector expected an ANSI CSS class."
+      },
+      {
+        "path": "/Users/coso/.codex/verification/hetu-orca-osc-checkpoint-2026-12-02/headless.json",
+        "sha256": "80296950702d80af9375e166b494cd36c56df486066ae074ba4999bd01c75d57",
+        "cause": "The hover assertion targeted the wrapper. xterm applies cursor-pointer to the screen element."
+      }
+    ],
+    "verified": [
+      "OSC 8 active link, normal and alternate screen, scrollback, subsequent link content and screen switch",
+      "Chromium link hover and activation through the existing desktop URL action",
+      "OSC palette, indexed and special color reset, continuation across control-sequence fragments",
+      "No report bytes sent to the PTY during checkpoint replay"
+    ],
+    "desktop_window_started": false,
+    "real_model_requests": 0,
+    "remaining": [
+      "Codex App Server and native TUI bridge adoption",
+      "packaged native Electron restart and platform verification",
+      "other terminal modes covered by the full matrix"
+    ],
+    "completion": {
+      "path": "/Users/coso/.codex/verification/hetu-orca-osc-checkpoint-2026-12-02/completed.json",
+      "sha256": "4df840da9db90dddb16f009dcc28a9d44083f6147c4dcc344bb6cbf95c67219b"
+    }
+  },
+  "codex_desktop_host": {
+    "status": "installed_verified_codex_desktop_adoption",
+    "source_sha256": "74eb22c416b798bf7cbb74eb0ee7c1f400f7a2edb99337f20826f13f03d30578",
+    "version": "0.17.7",
+    "craft_evidence": [
+      "ev_a99e61534c912abb167611fff137a6e9d16417ec00e2c1b42d4eaa91a8df7c99",
+      "ev_c1cc2fb31c3b4239c5e51bfdb952123b1397e20480d7f8f7cbd145460251dd28",
+      "ev_20366be29241a63cf814bdea55b395831fa591f53cee93f13071b86dd4e54222"
+    ],
+    "installation": {
+      "path": "/Users/coso/.codex/verification/hetu-orca-codex-host-2026-12-02/installation.json",
+      "sha256": "ef8c078f07686e68f34ba0402ae1b21520009215d2777805fab2f994bb633943"
+    },
+    "integrity": {
+      "path": "/Users/coso/.codex/verification/hetu-orca-codex-host-2026-12-02/integrity.json",
+      "sha256": "482a6f5e66b04751b828f5d4d37410b7dbbe360acf35fd77d05c12064c084220"
+    },
+    "source": {
+      "agent": {
+        "path": "/Users/coso/.codex/verification/hetu-orca-codex-host-2026-12-02/agent-final.log",
+        "sha256": "27f50e369179778377cb72a45375bacbda200bc006a20d15e7b09cf44f80249b",
+        "passed": 260
+      },
+      "external": {
+        "path": "/Users/coso/.codex/verification/hetu-orca-codex-host-2026-12-02/external.log",
+        "sha256": "1fe9a7f35cd56be1431b8e581e355b8249a64507ce5f9ba2f9ca1f4b20a99f2e",
+        "passed": 98
+      },
+      "headless_workspace": {
+        "path": "/Users/coso/.codex/verification/hetu-orca-codex-host-2026-12-02/workspace.json",
+        "sha256": "6dd6073051eb1b60aa628e96047fe1b17090c0ee3ceb3beeac15e97c97df9213",
+        "passed": 6
+      }
+    },
+    "candidate": {
+      "workbench": {
+        "passed": 16,
+        "report": "/Users/coso/.codex/verification/hetu-orca-codex-host-2026-12-02/packaged-terminal.json",
+        "sha256": "6b089c0eadeb9073b10f7a487df45d7fb67b14e0b8b73c96064f7ebf2f5a317f"
+      },
+      "workspace": {
+        "passed": 6,
+        "report": "/Users/coso/.codex/verification/hetu-orca-codex-host-2026-12-02/packaged-workspace.json",
+        "sha256": "6521a96c51879196b462de072799faa35a7853a18e013282f4082d054c0dccc4"
+      },
+      "mcp": {
+        "passed": 2,
+        "report": "/Users/coso/.codex/verification/hetu-orca-codex-host-2026-12-02/mcp-reflow.json",
+        "sha256": "3ba76589b3847714c1f15e586f544cea8b82086e3f9dd1b67ae6dc4048a0558d"
+      },
+      "native_pty": {
+        "passed": 6,
+        "report": "/Users/coso/.codex/verification/hetu-orca-codex-host-2026-12-02/packaged-native.log",
+        "sha256": "7fe5fee210ad9a06d725641bff66312b2eb7499b284c82144e0b00b6dc7cca7e"
+      },
+      "codex": {
+        "passed": 4,
+        "report": "/Users/coso/.codex/verification/hetu-orca-codex-host-2026-12-02/packaged-real-codex.json",
+        "sha256": "d1643045b8178f95dd254384b32b5f2ee504b9a1b57e1e6099f7a0675ca8b0ca"
+      },
+      "codex_ui": {
+        "passed": 5,
+        "report": "/Users/coso/.codex/verification/hetu-orca-codex-host-2026-12-02/packaged-codex-ui.json",
+        "sha256": "4e3412552844335c541c6b63bee9b222e8b9ff89e76ef3f81faae3ced196cdbf"
+      }
+    },
+    "installed": {
+      "codex_fixture": {
+        "path": "/Users/coso/.codex/verification/hetu-orca-codex-host-2026-12-02/installed-codex.log",
+        "sha256": "cfecf89486b8a82f787f3aaa3a4df4d42a29fd6f7122d2fee6944342d7d5eaf2",
+        "passed": 3
+      },
+      "real_codex": {
+        "path": "/Users/coso/.codex/verification/hetu-orca-codex-host-2026-12-02/installed-real-codex.json",
+        "sha256": "d1643045b8178f95dd254384b32b5f2ee504b9a1b57e1e6099f7a0675ca8b0ca",
+        "passed": 1
+      },
+      "headless": {
+        "path": "/Users/coso/.codex/verification/hetu-orca-codex-host-2026-12-02/installed-ui.json",
+        "sha256": "e1c4be653fce9285ed45514447a940090aca26e9ce7d28e08055136c6cc298cc",
+        "passed": 3
+      }
+    },
+    "fixed_failures": [
+      {
+        "path": "/Users/coso/.codex/verification/hetu-orca-codex-host-2026-12-02/optional-args-failure.zip",
+        "sha256": "ef3bfc14135b2cb6fc14ec270a79c92e18efb7f3e4405ee3f70ed5e26bfdeed9",
+        "cause": "JSON array converted omitted context refs to null. Transport now distinguishes omitted arguments."
+      },
+      {
+        "path": "/Users/coso/.codex/verification/hetu-orca-codex-host-2026-12-02/agent.log",
+        "sha256": "0b9cd5b98854277756e1defb827a904a15cce0f1ec102f17d86110485ad044cc",
+        "cause": "An old test omitted the observed approval generation. The test now supplies the generation and the new regression verifies rejection without one."
+      },
+      {
+        "path": "/Users/coso/.codex/verification/hetu-orca-codex-host-2026-12-02/packaged-real-codex-pids.log",
+        "sha256": "a1bdf60d2c8bb4ec05a1c99d45518a51dbb50d3785206f2088a5fb4be3bc412a",
+        "cause": "Process selector included the Node host because the package path contained codex. The real-engine check now matches executable basenames and waits for original engine and TUI PID exit."
+      }
+    ],
+    "desktop_window_started": false,
+    "real_model_requests": 0,
+    "remaining": [
+      "actual Electron restart and cross-platform",
+      "worker and crew",
+      "other providers and terminal attachments",
+      "connectors access sharing and notifications",
+      "native computer control and actual MCP graphical hosts"
+    ],
+    "completion": {
+      "path": "/Users/coso/.codex/verification/hetu-orca-codex-host-2026-12-02/completed.json",
+      "sha256": "bcde022ff112ccdb2fa46d8dce4599ed795ab159372be756fecdec5f00eff8a7"
+    }
+  },
+  "codex_worker_roster": {
+    "status": "installed_verified_codex_worker_roster",
+    "version": "0.17.7",
+    "source_sha256": "22ebf58d67dde31f024a57ea33c1e98f6c1f4bbcb8211b54ed2b8b2c442ac875",
+    "installation": {
+      "path": "/Users/coso/.codex/verification/hetu-orca-worker-2026-12-02/installation.json",
+      "sha256": "83e463e89d831eac563ced9756fc4f716eb31a35f71972ceb42b34db60bd7427"
+    },
+    "integrity": {
+      "path": "/Users/coso/.codex/verification/hetu-orca-worker-2026-12-02/integrity.json",
+      "sha256": "97af4af4a5f5428dafd329af0fbc40273984125dfc51c8e610e00c06c735fbe3"
+    },
+    "source": {
+      "agent": {
+        "path": "/Users/coso/.codex/verification/hetu-orca-worker-2026-12-02/agent.log",
+        "sha256": "ed37765ed2934f47d3047ff7b8f8fea0407483620295ee19a99d17ca632a3d04",
+        "passed": 261
+      },
+      "external": {
+        "path": "/Users/coso/.codex/verification/hetu-orca-worker-2026-12-02/external.log",
+        "sha256": "ef29c36aa68a222cedf69c5c8ad9eb09fb60635c8dd7bd7f2c45a3910eff1175",
+        "passed": 98
+      },
+      "worker_projection": {
+        "path": "/Users/coso/.codex/verification/hetu-orca-worker-2026-12-02/worker-projection.log",
+        "sha256": "cc3298127c6457ee847fc15bcc48f3db182e2286d7ed5dbfd9fefb82a1ede31a",
+        "passed": 1
+      }
+    },
+    "candidate": {
+      "workbench": {
+        "passed": 16,
+        "report": "/Users/coso/.codex/verification/hetu-orca-worker-2026-12-02/packaged-terminal.json",
+        "sha256": "9b23c9e0f5f93b28c2b705d96148793835b7af18fa099aa88d215849d3d4336d"
+      },
+      "workspace": {
+        "passed": 6,
+        "report": "/Users/coso/.codex/verification/hetu-orca-worker-2026-12-02/packaged-workspace.json",
+        "sha256": "786ca6ff52cee405f495afb8c046e5ccb3a0699e3dafca67e44c5a457f8f5e65"
+      },
+      "mcp": {
+        "passed": 2,
+        "report": "/Users/coso/.codex/verification/hetu-orca-worker-2026-12-02/mcp-reflow.json",
+        "sha256": "a14aee24f2600a2ceff637a90c1c94c7e297037fa643c1fee3b2a5a216bd1cca"
+      },
+      "native_pty": {
+        "passed": 6,
+        "report": "/Users/coso/.codex/verification/hetu-orca-worker-2026-12-02/packaged-native.log",
+        "sha256": "91e44890cc804bb8cb37631d9fe88f0be219f1bb571e9fbc89ec92b5017f8289"
+      },
+      "codex": {
+        "passed": 4,
+        "report": "/Users/coso/.codex/verification/hetu-orca-worker-2026-12-02/packaged-real-codex.json",
+        "sha256": "d1643045b8178f95dd254384b32b5f2ee504b9a1b57e1e6099f7a0675ca8b0ca"
+      },
+      "worker": {
+        "passed": 1,
+        "report": "/Users/coso/.codex/verification/hetu-orca-worker-2026-12-02/packaged-worker.json",
+        "sha256": "8017868987cd729a5bfc608922149fb187aff9734935679e0ecc295069e6cf2b"
+      }
+    },
+    "installed": {
+      "worker_and_session_workspace": {
+        "path": "/Users/coso/.codex/verification/hetu-orca-worker-2026-12-02/installed-worker.json",
+        "sha256": "0ee9757b1acd8765b0ba61df772114e41de09dbdc9351661077e77c45dda3fde",
+        "passed": 3
+      }
+    },
+    "scope": "Codex App Server protocol observations, read-only worker roster in standalone AgentChat, hover and keyboard navigation, and persisted native status.",
+    "known_gaps": [
+      "child conversation and interrupt",
+      "worker pending approvals and background commands",
+      "crew assignment and host routing",
+      "other providers and native UI validation"
+    ],
+    "craft_evidence": [
+      "ev_ba014b48bc722a978ef3d50dcb7da4d4c6d2a92362872b4605479b56f9c8b840",
+      "ev_bc1ea90cfea23080f23cf796d0c7fe574a53027ed4f305a120bb2e8926eed30a",
+      "ev_f17e316dad8839269bdfbd31e398aab78f442acf0a4178af80174c0e4122b751",
+      "ev_dac5fbe7e13c43ea04dce7fa3f0838822ff9e249a02e4cf81a4bf34550af56eb"
+    ],
+    "fixtures": [
+      {
+        "cause": "Empty results fixture returned an array instead of the production result object; corrected fixture."
+      },
+      {
+        "path": "/Users/coso/.codex/verification/hetu-orca-worker-2026-12-02/workspace-final.json",
+        "sha256": "bece75a61cb73e13664912760e8a860e4f101ecdcd60e50050c97d4a8bf4d99a",
+        "cause": "Narrow-view navigation overlay intercepted hover; fixture now dismisses it using the normal control before interacting with the roster."
+      }
+    ],
+    "real_model_requests": 0,
+    "desktop_window_started": false,
+    "completion": {
+      "path": "/Users/coso/.codex/verification/hetu-orca-worker-2026-12-02/completed.json",
+      "sha256": "3419f9cb68f287204a0618a2e238a055dfd116ccd98effd0e81dd5a14482b985"
+    }
+  }
+}

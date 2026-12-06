@@ -1,0 +1,261 @@
+{
+  "schema_version": 1,
+  "status": "installed_verified_memory_upkeep_full_orca_goal_open",
+  "scope": "Memory upkeep，复用原固定记忆运行与资料事务；Look around另行实施",
+  "reference": {
+    "craft_project": "/Users/coso/.codex/verification/hetu-orca-bot-access-2026-11-30/craft.cany",
+    "ui_evidence": "ev_fc3c50c35b522347ec58f34ec288b0ec8faf63c14d8049547cd313f29490be82",
+    "path": "/Users/coso/Documents/dev/js/orca/src/renderer/src/components/settings/bots/BotTidyUpSection.tsx",
+    "native_visual": false
+  },
+  "implementation": {
+    "owner": "hetu.bots.request",
+    "methods": [
+      "memory_upkeep_read",
+      "memory_upkeep_prepare"
+    ],
+    "configuration": "Bot.config.memory_upkeep",
+    "core": "core/src/external_execution/bot_upkeep.rs",
+    "scheduler": "apps/desktop/src/main/bot-upkeep-service.ts",
+    "settings": "apps/desktop/src/renderer/bot-upkeep-settings.tsx",
+    "old_bots_start_automatically": false,
+    "mcp_app_initializes_scheduler": false
+  },
+  "validation": {
+    "directory": "/Users/coso/.codex/verification/hetu-orca-upkeep-2026-12-01",
+    "core": {
+      "passed": 84,
+      "record": "core-revocation-final.log"
+    },
+    "agent": {
+      "passed": 232,
+      "record": "agent-final-source.log"
+    },
+    "external": {
+      "passed": 51,
+      "record": "external-final.log"
+    },
+    "timing_and_service": {
+      "passed": 9,
+      "record": "service-completion-deadline.log"
+    },
+    "official_mcp": {
+      "checks": 13,
+      "record": "public-memory-run.json",
+      "protocol_fixture": true,
+      "background_protocol_inputs": 2,
+      "actual_model_inputs": 0
+    },
+    "ui": {
+      "status": "same_source_package_and_installation_passed",
+      "initial_empty_flow_hosts_passed": 2,
+      "record": "headless-package.json",
+      "previous_full_group": {
+        "passed": 3,
+        "failed": 1,
+        "record": "ui-upkeep-fixed.log",
+        "failure": "Bot侧栏配置保存未在默认5秒断言内回读；新用例按真实多进程事务等待固定保存完成。"
+      },
+      "current": "Core原生willRetry阶段保持running，随后成功保存、原历史撤销及非空聊天草稿回读",
+      "native_electron": false,
+      "previous_before_native_retry_fix": {
+        "passed": 3,
+        "failed": 1,
+        "record": "ui-final.json",
+        "cause": "原生willRetry=true被Core误判最终失败；该HTTP502为协议夹具固定事件，已修复并增加确定性Core及双宿主回归，不能归为纯负载超时。"
+      },
+      "passed": 4,
+      "same_source_bundle": true
+    },
+    "docs": "docs-final.log",
+    "skills_and_capability_map": "45套件及能力地图同步检查通过",
+    "installed": true,
+    "author_profile_latest": {
+      "record": "author-protection-before-delivery.json",
+      "json_records": 10210,
+      "author_application_running": false,
+      "installed_version": "0.17.0",
+      "application_started_by_this_task": false
+    },
+    "package": {
+      "source_sha256": "fa9fbf22bbf7529acce98cc4b1075f8bd150344a7797985b3a872c9107a84219",
+      "source_inputs": 3284,
+      "app_items": 3159,
+      "signature": true,
+      "manifest": "/Users/coso/.codex/verification/hetu-orca-upkeep-2026-12-01/package-config-recovery/hetu-dev-Kj6iMC/manifest.json",
+      "headless": {
+        "passed": 100,
+        "record": "headless-package.json",
+        "native_electron": false
+      },
+      "runtime_reuse": {
+        "record": "runtime-reuse.json",
+        "from_source": "bf03c0fc48871a66f5dda58a4fe23b0d29740ddff78029e5a80c10f587e6a14a",
+        "identical_resources": 2865,
+        "main_program_unchanged": true,
+        "upkeep_final_blank_line_only": true,
+        "main_source_map_excluded": true
+      },
+      "official_mcp": {
+        "checks": 13,
+        "record": "public-package/public-memory-run.json",
+        "actual_model_inputs": 0,
+        "reuse": "所有CLI/MCP与会话宿主运行文件逐字节相同"
+      },
+      "machine": {
+        "passed": 10,
+        "record": "machine-package/machine-acceptance.json",
+        "native_computer_not_run": 1,
+        "reuse": "runtime-reuse.json"
+      },
+      "real_codex": {
+        "cases": 2,
+        "record": "runtime-real-home-package.json",
+        "model_inputs": 0,
+        "authentication_mode": "provider",
+        "reuse": "runtime-reuse.json"
+      },
+      "mcp_app": {
+        "passed": 4,
+        "record": "runtime-mcp-final-test-report.json",
+        "reuse": "MCP App、机器程序与依赖逐字节相同；独立外壳与零私有计划初始化保持"
+      },
+      "installed": true
+    },
+    "real_upkeep": {
+      "record": "real-upkeep.json",
+      "source_sha256": "54df27008379395f7e05eef8cafcf19fabb180c0a5ec48c936ed9d77a62cf96b",
+      "model": "gpt-6.1-sol",
+      "reasoning_effort": "xhigh",
+      "checks": 6,
+      "source_model_inputs": 1,
+      "background_model_inputs": 1,
+      "failure": null,
+      "actual_core_notes_read_back": true,
+      "preserved_nonempty_draft": true,
+      "no_new_chat_no_model": true,
+      "runtime_reused_for_source": "fa9fbf22bbf7529acce98cc4b1075f8bd150344a7797985b3a872c9107a84219",
+      "runtime_reuse_record": "real-upkeep-runtime-reuse.json"
+    },
+    "ui_layout": {
+      "source_tests": 4,
+      "record": "ui-layout-source.json",
+      "container_evidence": "ev_41c97b9dea36a873d31282152c29c08a9fdeabe548c58b4d32f2e49db01fadaa",
+      "row_evidence": "ev_88c031a46192ca6a0e5677f5c9d90b8ebc7cf1ec32b187956b6ff94223fe531c",
+      "package_source": "fa9fbf22bbf7529acce98cc4b1075f8bd150344a7797985b3a872c9107a84219",
+      "runtime_reuse": "runtime-reuse.json",
+      "new_package_matrix": "passed"
+    },
+    "configuration_readback": {
+      "status": "package_and_installation_passed",
+      "files": [
+        "apps/desktop/src/renderer/external-bot-workspace.tsx",
+        "apps/desktop/src/renderer/bots-settings.tsx"
+      ],
+      "analysis": "configuration-recovery-analysis.json",
+      "source_flows_expected": 3,
+      "new_package_expected": 100,
+      "installed_expected": 66,
+      "waiting_directory_receipt_does_not_block_configuration": true,
+      "original_chat_permissions_thread_and_draft_preserved": true,
+      "native_electron": false,
+      "source_flows_passed": 3,
+      "source_record": "configuration-fixed-source-final.json",
+      "source_evidence": "ev_7338f6887b29970abe8c02b8d85a817bfbe47f2936f7f7dfed8f6abbe40f73bb",
+      "package_flows_passed": 3,
+      "new_package_status": "100_passed_installation_in_progress",
+      "package_flows_included": 3,
+      "installed_flows_included": 3
+    },
+    "installation": {
+      "app": "/Applications/Hetu.app",
+      "version": "0.17.0",
+      "source_sha256": "fa9fbf22bbf7529acce98cc4b1075f8bd150344a7797985b3a872c9107a84219",
+      "record": "installation-final.json",
+      "headless": {
+        "passed": 68,
+        "record": "headless-installed.json",
+        "native_electron": false
+      },
+      "official_mcp": {
+        "checks": 13,
+        "record": "public-installed/public-memory-run.json",
+        "actual_model_inputs": 0
+      },
+      "machine": {
+        "passed": 10,
+        "native_computer_not_run": 1,
+        "record": "machine-installed/machine-acceptance.json"
+      },
+      "atomic_swap": true,
+      "previous_retained": true,
+      "protected_json_at_swap": 10211,
+      "user_json_unchanged_during_swap": true,
+      "author_window_restarted": false,
+      "protection_scope": "交换时重新固定最新资料并即时验证；安装后的作者修改不回滚、不改写原交换证明。",
+      "native_electron_started_by_this_task": false
+    }
+  },
+  "failure_history": [
+    {
+      "record": "core-upkeep.log",
+      "cause": "目录误用普通文件exists校验，已改为原受管目录entries。"
+    },
+    {
+      "record": "core-external-current.log",
+      "cause": "成功user锚点之后包含旧assistant，已改为从下一user项开始。"
+    },
+    {
+      "record": "agent-final.log",
+      "cause": "既有目标正反例的1500ms RPC超时，使用原夹具默认超时后完整232通过，断言保持。"
+    },
+    {
+      "record": "ui-current.log",
+      "cause": "30秒全旅程与5/15秒步骤超时，清理阶段停止尚未发送的后台运行；原记录保留。"
+    },
+    {
+      "record": "docs.log",
+      "cause": "系统Python缺少markdown_it，改用脚本声明的固定uv依赖，通过。"
+    },
+    {
+      "record": "ui-final.json",
+      "cause": "原生暂时重试误判最终失败；停止后原运行的失败JSON固定，未发生额外模型输入。"
+    },
+    {
+      "record": "package-frozen/hetu-dev-M4Z1FC/source-changes.json",
+      "cause": "构建期间修复Core/TS；装配门禁拒绝旧候选，未签出最终包或覆盖安装。"
+    },
+    {
+      "record": "ui-initial-headless-package.json",
+      "cause": "旧会话接续用例前置5秒等待早于原目录、绑定和会话回读；按宿主15秒动作预算固定前置，精确原会话断言保留，失败与中断结果独立保存。"
+    },
+    {
+      "record": "ui-load-headless-package.json",
+      "cause": "配置原键已成功，但重复全目录及对象刷新阻塞保存，15秒定向复验仍失败；已修正两宿主回读路径，不能全归为编译负载。",
+      "interrupted": true
+    },
+    {
+      "record": "configuration-unblocked-source.json",
+      "cause": "新GUI业务断言已通过，隔离前置耗时使60秒总预算在最后Core回读和暂扣回执释放前用尽；动作断言保持，前置和接续各保留60秒。"
+    },
+    {
+      "record": "configuration-setup15-configuration-fixed-source-final.json",
+      "cause": "GUI与全局设置两条通过，TUI前置把目录/详情与窗格/会话合为一个15秒等待；现按实际两步各自等待，未放宽保存和原聊天断言。"
+    },
+    {
+      "record": "headless-ui-package-driver-old-count.log",
+      "cause": "100条实际用例全部通过，脚本的单引号97计数未同步；门禁中止安装。已逐条核对100条单次passed、source身份和制品完整性，修正为100后从安装阶段接续，没有重跑或改写原测试报告。",
+      "runtime_bug": false
+    },
+    {
+      "record": "installed-native-recovery-analysis.json",
+      "cause": "三处TUI旧5秒Core并发轮询早于恢复和终端就绪；一条原start在4.607秒回读ready及原线程，轮询仍读旧投影，两条在断言结束时取消HTTP。现先按原生15秒动作预算核对终端实际输入就绪，再Core回读原状态；线程/权限/草稿和零重发断言保持。",
+      "runtime_changed": false
+    }
+  ],
+  "remaining": [
+    "Look around、Items、连接器、访问、分享、通知和其余Orca GUI",
+    "原生同视口、系统输入、读屏、真实MCP图形宿主及Windows/Linux"
+  ],
+  "whole_orca_gui_completed": false
+}

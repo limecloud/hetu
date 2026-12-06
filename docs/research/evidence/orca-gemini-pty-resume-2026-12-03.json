@@ -1,0 +1,46 @@
+{
+  "date": "2026-12-03",
+  "reference": "0ebba154500614b001e56b29465e0399049f31d8",
+  "source_machine": {
+    "engine": "Gemini CLI 0.68.0",
+    "verified_native_start_and_resume": true,
+    "preserved_native_session_id": true,
+    "restored_reply_in_terminal": true,
+    "old_generation_rejected": true,
+    "original_restore_key_replay": true,
+    "reconnected_same_original_pty_after_controller_exit": true,
+    "wrong_storage_rejected_before_pty_start": true,
+    "loopback_requests": 1
+  },
+  "focused_regressions": {
+    "passed": 103,
+    "incorrect_uuid_cwd_source_nonce_rejected": true
+  },
+  "validation_scope": {
+    "platform": "darwin-arm64",
+    "provider_trust": "explicitly trusted isolated project",
+    "model_service": "isolated loopback"
+  },
+  "pending": [
+    "In-terminal changes of the active Gemini thread, including the native session browser",
+    "Gemini and OpenCode Crew",
+    "native Electron desktop and other platforms"
+  ],
+  "installed_build": "e3536096",
+  "candidate": {
+    "source_sha256": "8a698fa7fe6ac5c5747676199dc85cdf25fbcb9dcc4964dd3218d5d98cb6a26b",
+    "artifacts": 3751,
+    "signature_verified": true,
+    "machine": {
+      "engine": "Gemini CLI 0.68.0",
+      "verified_native_start_and_resume": true,
+      "preserved_native_session_id": true,
+      "restored_reply_in_terminal": true,
+      "old_generation_rejected": true,
+      "original_restore_key_replay": true,
+      "reconnected_same_original_pty_after_controller_exit": true,
+      "wrong_storage_rejected_before_pty_start": true,
+      "loopback_requests": 1
+    }
+  }
+}

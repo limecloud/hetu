@@ -1,0 +1,28 @@
+{
+  "reference": {
+    "orca_commit": "0ebba154500614b001e56b29465e0399049f31d8",
+    "message_card": "ev_92bc00a17879b9282cb1107101e1201c1d94dcc35729177b453a780cd1d76f7a",
+    "structured_mail_settlement": "ev_405d931ce7f51b635fdb485506ae0e46e62be50fc3cd3299cb4e658e3d060aba"
+  },
+  "verification": {
+    "source_crew_passed": 6,
+    "candidate_crew_passed": 6,
+    "installed_crew_passed": 6,
+    "installed_crew_run": "ev_66b7fbe16b09682c1f12c475fe44642c7c634f8d35aaad613db4b2db2224a8a3",
+    "installed_codex_with_loopback_provider": "ev_09bde3af9a07b4eb933fff0dbd78237371fe9980a163935fd3b0e78d46f19002",
+    "initial_fixture_failure": "ev_aef4ce8c9e8259eec7d248d788e70a8d361015a995885cda802a2333f37faa9c",
+    "initial_fixture_correction": "首轮测试直接关闭页面，未触发草稿失焦保存。回归先核对消息到达时焦点与草稿，再按正常失焦流程保存并重开。",
+    "external_model_calls": 0
+  },
+  "installation": {
+    "version": "0.17.7",
+    "source_sha256": "8f8bb517f47fb56977fea55b3b2ccf4b247bc18789bc41083cb96aadb3093ad6",
+    "bundle": "/Applications/Hetu.app",
+    "rollback_bundle": "/Applications/Hetu.previous-8f8bb517.app",
+    "receipt": "ev_af89037d3a8b13d8df26bbf8d82dbc04e831082f8bb25e16d0afbeb11396f2c5",
+    "artifact_count": 3163,
+    "author_json_count": 10215,
+    "author_json_identical": true,
+    "native_electron_window_launched": false
+  }
+}

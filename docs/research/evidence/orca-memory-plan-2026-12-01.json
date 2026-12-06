@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "status": "source_validated_schedule_and_package_pending",
+  "status": "source_increment_integrated_in_installed_memory_upkeep",
   "scope": "Schedule所需的原子记忆整理、分组历史及整组撤销；后台计划尚未接通",
   "reference": {
     "craft_project": "/Users/coso/.codex/verification/hetu-orca-bot-access-2026-11-30/craft.cany",
@@ -75,5 +75,14 @@
       "record": "public-memory-plan-failure-initial.json",
       "reason": "验收脚本直接读取MCP默认摘要中的input_schema，字段被有界投影省略；实际Schema仍可用。按公开view及固定source_result_sha256分页读取后，12项通过，产品未绕过预算。"
     }
-  ]
+  ],
+  "integrated_delivery": {
+    "evidence": "docs/research/evidence/orca-memory-upkeep-2026-12-01.json",
+    "source_sha256": "fa9fbf22bbf7529acce98cc4b1075f8bd150344a7797985b3a872c9107a84219",
+    "version": "0.17.0",
+    "installed": true,
+    "package_headless": 100,
+    "installed_headless": 68,
+    "note": "原源码和原失败回执保持本文件所记范围；自动时段、两设置宿主及最终包体安装状态以该集成证据为准。"
+  }
 }

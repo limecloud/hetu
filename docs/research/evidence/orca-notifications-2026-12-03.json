@@ -1,0 +1,2544 @@
+{
+  "date": "2026-12-03",
+  "orca": {
+    "source_revision": "0ebba154500614b001e56b29465e0399049f31d8",
+    "installed_version": "1.4.284",
+    "asar_map": "ev_61e14d7b9d864355c360f4f6a2b17117639ce110fab17e4b205f0673f9b7ff5d",
+    "settings": "ev_0fd60cfcead453b55f6f35c73b5fb4f70f99e8ad743c9eb3ba200180da5b564a",
+    "defaults": "ev_0aa1a9903a343310d6e54eb9fc8e711ad383775b44e1ac9ace2ce8fbba312913",
+    "delivery": "ev_e76da08fc9e96e441ff25519a81fce92d4c5d267964a93cdf77402a92db01ae3",
+    "activity_inbox": "ev_f00d132c03cba00a4bc6857835aee3c955ecdbd99c392022ca7c3bddb15561f1",
+    "connector_page": "ev_99665a7336d0c1512738f90a7437c06b040df043589b10682e31793655fccf2f",
+    "access_page": "ev_eb3238e62e529779b1c9e1be1402d91682102daeac64f095231dcfa084b1d579",
+    "share_preview_and_publish": "ev_ef8209703421ecb060a63003ab9042301a86c00a9cfd9f65a17653af8955e505",
+    "owned_share_settings": "ev_4f64db87c907e46c7552abc9eda87a89377f34cd9a8bd07170ff1677b3135cfd",
+    "terminal_bell_parser": "ev_66bb40f7533d70335f90c7975e44cedbc6e5bfcae9cedfa648289b21911646ba",
+    "terminal_completion_arbitration": "ev_4c8c6a03b0c4461ca878eb31a177c8f50ceb8b998bf137599c91a48ac6d2f6e0",
+    "terminal_notification_timing": "ev_663492dfe3320f31f1e55a5d182725d57788580703b4a8374ddad91ef15e5de6",
+    "sound_selection": "ev_2d54247e5d0cf972658fd9bf9bd0bf9ff80b2b6659ff598674db4ce84eec0f75",
+    "sound_settings": "ev_eb7053622b46268091fecee0c5d8be817f9b24a16b0c5e0154f081b760a0c70f",
+    "sound_playback": "ev_9ae6613c2649b1586a05a9ccd84185be2c539806dbf7ab0605a69cbfe63f5a28",
+    "macos_focus": "ev_577b5d3f1d8de1d33155d619fbeaccca329c0e765e5b31253b0f7bccbc58b372",
+    "bot_access_methods": "ev_870b51a1786a36b14e65f30acfe14f5ca10869507c500e73bd57bfaec776cbd9",
+    "opencode_tui_outcomes": "ev_f2c6019d0b23ee0e82d7c17ae72fdca099c8bdc1d701729b436c8dd4b3772fc5",
+    "gemini_after_agent": "ev_369f0b8a6aab7fa870678b2c62940e36ef619dc0b8c507ac9c10354bf6aaa0d1",
+    "bot_run_failure_notice": "ev_c2410b23b5869e2cef892a6e071c9c4d04f904211037418acaa67ee2376aa2bf",
+    "bot_connector_run_results": "ev_09b5cb88c2756758507757b67d0bac99553324d692e3e5e5452b302062284b03",
+    "bot_look_failure_policy": "ev_c0e8feb9e67c7fd2f07c37e3e4b007db663262db664850a11ada7f852cfd052b",
+    "bot_look_failure_source": "ev_41d720fec940d960467fedda5564b4b497d82729def71c102b94db8a58aa134b",
+    "bot_memory_tidy_up_failure_policy": "ev_91433aead814fe64749cd819e287e815cb2129fe6b2586d96ab6959172556324",
+    "bot_memory_tidy_up_commit_source": "ev_37741a0481b37fbc1b3553ce43f28c4fbb69221e66183d8cb3541bb6af9875d4",
+    "crew_worker_attention": "ev_6645466bce04153ecf6b3cf2c4f107d1620031f09abde8ca9c66329b8f915689",
+    "crew_worker_attention_chat": "ev_dad18d38081962f1dbad04bbfc12dee19cfb7807bec4f7d8e5c9c95887888307",
+    "crew_worker_attention_terminal": "ev_6fb982d006b03642fff40adf43ff9ccd79793050ccf294242a4e2b6f12baa296",
+    "crew_worker_attention_phone": "ev_622ad1fa623c802d725e00f6113272ba61506cd73e996fb1532f8c606ea65c96"
+  },
+  "hetu": {
+    "scope": "普通结构化会话，本机通知",
+    "checks": {
+      "desktop_types": "通过",
+      "core_local_settings_passed": 22,
+      "codex_and_external_protocol_passed": 101,
+      "headless_workbench_passed": 2,
+      "workbench_bootstrap": "Chrome 无头使用生产 React 工作面及隔离 Core。模拟宿主收到原点击，验证原聊天及未发送草稿，无额外启动。测试通知桩只回传已请求。",
+      "capability_map": "仅更新 core/src/local_settings.rs 的来源摘要，生成与检查通过"
+    },
+    "candidate": {
+      "platform": "darwin arm64",
+      "version": "0.17.7",
+      "source_sha256": "646cb5eb8cbb2938d467fe092d1842fc250afe03d924227c784933b49f4b3d56",
+      "manifest_sha256": "70550033757dbdebf1f7e4074467fd6e37e91de7f0ee964fcbb9c40823512151",
+      "entries_verified": 3751,
+      "signature_verified": true,
+      "source_metadata": "候选之后更新了能力地图中 Core 设置的来源摘要"
+    },
+    "installed": {
+      "version": "0.17.7",
+      "build": "8a7d5f77",
+      "includes_notification_changes": false
+    },
+    "observed_failures": [
+      "Codex 内部快照缺输入代次，原待答未产生提醒。改用含输入代次的公开快照后复验通过。",
+      "首轮无头测试查找 button，实际设置导航使用 tab。更正断言后两条单次通过。",
+      "首轮打包发现 MCP 工作台制品未更新，重新生成后检查通过。",
+      "第二轮打包缺 Node 同目录授权文件。以本机安装中同一 Node 与其许可证暂存后完成签名装配。"
+    ],
+    "pending": [
+      "实际 Electron 系统权限、横幅显示、系统点击、跨作品工作面及其他平台",
+      "活动收件箱的访问请求、终端轮次归并的其余引擎、Bot 与远程通知",
+      "连接器、访问和分享的业务实现与目标服务验收"
+    ],
+    "sound": {
+      "core_settings_passed": 22,
+      "source_notification_headless_passed": 5,
+      "packaged_node_core_assets_headless_passed": 2,
+      "verified": [
+        "设置默认、静音、内置声音和音量保存，作者原键重放，公开设置隔离",
+        "使用实际 Chromium 解码内置及自选 MP3，删除测试原文件后仍能试听原音频",
+        "确认九个 Orca 音效随包字节与候选清单相符"
+      ],
+      "candidate": {
+        "source_sha256": "ce9a8a50b8a47473d73bd31485a71ba2a0f86e4b054908e3bf32f3fd4144d2a1",
+        "manifest_sha256": "3b15e0538f587e1a1da03e6bb20b62c9fa321b7056af9a083afdb86b0c634a2a",
+        "artifact_entries_verified": 3760,
+        "signature_verified": true
+      },
+      "observed_failures": [
+        "共享工作台清单包含桌面公用代码摘要，先生成再核对通过。直接用旧包内 Node 打包时因缺同目录许可证中止，改用同版本完整 Node 发行目录后通过。"
+      ],
+      "pending": "系统通知实际播放、系统勿扰、自选音频文件对话框与跨平台"
+    },
+    "terminal_bell": {
+      "default_enabled": false,
+      "source_pty_and_stream_passed": 21,
+      "source_notification_protocol_rerun_passed": 3,
+      "source_headless_passed": 2,
+      "core_settings_passed": 22,
+      "verified": [
+        "真实 Shell 和受管 PTY 输出携带原输入代次",
+        "OSC 结束符保持静默",
+        "重接保持原终端，回放不产生第二次提示",
+        "旧代次响铃不能定位，新的响铃照常使用现代次",
+        "设置重开保留作者选择"
+      ],
+      "candidate": {
+        "source_sha256": "31c3bea969125d635578088d80d8506527a09fb6d8b8bb7c24f3f19546fc2710",
+        "manifest_sha256": "24264d5f7d0c57cbcced24295a65d09e2bc1b6a79de84353f35624b530c09581",
+        "entries_verified": 3751,
+        "signature_verified": true,
+        "bundled_node_and_pty_worker_cases_passed": 2
+      },
+      "pending": "系统显示、终端轮次完成及其与同批响铃的归并"
+    },
+    "codex_tui_completion": {
+      "combined_node_passed": 95,
+      "final_notification_node_rerun_passed": 4,
+      "source_notification_headless_passed": 6,
+      "packaged_node_core_assets_worker_headless_passed": 2,
+      "verified": [
+        "真实 PTY 输入经同一 App Server 启动单次原轮次，并以原会话、线程和输入代次确认结束",
+        "250 毫秒内同轮完成吸收前后响铃，其他代次和关闭完成提醒时分别投递",
+        "从活动收件箱重开原结果，PTY、线程、输入代次和模型请求次数保持"
+      ],
+      "candidate": {
+        "source_sha256": "505803d06df3718b86e190657ac23524dbc796ed1bad50edf2663f53a4444847",
+        "manifest_sha256": "365fbbe532a206ffc56272d8fc3e9bdb6ed84de03cb5eb64cecf4f0ed12852a8",
+        "artifact_entries_verified": 3760,
+        "signature_verified": true
+      },
+      "pending": "其他引擎原生终态、原生横幅与跨平台响铃"
+    },
+    "macos_focus_source": {
+      "passed_fixed_inputs": 6,
+      "desktop_typecheck": true,
+      "implemented": "自动播放读取系统专注断言，用户主动试听仍可用",
+      "candidate": "f40c271c",
+      "pending": "真实系统专注切换与其他平台"
+    },
+    "opencode_tui_source": {
+      "engine": "OpenCode 2.0.18",
+      "external_protocol_tests_passed": 32,
+      "desktop_typecheck": true,
+      "real_pty": {
+        "loopback_requests": 2,
+        "completed_events": 1,
+        "original_thread_and_generation": true,
+        "real_failure_seen": true
+      },
+      "fixture_verified": [
+        "无启动的结束事件、子会话及取消不产生完成提醒",
+        "重复原生结束只记一次，失败单独落为结果"
+      ],
+      "candidate": {
+        "source_sha256": "f40c271c424ed671aa64cfbce1ffaf705abe9b9ac615a1594bd6da5f4b1ba829",
+        "manifest_sha256": "358d6a369e5d273d4fb0fb1a3e1fbbae98f9d32945f8fdfeaeda5eca3b65c1db",
+        "artifact_entries_verified": 3760,
+        "signature_verified": true,
+        "packaged_node_and_pty_host_native_results": ["complete", "failed"],
+        "loopback_requests": 3
+      },
+      "observed_failures": [
+        "原生中断探测中单次 Escape 后仍运行，现有 Ctrl+C 路径结束了终端，两次均没有取得原生 interrupted 回执。",
+        "另一轮在环回提供方接到请求前收到了原生失败，未计入成功验收。"
+      ],
+      "interrupt_candidate": {
+        "source_sha256": "a763bcd545e163a2403c8f9f8bb0c7e9ae2f4cec01c8d5fdc0975988bf586ef4",
+        "manifest_sha256": "4e17948822673b05546e27db34f43a402e4760fe4ee207c7c987f91a1bc91282",
+        "artifact_entries_verified": 3760,
+        "signature_verified": true,
+        "native_outcomes": ["succeeded", "failed", "interrupted"],
+        "interrupt_keeps_session_and_does_not_create_completion": true,
+        "packaged_node_pty_host_and_mcp_path": true,
+        "loopback_requests": 4,
+        "source_pty_and_inbox_regressions_passed": 15
+      },
+      "pending": "原生窗口、其他提供方"
+    },
+    "opencode_tui_input": {
+      "tested_on": "2026-12-04 macOS arm64",
+      "engine": "OpenCode 2.0.18",
+      "craft_anything": {
+        "orca_source": "ev_ac451167505eb3c191d30c822280fc5ceda44e8f16be804a4ee5f53b775a974b",
+        "native_binary": "ev_59aa091d671d6e9708678d62b2be5964fea3d89744cd56128587a651b7c1f43b",
+        "native_question": "ev_e14fb79bd3523d7ca742f9304ffba8e2c17b943d7039b41e236d3d38f705877b",
+        "native_permission": "ev_84694e2a2013f7cdb03397dc61c6c3ecc2b9c47c286779a33759afb0e05498b6",
+        "reattached_pty": "ev_159921ee231edbf00bb5f741653b628b47064e5ebad343e9c5727f9262d9d386",
+        "packaged_form_and_reattach": "ev_f130733a33ccf0538325e35a1a9a23913d78f90f2be95e91a7c8f810671603b4",
+        "packaged_permission": "ev_1a96d6d4e0a220196b47d234b90d70f705a4d4614bf977560d76f4f9b83e06f3",
+        "packaged_integrity": "ev_80affa06fed6bdc731ecad6a6a74537107d9e4d39dd1203c029f168ef6c5422d",
+        "headless_bot_status": "ev_dc814c8297e6dcfc8378af68d28beb3124b640c1df0a541bea48697586ae087e",
+        "packaged_bot_host": "ev_b81fd057876e2470a6b0c9dfce18680c7836e5ab22ffdc5496dd1f5c49269611"
+      },
+      "results": [
+        "表单和权限各一次原生提醒，答复后清除",
+        "重接同一 PTY 恢复待答且无重复提醒，旧输入代次和旧通知目标失效",
+        "原轮次重接后成功结束，活动使用新代次",
+        "协议夹具覆盖子会话表单、全局表单排除、取消及权限观察期"
+      ],
+      "verification": {
+        "node_passed": 50,
+        "headless_passed": 7,
+        "desktop_typecheck": true,
+        "source_loopback_model_requests": 6,
+        "packaged_node_and_pty_loopback_model_requests": 6,
+        "packaged_bot_host_loopback_model_requests": 3,
+        "packaged_existing_headless_cases_passed": 6,
+        "full_external_node_passed": 112
+      },
+      "candidate": {
+        "source_sha256": "afa2c26b61a368b5e254ba668ab79ab77bcf47af4ed6e04e950b87f2a91740e3",
+        "manifest_sha256": "d1966a6c8e9aa4ae07321344133ade616882efad1198226c0dc03fb92275fa4b",
+        "artifact_entries_verified": 3760,
+        "signature_verified": true,
+        "icon_verified": true
+      },
+      "installed_test_build": "0.17.7/8f48bfe9",
+      "pending": "系统横幅及原生点击、其他平台"
+    },
+    "gemini_tui_osc777": {
+      "engine": "Gemini CLI 0.68.0",
+      "tested_on": "2026-12-04 macOS arm64",
+      "loopback_model_requests": 3,
+      "same_notification_after": ["正常完成", "提供方返回错误", "用户取消"],
+      "craft_anything": {
+        "native_pty": "ev_b0b7d6ad1ec06d827249c6b339dca0f2472bd91090ffb7fc0a7db5beb204744d",
+        "installed_completion_condition": "ev_4adcefbdfa8079402855d7a6342c699e1dacbdbd1f25ae3306eb2c9aa0e15f7a",
+        "installed_next_speaker_guard": "ev_93ae39e4ce789b60b4e6a99ddf6d27d18ac23d5dbe677a446aad19afab819537"
+      }
+    },
+    "gemini_tui_managed_title_state": {
+      "version": "0.68.0",
+      "results": [
+        {
+          "mode": "allow",
+          "glyphs": [
+            "✦",
+            "✋",
+            "✦",
+            "◇"
+          ],
+          "notifications": [
+            "Gemini CLI needs your attention",
+            "Gemini CLI session complete"
+          ],
+          "managed_activity": [
+            "working",
+            "permission",
+            "working",
+            "idle"
+          ],
+          "model_calls": 2,
+          "fixture_written": true
+        },
+        {
+          "mode": "deny",
+          "glyphs": [
+            "✦",
+            "✋",
+            "◇"
+          ],
+          "notifications": [
+            "Gemini CLI needs your attention"
+          ],
+          "managed_activity": [
+            "working",
+            "permission",
+            "idle"
+          ],
+          "model_calls": 1,
+          "fixture_written": false
+        }
+      ],
+      "reconnected_same_pid_while_permission_pending": true,
+      "regressed_tests": 53,
+      "desktop_build_passed": true,
+      "same_original_thread": true,
+      "old_input_generation_rejected": true,
+      "terminal_outcome_events": 0,
+      "native_pending_history_evidence": "ev_536924434b2714f7fa45026da229bf8a7f459098d26d95077bcc3d20d416a417",
+      "candidate": {
+        "source_sha256": "41961813fe34b75c56ccf1864f174cacfb62af3993dc4c5a4642a17ee86baab2",
+        "manifest_sha256": "183b4217c9038a7dd015631d990a1d5042b6e4478385e0855780cbbc5e767fa7",
+        "verified_bundle_artifacts": 3172,
+        "codesign_strict": true,
+        "icon_verified": true,
+        "verified_with_bundled_node_pty_cli_mcp": true
+      },
+      "craft_anything": {
+        "reference_and_native": "ev_01cbf4d685d551541d04cddf8f6f9b61f1cb3fb223b81c3353403f45529beb1c",
+        "managed_candidate": "ev_c3622f644b1afeee71416202320ed5bf17964727d95a97ff9708819a2fe2d696",
+        "native_tool_history": "ev_536924434b2714f7fa45026da229bf8a7f459098d26d95077bcc3d20d416a417"
+      }
+    },
+    "gemini_tui_wait_attention": {
+      "engine": "Gemini CLI 0.68.0",
+      "source": [
+        {
+          "mode": "allow",
+          "glyphs": [
+            "✦",
+            "✋",
+            "✦",
+            "◇"
+          ],
+          "notifications": [
+            "Gemini CLI needs your attention",
+            "Gemini CLI session complete"
+          ],
+          "managed_activity": [
+            "working",
+            "permission",
+            "working",
+            "idle"
+          ],
+          "model_calls": 2,
+          "fixture_written": true,
+          "input_notices": 1
+        },
+        {
+          "mode": "deny",
+          "glyphs": [
+            "✦",
+            "✋",
+            "◇"
+          ],
+          "notifications": [
+            "Gemini CLI needs your attention"
+          ],
+          "managed_activity": [
+            "working",
+            "permission",
+            "idle"
+          ],
+          "model_calls": 1,
+          "fixture_written": false,
+          "input_notices": 1
+        },
+        {
+          "mode": "quick",
+          "glyphs": [
+            "✦",
+            "✋",
+            "◇"
+          ],
+          "notifications": [
+            "Gemini CLI needs your attention"
+          ],
+          "managed_activity": [
+            "working",
+            "permission",
+            "idle"
+          ],
+          "model_calls": 1,
+          "fixture_written": false,
+          "input_notices": 0
+        }
+      ],
+      "candidate_tool_approval": [
+        {
+          "mode": "allow",
+          "glyphs": [
+            "✦",
+            "✋",
+            "✦",
+            "◇"
+          ],
+          "notifications": [
+            "Gemini CLI needs your attention",
+            "Gemini CLI session complete"
+          ],
+          "managed_activity": [
+            "working",
+            "permission",
+            "working",
+            "idle"
+          ],
+          "model_calls": 2,
+          "fixture_written": true,
+          "input_notices": 1
+        },
+        {
+          "mode": "deny",
+          "glyphs": [
+            "✦",
+            "✋",
+            "◇"
+          ],
+          "notifications": [
+            "Gemini CLI needs your attention"
+          ],
+          "managed_activity": [
+            "working",
+            "permission",
+            "idle"
+          ],
+          "model_calls": 1,
+          "fixture_written": false,
+          "input_notices": 1
+        },
+        {
+          "mode": "quick",
+          "glyphs": [
+            "✦",
+            "✋",
+            "◇"
+          ],
+          "notifications": [
+            "Gemini CLI needs your attention"
+          ],
+          "managed_activity": [
+            "working",
+            "permission",
+            "idle"
+          ],
+          "model_calls": 1,
+          "fixture_written": false,
+          "input_notices": 0
+        }
+      ],
+      "candidate_question_cancel": [
+        {
+          "mode": "question",
+          "glyphs": [
+            "✦",
+            "✋",
+            "◇"
+          ],
+          "notifications": [
+            "Gemini CLI needs your attention"
+          ],
+          "managed_activity": [
+            "working",
+            "permission",
+            "idle"
+          ],
+          "model_calls": 1,
+          "fixture_written": false,
+          "input_notices": 1
+        }
+      ],
+      "candidate_question_version_probe": "probe wrapper returned the independently measured version, native UI and tool protocol still ran the installed Gemini executable",
+      "reconnect_approval_same_pty_and_thread": true,
+      "reconnect_retained_request_and_new_generation": true,
+      "old_generation_input_rejected": true,
+      "false_completion_or_failure_events": 0,
+      "regression_tests": 56,
+      "candidate": {
+        "version": "0.17.7",
+        "source_sha256": "1b0cafd04aa627f08b114206c341e377feae31b947a15db3cd547d1e35209058",
+        "manifest_sha256": "c204fc6dcb4f64db33030cc6bd792c248aab47931d68c0564044d117a7e6943c",
+        "verified_app_files_and_links": 3172,
+        "strict_signature": true,
+        "icon": true
+      },
+      "craft_anything": {
+        "native_notification_hook": "ev_14d7edf482e680dfa08055807c873024bd3faf1f8334f6ed40dadafb5195f0c7",
+        "application_and_candidate": "ev_0335eaf6b22859b670f04cc2607e34a97316de5b1bb5f20a6e89858d439e33a5"
+      }
+    },
+    "gemini_tui_interrupt_current_activity": {
+      "provider": "Gemini CLI 0.68.0",
+      "machine": "macOS arm64",
+      "reference_orca_commit": "0ebba154500614b001e56b29465e0399049f31d8",
+      "source_native": [
+        {
+          "interrupt": {
+            "old_generation_kept_permission": true,
+            "stale_permission_id_kept_next_stream": true,
+            "stream_transport_closed": true,
+            "idle_interrupt_no_exit": true,
+            "continued_same_pid_and_thread": true
+          }
+        },
+        {
+          "version": "0.68.0",
+          "results": [
+            {
+              "mode": "allow",
+              "glyphs": [
+                "✦",
+                "✋",
+                "✦",
+                "◇"
+              ],
+              "notifications": [
+                "Gemini CLI needs your attention",
+                "Gemini CLI session complete"
+              ],
+              "managed_activity": [
+                "working",
+                "permission",
+                "working",
+                "idle"
+              ],
+              "model_calls": 2,
+              "fixture_written": true,
+              "input_notices": 1
+            },
+            {
+              "mode": "deny",
+              "glyphs": [
+                "✦",
+                "✋",
+                "◇"
+              ],
+              "notifications": [
+                "Gemini CLI needs your attention"
+              ],
+              "managed_activity": [
+                "working",
+                "permission",
+                "idle"
+              ],
+              "model_calls": 1,
+              "fixture_written": false,
+              "input_notices": 1
+            },
+            {
+              "mode": "quick",
+              "glyphs": [
+                "✦",
+                "✋",
+                "◇"
+              ],
+              "notifications": [
+                "Gemini CLI needs your attention"
+              ],
+              "managed_activity": [
+                "working",
+                "permission",
+                "idle"
+              ],
+              "model_calls": 1,
+              "fixture_written": false,
+              "input_notices": 0
+            }
+          ],
+          "sameOriginalThread": true,
+          "staleGenerationRejected": true,
+          "terminalOutcomeEvents": 0
+        }
+      ],
+      "bundled_native": [
+        {
+          "interrupt": {
+            "old_generation_kept_permission": true,
+            "stale_permission_id_kept_next_stream": true,
+            "stream_transport_closed": true,
+            "idle_interrupt_no_exit": true,
+            "continued_same_pid_and_thread": true
+          }
+        },
+        {
+          "version": "0.68.0",
+          "results": [
+            {
+              "mode": "allow",
+              "glyphs": [
+                "✦",
+                "✋",
+                "✦",
+                "◇"
+              ],
+              "notifications": [
+                "Gemini CLI needs your attention",
+                "Gemini CLI session complete"
+              ],
+              "managed_activity": [
+                "working",
+                "permission",
+                "working",
+                "idle"
+              ],
+              "model_calls": 2,
+              "fixture_written": true,
+              "input_notices": 1
+            },
+            {
+              "mode": "deny",
+              "glyphs": [
+                "✦",
+                "✋",
+                "◇"
+              ],
+              "notifications": [
+                "Gemini CLI needs your attention"
+              ],
+              "managed_activity": [
+                "working",
+                "permission",
+                "idle"
+              ],
+              "model_calls": 1,
+              "fixture_written": false,
+              "input_notices": 1
+            },
+            {
+              "mode": "quick",
+              "glyphs": [
+                "✦",
+                "✋",
+                "◇"
+              ],
+              "notifications": [
+                "Gemini CLI needs your attention"
+              ],
+              "managed_activity": [
+                "working",
+                "permission",
+                "idle"
+              ],
+              "model_calls": 1,
+              "fixture_written": false,
+              "input_notices": 0
+            }
+          ],
+          "sameOriginalThread": true,
+          "staleGenerationRejected": true,
+          "terminalOutcomeEvents": 0
+        }
+      ],
+      "public_bundle": {
+        "public_mcp_interrupt": true,
+        "same_operation_key_cli_replay": true,
+        "mcp_operation_recovery": true,
+        "model_transport_closed": true,
+        "same_thread_and_generation": true,
+        "model_calls": 2
+      },
+      "bundled_version_probe_fixture": "Uses independently measured CLI version to avoid startup-probe timing affecting cancellation exercise",
+      "candidate": {
+        "source_sha256": "6e3226a7034afad5e2aefa3fc02dd2064861e9b0ab82a98a77d6718646119342",
+        "manifest_sha256": "2469d8c730b04b20a64acc60284c619fb368ec490bc9386e83bfd9366fd67dc5",
+        "strict_signature": true,
+        "icon": true,
+        "files_and_links": 3172
+      },
+      "regression_tests_passed": 56,
+      "craft_anything": "ev_2b40d1b2c97c7b4e19221a63119f3427a0b01f12332d6d596bb5cf9701b0e3f9"
+    },
+    "gemini_bot_terminal_activity": {
+      "engine": "Gemini CLI 0.68.0",
+      "tested_on": "2026-12-04 macOS arm64",
+      "source_real_engine": {
+        "surface": "Production Bot renderer in headless Chromium, real Core and managed PTY",
+        "statuses": ["已连接", "处理中", "需要你答复", "已连接"],
+        "notice_links_original_thread": true,
+        "cancellation_preserves_original_thread": true,
+        "loopback_model_calls": 1
+      },
+      "headless_paging_regression": {
+        "invalidated_output_pages": true,
+        "status_updates": true,
+        "input_generation_preserved": true
+      },
+      "candidate": {
+        "source_sha256": "852a2a65e8f9e5ca3d9c50938129870f4257f48cefe3d24a5bc512a6a9f0a77a",
+        "manifest_sha256": "958fb8d4be5888f31ad6dc0a6d580768da67001aa5c779e99d066375e3719c5d",
+        "strict_signature": true,
+        "icon": true,
+        "files_and_links": 3760,
+        "bundled_node": "v25.0.0",
+        "bundled_core_and_managed_pty": true,
+        "same_generation_after_workbench_reload": true,
+        "second_round_accepted_in_original_thread": true,
+        "loopback_model_calls": 2
+      },
+      "regressions": {
+        "pty_protocols_and_inbox": 65,
+        "external_execution": 117
+      },
+      "craft_anything": {
+        "source_real_engine": "ev_8e3cb1c39e7f4a705e1f43fd24ed54f636cb62a04030eff13250b33a512a0f34",
+        "headless_paging": "ev_1f148af99b536ddf3048fcfe6b3a7b7ccb8b839eda609fdc89987df4962555bb",
+        "pty_protocols_and_inbox": "ev_5e2c887012c6e930bb61ad69f005c5475ea954e19c03f15336d13bf54a2c4119",
+        "external_execution": "ev_409adce66f4b9dad5eb01c03422e9f6b0fd0b01358d3d79b47b6d0da0eae8c40",
+        "bundled_real_engine": "ev_70425edf7b490ee14ff391174ef2df1c2ea9bc2b3134a154a629e978bb458b70",
+        "candidate_assembly": "ev_3851011a41cd4aa6304fb9549cacdc9f6010db5f29c90d577d6687ae8565eabc"
+      }
+    },
+    "mixed_bot_foreground_memory_upkeep": {
+      "reference_commit": "0ebba154500614b001e56b29465e0399049f31d8",
+      "tested_on": "2026-12-04 macOS arm64",
+      "method": "Real Gemini CLI 0.68.0 PTY with loopback model, Codex protocol fixture and production Core via CLI",
+      "old_candidate": "852a2a65",
+      "old_run_phase_after_foreground_refusal": "failed",
+      "protected_foreground_states": ["streaming", "waiting_for_permission"],
+      "background_model_calls_while_busy": 0,
+      "already_prepared_original_stage_preserved": true,
+      "resumed_original_run_and_applied_memory": true,
+      "background_model_calls_after_foreground_cancel": 1,
+      "regressions": {"core": 27, "scheduler": 12, "headless_settings": 2},
+      "candidate": {
+        "version": "0.17.7",
+        "architecture": "arm64",
+        "source_sha256": "4a21a1861214c399213d33332e4f8eac2999946f986fef5a53dc2499f402385b",
+        "manifest_sha256": "17f909899ef66de226fe62e0e65e39f367b9baf3f6357ff8414cea6d2869b710",
+        "strict_signature": true,
+        "icon": true,
+        "files_and_links": 3760,
+        "bundled_node": "v25.0.0",
+        "bundled_core_cli_node_pty": true,
+        "real_gemini_headless_cases": 2,
+        "renderer": "headless production-source React fixture"
+      },
+      "craft_anything": {
+        "reference_busy_scope": "ev_417540e4dc161cc0480d7733f60403ec391c7bd75fcb4641fc6168b38de8fd58",
+        "reference_start_check": "ev_b3f9dfc763ea8297b59c99c72b9460f86b25960e1213568dc0c68a41648ac2ad",
+        "old_candidate": "ev_7329569e27bea86f2c7b5dd0c25def6fdb0a9914203611faee2a8d5c2b2de8f9",
+        "source": "ev_e1f83189c4263cf9184832c4e0802a5bedde9d9bebf1eabd8a7ddad87134e251",
+        "core": "ev_0f547a7961e9ea52ca49ec87961b885b39c5712d6a737a39c7a1b1fc0c9afc75",
+        "scheduler": "ev_9689983d3bf60b1c403a0dfa5a03770795b4f1fd0a0e8f50836d8e7b7fc2ca12",
+        "settings": "ev_f372be4da9d91dca0bf9e5fe151b86c1262407ee5b00f9e257206fe8a0803ac5",
+        "candidate_integrity": "ev_308593c6a1c331e1985e7e7073ce8a84e9713ded1a263a6fb79d29d863cff4a7",
+        "candidate_memory_upkeep": "ev_bf02c1f094af5f1308ea3616fd467fa5a04dfe239e1fc5c41ea41dc8307badaf",
+        "candidate_terminal_status": "ev_df1d3613164171382444801bed8a8b1faa30d73b71cac510a70b8bca2ef6bab5"
+      }
+    },
+    "gemini_terminal_transcript_round_boundaries": {
+      "engines": ["Gemini CLI 0.68.0", "Gemini CLI 0.72.0"],
+      "tested_on": "2026-12-04 macOS arm64",
+      "method": "Separate native PTY per released version, isolated home and project, loopback model",
+      "scenarios_each": ["success", "provider HTTP 400", "user Escape while streaming", "user Escape after successful read_file"],
+      "loopback_model_calls_each": 5,
+      "provider_failure_raw_journal": ["error", "info"],
+      "cancellation_raw_journal": ["info: Request cancelled.", "$rewindTo"],
+      "cancel_after_tool_raw_journal_contains_assistant_and_successful_tool": true,
+      "assistant_rows_have_explicit_round_outcome": false,
+      "craft_anything": {
+        "0.68.0": "ev_18f88cb099c751edaa1aef70c15b8f2956227f477026c490c6bd82718a7e24ef",
+        "0.72.0": "ev_15f83fb3952e607c284f9618c55c010b5e0a4a9056e30f8b00ea4d3ecb61b648"
+      }
+    },
+    "gemini_repeated_prompt_cold_reopen": {
+      "engines": ["Gemini CLI 0.68.0", "Gemini CLI 0.72.0"],
+      "scenarios": ["success", "provider HTTP 400", "user Escape", "success after cold reopen"],
+      "distinct_native_user_ids_per_run": 4,
+      "provider_error_patch_removes_current_user": true,
+      "cancellation_rewinds_to_previous_error": true,
+      "cold_reopen_model_calls_before_input": 0,
+      "visible_users_from_first_three_submissions": 1,
+      "craft_anything": {
+        "macos_arm64_068": "ev_e19a9f7b4b7b9fa9f219f91fd6681e9623aded18c4e28be029098290ee724c20",
+        "macos_arm64_072": "ev_b195e85c2da4f9e08dafff20d70cc7f92ae731b0ea1e55bc142f86feb524cc36",
+        "linux_arm64_072": "ev_1472aa72a9a01ce9ba084c27ba215b817ca9191accb87d63cd314f9bbcda949c"
+      }
+    },
+    "gemini_local_telemetry": {
+      "versions": ["0.68.0", "0.72.0"],
+      "runtime": "macOS arm64，实际 Gemini CLI、隔离资料和 HTTP 环回模型",
+      "scenarios": ["直接成功", "HTTP 400", "Escape", "读取工具后成功", "读取工具后 Escape"],
+      "distinct_prompt_ids_per_version": 5,
+      "http_results_in_scenario_order": [[200], [400], [], [200, 200], [200]],
+      "all_scenarios_same_osc777": true,
+      "user_prompt_span_072": "五种场景均为 OK",
+      "system_prompt_span_072": "两条工具续轮均为 OK，主提示 span 在续轮完成前结束",
+      "native_telemetry_summary": "ev_aa7a3b1a5b1c1b1868db08871225661b1953f22cd8a549f2bd7be7e6c2a2753d",
+      "trace_wrapper": "ev_9b31ca3605a241dba9459e1f910247ef85f0d6d5e17116c2fdd33d36ff41a1be",
+      "interactive_submit": "ev_68681c3b5ba0a65448bdb2ed21139f9c99d198007fedc949700e3e552b4395b2",
+      "fixed_orca_picker": "ev_0948e9ca52d0c45e177321a0baf8e1b5d5be78f00ba54ea8ad87c79bb20a2d9d"
+    },
+    "gemini_acp_known_prompt_failure": {
+      "environment": "macOS arm64，真实 Gemini CLI 0.68.0 与 0.72.0，隔离配置和环回模型",
+      "verified": ["明确 HTTP 400 原请求失败并只提示一次", "保留原 PID、会话、输入代次及请求回执", "失败和取消后同一会话接受下一轮", "格式矛盾和进程断开仍待核对", "错误正文不进入普通响应"],
+      "protocol_tests_passed": 40,
+      "macos_candidate": {
+        "version": "0.17.7",
+        "source_sha256": "c58f105131f8ff59b2827557db54869dbf5ec5f608b8cf1efd2cfc5ebbc90645",
+        "manifest_artifacts_verified": 3760,
+        "signed": "ad-hoc-development",
+        "original_operation_replay": "passed",
+        "package_evidence": "ev_1ec636bb90850bca756c2d0af1892a08135ef4b2f07cf8ee4d4934d2c3361e3b",
+        "manifest_evidence": "ev_4cdeb305aaa958500a692d09868bdeb4472441a4a6fd3c5f7053629321dfd7ad",
+        "packaged_runtime_evidence": "ev_766421c3703e2d7eb98d5b3a4d85f6d81c0ceb6403f58f8c0b86878c5e69bb4c"
+      },
+      "remaining": "Gemini 交互 PTY 的确切轮次结果需要独立证据。ACP 空流与部分流见 gemini_acp_end_turn。",
+      "craft_anything": {
+        "native_protocol": "ev_73c9c58b4ac5471cc13e92a5e0de0b5025f4bb1a9c47cc8261bac1e22396824f",
+        "native_072_acp_implementation": "ev_d9c48a3ab98ddc7022e556598e19c5a48da1d05270b71334f1bc81c49b7d2ee0",
+        "previous_package_unknown_on_valid_error": "ev_036e520271afff5cb47406dd82bc32b1b87ac0391a1590d3d0cb75acecf07896",
+        "managed_068": "ev_c3384a73824ce4649993c25324779a2f72dd5dd0f0e13fb923fe80089548dd47",
+        "managed_072": "ev_4f897d28edaaffa76980d96ee1f69edf723c77c4f4cf98947bf1778bf8bae891",
+        "protocol_regression": "ev_823ddb703cd2c9ababe782a779ae37e49b17d8725d367179a11cc8293347904f"
+      }
+    },
+    "gemini_acp_end_turn": {
+      "environment": "macOS arm64，真实 Gemini CLI 0.68.0 与 0.72.0，隔离配置与环回模型",
+      "original_protocol_scenarios_per_version": 9,
+      "verified_hetu_scenarios_per_version": 10,
+      "verified": ["相同提示和不同原轮输入", "正常答复", "工具续轮后答复", "空响应", "工具后空响应", "部分流重试耗尽", "部分流后明确 HTTP 400", "重试成功", "同 PID、原线程、输入代次和确切轮次回执"],
+      "protocol_tests_passed": 41,
+      "external_execution_tests_passed": 119,
+      "agent_suite_passed": 292,
+      "macos_candidate": {
+        "version": "0.17.7",
+        "source_sha256": "20ad60866a9c652016e37e4c094149c82dad2832b746eba81ca5d040559a97fd",
+        "manifest_artifacts_verified": 3760,
+        "signed": "ad-hoc-development",
+        "packaged_gemini_072_operation_replays": 6,
+        "packaged_library_menu_journeys": 2,
+        "manifest_evidence": "ev_ac389db9c75264c85e96572c54d09a749f9da405e7307bf70178646183e1021e",
+        "gemini_evidence": "ev_21d9ffdd9d0205f06d4c2b43315a1a309f7d50fc51a256361d023de6de81af8d",
+        "library_evidence": "ev_f9bbf15541c4c694fd462b64eacbcc0d3bd22298d9c47ecae9b0da78670c1b49"
+      },
+      "craft_anything": {
+        "original_068": "ev_0fba20054683f85d931df253d4e7e127bc7264cfe59e7807df7f5ab25b383f18",
+        "original_072": "ev_fe80e4625cfd929a38f57def3dc1f73387c2f60673f391d47579817d488938c9",
+        "native_retry_metadata": "ev_e241d811418220247a6f5bcf580c8a1098b1e80c02624449744f586cd8c3fdbc",
+        "managed_068": "ev_aa9bbf8aed72d347a5d853e6ae2dd79896f0b3b3b948c668a16451ae43722c80",
+        "managed_072": "ev_4a15c3427ade67a4e4136be0cafd5bb0bf4ed63f65c98c438d9f53c9447a9c7f",
+        "reopen_072": "ev_f390278ca4321aed8f2ddf9c7d4ead73cd101599853701af1a0b17e5d3fb074f",
+        "image_prompt_072": "ev_e846350860154eb680236928c012b102a4dac08f6db1fe3e0b7e20e77deb78c2",
+        "external_regression": "ev_5e22b5f5668d13329526e6ca77f12e8efa2d8ad61606b3aae56445a7b1a3e26a",
+        "agent_regression": "ev_db3a4adb8cfcf3723dc50fd6655a0282d9648d21842c118610b023d5f82e327c"
+      }
+    },
+    "gemini_pty_turn_history_hooks": {
+      "scope": "真实 CLI 隔离 PTY 取证，河图通知接入继续验收",
+      "scenarios_per_version": 8,
+      "observed": "同一动态标题和 OSC 可见于成功、失败和取消。提交前后可从原生钩子核对同一增量历史，Escape 没有 AfterAgent。停止钩子可在第一次有效答复后再次运行，最终就绪才出现。",
+      "pty_068": "ev_f3cb7bfdc85a2e9ecbf75455bf43c000aed9f59507e9157d2ca64c762fac6cf1",
+      "pty_072": "ev_06ea09887de75d78f41604bc55e93660caf37e351310dc7e39d95844360199f8",
+      "pty_072_stop_hook_continuation": "ev_61c030d09aa7a7874c5565ef7148deacec8adec7dd049aa5f00e8a4d711c1a28",
+      "pty_072_cancel_in_continuation": "ev_56d0383d7f72e2e44d7ad8d538d70ba54393e76b3510eaf2fef11c911f856b76",
+      "pty_072_cancel_in_stop_hook": "ev_38b46c831528d803f6bf5ac82dab1636f012c5baab86930fd91240686405bac9"
+    },
+    "gemini_managed_pty_turns": {
+      "scope": "macOS arm64，真实 Gemini CLI，隔离设置和环回模型",
+      "hook_continuation_dispatch": "ev_e01e4c70ae42d2fa87606e250538c2ee9ffe27e0cf352860de00b9630c9ab29e",
+      "hook_prompt_contract": "ev_53cd1c480b5d32c0ae4b28e7b7025c710b6893b94c7e05972eb438ec7450a120",
+      "gemini_068": {"scenarios": 4, "evidence": "ev_9af02c52038eec88e8ac782d5ef00558eb7a071990dfcd92ae6e5591a50e6aba"},
+      "gemini_072": {"scenarios": 11, "evidence": "ev_7a41ef29605d4ce21e0d8df3497b8d3540cc1255689372f448751fab1c3efa8b"},
+      "agent_regression": {"passed": 293, "evidence": "ev_b714970aab3959c0bd91f16eb11e0619413142317b59cb1fb852849498697dbf"},
+      "macos_arm64_candidate": {
+        "version": "0.17.7",
+        "source_sha256": "6f572cbdae6aef6e61ee4ed09dfa7aa85d138e87ff8409b4647f8c774699f51e",
+        "manifest_sha256": "483c14e19ae98d84e932b2661702ad590f6ac6c834b06eb09ff49bda2193e8d7",
+        "artifact_entries_verified": 3760,
+        "gemini_072_scenarios": 11,
+        "library_menu_headless_scenarios": 2,
+        "integrity_evidence": "ev_563bc04d3875953cef6ce00c4da07b7e2dd6cf4ffc15973d703b556a1c37e2eb",
+        "gemini_072_evidence": "ev_957a28ca415299111caad62f9846e10a136e1886a2f7bb24463d73f874106e2e",
+        "library_menu_evidence": "ev_dd441c5f2137165d4559eb817e0c16e4930e41328cd1ce15f0c21abb810c0da9"
+      },
+      "verified": [
+        "正常回答、工具后回答和重试成功各发一次完成事件，空响应及部分流耗尽各发一次失败事件。",
+        "停止钩子续跑等到最后一次结果，续跑中取消与等待停止钩子时取消均保持静默。",
+        "进行中重接保留 PID 和线程，快照仍为运行中。旧输入代次被拒绝，同句再次提交正常完成，已结算轮次回放无提醒。"
+      ]
+    },
+    "acp_crew_acknowledgement_during_delivery": {
+      "observed": "送达路径持有原消息租约时，确认原消息前读取确切的待核对状态。可写确认仍在租约内复核原消息和代次。",
+      "failure_reproduced": "ev_568e922fca445eb427b29a316a09aa670ffd74a1dc809906d487381a60438d07",
+      "focused_recheck": "ev_5dd36a2b83f410525a4b1b30c6ef0f79ab020141ce9ec26354eee41f1e894c0c",
+      "external_regression": {"passed": 119, "evidence": "ev_a211e109767655d6ba3a469ab29134bfefd7cb3e62fe52015ca50b559fe3589a"}
+    },
+    "linux_x64_standard_package_memory": {
+      "environment": "Ubuntu 22.04 x64 经 QEMU，约 4 GiB 虚拟机内存",
+      "attempts": ["两作业", "打包脚本的两作业参数覆盖环境值", "实际单作业"],
+      "observed": "三次 rustc SIGKILL，Cargo 退出 101。第三次期间容器 OOM kill 由 3 增至 4。",
+      "craft_anything": {
+        "two_jobs": "ev_b9927b93b19aa93100c620a5341f473dac14ad80977f990f407aa47ef982c79a",
+        "retry_with_explicit_two_jobs": "ev_b5e33c93109bd4d8947cc2918dca1bade12081f7f778b481fafcd02ad418f37c",
+        "verified_single_job_argument": "ev_15fd6d45fc73cb092800061d62b193f478e5edc52a3c14eb117b226429091d15",
+        "verified_single_job_result": "ev_4cb12265c3b8b7dea00f3f1917abec0eb4e581544dc79b95fa5e779a66b540e9",
+        "current_cross_release_build": "ev_0537bac7cc78d87f569699f3c82adfde76bcafd98c0759e950b5cc1d1a9eb3c0",
+        "current_cross_release_runtime": "ev_74c9fcf2fc2623d7baf49cad187158361d117f459ecb90dda9e7f15e1d9666f8"
+      }
+    },
+    "linux_x64_local_virtualization_recheck": {
+      "host": "macOS 15.8.3 arm64",
+      "guest": "Lima VZ，Linux 7.0.0-28，6 GiB。x64 应用和构建工具使用 Ubuntu 22.04 容器。",
+      "source_archive_sha256": "06c417c66341802c41d2cecb177f676e6d990fc124ccf93fad80800566c6dc86",
+      "source_files_verified": 4691,
+      "observations": [
+        "Rosetta 在启动首个 x64 进程时拒绝辅助向量类型 29。",
+        "QEMU 10.2.1 下旧包的 Node 25.0.0 和 CLI 0.17.7 成功运行。Electron 在 GPU 进程启动时退出，Rust 1.93.1 的版本查询触发 SIGSEGV。",
+        "QEMU 7.0.0 下锁定 npm 安装与发行版本检查通过。使用同版 ARM64 esbuild 后，MCP Apps 资源检查通过，Rust 编译推进至 GCC collect2 崩溃。",
+        "使用 ARM64 Zig 0.15.2 构建并运行 x64 Rust 验证程序后，当前源码装配进入依赖编译。"
+      ],
+      "craft_anything": {
+        "previous_electron_elf": "ev_6ceeb747f697844fba28c012fedac15eb045379d7021ee878ef2d71122bb0b68",
+        "previous_package_qemu_boot": "ev_b8907008ba1cede8494d5aa2ec8a0eeff81083eca4d79d8ddacd4b30fa71c515",
+        "rosetta": "ev_a6c2f61fbdaedfa8802fa3a6b734ce0dd919ee3baa21425677ca33acb8f030a9",
+        "qemu_10_2": "ev_0cdfe8a9e40018cedd3de292aafd06e177a90b5473c298ebbdef9a8addb79046",
+        "qemu_7_with_gcc": "ev_8f58670f8609a2fc5f3e2c4c2d0a551a3adc675724fd85f9e3f82f9f5dcd244b",
+        "zig_link_and_run": "ev_56def5076a9fae323b61e3d02f0b2a7b2b499b675f0715cd2a9c0efa08b7da78",
+        "published_platform_jobs": "ev_e22e04816a051d1c61f4508d3fa32bdb4cbacc631c8757e15770f490cd446148"
+      },
+      "pending": ["当前源码的本地装配终态", "原生 Linux x64 发行装配及实体桌面验收"]
+    },
+    "linux_x64_noble_rosetta_recheck": {
+      "host": "macOS 15.8.3 arm64",
+      "guest": "Ubuntu 24.04 ARM64 6.8.0-151-generic，Lima VZ 与 Rosetta，Jammy x64 根目录",
+      "guest_image_sha256": "2918d259f1cf0139b452a6c77d780bda5bffd32368f9065931273947737910f7",
+      "archive_sha256": "9bd77e52dea3a9a4501509506ea32950936dabec7da7ad28d33230e4ae7241f0",
+      "source_sha256": "e8ebb94fb9748e1acbd86d6519c9cec32adca735b7b4f7df25ec2137164fb027",
+      "manifest_artifacts_verified": 2971,
+      "mcp_tools_discovered": 158,
+      "runtime": ["随包 Linux x64 Node 25.0.0", "CLI 回读 auto", "MCP 工具发现", "App Server stdio 握手及关闭", "插件 CLI 帮助"],
+      "renderer": "在 Xvfb 通过随包 Electron 加载 hetu-app://shell/index.html 并确认正文可读取及就绪。首次启动因隔离根目录权限失败。修正后默认 GPU 参数与关闭 GPU 的两条探针均通过。",
+      "compiler_probe": "Rust 1.93.1 和 Jammy GCC 11.4.0 编译并运行 x64 优化探针。",
+      "notification": {
+        "environment": "随包 x64 Electron 42.11.18 和 x64 Jammy libnotify 0.7.9，Ubuntu 24.04 ARM64 Xvfb、Openbox、dunst 1.9.2 和私有 D-Bus",
+        "observed": "使用实际设置桥接发出一条 Notify。X11 点击横幅得到 ActionInvoked，原最小化窗口恢复焦点。",
+        "setup_recovery": "首次环境缺少 x64 libnotify4。补齐 Jammy 库后界面与 D-Bus 断言通过，测试挂载在进程退出后解除。",
+        "evidence": "ev_864b6767ee23a1b746a1aa386191a1e8f0b5398b70a0d2a7d2fc7c9198f1aafb"
+      },
+      "craft_anything": {
+        "initial_gpu_failure": "ev_9ae30ee32ec376145c5257c57840aabd75b898959652033fc9dd2f47b60d9a14",
+        "software_renderer": "ev_7be8b229e7cd5f34ec5cef8ca249d46b4450572000a754e34903a1f22de474e3",
+        "default_gpu_flags": "ev_feac5625230def8549a5e91c9122c9997c1e00cf8bf075e527d83439f0ad61aa",
+        "machine_entrypoints": "ev_d70a094f0f082ce4a27f24941c1d69f220cdcd5c9061119fad58b0d94866e174",
+        "compiler_probe": "ev_3b9b444711efc6872f0de5b6f26adfd8e68baab3545b93e7c6aa839044528dba"
+      },
+      "pending": ["当前固定源码的优化装配和独立会话启动中断", "原生 Linux x64 及硬件 GPU"]
+    },
+    "linux_x64_noble_rosetta_release_package": {
+      "environment": "macOS 15.8.3 arm64，Ubuntu 24.04 6.8.0-151 Lima VZ/Rosetta，Ubuntu 22.04 x64 根目录",
+      "version": "0.17.7",
+      "source_archive_sha256": "06c417c66341802c41d2cecb177f676e6d990fc124ccf93fad80800566c6dc86",
+      "source_files_verified": 4691,
+      "package_source_sha256": "df6b7a3f8f88d655178b38d9062a8a9c2643bcf5e67533a1f49d7dd3343cfff2",
+      "archive_sha256": "113aa28b158983671c105add52c67cd32715b2579dd72b9c87368c29c5b42bcd",
+      "electron_release_zip_sha256": "c703693e5df41a413dd0464888bbabc8537a7000fb6d6e4f027fea0e90481a96",
+      "build": "Rust 1.93.1 与 Jammy GCC，正式 release 优化。使用同一固定源码经 npm ci 取得的 Linux x64 依赖及与 Electron 官方校验文件匹配的锁定归档。",
+      "manifest_artifacts_verified": 2975,
+      "archive_extract_verified_on_macos": true,
+      "observed": [
+        "随包 CLI、Node 25、MCP 的 158 项工具发现、私有 App Server 握手及退出、插件 CLI 帮助均通过。",
+        "真实 Shell 输出正确，同一宿主处理创建和输入的原操作键，旧输入代次拒绝，停止后运行时回收。",
+        "复制中断回收暂存，宿主继续启动沿原 PID，宿主退出后才启动新 PID。三者的原键仍读回同一会话。",
+        "真实随包 Electron 从设置桥接提交一条通知，dunst 横幅的 X11 点击恢复并聚焦原窗口。",
+        "普通 D-Bus 会话能自动激活已安装的 dunst。改用禁用服务自动激活的独立总线后，真实页面提示通知服务不可用，D-Bus 记录零次 Notify。"
+      ],
+      "craft_anything": {
+        "assembly": "ev_e99d519ee0c664d0919fb15ae69af2443cc6b258620b02ea31e0a351112e844d",
+        "machine_runtime": "ev_7b2cf64bb9dbd5a0c0c509df54ea37d2d186a2b9da8cf758b1eb887b1b06fa28",
+        "startup_recovery": "ev_7d580fd4a64c374414fce69bdaf454d914303907824bbb8efc5a52b0dad69db1",
+        "desktop_notification": "ev_e2b8f67bfb5de47e29bc376c7e994659a0ee9e78d5cdf9dec902858a320c8610",
+        "absent_notifications_service": "ev_8d586d8407c4032c5c24172bd675e0207b015ef5bc2b51a2e5646ac842c9752f"
+      },
+      "pending": ["原生 Linux x64 正式装配和实体桌面", "原生签名与发布流程"]
+    },
+    "linux_x64_login_shell_and_bell_target": {
+      "environment": "Ubuntu 24.04 ARM64 Rosetta，Ubuntu 22.04 x64 根目录，Xvfb、Openbox、dunst 1.9.2，各用独立 D-Bus 会话",
+      "baseline": "0.17.7/df6b7a3f",
+      "version": "0.17.7",
+      "package_source_sha256": "9f6036843c28410be1d78b8114b8a34a7e3a0ad9de793d819c9f6d13922e7724",
+      "archive_sha256": "c0368f353a8dbcb57ea4abbfa3c59d808ccf4647701e32a5a660770e4b99943d",
+      "manifest_artifacts_verified": 2975,
+      "mcp_tools_discovered": 158,
+      "observed": [
+        "Electron 启动环境没有 SHELL。旧候选的创建按钮保持不可用，新候选用账号记录的登录 Shell 创建两个真实 PTY。",
+        "两个 Shell 均保持连接时，点击 dunst 横幅恢复窗口并切回发出响铃的原终端。原会话、输入代次和实际 Shell 输出可回读。",
+        "原终端停下并以新代次重启时，点击此前的横幅只恢复窗口，另一条选中的终端标签保持，重启后的终端仍连接。",
+        "两条独立桌面旅程各记录一次 Notify 和一次 ActionInvoked，探针最后显式停止两条 Shell。",
+        "四个随包机器入口、同宿主和原操作键、旧输入代次拒绝、显式停止回收均通过。复制中断、继续等待原宿主和原宿主退出三项再次通过。"
+      ],
+      "craft_anything": {
+        "finding": "fnd_73",
+        "baseline_failure": "ev_2fcdd71f291143a0e21c7e2d52ee2665ca7f87447a9259b0e75b394a37463c26",
+        "assembly": "ev_55b258037b3d0ad6af840140680242d7eb3203d465a5c9efe3189b5435d37e17",
+        "current_bell_target": "ev_5ccf0a03968656c0a3144badd82f891e4ea543a9d1041699a37ce8240ab0453f",
+        "stale_bell_target": "ev_f052dd7132c7049b5c6f1d865cdc3c0ffe1aad2f94e402307039f38f74b7dc12",
+        "machine_runtime": "ev_4309536aea155b7be27df55f498315b9c44b055c596cc2bef821bccfe3cbe9c0",
+        "startup_recovery": "ev_0f6c4ba1127d3aad46f907c328592eeee76b86254278dc5fd1f5c5ef30688b21"
+      },
+      "pending": ["原生 Linux x64 实机和其他通知守护程序"]
+    },
+    "linux_x64_electron_window_upgrade": {
+      "environment": "Ubuntu 24.04 ARM64 Rosetta，Ubuntu 22.04 x64 根目录，隔离 Xvfb 与 Openbox，同一测试配置",
+      "from": "0.17.7/df6b7a3f",
+      "to": "0.17.7/9f603684",
+      "observed": [
+        "旧版使用明确的 Bash 创建原标签。窗口管理器正常关闭旧版后，原终端宿主与 Bash 仍存活。",
+        "删除隔离旧应用目录后，从相同路径启动新版。原标签读回先前输出，旧代次的 Enter 被拒绝。",
+        "新版使用新代次提交同一 Bash 中换包前留下的命令，并执行另一条输入。终端宿主与 Bash 的 PID 保持。",
+        "显式停止后回收两进程与端点，新版窗口正常退出。"
+      ],
+      "craft_anything": {
+        "finding": "fnd_74",
+        "journey": "ev_48407a97a15780c37249c668ea5d8d901493be352ea1c77e0edcc655596f5435"
+      }
+    },
+    "linux_x64_electron_codex_gui_notification": {
+      "package": "0.17.7/9f603684",
+      "environment": "Ubuntu 24.04 ARM64 Rosetta，Ubuntu 22.04 x64 根目录，隔离 Xvfb、Openbox、D-Bus 与 dunst 1.9.2",
+      "engine": "Codex CLI 0.173.0 Linux x64，npm 发行包 SHA-512 完整性校验通过，实际运行 App Server",
+      "provider": "本机环回响应服务，卡住输出直到应用进入指定窗口状态",
+      "observed": [
+        "从 Linux 随包 Electron 两次各创建一个普通 Codex 聊天和一个 Shell 终端。每条 Codex 旅程通过一次预热和一次实际生成请求，完成前切换到 Shell 标签。",
+        "后台旅程在窗口最小化后释放原模型响应。D-Bus 各记录一次 Notify 和 ActionInvoked，X11 点击真实 dunst 横幅恢复窗口及原 Codex 标签。原会话、线程、输入代次和回复保持。",
+        "前台旅程在窗口聚焦后释放响应。完成后原回复正常回读，当前 Shell 标签保持，D-Bus 零 Notify。",
+        "两条旅程分别显式停止原 Codex 和 Shell，会话停止后 Electron 正常退出。"
+      ],
+      "craft_anything": {
+        "finding": "fnd_79",
+        "background_native_click": "ev_3ea69642adfcddac3799879202101e70cdc20b379a48978efa22917c8eda5ea8",
+        "foreground_suppression": "ev_56f3208cbdc03efb25261f3b1e173ed9b9128d7e9b70d6bc50bd079217646eb8"
+      }
+    },
+    "linux_x64_electron_codex_gui_pending_notification": {
+      "package": "0.17.7/9f603684",
+      "environment": "Ubuntu 24.04 ARM64 Rosetta，Ubuntu 22.04 x64 根目录，隔离 Xvfb、Openbox、D-Bus 与 dunst 1.9.2",
+      "engine": "真实 Codex 0.173.0 App Server 和本机环回模型响应",
+      "observed": [
+        "四条旅程各收到一次 Notify 和 ActionInvoked，每次保留原会话、线程、输入代次和请求身份。",
+        "有效问题横幅回到原问题，单次答复进入确切的工具调用回执并清除活动收件箱待答。",
+        "有效权限横幅回到原请求。拒绝后确切的工具调用回执只返回一次，scope 为 turn，network 和 file_system 均为 null。",
+        "先答复或拒绝，再点击旧横幅时，窗口恢复，当前 Shell 标签保持。四条旅程均显式停止两个会话，Electron 正常退出。"
+      ],
+      "initial_failure": "权限响应夹具最初期望空对象，真实 Codex 序列化未获授的两个字段为 null。第一次重跑的 Xvfb 启动参数缺少隔离显示的访问配置。分别修正后通过。",
+      "craft_anything": {
+        "question_finding": "fnd_80",
+        "question_valid_click": "ev_6f864fabf15622d205d2df8cad962895921181c6bb70c7252da61137e6f7a88d",
+        "question_old_click": "ev_b752be2fb790d1442bf0198b1339a92a7bc06d0a534bf942a01396b0be087c72",
+        "permission_finding": "fnd_81",
+        "permission_valid_click": "ev_e5f31ac76c094630149aa486e5e1a09cdddaed251c11881203b995811e75f63b",
+        "permission_old_click": "ev_c83606b7dab8375f0338cfac43075a5a14cd557eac3bcdc0a90e8f0112ec1079",
+        "permission_receipt_assertions": "ev_a7efec16047b66b558a04ac948590ceaedf518586ed10be16f8d7f9cc254b2ee"
+      }
+    },
+    "linux_notification_query_spawn_fallback": {
+      "environment": "Ubuntu 24.04 隔离 D-Bus、dunst 1.9.2、Node 25.0.0",
+      "observed": [
+        "隔离 PATH 下真实 dbus-send 启动返回 EACCES。旧源码直接返回不可用。新源码在原查询预算内调用真实 gdbus 并读回 dunst 能力。",
+        "相关回归 10 项通过，覆盖通知服务查询、活动收件箱和 Codex 待答验证。桌面类型检查与构建通过。",
+        "复制 Linux x64 9f603684 制品，仅替换有此差异的 Electron 主进程文件。在相同 PATH 中，原包报告不可用且零 Notify。修订包由 gdbus 查询一次，libnotify 另查询一次，提交一条横幅，X11 点击恢复窗口。",
+        "禁用 D-Bus 服务自动激活并移除通知服务后，修订包报告系统通知服务不可用，D-Bus 零 Notify。"
+      ],
+      "main_bundle_sha256": "b859b19592a4e6ffde27606cc1a73ec7f5a3ab34c276d5ab2ef96a61aec17a1d",
+      "release_candidate": {
+        "version": "0.17.7",
+        "source_sha256": "ecb66b3b2065cbb458bee014611c1b2a226b83329046943de2ff819b273ddd61",
+        "artifact_entries": 2975,
+        "agent_tests_passed": 299,
+        "verified": "四个机器入口、原生 Shell 和操作恢复，随包 Electron 的横幅、点击及无服务零发送。",
+        "initial_failures": "装配器遇到 GitHub DNS 错误，改用通过官方摘要检查的环回镜像完成同版装配。包内机器检查首次清除了用户目录变量，恢复隔离虚拟机的正常环境后通过。"
+      },
+      "craft_anything": {
+        "finding": "fnd_82",
+        "electron_finding": "fnd_83",
+        "release_candidate_finding": "fnd_84",
+        "orca_reference": "ev_6172eca0d763ed51e96c02c8aabfa7d2f1811b0ff20b734189e0e10207e8dfd7",
+        "before_and_after": "ev_abc1f8786e5a025f7e927d00d8d7c4c7c16751b417df88f0841ac6c656af680c",
+        "implementation": "ev_356e23dc475e0081c0cddab66da5679fa67c2dc3de9aee42af203d1b76617879",
+        "old_electron": "ev_04ede0ab87e1df16ebd4156f92a9060775389a13e2aedb4338158b32e1d2f9ed",
+        "revised_electron": "ev_239a566e6160bf07fa72e20fa02a0d4729e48007422c53795da60db5f5c191ac",
+        "notification_service_absent": "ev_e18be507d3cc6e6461966df703f7440e8bbacfe5bd690e8b18fa1ebedb20542b",
+        "assembly": "ev_d372b1e7f89748f42d56c616723ba361744f7fc803e031cfee24fbd8cceda34b",
+        "artifact_verification": "ev_c0e7133d9740293d21c12973365000c60d0f3902bef8d02966546026201b4b4b",
+        "agent_regression": "ev_6f23e1163a12c308013e5bb38a716cd9761885e50ae6d3e6fc3bdec416b6a521"
+      }
+    },
+    "linux_x64_electron_library_registration": {
+      "package": "0.17.7/9f603684",
+      "environment": "Ubuntu 24.04 ARM64 Rosetta，Ubuntu 22.04 x64 根目录，Xvfb、Openbox 与 GTK",
+      "input": "Electron DevTools 协议发送鼠标动作，X11 系统键盘操作原生 GTK 对话框",
+      "observed": [
+        "由随包 CLI 和 App Server 创建真实同根小说、章节与剧本。移动目录后，创作库加载两条保持原引用的失效登记。",
+        "从列表右键打开确认并取消，整份登记字节一致。从封面右键确认清理后，只移除目标小说登记。刷新和正常关窗重开保持移除，原剧本和全部作品文件摘要保持。",
+        "通过 GTK 目录选择器显式打开迁移后的目录，恢复原小说和原剧本引用。",
+        "可用作品右键显示打开、作品资料、从创作库移除及移入废纸篓。确认移除后同根剧本保持可用，刷新保持移除。再次明确打开目录恢复原登记，随后应用正常退出。"
+      ],
+      "craft_anything": {
+        "missing_registration_finding": "fnd_77",
+        "ordinary_registration_finding": "fnd_78",
+        "missing_registration_journey": "ev_f25421855ee68edaaf3d6144488fb7846117d9167b1198e4ddfeeadeb49f3964",
+        "combined_journey": "ev_f2107118be323a55daf1896dfbd6005b549920fc6cfa2277372898eb643060ce"
+      }
+    },
+    "macos_login_shell_install_and_mcp_reflow": {
+      "platform": "macOS arm64",
+      "version": "0.17.7",
+      "package_source_sha256": "c4803b25ef3facf9dc060c3dd384e1eb9a6f6be0499d4acea817e0c9f9faab37",
+      "installed_path": "/Applications/Hetu.app",
+      "manifest_artifacts_verified": 3176,
+      "development_signature_verified": true,
+      "previous_app_retained": false,
+      "observed": [
+        "安装包内有独立 Crew MCP 入口，随包 cjs 均未出现旧启动参数。",
+        "7 项创作库登记及 1 条共享右键菜单通过。安装路径中的 MCP、Core 和随包 Node 在 Playwright 锁定 Chromium 156.0.8078.4 通过浅暗 320／480px 两条窄窗旅程。",
+        "系统 Chrome 158.0.8127.108 无头环境的两条窄窗用例在项目导航等待失败。页面点击事件记录包含打开作品，随后没有项目导航点击。",
+        "最小复现通过本地 HTTP 提供含 sandbox=allow-scripts 的 srcdoc iframe，按钮只递增本地计数。视口从 1280×900 经 480×900、320×900 回到 1280×900 后，Chrome 158 的点击计数保持为 1，Chromium 156 更新到 2。",
+        "Chrome 158 在视口保持相同尺寸时正常递增到 2。等两个动画帧、移动鼠标或等至两秒仍无法使缩放后的点击送达。"
+      ],
+      "craft_anything": {
+        "installation_finding": "fnd_75",
+        "browser_finding": "fnd_76",
+        "installation": "ev_1412d252361870037d2d2c66e781bca2fec15e275adab5dfd423c0930ad1b081",
+        "library_state": "ev_08e1535d40134e35258c6bd93cb86753ec5848fa6d3d84d6043556f60efbe532",
+        "shared_context_menu": "ev_b66a0e4f74e5e85db9ebb454a720573087cb387c5fdd9d592a030869d2962ee6",
+        "locked_chromium_reflow": "ev_7f4f1878f3a992abbfe02e656f98ae2daf9757cbcfcbc48fdce83057fb1ffeae",
+        "chrome_158_reflow": "ev_5659bfd5b32bbf3511b52a11fb618f346c455e618118907077837cc655b0f225",
+        "minimal_browser_comparison": "ev_85466d2f9c97debe134950e54ffea38e6497656fb2448cb242417c5dcbdc1935",
+        "minimal_viewport_matrix": "ev_817a80d80d2f0772ffc7a8a6fbc38e6b453d6d2982636fc1b70665d7a78c289f",
+        "minimal_viewport_settle": "ev_893133f233a162a1f0d894238ce5f8b11e08ae8f85c0fb88883d2abd017eeab3"
+      },
+      "pending": ["实际图形 MCP 宿主指针验收", "macOS 桌面窗口换包验收"]
+    },
+    "linux_x64_current_cross_package": {
+      "scope": "本地测试候选，Ubuntu 22.04 x64 模拟环境，跨平台构建程序与随包 x64 Node",
+      "version": "0.17.7",
+      "source_sha256": "e8ebb94fb9748e1acbd86d6519c9cec32adca735b7b4f7df25ec2137164fb027",
+      "archive_sha256": "9bd77e52dea3a9a4501509506ea32950936dabec7da7ad28d33230e4ae7241f0",
+      "manifest_artifacts_verified": 2971,
+      "mcp_tools_discovered": 158,
+      "verified": ["CLI mode", "MCP discovery", "App Server local handshake and shutdown", "Plugin CLI help", "real Shell via packaged x64 Node and PTY"],
+      "craft_anything": {
+        "assembly": "ev_e3fa3ab1b3162ccd280d9137e989de1ac2fe2c95e412583cdbb4efba317cf667",
+        "extracted_runtime": "ev_55f419389c5f9e31a2f22a22ad47f0e7ee53cf633a50c36d5b824c0fd1041cc8"
+      }
+    },
+    "linux_arm64_native_pty": {
+      "environment": "Colima Ubuntu 24.04 aarch64, Node 25.0.0, native node-pty 1.1.0",
+      "passed": 23,
+      "verified": ["native Shell reattachment after controller detach and crash", "single input owner and checkpoint", "colors and OSC 8 links across replay truncation"],
+      "pending": ["Linux packaged Electron installation", "native notification banners"],
+      "craft_anything": "ev_0d8e2cbf3a57bedf6c00a8690d0602c601073bd583c496ffa91617fecf79e793"
+    },
+    "linux_x64_emulated_pty": {
+      "runtime": "Colima Ubuntu 22.04 x64 via QEMU，Node 25.0.0，Rust 1.93.1",
+      "source_archive_sha256": "34e07cfa07e85af1fb99b7d3efa8973aec582e96611798d125a3b98478ef7707",
+      "default_linker_failure": "node-pty 1.1.0 首次链接时崩溃",
+      "build_linker": "GNU gold 1.16",
+      "node_pty_build": "ev_5ac66610eb9c3cd15998bb38030d5db05a114dcc8f2015b9d8117f65e70a2d13",
+      "regression_result": "ev_7144db6f19d0c03f3f1dc7213bed80c58811163616f937eeb580a15b693f2246",
+      "failed_test_details": "ev_75b017a688cb683baae1e3cf5fed9c238b021d8b3433f6747b215d24ff888288",
+      "passed": 21,
+      "failed": 3,
+      "isolated_shell_start": "ev_47a346dc8550379b70e947879eaf06a94674c6371264c22b63e20e13e333469c",
+      "isolated_shell_start_elapsed_ms": 5442,
+      "targeted_retest": "ev_155bc6bac3c032cd30a7b942fc1c4f76259baaafb5cc3f1b5854cf3057929454",
+      "targeted_retest_passed": ["主动断开后重接原 Shell 与 PTY", "控制端崩溃后重接原 Shell 与 PTY"],
+      "claude_extended_wait_diagnostic": "ev_49ce7efa91bcd5b1b0f4b1c7096f4aac86f82560efa365ca84bbc888e64278c7",
+      "claude_original_retest": "ev_6aba82d0d8b3c7d20b26dfb04b391fc5b7b94cddd6d2ba48f9c909dd88f34aca",
+      "esbuild_x64_emulation_error": "ev_96312717dc34bcbe5a2ea413649832da22dee2a2ddabad8e556089c756a8a01c",
+      "arm64_esbuild_validation": "ev_e14324e032078e5bc96ab012948f789a37eb7371714b91be8214b6b755615055",
+      "rust_x64_cross_check": "ev_99da72bb37aeb967278204db7080c7fe2cdb65c709a9ee86a9a3201beeb9ff8d",
+      "rust_x64_cross_release": "ev_3eb9c38d3c93a52304f0b63281b7ffacc7f2cb00377f25d0107332e311f46984",
+      "cli_mcp_linux_x64_runtime": "ev_81df93610803542ecc16989f3fd5bbc991e4cb5f4535b24f63275a98b0c183f4",
+      "app_server_linux_x64_runtime": "ev_5404d3fd16772ee4fa1e956a931a3569b6d29bdd879404fb7c9f7f169c7eea00",
+      "qemu_gcc_ring_error": "ev_155374333d32cf358550d274da5e759e172c3d80afab88091ddacbb1cdba0865",
+      "machine_service_import": {
+        "initial_15_second_check": "ev_330d2ec74eb2381cdae9e3a830f3b4a67f42eccb7c7b64b6d8ebaea218010a60",
+        "same_bundle_x64_node_retest": "ev_eafce664e10607f7506d5e0e9b2c9c0f9a1f4b4e7f4b42b7a308def8176c402e",
+        "scope": "复验使用实际 x64 Node 25.0.0、禁用服务入口及更长的模拟器等待，归档仍待校验。"
+      },
+      "scope": "仅本机模拟环境与实际 x64 模块。失败用例保留，正式包及原生平台验收待完成。"
+    },
+    "linux_x64_cross_package_candidate": {
+      "scope": "固定较早源码，通过模拟环境装配的 Linux x64 测试候选。当前 Linux 通知改动和原生 Electron 桌面另行验收。",
+      "version": "0.17.7",
+      "source_sha256": "20c3b2a5f7109dcb69cf13de10c8c300a9304be5a9bcbcf560a9b01ddefbe9d7",
+      "macos_archive_sha256": "c1da417f7ad0fc45c97b2e9bb187428841d6517333b467c71143e58de87b581b",
+      "linux_archive_sha256": "76b66734abc94933df09ca1b2e1e2ea46c5433b090341653ba141ed59f50f5bb",
+      "artifacts_verified_in_each_archive": 2971,
+      "initial_assembly_failure": "隔离快照只复制根依赖，装配读到 ws 8.21.0。按锁定 SHA-512 恢复桌面工作区的 ws 8.22.0 后继续。",
+      "ubuntu_qemu_verified": ["CLI auto", "MCP 158 项", "App Server 本机握手及关闭", "插件 CLI 帮助", "随包 Node 25.0.0 与原生 PTY 启动真实 Shell"],
+      "packaged_pty_host_regression": ["控制端断开后接回同一 Shell", "控制端崩溃后接回同一 Shell", "检查点和唯一输入权"],
+      "craft_anything": {
+        "assembly": "ev_1da636ea87ecc405be1da16916f6ee160191cc51c8b68515195c6545d4dd6c91",
+        "macos_archive": "ev_50f116ae7825346f1f04e30023589300aac7e01943629d6fdd620e909070bbd3",
+        "ubuntu_archive": "ev_7d3b5991110fae8bc7ab0e3861b4742a8114d1c91959af6e7cff6a3ad920d7a7",
+        "ubuntu_app_server_and_plugin": "ev_5a17a96c1e9e274b2e3514157e34580b55614281e8e3b69568fcea4fd17a1ffd",
+        "ubuntu_packaged_pty_host": "ev_fe93e05c0dabfdfb97ee264ee317e89c39aca2b696f9c327e51263960716365c"
+      }
+    },
+    "windows_x64_gnu_workspace_check": {
+      "runtime": "macOS arm64 交叉检查，Rust 1.93.1 与 Zig 0.15.2，目标 x86_64-pc-windows-gnu",
+      "source_archive_sha256": "34e07cfa07e85af1fb99b7d3efa8973aec582e96611798d125a3b98478ef7707",
+      "changed_tests": ["workspace.rs", "git.rs", "delivery.rs", "covers.rs", "media.rs"],
+      "check": "cargo check --locked --target x86_64-pc-windows-gnu --workspace --all-targets",
+      "status": "passed",
+      "macos_native_regression_passed": 34,
+      "scope": "原源码快照加五份测试的兼容调整。保留既有测试未使用变量警告。Windows MSVC 装配及实机运行仍待验收。",
+      "craft_anything": {
+        "workspace_lock_before": "ev_f3a3729d37b45d4ba2cae6101302b55bb255956b52ddec4ebd4d5bcaa8efa6ac",
+        "git_test_before": "ev_e8d32a65af8ccb3dea85dec50924f771679629f7e8562151c1c07552359e0ea9",
+        "workspace_all_targets_after": "ev_5b0858c7afc179745a7aedefcb259565c423e9cd68e0a7e497772141aa123701",
+        "workspace_lock_macos": "ev_a72d81460f8cb26719bf99731164d7ad3c544f13556d0ed59ef1b932d9334a18",
+        "git_covers_delivery_media_macos": "ev_aa85d4abd85575fa65bacb1255aaec2c2e94e43b93ebfb9d3c3dd5432d530752"
+      }
+    },
+    "linux_notification_service": {
+      "reference_commit": "0ebba154500614b001e56b29465e0399049f31d8",
+      "reference_path": "src/main/notifications/desktop-notification.ts",
+      "runtime": "Ubuntu 22.04 x64 under QEMU, actual x64 Node 25.0.0 and an isolated D-Bus daemon with a notification-service fixture",
+      "unit_tests_passed": 3,
+      "desktop_typecheck_and_build": "passed",
+      "observed_ms": {"service_absent": 3843, "service_ready": 1017, "service_hung": 2455},
+      "scope": "The probe sets a two-second command budget. Emulation adds process scheduling latency. Native Electron banners and notification activation remain open.",
+      "craft_anything": {
+        "orca_reference": "ev_a4bfa242fea9d1bbbb97a394ef0cf488b435d70851e8bbdac3db24b9895f67f1",
+        "isolated_dbus": "ev_737c9cd8e59e137ecc1563fafcbb546d38267bfef4971b65b6fe8e475b49fead",
+        "unit": "ev_5c0ce6a665d4fccae1e7a2012989f7508d7f1e61a85d19648ccaf93f2fa17e24"
+      }
+    },
+    "linux_virtual_desktop_notification_delivery": {
+      "environment": "Colima ARM64，Ubuntu 22.04.5，隔离 Xvfb、Openbox、dunst 1.5.0 与真实 D-Bus 会话",
+      "electron_version": "42.11.18",
+      "electron_arm64_archive_sha256": "7a2325a068b39271166bc93e21996047fd82e207e603ca37fe8350347851908e",
+      "application_resources_sha256": "e8ebb94fb9748e1acbd86d6519c9cec32adca735b7b4f7df25ec2137164fb027",
+      "components": "原生 ARM64 Electron、Node 与 node-pty，Linux x64 测试候选的应用资源和经 QEMU 执行的随包 Core",
+      "comparison": "主进程通知入口、通知服务查询、通知路由与渲染端回跳入口的源码摘要在 Linux 测试候选及 macOS 6f572cbd 候选一致。",
+      "observed": [
+        "测试通知从实际设置桥接提交。dunst 显示横幅，原生默认动作还原并聚焦已最小化的窗口。",
+        "真实受管 Shell 发出响铃后切到另一终端。鼠标点击 dunst 横幅触发一次 ActionInvoked，回到仍连接的原终端并保持输入代次。D-Bus 记录一次 Notify。",
+        "无通知守护程序的独立总线返回系统通知服务不可用，D-Bus 没有 Notify。"
+      ],
+      "screenshot_sha256": "70617305977fdab9cc4872a80050026a5b100bb767743f73b31c9168ac67dc50",
+      "craft_anything": {
+        "runtime": "ev_2b9494631c7facf52d151b84dcdc879b5ed87f113585fdc552b0c55871779777",
+        "test_notification": "ev_f99c9de0fcd48b7738feafb58990e2899d8290d2159c055742f7c47c6781ee59",
+        "physical_pointer_in_virtual_display": "ev_0bcff0f2659d02efe116ea386c3399e0387a0879faf8e9ddd6cd0f26ec27d569",
+        "notification_dbus": "ev_26b52c6e22b4172338e08c6351c6d12246af1b7594212c850949564914d4a35c",
+        "absent_notifications_service": "ev_9821b298858db93442bbe08c62a1f1d571aacd8ebb9f5df1da9857f6205fa47a"
+      },
+      "pending": "原生 Linux x64 正式包、其他 Linux 通知守护程序及桌面环境、声音和 Windows 实机。"
+    },
+    "linux_virtual_desktop_notification_audio": {
+      "environment": "Ubuntu 22.04 ARM64，Electron 42.11.18，dunst 1.5.0，PulseAudio 虚拟输出 48 kHz 单声道",
+      "application_resources_sha256": "e8ebb94fb9748e1acbd86d6519c9cec32adca735b7b4f7df25ec2137164fb027",
+      "builtin_peak": {"full": 0.250488, "quarter_volume": 0.062653, "ratio": 0.2501},
+      "builtin_audible_sequences_per_notification": 1,
+      "silent_profiles_peak": {"none": 0, "zero_volume": 0, "dunst_system": 0},
+      "custom_wav": {
+        "import_sha256": "2243564aa9a83cf99575e51fc945282b54f0bd058d0e5d3c10b4fe91ca16724a",
+        "source_moved_before_reopen": true,
+        "volume": 50,
+        "observed_hz": 683.81,
+        "observed_seconds": 0.5
+      },
+      "desktop_audio_scope": "PCM 来自实际 Chromium 播放。Electron Linux libnotify 没有发送 suppress-sound 提示，系统提示音由通知守护程序决定。",
+      "craft_anything": {
+        "builtin_pcm": "ev_69322fae1c43889e24c30c9dcfe3dffa74780ee4c4ebd9b50d77f631f77c60c9",
+        "native_notify_bus": "ev_3d560e88e052fd788e14a0e174d17a038d7eb08c7ff173e09dbdb4dd51bf44b2",
+        "custom_picker_reopen_and_pcm": "ev_e33d5d108297a02d6e76746f2db4dc3da8680ce108db9c94943e358723876210",
+        "electron_libnotify": "ev_202b83118f99ff2ca9bb5a7024dd582b0e44ad394e676333f076d4b1f76e0b39"
+      }
+    },
+    "windows_x64_msvc_workspace": {
+      "date": "2026-12-04",
+      "target": "x86_64-pc-windows-msvc",
+      "host": "macOS arm64",
+      "rust": "1.93.1",
+      "windows_sdk": "10.0.26100.3916",
+      "msvc_headers_and_libraries": "14.44.35207",
+      "compiler": "clang-cl 23.1.6",
+      "linker": "Zig 0.15.2 lld-link",
+      "rust_source_file_count": 248,
+      "rust_source_manifest_sha256": "2e101afd2f988fde27ab0938e95a88f19b382ac66f688c6d984437ffa3bce8ce",
+      "workspace_all_targets": "passed",
+      "compiler_warning": "Core Bot 测试夹具中的既有未使用变量",
+      "default_crt_machine_binaries": ["hetu.exe", "hetu-app-server.exe", "hetu-mcp.exe", "hetu-plugin.exe"],
+      "default_crt_import": "VCRUNTIME140.dll",
+      "static_crt": {
+        "config_sha256": "771a3aa53a1f2d78b07c9d66fe7580ee644fe65aa4b681e38474466d96b742b1",
+        "workspace_all_targets": "passed",
+        "dev_profile_link": "passed",
+        "release_profile_link": "passed",
+        "pe_machine": "AMD64",
+        "delay_imports": 0,
+        "external_crt_imports": 0,
+        "binaries_sha256": {
+          "hetu.exe": "d44feeb532b69f8ecd4c5fa248b4e3b0be13aed8b75a7784c62958acc93ab384",
+          "hetu-app-server.exe": "032028fcd1fcffbf315b2ff3d12b85adec8530942e530b6da60e002a63d465af",
+          "hetu-mcp.exe": "1971b8edbfe2b851b607d7f004722b63f69866b49fd355a07fbd7a679cec3747",
+          "hetu-plugin.exe": "6be5b019c1008efa647c7739ef9a9fa2c912393fb6cd138332e3e737c23357fd"
+        },
+        "release_binaries_sha256": {
+          "hetu.exe": "5983052d390c43c15d4733fe47ed46eacaa44dc7145c55c2810b81288c2a89d9",
+          "hetu-app-server.exe": "d6c705b810a2456d043d6a74a54032d98bf5a31c3478009fa1e1fd5300d78984",
+          "hetu-mcp.exe": "371e5d9ef9d1b75421f0fb9207f45ff4221ccf9e71036802c6064ffc53fdbc29",
+          "hetu-plugin.exe": "b17ee007288f1be620bd962997dba310e4e49afbd554155c64857a3b55304cb9"
+        },
+        "remaining": ["干净 Windows 11 x64 原生运行", "便携包装配", "专注助手、系统横幅与通知回跳"]
+      },
+      "published_baseline": {
+        "version": "0.17.8",
+        "git_sha": "e6f0268969b8b0116574c3cdf4a0da0c8711bfc8",
+        "native_ci": "https://github.com/limecloud/hetu/actions/runs/47008768044",
+        "archive_sha256": "e31985f78f093bccd801c9a64889d8a35b3ddce9500f66ac7ccae434069c963b",
+        "manifest_archive_file_inventory_count": 2952,
+        "separately_verified_PE_sha256_count": 9,
+        "vcruntime140_packaged": false
+      },
+      "craft_anything": {
+        "sdk_probe": "ev_6da00f1bfa8002ca9543636f0f6d79d0ed8c80aaf81ef028a3b80bc431aa9fd2",
+        "workspace_all_targets": "ev_379ac096bbc361cde706466b988fac2defeddef664ad080fb682034d0084c234",
+        "machine_build": "ev_010bb2c2bae953d2a0bdb3c5ac5d30a33f7d1ca01bfbf7f52dfd77332f1974a2",
+        "machine_imports": "ev_f3035f01299e4a29d29f612eb748407a12dd9ecb6a11c3d42487eb37df481b51",
+        "static_crt_all_targets": "ev_174ad2fa73b6c4433d033f4efe18791eba53b862988c65bb8eca8aafd82bc73f",
+        "static_crt_machine_build": "ev_5a27ac235569809e884f6c9d6549f4c077cf05998617aff1c6b8471a7ae4271f",
+        "static_crt_machine_imports": "ev_847f3e72a02bad2479203d0a0e426648a2250e5103eab2bd99857c0cf0c40085",
+        "static_crt_release_build": "ev_56b9a3d30734cf1201f1a2ac75873f7c14001f7c50cab51496690cced11a31c9",
+        "static_crt_release_imports": "ev_772acf2e91884bec175c80a3fedf47dc19f9c7995e72637105b38c91c3aa64ae",
+        "published_app_server_imports": "ev_6856d6581e50ab829441446c804969f3ec7db8cc0e08a84ab8119de28bd73cb5"
+      }
+    },
+    "windows_notification_focus": {
+      "reference_commit": "0ebba154500614b001e56b29465e0399049f31d8",
+      "reference_path": "native/windows-notifications/src/addon.cc",
+      "implementation": "Electron 主进程在播放内置或自选音效前，通过本机 App Server 查询活动 Quiet Hours 配置。仅优先通知和仅闹钟时保持静音。",
+      "windows_gnu_workspace_all_targets": "passed",
+      "windows_msvc_focus_module_check": "passed",
+      "macos_app_server_stdio_tests_passed": 6,
+      "desktop_typecheck_and_build": "passed",
+      "limitations": "MSVC 交叉检查缺少 Windows SDK C 头文件。Windows 实机的状态切换、声音及通知点击仍待验收。",
+      "macos_candidate": {
+        "version": "0.17.7",
+        "source_sha256": "7b7a91f9ee27fe253418b972da081fc43823b9ccd12fa7990f5c19712bfb4eee",
+        "manifest_artifacts_verified": 3760,
+        "signed": "ad-hoc-development",
+        "packaged_app_server_transport": "passed",
+        "library_headless_passed": 3,
+        "package_evidence": "ev_01a7a080bcae366b79545054ebfa8e820a6df4f78330035624eaff29c0d395d3",
+        "manifest_and_stdio_evidence": "ev_b3327e061ab8434285224cbacb9b2f3e4d593665d42d9b9eaebdb1a9dbd6225b",
+        "headless_evidence": "ev_3fdcf6fc2cb39c97fba3f57a434034d022e8f95b004803009f1c2b7cfdb08cb9"
+      },
+      "craft_anything": {
+        "orca_reference": "ev_6ffbd2529717fabe960c3edfe8524496110d2cc704a62ebdd6c67304eeb57478",
+        "windows_gnu_check": "ev_ef6f1115981d3a032295d0e9c8e9759014ed80b642999f5c67ea951d21232278",
+        "windows_msvc_module_check": "ev_a0eed90a646e6ee9033af71249632845f84bc8d2a30cdbd9e25ae934374f1275",
+        "macos_stdio": "ev_fb06cc1836f905fbbea0b7ace24260245acaa1694358e32affa34994bb2f1ec9"
+      }
+    },
+    "pi_terminal_native_settlement": {
+      "engine": "Pi 1.8.0",
+      "environment": "macOS arm64, native managed PTY, isolated Pi profile and loopback model",
+      "verified": ["same-process reattach with original waiting request", "stale input generation rejected", "HTTP 400 reported failed", "Escape cancelled without a completion", "cold reopen kept the original UUID and made zero requests", "empty native thread retained its UUID", "automatic continuation made two model requests and generated one final completion"],
+      "regression_passed": 56,
+      "additional_targeted_case_passed": 1,
+      "candidate": {
+        "version": "0.17.7",
+        "arch": "arm64",
+        "source_sha256": "5e41784959d0407222b3deb2433b41c5d3e8a79ded3c8b6c8e1fec7ae82ed7a4",
+        "manifest_sha256": "edd4ba2019673fb57f564a8f851ed52d131ecc5f644b1bc8030fa4e84ab03513",
+        "artifact_entries": 3760,
+        "codesign_and_icon_verified": true,
+        "runtime_scope": "Production controller source with bundled Node and detached PTY, real Pi 1.8.0, isolated loopback model, original Bot identity",
+        "runtime_evidence": "ev_b10c96ab3e169189981689f5d3423c744d8b5d1fe13216e29301b4620c5445b5",
+        "package_evidence": "ev_f10b7f469d968cf2111510ea1153366b65910108b9d9941a8d8a61981b7edd9a"
+      },
+      "craft_anything": {
+        "fixed_orca_lifecycle": "ev_7c773ba99ea7c9a2f1e2d7098cb9e1879b7cbbbbf0b1fd025305e68ed0f897ea",
+        "fixed_orca_waiting": "ev_5e7bcb65f2454e8a67d9b836d85d03287695fe845f01332af5e35f2cb28b5815",
+        "released_extension_contract": "ev_1c8f590af2d8e111e1d3f6cde8c1fdb2de9373faa3e265598346249599f5402d",
+        "native_probe": "ev_43ef622f433091f1da9f313148016c6841c4f6b8255893092ce2a849148469c6",
+        "product_pty": "ev_9c81d09b6c3ad322943fde4ee101e4bd9f8b570e2adeb9932e1b1de6395d24e3",
+        "regression": "ev_c24084613206ce8be7e13f109c2816148db3b47762bc7289bac34a25a529cf3b",
+        "settlement_test": "ev_4341f28f67905cc0c4e29f4902f3f147a74cc298db8578cbe3c97120a0770372"
+      },
+      "pending": ["native system banner and click", "Pi notifications on Windows and Linux"]
+    },
+    "gemini_072_native_round_signals": {
+      "engine": "Gemini CLI 0.72.0",
+      "tested_on": "2026-12-04 macOS arm64",
+      "method": "Isolated home and project, real npm release in a native PTY, loopback model",
+      "scenarios": ["success", "provider HTTP 400", "user Escape"],
+      "loopback_model_calls": 3,
+      "identical_transition": ["working", "idle"],
+      "identical_osc777": ["Gemini CLI session complete", "Run finished | Gemini CLI finished responding."],
+      "after_agent": {
+        "same_fields_and_nonempty_response": ["success", "provider HTTP 400"],
+        "absent": ["user Escape"]
+      },
+      "craft_anything": "ev_c2436ffbc396fa8738046bd6272088a740461754efd7a606e1267d277ee56b33"
+    },
+    "claude_tui_notification_probes": {
+      "engine": "Claude Code 2.1.332",
+      "tested_on": "2026-12-04 macOS arm64",
+      "approved_permission": "PermissionRequest 缺 tool_use_id，PreToolUse 与 PostToolUse 提供原 tool_use_id。",
+      "rejected_permission": "拒绝没有对应的 PostToolUse。原日志记录 toolDenialKind=user-rejected、tool_use_id 及 promptId。",
+      "failed_turn": "StopFailure 提供原 prompt_id 及 authentication_failed。",
+      "cancelled_turn": "原日志有同 promptId 的 harness 记录与 interruptedMessageId，当前探针未收到 Stop。",
+      "continued_turn": "两个 Stop 使用同一 prompt_id。其他 Stop hook 可在首次 Stop 后继续原轮。",
+      "craft_anything": {
+        "orca_source": "ev_97d063805ae606dccb3b92e1625a17ba9238cfd053acf138b3ed82aa744cdbb6",
+        "native_approval": "ev_dc13ee8daa4e0ca118b3d5aa1f3a812edde6be80fda21a45b2c3db4ced0fb931",
+        "native_denial": "ev_bdfb940310f0f0cd1d7f31fcba37162c73cc0db29f59f810eeb73c825d80cae9",
+        "native_question": "ev_de416fdf4f96dd13ede988eab0e114d1711067901836ab20ff592cf056ead8ad",
+        "native_failure": "ev_f3939c1d9ee1774bda23e1142b91baff298b81b388f7dcd9e7aa15f67cab0648",
+        "native_cancel": "ev_e70d985816113ad70f4a016a6c4e25db59dfbe3b949c964e3bedbabb97a56acd",
+        "native_continuation": "ev_cea756106112ab3ac4f7eb79d9d69314fb197762d39774753cc6445adc857f73",
+        "continued_turn_transcript": "ev_54dcfbf818e165aca1a57b69db443a561f2c3eab370abfd5ffca8455f65e26ee",
+        "fast_turn_transcript": "ev_794b9e04a51920a5d4c2dcd907cb0e4f547645ef90e19c90ecf6056dd8039574"
+      }
+    },
+    "claude_tui_notifications": {
+      "engine": "Claude Code 2.1.332",
+      "tested_on": "2026-12-04 macOS arm64",
+      "candidate": {
+        "kind": "incremental-electron-development-package",
+        "source_sha256": "164949c41301ca71b84d0891a450fc0a83e739c0f041612506c8a2d61d64a9f9",
+        "manifest_sha256": "e67423f943ce281c3add946f785b4e0e5040e0556b795f168c974abd8c600132",
+        "artifact_entries_verified": 3505,
+        "signature_verified": true,
+        "icon_verified": true
+      },
+      "source_real_pty_cases": 8,
+      "candidate_node_and_pty_cases": 8,
+      "model_requests_per_batch": 10,
+      "desktop_typecheck": true,
+      "related_node_cases": 51,
+      "installed_test_build": "0.17.7/8f48bfe9",
+      "pending": "原生系统横幅、其他平台、其他 Claude 子会话及 MCP 补充交互",
+      "craft_anything": {
+        "native_regressions": "ev_c970e2fa03654df031d085d4e9c23d32516117eada2de89b704f227bffdfb9a2",
+        "candidate": "ev_4bc0dc308d617bb9e241d15cee21998f4998161604ae442b253766722c4423e9",
+        "empty_reopen_source": "ev_d9e52e9ec24f1a187b77a3939a981501926e9a42e3dc9b41cd6bd31c24950fa5"
+      }
+    },
+    "claude_tui_mcp_form": {
+      "engine": "Claude Code 2.1.332",
+      "tested_on": "2026-12-04 macOS arm64",
+      "failed_transcript": {
+        "sha256": "ebf6b39f121748e6cda8ede494f530f8bfc8efeaf85db68163cde8eb509c1435",
+        "bytes": 864287,
+        "previous_tail_start": 339999,
+        "offsets": {
+          "user_prompt": 507,
+          "tool_result": 237744,
+          "final_model_end_turn": 627599,
+          "stop_hook_summary": 861450,
+          "turn_duration": 862775
+        },
+        "original_completion_events": 0,
+        "reparsed_completion_events": 1
+      },
+      "source_and_bundled_cases": [
+        "accept",
+        "decline",
+        "cancel"
+      ],
+      "model_requests_per_case": 2,
+      "checks": "原 PTY 重接、旧代次拒绝、待答解除、原轮完成仅一次",
+      "related_protocol_and_pty_tests": 48,
+      "external_node_tests": 113,
+      "desktop_typecheck": true,
+      "candidate": {
+        "source_sha256": "20087bf010f794dbe49c6683dd6a3f223281dfde518aaa7f3da009741aa9fa53",
+        "manifest_sha256": "2335a4b93d8a04263d0389b33566857363be936b9258c93a44985ff45aca4dd8",
+        "artifact_entries_verified": 3760,
+        "signature_verified": true,
+        "icon_verified": true
+      },
+      "installed_test_build": "0.17.7/8f48bfe9",
+      "craft_anything": {
+        "source_probe": "ev_5fe121b0d21f979c5f847fc48e928b3ca311738d19f9f553b036b94a7905940e",
+        "orca_hook_contract": "ev_9c6e1ea69e6642f429af2af957678cfa581abf54e9fe763e3a654c6f5391cd07"
+      }
+    },
+    "claude_tui_child_permission": {
+      "engine": "Claude Code 2.1.332",
+      "tested_on": "2026-12-04 macOS arm64",
+      "observed": [
+        {
+          "case": "before_fix",
+          "loopback_model_calls": 4,
+          "exact_same_child_lifecycle": [
+            "SubagentStart",
+            "PreToolUse",
+            "PermissionRequest",
+            "PostToolUse",
+            "PostToolBatch",
+            "SubagentStop"
+          ],
+          "parent_stop_recorded": true,
+          "parent_record_background_children": 1,
+          "native_followup_after_child": false,
+          "before_answer": [
+            "ready",
+            "complete"
+          ],
+          "pty_reattach_old_generation_rejected": false,
+          "original_parent_complete_once": false,
+          "internal_followup_did_not_notify": false
+        },
+        {
+          "case": "approve",
+          "loopback_model_calls": 5,
+          "exact_same_child_lifecycle": [
+            "SubagentStart",
+            "PreToolUse",
+            "PermissionRequest",
+            "PostToolUse",
+            "PostToolBatch",
+            "SubagentStop"
+          ],
+          "parent_stop_recorded": true,
+          "parent_record_background_children": 1,
+          "native_followup_after_child": true,
+          "before_answer": [
+            "running",
+            "input"
+          ],
+          "pty_reattach_old_generation_rejected": true,
+          "original_parent_complete_once": true,
+          "internal_followup_did_not_notify": true
+        },
+        {
+          "case": "reject",
+          "loopback_model_calls": 5,
+          "exact_same_child_lifecycle": [
+            "SubagentStart",
+            "PreToolUse",
+            "PermissionRequest",
+            "PostToolBatch",
+            "SubagentStop"
+          ],
+          "parent_stop_recorded": true,
+          "parent_record_background_children": 1,
+          "native_followup_after_child": true,
+          "before_answer": [
+            "running",
+            "input"
+          ],
+          "pty_reattach_old_generation_rejected": true,
+          "original_parent_complete_once": true,
+          "internal_followup_did_not_notify": true
+        }
+      ],
+      "verification": {
+        "focused_node": 52,
+        "external_node": 114,
+        "desktop_typecheck": true,
+        "external_initial_failure": "Mac 锁屏探测回归首轮的子进程超时。单项及单次完整重跑通过。"
+      },
+      "candidate": {
+        "source_sha256": "6548fa984b9db536d1e3751520580dee86514934710d060c8b0f54b970875f09",
+        "manifest_sha256": "a702bd5a4037a6b866e4085b3a23b933724684f364c6d11f3e28c7429bb43cbd",
+        "files_and_links_verified": 3760,
+        "codesign": true,
+        "icon": true,
+        "cli_version": "0.17.7",
+        "packaged_node_and_pty": [
+          {
+            "action": "approve",
+            "loopback_model_calls": 5,
+            "child_stop_same_owner": true,
+            "reattached_original_pty": true,
+            "old_generation_rejected": true,
+            "completion_after_answer_and_child_stop": true,
+            "automatic_followup_duplicate": false
+          },
+          {
+            "action": "reject",
+            "loopback_model_calls": 5,
+            "child_stop_same_owner": true,
+            "reattached_original_pty": true,
+            "old_generation_rejected": true,
+            "completion_after_answer_and_child_stop": true,
+            "automatic_followup_duplicate": false
+          }
+        ]
+      },
+      "installed_test_build": "0.17.7/6548fa98",
+      "install": {"path": "/Applications/Hetu.app", "verified_files_and_links": 3172, "signature_verified": true, "retained_prior_package": false},
+      "pending": "命名队友、子代理 Stop hook 延续和原生横幅",
+      "craft_anything": {
+        "reference": "ev_52ed60417101afc891d3c68072d0e3d4fe19099d3a05627ff9e1958324ad1130",
+        "source_probe": "ev_441a62d8d921415d9e3c426a7903e2578ad20ad16d946e290f239677feddc669",
+        "candidate_probe": "ev_d5cec76827b2f6d23b7fbc9e3b9080db821716484e7bd7bb08dc315f1152dee8"
+      }
+    },
+    "claude_tui_child_stop_continuation": {
+      "version": "2.1.332",
+      "old_first_subagent_stop_parent_completion_events": 1,
+      "new_first_subagent_stop_parent_completion_events": 0,
+      "original_parent_completion_after_second_stop": 1,
+      "loopback_model_calls": 6,
+      "native_task_id_and_tool_match": true,
+      "install": {
+        "version": "0.17.7/c8b76f2d",
+        "source_sha256": "c8b76f2d99ae605f943b239e04ef51ffae6b39eaff682bc62f9002fee048e3a1",
+        "manifest_sha256": "65c18068ca70f534038548641302d5b972943568eff76c7cc3bc6157c09aaaea",
+        "artifact_count": 3172,
+        "signed": true,
+        "backup_retained": false,
+        "registry_unchanged": true
+      },
+      "craft_anything": "ev_d04df3ff270dd5c8251d1736cb6ce0af07fd44fd32f589cb6d3cde3495bf0add"
+    },
+    "creative_library_relocation_race": {
+      "tested_on": "2026-12-04 macOS arm64",
+      "before": "打开重新定位后，另一工作台已清理原作品。旧请求仍移动同根作品的登记位置。",
+      "after": "两种宿主复用登记事务，原作品已移除时拒绝旧请求并保留登记原字节。",
+      "library_state_tests_passed": 7,
+      "chromium_tests_passed": 1,
+      "chromium_scope": "使用实际安装版 Core 和 MCP，显式加载当前源码构建的工作台后端，两个工作台共用隔离登记，目录选择与确认使用夹具。",
+      "candidate": {
+        "version": "0.17.7",
+        "arch": "arm64",
+        "source_sha256": "b319af0b982f440b27c302c2e7f7030966adf437bbab572351a69145ae5bf632",
+        "manifest_sha256": "a1179c59c1ef06df3fcaed9c7f37bfbccad14ac33b3be5f56461fdfc42e2a335",
+        "verified_artifact_count": 3172,
+        "development_signature_verified": true,
+        "bundled_chromium_tests_passed": 3,
+        "package_evidence": "ev_25a0735b3ea3b0eae535ba905b7af2e1b80c4b5f5fa3e76956f99e7caf8397cf",
+        "test_evidence": "ev_40b6c9ee00a95d6eea3d9d8f03f9c97346e280ae72ac30d72216b0d9ee769a56"
+      },
+      "craft_anything": {
+        "before": "ev_9a6d02701159008e663e6efa13ee23daaf9ab2473ca09d6fed929b580f481101",
+        "library_state": "ev_36d820d469072c239a7daad0c01c7489a51688f0f84cc8cd8fbec74b9828111d",
+        "mcp_workbench": "ev_e79abd788d5c245039d30d05e11949fceb14c4c1424dedbdab4f4145c489be9d"
+      }
+    },
+    "creative_library_context_menu_install": {
+      "version": "0.17.7",
+      "source_sha256": "d6f2912bdbca4b982cd7fcd2f3fba23b94cf2e8c4e4be1bd7404fb5b277a9458",
+      "manifest_sha256": "90fe6a95f68f932615ac1937bf42bdcbc3aadae65c7255695041f3797306debd",
+      "verified_artifacts": 3172,
+      "path": "/Applications/Hetu.app",
+      "codesign_strict": true,
+      "backed_up": false,
+      "original_registry_unchanged": true,
+      "library_state_tests": 6,
+      "packaged_mcp_headless": 1,
+      "installed_mcp_headless": 2,
+      "tested": [
+        "list secondary click",
+        "cover Shift+F10",
+        "Escape returns focus",
+        "cancel leaves registration",
+        "remove exact work",
+        "same-root sibling remains",
+        "refresh preserves removal",
+        "available work retains existing menu actions",
+        "explicit open restores the removed work"
+      ],
+      "confirmation": "Native confirm protocol exercised with isolated subprocess fixture. No user desktop window opened.",
+      "craft_anything": "ev_c2f3fddf4c584d92fe4429ca34d7acfb527bf7d23b7c35d91cd33ddbd5ec96cb"
+    },
+    "claude_tui_named_teammates": {
+      "engine": "Claude Code 2.1.332",
+      "cases": [
+        {
+          "variant": "installed_before_change",
+          "model_requests": 9,
+          "child_starts": 2,
+          "distinct_child_ids": 1,
+          "distinct_parent_prompts": 2,
+          "idle_attempts": 2,
+          "matched_idle_owner": true,
+          "original_profile_permissions_kept": true,
+          "pending_notices": 0,
+          "complete_notices": 0
+        },
+        {
+          "variant": "source_allow",
+          "model_requests": 9,
+          "child_starts": 2,
+          "distinct_child_ids": 1,
+          "distinct_parent_prompts": 2,
+          "idle_attempts": 2,
+          "matched_idle_owner": true,
+          "original_profile_permissions_kept": true,
+          "pending_notices": 1,
+          "complete_notices": 2
+        },
+        {
+          "variant": "source_deny",
+          "model_requests": 9,
+          "child_starts": 2,
+          "distinct_child_ids": 1,
+          "distinct_parent_prompts": 2,
+          "idle_attempts": 2,
+          "matched_idle_owner": true,
+          "original_profile_permissions_kept": true,
+          "pending_notices": 1,
+          "complete_notices": 2
+        },
+        {
+          "variant": "source_idle_hook_continue",
+          "model_requests": 10,
+          "child_starts": 2,
+          "distinct_child_ids": 1,
+          "distinct_parent_prompts": 2,
+          "idle_attempts": 3,
+          "matched_idle_owner": true,
+          "original_profile_permissions_kept": true,
+          "pending_notices": 1,
+          "complete_notices": 2
+        },
+        {
+          "variant": "candidate_deny",
+          "model_requests": 9,
+          "child_starts": 2,
+          "distinct_child_ids": 1,
+          "distinct_parent_prompts": 2,
+          "idle_attempts": 2,
+          "matched_idle_owner": true,
+          "original_profile_permissions_kept": true,
+          "pending_notices": 1,
+          "complete_notices": 2
+        },
+        {
+          "variant": "candidate_idle_hook_continue",
+          "model_requests": 10,
+          "child_starts": 2,
+          "distinct_child_ids": 1,
+          "distinct_parent_prompts": 2,
+          "idle_attempts": 3,
+          "matched_idle_owner": true,
+          "original_profile_permissions_kept": true,
+          "pending_notices": 1,
+          "complete_notices": 2
+        }
+      ],
+      "candidate": {
+        "source": "5e34521fce6e11ca1b2e5d926f2fcbb1dbb40c747baec3d16cef76c40639193a",
+        "manifest": "c848912196ee010206c7b268340d76e1d91010518cc6e0354f7af6c4f7b498c4",
+        "signed": true,
+        "icon": true,
+        "verified_artifacts": 3760
+      },
+      "regression": {
+        "desktop_types": true,
+        "external": 116
+      },
+      "installed_test_build": "0.17.7/c8b76f2d",
+      "craft_anything": {
+        "reference": "ev_b38f3251f350572fe8311a2ab6d52b7da44f714ecd4ff932ad84c7cb265546ae",
+        "probe": "ev_54ab3675f850b8f84cd4eccb9aabe4f5d014772c524d27ca3373b57acf4aeb5f"
+      },
+      "packaged_cold_reopen": "保留原 UUID，零新增模型请求或提醒",
+      "pending": "系统横幅及其他目标平台"
+    },
+    "claude_tui_named_teammate_cancel": {
+      "engine": "Claude Code 2.1.332",
+      "tested_on": "2026-12-04 macOS arm64",
+      "before": {
+        "native_tasks": "原生 Stop 先报告一个运行的命名队友任务，取消后的下一次 Stop 报完整空清单",
+        "pending_after_cancel": true,
+        "subagent_stop": false,
+        "teammate_idle": false
+      },
+      "after": {
+        "source_cancel": true,
+        "packaged_cancel": true,
+        "source_and_packaged_loopback_requests_per_cancel": 4,
+        "write_not_applied": true,
+        "pending_cleared": true,
+        "original_thread_ready": true,
+        "completion_alerts": 0,
+        "two_named_teammates_same_prefix": true,
+        "packaged_parallel_requests": 11,
+        "packaged_parallel_initial_probe": "先到达另一位队友的空闲事件使夹具跳过预定批准，按待答回执同步后重跑通过"
+      },
+      "build": {
+        "source_sha256": "faac0d10d5b656d49ab7a31aa4319bf83da61fa522d561314e5201a7329d9fb4",
+        "manifest_sha256": "f3863aaaa3b21f33a720434e4fba7e985e8a43dbccbc6dae1483025e2791daa8",
+        "artifacts": 3760,
+        "signature": true,
+        "icon": true
+      },
+      "external_regressions": 117,
+      "craft_anything": "ev_2353142f71142489a337d997a2d553edec6ac5aaaeb909248e5eeda4d0a81aea"
+    },
+    "claude_tui_task_stop_and_exit": {
+      "engine": "Claude Code 2.1.332",
+      "native_task_stop": {
+        "proof": "PostToolUse tool_response task_type=in_process_teammate，task_id 与先前 Stop 清单一致。固定保留下一响应，避免后续 Stop 提前提供空清单。",
+        "prior_build": "0.17.7/faac0d10",
+        "prior_child_still_running_before_next_stop": true,
+        "source_retires_original_before_next_stop": true,
+        "packaged_retires_original_before_next_stop": true,
+        "other_parent_can_finish": true,
+        "model_requests_per_run": 5
+      },
+      "native_exit": {
+        "condition": "在命名队友待答时，定向 SIGKILL 隔离 PTY 的 Claude enginePid",
+        "old_stale_turn_id": true,
+        "source_and_bundle_stopped": true,
+        "source_and_bundle_no_pending_or_active_turn": true,
+        "source_and_bundle_original_thread_resumed": true,
+        "resume_model_requests": 0,
+        "resume_new_notifications": 0
+      },
+      "external_regressions": 117,
+      "candidate": {
+        "source_sha256": "65f596c495ea22261fae640424465344a6ecd58ceab5cd3a68ee1a8327af3462",
+        "manifest_sha256": "380f7c99da79ee1988c932e1317c76331eda3405a142bf59cf0a95be33bb4d63",
+        "artifacts": 3760,
+        "signed": true,
+        "icon": true
+      },
+      "craft_anything": "ev_75475d82b8c4e6603a0b18323c20e6bebaa0c9da5ff73d072d4aae1ec07ad069"
+    },
+    "bot_chat_notifications": {
+      "installed_test_build": "8a7d5f77",
+      "source_headless_passed": 4,
+      "node_focused_runner_passed": 9,
+      "core_bot_regressions_passed": 102,
+      "desktop_typecheck": true,
+      "candidate": {
+        "source_sha256": "7d825f575e87f0cbe6a22d69f836ced5af1ca86c0cd016751ca551774f600bb7",
+        "manifest_sha256": "2652a980632918e1e413f97e1d8d27d4af70f1971b462835598cbfc9b3013a4c",
+        "artifact_entries_verified": 3760,
+        "signature_verified": true,
+        "bundled_node_core_and_machine_host_headless_passed": 4
+      },
+      "verified": [
+        "全局设置和详情沿同一 Bot 修订保存类别和静音，默认启用三类提醒",
+        "从随包独立会话宿主读取原生协议夹具的待答和轮次完成，按身份分别送达一次",
+        "待答解除和输入代次变化后原通知目标拒绝",
+        "从主聊天回到原旁支，原线程和未发送草稿保持，零追加轮次",
+        "原 Bot 事项的未读回归通过，已完成聊天轮次未加入活动列表"
+      ],
+      "observed_failures": [
+        "首轮无头夹具将 Bot 通知送进普通会话入口，原宿主读取成功但未打开 Bot 工作面。补装 Bot 回跳后，源码和随包各四条通过。"
+      ],
+      "pending": "原生系统投递与点击、巡视、记忆整理、Crew 结束和远程通知"
+    },
+    "bot_background_terminal_state": {
+      "source_core_background_regressions_passed": 26,
+      "source_codex_protocol_passed": 2,
+      "source_headless_success_regressions_passed": 4,
+      "verified": [
+        "原生状态只有失败或中断和原轮次标识时，实时协议与同一原线程读取均保留终态",
+        "Core 将核对过原会话和线程的中断结算为已停止，完整候选也不进入资料应用",
+        "GUI 与 TUI 所属 Bot 的巡视建议、全局设置与详情的记忆整理保存和撤销继续通过"
+      ],
+      "pending": "系统通知的原生验收，后续与失败提醒一并装配"
+    },
+    "bot_background_failure_notifications": {
+      "core_bot_module_passed": 99,
+      "core_failure_threshold_rerun_passed": 1,
+      "codex_protocol_passed": 2,
+      "source_headless_passed": 1,
+      "verified": [
+        "Core 在原运行结算中保存首次原生失败和触发自动停用的提醒资格。中间连败、休眠及用量受限保持静默。",
+        "桌面运行驱动观察已释放时段后提交一次。后一轮中断结束后，可以打开此前的确切失败运行。",
+        "切回原 Bot 后，详情焦点与 Escape 返回以及原聊天草稿保持。无头用例仅发出一轮源输入及两轮明确后台请求。"
+      ],
+      "candidate": {
+        "source_sha256": "819954575f9092515249551a24ac929b3e9927278c02b436218774b5595ab408",
+        "manifest_sha256": "8d14ce1b535098b307cbffe1e81adff87489598722ac83b19a171efe35657236",
+        "artifact_entries_verified": 3760,
+        "signature_verified": true,
+        "bundled_node_core_and_machine_host_headless_passed": 2
+      },
+      "pending": "原生横幅、系统点击、实际桌面重启和巡视通知的系统实测"
+    },
+    "crew_worker_attention": {
+      "source_headless_passed": 3,
+      "verified": [
+        "固定派发的执行回报仍主动进入原协调聊天，仅保留一份。",
+        "工作者等待输入进入作者活动收件箱，工作人员结束的派发轮次没有第二条活动记录。",
+        "同一工作会话随后接受作者直接发起的轮次，该轮次按普通会话规则进入收件箱。",
+        "原终端派发、中断与确切审批回归通过。"
+      ],
+      "candidate": {
+        "source_sha256": "a3dcd6ff98926903ddb0daee08b2d7f4538d9383faaae395847dc87570f2ef67",
+        "manifest_sha256": "cae792ea94cc7a9ce191be619f8f8399ca246bf3b81bba93e6bf810f55f7ca9e",
+        "artifact_entries_verified": 3760,
+        "signature_verified": true,
+        "bundled_resources_headless_passed": 4
+      },
+      "pending": "移动推送、原生桌面横幅及其他执行端的等效旅程"
+    },
+    "slack_access_requests": {
+      "reference_host": "ev_afa56b42cae479b0559a97baf7df813d2918bb13aa1b08870e1b24db4be6e423",
+      "reference_contract": "ev_dbd7fba20db6e82c95eff0fc07b74c490db482bd14be091d86dc3eb42957b7c2",
+      "website_server_tests_passed": 17,
+      "website_worker_build": true,
+      "local_https_with_actual_core": "使用隔离证书连接真实 App Server、CLI 和网站处理器。云端确认的响应丢失后，沿原申请读取并恢复，不重复决定。Slack OAuth 和 OIDC 上游使用固定夹具。",
+      "candidate": {
+        "source_sha256": "62e23c9f1b45d0bb27b83656a89f342bf57ebdeedb1cc9f3bd0b0d5ab0518e7d",
+        "manifest_sha256": "9bb975a64254b2fc97e8956d9bcbf31c1973860a72e7d91a0efa1c4c862e31a7",
+        "artifact_entries_verified": 3760,
+        "signature_verified": true,
+        "bundled_core_https_passed": 1,
+        "bundled_resources_headless_passed": 2
+      },
+      "observed_failures": [
+        "前两次装配使用过期的 MCP App 工作台产物。按既有入口生成后重新装配通过。",
+        "首个随包 HTTPS 验证把隔离数据夹具误定位在制品内。使用构建出的独立夹具后通过。"
+      ],
+      "pending": "实际 Slack 安装、真实工作区签名申请与提问、成员权限消费、Linear、GitHub、共享链接及原生平台"
+    },
+    "slack_member_revocation": {
+      "reference_member_removal": "ev_063ba2e732ff0054fbfe88a2bd45a38b211cbcef47878ce77d76935c985fab3d",
+      "website_server_tests_passed": 17,
+      "website_worker_build": true,
+      "desktop_headless_passed": 2,
+      "local_https_with_actual_core": "使用真实 App Server 和 CLI、隔离 SQLite 服务与固定 Slack/OIDC 夹具。丢失撤回回包后读回同一申请，随后重试仍读到同一撤回事实。应用确认前模拟另一设备撤回，结果保持已撤回且没有应用时间。本机原申请和撤回资料分别保存。",
+      "verified": [
+        "撤回按原账号、Bot、连接和成员所属申请固定，其他账号、错误 Bot 及已拒绝的申请不能撤回。",
+        "重复撤回及迟到的应用确认返回原撤回时间。原 Slack 事件重放不能重新申请，新签名事件可独立申请和授予。",
+        "桌面在丢回包后从原成员读回结果，原成员移出列表，其他成员可操作且标题获得焦点。无新增模型轮次。",
+        "网站尚未提供成员目录时仍显示 Slack 连接和申请入口，刷新目录后可撤回访问。"
+      ],
+      "first_candidate": {
+        "source_sha256": "ec9432e727692321d6d0e1bb10684e8e6ee5290317ba21a07a0669082e19cc18",
+        "manifest_sha256": "9ae2af9e9fe7d77f16e279f5bf5b387412d0b0098ed7b61a39d8605c1d348fe1",
+        "artifact_entries_verified": 3760,
+        "signature_verified": true,
+        "bundled_core_https_passed": 1,
+        "bundled_resources_headless_passed": 2,
+        "scope": "本候选包含撤回和丢回包恢复。后续成员目录不可用降级及并发旧申请防护已通过源码回归。"
+      },
+      "candidate": {
+        "source_sha256": "4c4f3f730c3802175648caf983c75cc5491f6572370b1a7f7871e690073afe41",
+        "manifest_sha256": "b1679cb37aaacfa73547dd2da010045bc89987f281cfd3e75ac4e5cbae2ab1be",
+        "artifact_entries_verified": 3760,
+        "signature_verified": true,
+        "bundled_core_https_passed": 1,
+        "bundled_resources_headless_passed": 2
+      },
+      "pending": "实际 Slack 工作区、整条连接撤回、从成员提问到实际模型回复"
+    },
+    "slack_delivery_reference": {
+      "delivery_admission": "ev_aa8fd1a3fa26006f753aaaa245e76353b96e7687372e241f858fdcf03a85a6ee",
+      "thread_binding": "ev_e4798b37f26b376ec7b5f2c6e668d2ab163310364f63a439b3e86b4866a83b1a",
+      "reply_outbox": "ev_9bfbccb637e982d2f06ff2d1b98c023ba320f84e3e6963880fb9266e12c9417f",
+      "bot_app_setup": "ev_8ebf3d6ca6602dcfaacb5815eb27eb4259dab781e5af87ae4f494d6f4cd53517",
+      "bot_app_install_identity": "ev_2b6331a1b1593f94bd133af3c786cf78b52b822a7d421e1184e983dd1a84e65f",
+      "delivery_deadline": "ev_fe00d540ea23bbc781592d9e3d781a2366a9e9b9465a6d63ea81dc51c4abca9e",
+      "observed": "Orca 在 Bot 当前可用性通过后沿原 Slack 线程查找既有聊天。投递受确切身份和截止时间约束。回复事件携带原投递身份，云端确认接收后才结算已发送。"
+    },
+    "slack_dedicated_install_and_ingress": {
+      "website_server_tests_passed": 18,
+      "website_worker_build": true,
+      "desktop_headless_passed": 2,
+      "local_https_with_actual_core": "真实 App Server 与 CLI 走隔离站点访问。确认专用 App 的工作区选择和授权后回读，错工作区拒绝，原连接及成员授予保持。Slack OAuth 和 OIDC 为隔离夹具。",
+      "verified": [
+        "专用 App 预先登记于服务器。OAuth 固定工作区、App、Client、Bot 和设备，安装重入复用原状态，错误回包拒绝结算，原连接升级沿用其标识。",
+        "隔离库仅保存加密安装凭据。回调验证请求签名与 App、工作区和 Bot 归属，原共享 App 的签名无法发给升级后的连接。",
+        "原签名 Slack 私聊事件与线程提及按原事件保留，重复请求只存一次。仅应用且有效的成员授予入队，撤回会清除已入队正文且保留去重，旧事件不会因后来批准而生效。"
+      ],
+      "pending": "专用 App 自助创建、Bot 原会话投递、Slack 回复、真实 Slack 与 D1、正式包"
+    },
+    "slack_delivery_claim_and_receipt": {
+      "reference_host_key": "ev_1b0a210f267d5b60501821cb7afda765929ce558b1698fc114fbc4a2bd74719b",
+      "reference_receipt_steps": "ev_ae05eaa591c13f3e709a9d11591fc3804f262cabc0a52210d09a9e2510a29d14",
+      "source_core_build": true,
+      "website_server_tests_passed": 18,
+      "website_worker_build": true,
+      "verified": [
+        "真实 App Server 以本机 Ed25519 签名绑定专用 App 安装。相同账号的另一执行宿主无法读取正文，重放和改动目标的签名被拒绝。",
+        "领取时核对网站连接与成员及 Core 原授予。目录只投影领取身份，撤回或到期前置条件会阻止新领取。",
+        "分别丢失领取和确认回包后，重启 Core 并用同账号新设备凭据恢复原投递。删除服务端待投递测试消息后，本机仍回读同一收到时间、原 Slack 线程和固定原消息。",
+        "原授予撤回后，Core 拒绝读取该授予的本机接收回执。"
+      ],
+      "observed_failures": [
+        "首轮隔离 HTTPS 的 SQLite 回执断言比较了不同对象原型，字段值一致。归一化夹具回执后完整用例通过。"
+      ],
+      "pending": "Bot 原会话执行、真实 Slack 和 D1 装配、正式包"
+    },
+    "slack_thread_reply": {
+      "reference_reply_outbox": "ev_87e34cc5322a62429c429b98f4d26ebd8071cc219e27ecfe36c7468f26fb3629103",
+      "provider_event_contract": "https://docs.slack.dev/reference/events/message_metadata_posted/",
+      "source_core_build": true,
+      "website_server_tests_passed": 18,
+      "website_worker_build": true,
+      "verified": [
+        "真实 Core 沿原投递通过隔离 HTTPS 向模拟 Slack 提交一份固定答复，位置使用签名原消息的频道和线程。",
+        "待投递正文删除后仍定位原线程。重复答复返回原 Slack 消息标识，异内容和指定其他位置拒绝。错宿主、过期新轮次及撤权发送均被拦截。",
+        "网站回包丢失时恢复已提交回执，明确提供方拒绝保留拒绝状态。提供方结果未知时重复提交仍只有一次发布。",
+        "Slack 签名消息元数据回报核对原 App、Bot 用户、确切频道和原尝试。错频道、错用户及错尝试保持未知，正确回报恢复原 Slack 消息标识。"
+      ],
+      "pending": "真实 Slack 签名元数据回报与 D1、正式包"
+    },
+    "slack_desktop_codex_roundtrip": {
+      "reference_original_thread": "ev_1555631c33a6e3834dd08cdc17cf1ac7b080bc0342b65da967bb5e153180bf1c",
+      "website_server_tests_passed": 18,
+      "desktop_protocol_focused_passed": 2,
+      "source_core_build": true,
+      "desktop_type_check": true,
+      "verified": [
+        "桌面服务经真实 Core 和隔离 HTTPS 从 Slack 签名事件领取消息，在独立 Codex 线程驱动原生轮次，随后用原 Slack 频道和线程发布答复并持久化结算。",
+        "宿主保持只读沙箱并关闭 shell 工具、网络搜索及 MCP 供给。私有 Slack 线程没有投影到普通作者聊天。",
+        "同一 Slack 对话的两个投递保留一个 Codex 线程。网站回包丢失后重开服务仍回读原发布结果，重复轮询不产生第二个模型轮次或答复。"
+      ],
+      "observed_failures": [
+        "首轮隔离测试的 Bot 使用协议夹具未登记的模型，原生目录拒绝启动。改用夹具登记模型后，完整链路和专项测试通过。"
+      ],
+      "pending": "真实 Slack、真实 Codex 模型、D1、其他引擎、正式包和原生界面"
+    },
+    "slack_self_service_app_setup": {
+      "reference_cloud_client": "ev_0393424a738b4afe77f5179362e374732ebf60327b750a52d15a1469f7e23b11",
+      "reference_host_rpc": "ev_1aaa7c57e655c96ecd496f45b6f4a9d06167a947a819ae03614f925f77847e45",
+      "provider_config_token": "https://docs.slack.dev/reference/methods/tooling.tokens.rotate/",
+      "provider_manifest_create": "https://docs.slack.dev/reference/methods/apps.manifest.create/",
+      "website_server_tests_passed": 19,
+      "desktop_headless_passed": 2,
+      "source_core_build": true,
+      "website_worker_build": true,
+      "verified": [
+        "网站从 Slack 令牌轮换回执取得工作区，创建专用 App 后保存加密凭据，并为同一 App 配置签名事件回调。",
+        "事件配置丢失回包时可沿原 App 重试配置。创建结果未知时重试原操作或同工作区新令牌均不重复创建。",
+        "真实 Core 通过隔离 HTTPS 续接原操作及原设备签名的 OAuth 安装，桌面回读工作区及安装状态。",
+        "桌面无头用例验证提交后清除输入令牌、核对原配置和打开原工作区授权，以及既有成员撤回事务。"
+      ],
+      "pending": "真实 Slack App Manifest 变更和工作区安装、线上 D1、其他引擎、正式包"
+    },
+    "slack_connection_disconnect": {
+      "reference_host_rpc": "ev_102a9b1d0201ea764608a1db24d78966ab2e9dbc23af5ba6ccbdcf3db723cbb0",
+      "reference_cloud_client": "ev_64e6779abef0566375a340c35ebe11f78e4ea683c0fcd5caaa4f87ba4343600c",
+      "website_server_tests_passed": 19,
+      "desktop_headless_passed": 2,
+      "desktop_type_check": true,
+      "source_core_build": true,
+      "website_worker_build": true,
+      "local_d1": {
+        "test": "真实 Core 沿 HTTPS 恢复 Slack 原宿主领取及原线程回复",
+        "runtime": "Wrangler 4.156.0 本地 D1 绑定",
+        "command_option": "HETU_TEST_LOCAL_D1=1",
+        "initial_failure": "Wrangler 的运行时导出为 unstable_splitSqlQuery。修正导入后复跑通过。",
+        "upgrade_probe": {
+          "baseline": "bc652d0e",
+          "schema_applied_twice": true,
+          "existing_test_rows_preserved": 3,
+          "slack_tables": 21,
+          "initial_failure": "通过 ESM 标准输入运行 Wrangler 本机 Worker 时 require 未定义，改用临时 CommonJS 验证脚本后通过。"
+        }
+      },
+      "install": {
+        "version": "0.17.7",
+        "source_sha256": "98d8c289663790421ab1fe8fb49bbe8b967e4949a32fa9105ff351fe95dc1fb9",
+        "path": "/Applications/Hetu.app",
+        "package_artifacts_verified": 3760,
+        "application_artifacts_verified": 3172,
+        "strict_code_signature_verified": true,
+        "brand_icon_verified": true,
+        "profile_json_entries": 10215,
+        "profile_json_unchanged": true,
+        "backup_retained": false,
+        "installed_website_server_tests_passed": 19,
+        "installed_desktop_headless_passed": 2,
+        "verification_retries": [
+          "首次安装校验将应用文件与包含许可证及 Electron 装配元数据的完整制品清单直接比较，交换前停止。完整目录和应用子集分别核验后完成覆盖。",
+          "安装路径无头首轮指向错误依赖目录，未执行用例。改用仓库根的 Playwright 后两条全部通过。"
+        ]
+      },
+      "verified": [
+        "断开固定的 Bot、工作区与连接代次，撤回旧成员授予，清除待领取正文及安装凭据，阻断未发答复。其他工作区保持连接。",
+        "网站已断开但回包丢失时，真实 Core 重试读回原断开时间。原待处理申请和旧授予仍可按原身份读取。",
+        "断开前启动的 OAuth 交换被迟到回调围栏拦截。重新授权获得新连接键，旧命令、旧事件和重复的旧断开无法影响新连接。",
+        "无头用例覆盖断开确认和原回执核对。确认先聚焦取消，取消后回到原按钮，断开成功后焦点回到 Slack 标题。"
+      ],
+      "pending": "真实 Slack 工作区、线上 D1、真实模型与其他引擎"
+    },
+    "linear_and_github_reference": {
+      "linear_host": "ev_7e517b651ff9786ad710cd8ae30ba97f54d33dee84e61cd1985dea4b31549dca",
+      "linear_cloud_client": "ev_b1b223c211c655fed030264c8572b98ccaa8adf534129a487290c27e4c0f1524",
+      "linear_setup": "ev_7843220d030cc86f450c5f5b4361a6dc66b090ceea591e6ee4a78d6dbb8b3bed",
+      "browser_handoff": "ev_a1821d948bc999bbae352ecf0c52b877f018252f821473af301f19f9a4986e77",
+      "github_host": "ev_4a30e09d144d170081b87fa459cb405c6c93b198351ad5d36e9f6c8cdb07d97b",
+      "github_cloud_client": "ev_def96e00a0d14f3879acd3ceb5190da2d99978ed4fb2d839b7eeab6bb59b1fc9",
+      "pending": "核对真实提供方授权、安装回查、事件和回复合同，接入河图"
+    },
+    "linear_workspace_oauth": {
+      "provider_authentication": "https://linear.app/developers/oauth-2-0-authentication",
+      "provider_agents": "https://linear.app/developers/agents",
+      "provider_agent_sessions": "https://linear.app/developers/agent-interaction",
+      "actor_reference": "ev_44f918f1c0fb413afb556f93de5f38ad853d8e5db992a2f0c06a9ae0881424e2",
+      "pkce_reference": "ev_15e39e079bf1e2e3d0eaa99aa1ce5ad4215a9e9cac1452c013547fec438b1924",
+      "agent_session_reference": "ev_f39c7232771d7f269cc27a1ef9c5d7a3cd5d5c7cfac4a9b341a6eadf8303bd41",
+      "website_server_tests_passed": 20,
+      "desktop_headless_passed": 3,
+      "desktop_type_check": true,
+      "core_build": true,
+      "website_worker_build": true,
+      "verified": [
+        "Linear 官方合同区分本人 actor 和管理员安装的 app actor。提及与委派使用专用 scope，安装后查询 workspace 与 viewer。",
+        "Wrangler 本地 D1 测试分别核验两种 actor 的 PKCE，拒绝不同设备重用操作键、不同工作区安装和退出后的回调，保留未知换码结果。",
+        "真实 Core 通过隔离 HTTPS 沿原授权键重取相同地址，并在浏览器拒绝后回读原结果。应用凭据只保存在站点。",
+        "桌面无头用例验证丢失启动回执时重用原键，关联本人后才提供管理员安装，目录按原工作区回读已安装状态。"
+      ],
+      "pending": "真实 Linear 工作区与应用安装、Bot 启用、成员和默认 Bot、断开与凭据刷新、签名 AgentSessionEvent、原会话活动发回、候选与原生界面"
+    },
+    "linear_bot_policy": {
+      "reference_enable_remove": "ev_1b4037a473dfde113a1ddbe15d300dd899d47000410a500c5f1707754caa644a",
+      "reference_default_bot": "ev_bc9632f8f68479ef635f9db7fbe3d912544fc6af6302b971d4f88b953014c2f5",
+      "website_server_tests_passed": 20,
+      "desktop_headless_passed": 3,
+      "core_build": true,
+      "website_worker_build": true,
+      "desktop_type_check": true,
+      "verified": [
+        "原工作区内两个 Bot 的并发启用对同一修订只结算一个操作。",
+        "仅已启用的 Bot 可以成为当前账号的默认 Bot。取消默认保留启用，移除默认 Bot 原子清除默认。其他 Bot 和应用安装保持。",
+        "真实 Core 隔离 HTTPS 原键读回。无头确认支持取消与焦点回归，移除回执丢失可用原键核对。",
+        "第一次无头组合执行期间 Core 仍在构建，Slack 用例遇到机器入口无效回包。构建结束后三条用例单次通过。"
+      ],
+      "agent_session_contract": {
+        "linear_sdk_version": "104.1.0",
+        "linear_sdk_sha256": "f80280d8d02f01a4da7411a1f1dfecff046db6cefca02323519893c664af9cde",
+        "outer_event": "ev_a9924b56795dd1ed91ab8078ff73f64d0d39e5556fb5954c427dd36ed587c3db",
+        "session": "ev_d7890002b0bef2c83cd521fd2edacfa242d809ec935f0a867d3e582b2b2eeeca",
+        "activity": "ev_dd3d1884945e1fa928eb589386eb8a6895d3ec7f86d746868b740b4c2af2fe5c",
+        "signature": "ev_d82f8138bf62708d96c6b0ee91f8544201befdba8ef7fef6ed79745a74c768ac"
+      }
+    },
+    "linear_members_and_unlink": {
+      "reference_member_access": "ev_512ed62b23f357255a7a8cfdef2246787952a30be3e136c37e1ed319c2cf6854",
+      "reference_unlink": "ev_8a0bd602ee37699c3a6ba4a7dda31bec39e36b574bbfe4e905a3e622d1257d3f",
+      "provider_member_filter": "ev_a4b284f301ad4dfc99823c7e6ba7c970e5eab056e8b4fd0492cdf9832dd2682a",
+      "website_server_tests_passed": 20,
+      "desktop_headless_passed": 3,
+      "desktop_type_check": true,
+      "website_worker_build": true,
+      "core_build": true,
+      "verified": [
+        "查询只返回原工作区的活动成员及访客，授权核对提供方成员 UUID，应用和本人不作为额外授权项。",
+        "真实 Core 隔离 HTTPS 验证搜索、授予、解除及原操作键回读。本地 D1 验证按成员撤回和旧回执恢复。",
+        "解除事务清除原账号的工作区设置，保留管理员安装及其他工作区。已准备和换码进行中的旧授权不能恢复关联，新授权可重新连接。",
+        "无头设置回归覆盖搜索、授予、撤回及确认解除。首次无头用例把解除关联模拟成 OAuth 回到待授权，修正夹具状态后通过。"
+      ],
+      "pending": "真实 Linear 工作区、凭据自动刷新、Agent Session 签名事件及双向投递"
+    },
+    "linear_agent_events": {
+      "provider_activity_author": "ev_53d4fba2cd32e01b2cadfd80e6b41d1c797bee7249909bb9b5dbb85e79ff19d6",
+      "reference_default": "ev_9e6d42049ba3f44a7f9889869322761104dd87f2f6aafc95a684a9e1150dfe5c",
+      "reference_explicit_target": "ev_be557cd0d84f2cd721f8f72b4ddb41a30d766a9badf9406a654b31029a858845",
+      "website_server_tests_passed": 21,
+      "website_worker_build": true,
+      "verified": [
+        "原字节 HMAC 验证拒绝错误签名、旧时钟、错 OAuth Client 和不符的会话组织。",
+        "本人默认 Bot 接到首次会话，签名回调并发重发只有一条加密投递。修改默认 Bot 不改既有会话路由。",
+        "原成员后续提示获准，未知作者、错活动作者和失效 Bot 代次被拦截。停止信号单独入队。",
+        "撤回成员原子清除该成员待处理正文。移除 Bot 清除原会话待处理正文，重复签名活动没有恢复正文。"
+      ],
+      "pending": "显式提及、标签及 Bot 选择、执行宿主领取、及时 Linear 活动回执、凭据刷新、真实工作区"
+    },
+    "linear_agent_pickup": {
+      "reference_received_then_done": "ev_1ef21e375226af69929131484e5a455f3c401587250d8db405e3209c4617c446",
+      "website_server_tests_passed": 21,
+      "desktop_headless_passed": 3,
+      "desktop_type_check": true,
+      "website_worker_build": true,
+      "app_server_build": true,
+      "verified": [
+        "启用工作区 Bot 时用该设备的 Linear Ed25519 密钥固定宿主。其他宿主无法领取正文，Slack 域签名和重放拒绝。",
+        "真实 Core 经隔离 HTTPS 领取并写入固定 Bot、工作区、会话、作品和原文本后才确认收到。领取、确认丢回包后原键恢复，重启保留原本机记录。",
+        "解除关联后，即便收到回执仍可核对，原投递的执行授权已经失效。",
+        "首次并行 Rust 构建在链接示例时触发磁盘空间不足。随后串行重链 App Server 通过，隔离端到端使用已验证的测试种子。"
+      ],
+      "pending": "实际桌面执行原轮次、停止、Linear 活动回传、显式 Bot 路由、真实工作区与原生安装包"
+    },
+    "linear_agent_reply_and_stop": {
+      "provider_activity_query": "ev_4f22d9fad77dfaf9961ddc9da10c287cc53ebae14cbdc7ee11bc673ce5337330",
+      "provider_activity_identity": "ev_99b6ba8be6f7724f919672e6b6c54ca51e90af3255948257f2c11e1ecb2e88a3",
+      "website_server_tests_passed": 20,
+      "website_server_tests_skipped": 1,
+      "website_local_d1": true,
+      "website_worker_build": true,
+      "desktop_protocol_tests_passed": 3,
+      "desktop_type_check": true,
+      "verified": [
+        "本地 D1 与 Linear 夹具复验活动提交丢回复、按原 UUID 查询、正文不符保持未知和同键单次写入。",
+        "桌面协议夹具复验相同 Linear 会话续接同一 Codex 线程、停止固定原轮次、迟到停止无法影响后续轮次。",
+        "SQLite 测试替身补齐无参数批处理，普通网站测试和本地 D1 组合均通过。"
+      ],
+      "pending": "真实 Linear 工作区、显式 Bot 路由和安装版待验收。新版 Core 隔离 HTTPS 复验见 linear_core_https。"
+    },
+    "linear_app_refresh": {
+      "orca_refresh": "ev_13ccfb4c762fd14c92267d74a61f4b1e690d747fff55f52aad4e4f504ad0e745",
+      "provider_refresh": "ev_c1aac1de82a4558248924366b0e9ab15408c054398500090a877349bb6579fc1",
+      "website_server_tests_passed": 21,
+      "website_server_tests_skipped": 1,
+      "website_worker_build": true,
+      "verified": [
+        "本地 D1 覆盖同一安装的并发凭据轮换、丢回包后沿原刷新令牌恢复及错工作区的回包拒绝。",
+        "Linear 夹具返回 invalid_grant 后保留拒绝，下一次请求不重复换码。提前遇到 HTTP 401 时，回复沿原活动 UUID 和固定正文完成。",
+        "成员查询和活动回传复用同一份安装凭据。新令牌对只有经过原应用用户和原工作区核验才持久化。"
+      ],
+      "pending": "真实 Linear 工作区、长期空闲安装的主动刷新、线上 D1 和新版 Core HTTPS。"
+    },
+    "linear_first_activity": {
+      "provider_timing": "ev_5b17c5c214ce72bc11797e8a6c1bdab92641b98ab37fb26942989746a17addc0",
+      "provider_activity_input": "ev_990257314b7f353f5ea07a4d3db5523add670122c6719e3b3d0fbe419f23b2bd",
+      "website_server_tests_passed": 21,
+      "website_local_d1": true,
+      "website_worker_build": true,
+      "verified": [
+        "签名入口经 Pages waitUntil 提交首活动。测试挂起 Linear 响应时，两个重复签名请求均先返回 HTTP 200，原投递已持久化，桌面收到和最终回复仍为空。",
+        "首活动使用独立活动 UUID。并发原事件只提交一次，错误作者的查询维持未知，原设备确认收到后沿原 UUID 回读成功。",
+        "错误签名、无有效路线、超过首次应答期限都不会发送新的首活动。"
+      ],
+      "pending": "真实 Linear 工作区内的端到端首活动计时，以及显式提及、标签和 Bot 选择。"
+    },
+    "linear_core_https": {
+      "app_server_build": true,
+      "website_server_tests_passed": 22,
+      "website_server_tests_skipped": 0,
+      "website_local_d1": true,
+      "verified": [
+        "磁盘可用空间恢复后串行构建 App Server 通过。通过真实 Core 和 Wrangler 本地 D1 运行隔离 HTTPS 组合。",
+        "原活动回复写入一次。丢回包后重启 Core，按原活动 UUID 核对回执，待处理清单完成结算。",
+        "隔离桌面宿主使用 Codex 协议夹具验证只中断原线程和原轮次，继续输入使用同一线程。撤权以后原投递拒绝执行。"
+      ],
+      "pending": "真实 Linear、Slack 和模型服务，以及原生安装包。"
+    },
+    "linear_explicit_mention": {
+      "orca_bot_handle": "ev_fcc580f7612129c60915f70459a6aae47710d0e9019ea770436f310f3097078a",
+      "linear_session_comment": "ev_3471415d32e7e439b868f3c68d26df1201875762444ccd7b6452806f4d8bbe4c",
+      "website_server_tests_passed": 22,
+      "website_local_d1": true,
+      "website_worker_build": true,
+      "app_server_build": true,
+      "desktop_headless_passed": 1,
+      "verified": [
+        "Linear 提及名称按工作区、Bot 和原设置修订保存。新 Core 经隔离 HTTPS 核对原操作回执、设置回读、签名提及入队及原设备领取。",
+        "签名根评论和确切子评论按作者、工单、原会话及成员授权路由。测试覆盖未知名称、错作者、仅在历史上下文的提及及跨账户重名。",
+        "无头桌面核对编辑焦点、Escape 返回及保存回读。首次发现原生输入 pattern 的连字符转义导致校验失效，修正后无效名称未进入设置调用。"
+      ],
+      "pending": "真实 Linear 富文本提及、选择回传、原生安装版。标签新增事件的隔离验证见 linear_issue_label。"
+    },
+    "linear_issue_label": {
+      "provider_signed_data_change": "ev_f7e56d127fa8cb0207f1190d3755314774835594208ca5f29fd84b65d531326a",
+      "provider_issue_labels": "ev_bada3b0dd6777f3c36d2b126dd923eefd912a2006dc847061843a63bed26b2a2",
+      "provider_create_session": "ev_a76d0b205b28f814731e9b97fe30a25dc867fe2e4f54e292d395b34423fda073",
+      "provider_session_query": "ev_4414bcc91ff66a029d8506d74d874a4a1fc736916891e453dd1f7b83aebfb046",
+      "provider_external_links": "ev_8976d2be8d856c69803563bde51b80019a699299f85bd65f9bd5e0aa1fabf978",
+      "website_server_tests_passed": 23,
+      "website_local_d1": true,
+      "website_worker_build": true,
+      "desktop_headless_passed": 1,
+      "verified": [
+        "只有签名工单更新中由获权成员新增的唯一 bot 标签启动原工作区 Bot。已有标签、不同签名和无权限身份未创建会话。",
+        "Linear 创建响应丢失时保留原请求。错误宿主、工单或应用用户不能结算，原设备按确切外部链接取得原会话后才进入投递目录。重复事件未再次创建会话。",
+        "撤回成员授权清除待处理正文并阻断派发。Bot 设置显示和提及名称对应的标签，桌面无头回读通过。"
+      ],
+      "pending": "真实 Linear 工单事件、应用权限和线上 D1 验收，多个新标签的选择。"
+    },
+    "linear_bot_selection": {
+      "provider_selection_signal": "ev_3a8891691cdee5377aa862480d88c47eff3cf894365ec67fe1cc45bc43ac9f13",
+      "provider_activity_input": "ev_990257314b7f353f5ea07a4d3db5523add670122c6719e3b3d0fbe419f23b2bd",
+      "website_server_tests_passed": 24,
+      "website_server_tests_skipped": 0,
+      "website_local_d1": true,
+      "website_worker_build": true,
+      "verified": [
+        "没有唯一目标且存在多个已命名获权候选时，原 Linear 会话收到一次原生选择活动。选择值由 Linear 作为普通 prompt 回传。",
+        "活动创建回执丢失后，按原 UUID 查回，并核对原应用、工作区、活动内容和选项值集合。错误的活动作者无法完成确认。",
+        "核对原发起人、原会话、原选择值和当前授予后，原请求正文只派发一次。已撤权候选拒绝，仍可选择其他候选。重复选择不会进入模型。"
+      ],
+      "pending": "真实 Linear 原生控件及 webhook 时限、线上 D1 和安装。"
+    },
+    "linear_multi_label_selection": {
+      "provider_selection_signal": "ev_3a8891691cdee5377aa862480d88c47eff3cf894365ec67fe1cc45bc43ac9f13",
+      "provider_issue_labels": "ev_bada3b0dd6777f3c36d2b126dd923eefd912a2006dc847061843a63bed26b2a2",
+      "website_server_tests_passed": 24,
+      "website_server_tests_skipped": 0,
+      "website_local_d1": true,
+      "website_worker_build": true,
+      "verified": [
+        "同一更新的多个新增 Bot 标签经授权过滤，重复事件或标签顺序变化只创建同一会话。",
+        "丢失创建回执后，候选设备找回原会话。原请求密文在同一事务转交给选择活动，选择前不派发。",
+        "只接收原标签添加者的有效选择。撤权候选拒绝，其余候选可继续，重复选择只派发一次。"
+      ],
+      "pending": "真实 Linear 工单、原生选择及首活动计时，线上 D1 和安装。"
+    },
+    "linear_scheduled_refresh": {
+      "orca_host_schedule": "ev_a7be1f4f88a5c3d8ec16d60d751dff80ef9cee923f5502bf1312c88348bddf1e",
+      "cloudflare_cron_handler": "ev_24bbdd75e9f1f85e68ce505d9b8cdd922c89d864ab7dc9f98b0cb8e27ddf1ad9",
+      "website_server_tests_passed": 25,
+      "website_server_tests_skipped": 0,
+      "website_local_d1": true,
+      "website_worker_build": true,
+      "refresh_worker_dry_run": true,
+      "refresh_worker_local_cron": true,
+      "verified": [
+        "本地 D1 核对定时任务续期闲置绑定，跳过尚未到期、已解除关联、未绑定宿主和其他 OAuth Client 的安装。",
+        "定时任务复用租约。重叠运行时，同一安装只轮换一次。丢回包沿原令牌恢复，明确拒绝等待重新授权。",
+        "Wrangler 4.156.0 携带的本地运行时最高支持 2026-10-30。定时 Worker 采用该日期，实际触发 scheduled 事件并将历史安装的下次续期时间写入本地 D1。"
+      ],
+      "pending": "部署 Cron Worker 和线上 D1 表，启用同环境凭据后验收真实 Linear。"
+    },
+    "local_install_1e26cb49": {
+      "evidence": "ev_06a763e0dcc7346def61c71e7ad9f757c6379948d8b8f9366f44d8d9dbd798c2",
+      "version": "0.17.7",
+      "source_sha256": "1e26cb4935f197dccdc64f3ac2da0a60fe36ac5bb8f4a432f2c47aa340e3a7ca",
+      "source_entries": 3399,
+      "package_entries": 3760,
+      "installed_bundle_entries": 3172,
+      "codesign_and_icon_verified": true,
+      "previous_app_retained": false,
+      "installation_profile_json_entries": 601,
+      "installation_profile_json_unchanged": true,
+      "website_server_tests_passed": 25,
+      "headless_access_tests_passed": 3,
+      "notes": "25 项网站回归使用安装版 Node、CLI 与 App Server。首轮缺少编译示例夹具，在验收入口指定源码构建示例后全量通过。桌面无头使用生产组件和安装位置 Core。未自动启动桌面。"
+    },
+    "github_identity_and_unlink": {
+      "orca_setup": "ev_93e7fcfab6a6e72f8e91819d3077ad3e4131adff0133777bbdd9a0b312e28158",
+      "orca_account_contract": "ev_4ee30f66cd19cc07fd72231822d8e11e3680db90dd3655dbf758b40a1f039982",
+      "orca_identity_unlink": "ev_50f7631c25b5c427788ad9ebc71d8fae08a557400dc5ff408192b0e4cef544d0",
+      "orca_member_identity": "ev_b4f12c7206fe47982ed1ceb3eb22fec04795508af65e37555d3ac8f85b76a4d9",
+      "website_server_tests_passed": 26,
+      "website_server_tests_skipped": 0,
+      "desktop_headless_tests_passed": 4,
+      "website_local_d1": true,
+      "real_core_loopback_https": true,
+      "website_worker_build": true,
+      "verified": [
+        "原设备必须以操作键确认 GitHub 返回的确切数字账号。浏览器回调与本机关联分别结算，重复回调只换码一次。",
+        "安装目录只投影当前 App 的用户可见有效安装，并分别显示全部与选定仓库。错 App、暂停安装、错误身份和未知换码均有回归。",
+        "按原身份与修订解除关联，保留其他身份。原解除回包丢失后沿原键返回同一回执，旧确认和迟到回调无法恢复旧关联，新授权可重新关联。"
+      ],
+      "pending": "逐仓库名称、Bot 启用、成员访问、默认 Bot、签名事件及真实 GitHub 工作区。该源码增量在 1e26cb49 覆盖之后完成。"
+    },
+    "github_repository_inventory": {
+      "orca_repository_groups": "ev_c88440b3c9f90b86a0641cf047b5b96970c0d75411f7df2e1352d6f3868974e1",
+      "orca_setup_dialog": "ev_993e13aca6eb7bff090e88bc011da98739cf25f25fd5dd146ec42ab9333c3ba3",
+      "website_server_tests_passed": 26,
+      "website_server_tests_skipped": 0,
+      "desktop_headless_tests_passed": 4,
+      "website_local_d1": true,
+      "real_core_loopback_https": true,
+      "website_worker_build": true,
+      "verified": [
+        "103 个选定仓库历经 GitHub 两页和河图三页，所有仓库安装保留范围标记。选定仓库响应失败时帐号仍能确认，目录显示待核对。",
+        "D1 保存分页面密文，通用连接目录只返回名称数量。跨作者、错安装、解除关联及旧修订均拒绝读取名单。",
+        "独立桌面通过键盘展开并连续读取固定安装的两页，折叠后隐藏仓库，未核对快照和全仓安装分别显示。"
+      ],
+      "pending": "安装可见范围内的 Bot 启用、成员访问、默认 Bot、签名事件、真实 GitHub 账号及安装包复验。"
+    },
+    "github_bot_installation_policy": {
+      "orca_global_enable": "ev_ed1d5368e4c4bf8f72f6e70caefcdb9e03c58b0b1de994db2b1e038e34e9e6ad",
+      "orca_remove_installation": "ev_e82608e70cf065a811df3429a8d9966c8cbd4fd74c99fbf561f9f39715ff4f28",
+      "orca_active_installations": "ev_9ff4cf5606cd225f8a1709dd93d280e5acf169ea2a61ca5edbb442047c77d2a2",
+      "website_server_tests_passed": 27,
+      "website_server_tests_skipped": 0,
+      "desktop_headless_tests_passed": 4,
+      "website_local_d1": true,
+      "real_core_loopback_https": true,
+      "website_worker_build": true,
+      "verified": [
+        "启用以 Bot、连接账号及本机 GitHub 域签名固定执行宿主。无安装或异设备不能完成修改。",
+        "并发设置只写入一份目标修订。移除与加回保留其他安装，移除最后一个可访问安装会关闭当前 Bot 的 GitHub。",
+        "真实 Core 的 HTTPS 隔离测试丢弃首次启用回包，同键查询原回执后读取当前设置。旧启用回执不恢复随后已关闭的状态。"
+      ],
+      "pending": "本人默认 Bot、逐安装成员授权、签名事件与真实服务和安装包复验。"
+    },
+    "github_default_and_members": {
+      "orca_default_selector": "ev_874dff408987e8cb9c7937023e04e9a02c2b9bcdad841d66b065349ce3828f02",
+      "orca_member_rules": "ev_30c130d3cdc587e346b9effd7c4350034dd5e55b66ccc64a9d9d2acdcaa106d8",
+      "website_server_tests_passed": 27,
+      "website_server_tests_skipped": 0,
+      "desktop_headless_tests_passed": 4,
+      "website_local_d1": true,
+      "real_core_loopback_https": true,
+      "website_worker_build": true,
+      "verified": [
+        "默认 Bot 按已关联的 GitHub 数字用户设置。候选必须已启用并与账号共享可用安装。错账号和异宿主被拒绝。",
+        "桌面可设定、清除默认项及核对丢失回执。停用会清除失效默认项，重试旧设置只返回原回执。",
+        "成员 lookup 使用确切用户名，授予再次核对数字身份。另一个安装没有原成员授权，重新授予前核对撤回后的修订。移除安装后旧权限停用，重新启用目录为空。",
+        "隔离 HTTPS 使用真实 Core 和 D1 注入默认设置及成员写入回包丢失，固定身份与原键均可回读。"
+      ],
+      "pending": "GitHub 签名事件和 Bot 原线程投递，真实 GitHub App 工作区，线上服务与安装包复验。"
+    },
+    "github_comment_webhook": {
+      "orca_mention_copy": "ev_f82cc8c3472dd86082d8e6c47d62bedab01369018d2b0eecf65070c7a5d0af0e",
+      "orca_reply_limits": "ev_56e4e13f14522861825cbd1523528779cb8b3aecbff0b8c167b3ca1df6cf9991",
+      "website_server_tests_passed": 28,
+      "website_server_tests_skipped": 0,
+      "desktop_headless_tests_passed": 4,
+      "website_local_d1": true,
+      "real_core_loopback_https": true,
+      "website_worker_build": true,
+      "verified": [
+        "工单普通评论、PR 普通评论和 PR 行内评论均采用原始请求 HMAC SHA-256。验证夹具使用 App RSA 签名换取限原仓库单项权限的安装令牌并回读仓库及评论，签名、仓库 ID 和原评论线程均有负例。",
+        "按明确提及、本人默认及唯一获权候选派送，安装和成员中途失效无法写入可领取内容。换投递头重发与并发只记录一个原评论，原未授权评论也有去重记录。",
+        "仅确切请求正文限时加密。撤回成员授权清除待处理正文，移除其他安装保留原评论，移除该评论的安装清除正文且保留回执。桌面与真实 Core 核对 Bot 提及名称可保存及同键读回。"
+      ],
+      "pending": "桌面原宿主领取与执行、普通及行内原线程回复、歧义时的 GitHub 选 Bot 交互、真实 GitHub App 工作区、线上服务与安装包复验。"
+    },
+    "github_comment_pickup": {
+      "orca_delivery_contract": "ev_9cf5dc6ea8581a389bd7665c171eac8ceebdf0af1c34f018f3baaa24d5b16b58",
+      "orca_delivery_receipts": "ev_46713c54782bd7f55c2b63e8a173f034509aafd63b22d7c9ba0a4570a7bf0661",
+      "website_server_tests_passed": 28,
+      "website_local_d1": true,
+      "real_core_loopback_https": true,
+      "website_worker_build": true,
+      "verified": [
+        "同账号异设备的 Ed25519 签名无法读取原目录或领取。目录与本机接收回执只返回原评论、仓库、Bot 和作品标识。",
+        "第一次领取回包丢失后，同键能够再次读取原正文。第一次收到确认回包丢失时，Core 已保存正文。重启后沿原键取得相同收到时间，网站已原子清除待领取正文。",
+        "执行前复验原户、Bot、作品和当前授权。移除原安装后拒绝再次读取执行正文，本机结算清理本地正文，网站保留原收到回执。"
+      ],
+      "pending": "自动驱动桌面 Agent、普通及行内线程回复、歧义选择、真实 GitHub App 和安装包。"
+    },
+    "local_install_aeeea3ac": {
+      "evidence": "ev_537627921113666945798f26d1e112f78d2f008767b59a9bd80e0eed0770d3fb",
+      "website_test_evidence": "ev_37f3a335562e344dd2fe7fd33dcf2f8f834feb0cc21afbaacac0eba5066fa0e6",
+      "headless_test_evidence": "ev_87480bd6d956dc66ea6bd9405280164e44469eef28cfafb9aacf37fad16dfc9b",
+      "version": "0.17.7",
+      "source_sha256": "aeeea3acaf441d501d0850eff66d6b5fedbb0e2ccd6e710eec162e67f69ba6d3",
+      "source_entries": 3403,
+      "package_entries": 3760,
+      "installed_bundle_entries": 3172,
+      "codesign_and_icon_verified": true,
+      "old_bundle_removed": true,
+      "installation_profile_json_entries": 212,
+      "installation_profile_json_unchanged": true,
+      "website_server_tests_passed": 28,
+      "headless_access_tests_passed": 4,
+      "notes": "覆盖范围为应用包。指纹采样覆盖可读取的根目录 JSON、LocalSettings、Authorizations 和 agent-sessions。Recovery 有文件受本机权限保护。网站和无头使用安装版 Core 与 Node，浏览器使用源码界面。现场启动由作者测试。"
+    },
+    "github_comment_desktop": {
+      "source_evidence": "ev_c0d4b1f22e32394db56cd3af66310afec85002502b90fe9a122b8f605c77291e",
+      "test_assertions_evidence": "ev_464faf2e6e5923736ae662eb8eb464aa4090c23c921d8bf71e751080e0872739",
+      "website_test_evidence": "ev_0089da6aad08c755cdef26c34b33ec026cc64a4b2b4621a4384f919748153229",
+      "desktop_test_evidence": "ev_f7f285c9462fbb558606ddd4d164901d91e0833cf10375576bb346212b74b4b2",
+      "website_server_tests_passed": 28,
+      "desktop_protocol_tests_passed": 84,
+      "website_local_d1": true,
+      "real_core_loopback_https": true,
+      "website_worker_build": true,
+      "verified": [
+        "同一获权发言人的普通评论复用原工单线程。两条评论各派发一轮，原协议确认只读沙箱，关闭命令与网络检索。",
+        "首次回复在服务端写入后丢回执，桌面和 Core 重开后找到原评论标记，只发布一次。续接原生轮次和普通回复使用同一个工单。",
+        "PR 行内回复用独立原评论路由及专用 API。隔离 Core 测试核对行内回复丢回包后重启恢复。",
+        "原评论确认领取后，移除其安装在执行前阻止模型调用，原投递结算为撤权。"
+      ],
+      "initial_failure": "Codex 协议夹具重启后丢失原生轮次历史。为本场景启用夹具的持久轮次记录后，同一业务与恢复断言通过。",
+      "pending": "多个获权 Bot 的选择、不同 PR 行内层级、真实 GitHub App、真实模型、线上服务、新版随包验收。作者测试安装固定为 aeeea3ac。"
+    },
+    "github_review_threads": {
+      "provider_contract": "ev_b1a29501600824a1fd44c65408a965d45728f93ddeb0c6d36b4516b1eaefa873",
+      "website_assertions": "ev_1ceab9cba28513c75589e5d398954ad8f599dc35f127abb2fbcd9030b79d7f31",
+      "desktop_assertions": "ev_fb6da55437cb5e3ed392423d6269b341d412c964f038828fbd7a3da046261c54",
+      "e2e": "ev_834fdb08bfd60d4a6dfb69a3341470c13a211167b3b313ea80f89337a7c0b4e8",
+      "website_passed": 28,
+      "website_skipped": 0,
+      "website_local_d1": true,
+      "real_core_loopback_https": true,
+      "verified": [
+        "签名事件保留触发评论，网站另外核验同一 PR 的顶层评论，跨 PR 和父评论已经是回复的事件没有进入队列。",
+        "顶层评论和已有回复分别派发一次，复用同一个行内 Codex 会话，两个结果都回复同一顶层评论。",
+        "提供方回包丢失后核对原标记、作者应用、正文摘要与顶层评论。相同标记出现在错误位置时保留未知，核对正确记录后原键回读，发布次数为一。",
+        "旧投递的首次回复可用限原仓库令牌补核顶层评论，随后查询沿已保存目标恢复。"
+      ],
+      "pending": "真实 GitHub 工作区、线上 D1、真实模型和安装候选复验。"
+    },
+    "github_ask_which_bot_reference": {
+      "orca_settings": "ev_073311486617ac9010cc449dc0c9366f1291bdeea58f7b55544bd3c9594a2d47",
+      "orca_contract": "ev_e1c0253899dca406861849506804db92150051ccef8a39df2b5a5d93fbcf718d",
+      "orca_public_docs": "ev_59648bdcd4783dbdc2e1cfc82ba95f95feb37fe0b5e59d541890f9a8828a7667",
+      "orca_cloud_contract": "ev_90864ee3505ef72f72e2e7aaefe78957d0abaf4b2d27d86c521e0af068cc3006",
+      "orca_cloud_source_boundary": "ev_3565343dc1d71e1835471a8127d3b2c6535e364f56a18509897c97a41e6eb3e1",
+      "pending": "固定源码设置确认 Ask which bot 与本人默认值为空相对应。公开仓库提供连接器协议，云服务源码由 Orca 托管。原评论内的实际提示、候选选择和回复格式待核对。"
+    },
+    "github_pr_comment_permissions": {
+      "provider_contract": "ev_280d9500bc616c78784664646d1a0b66ca6f612a484aa1470e6d99768ba6eb82",
+      "test_assertions": "ev_b9e297c3d3e8b57499fc29e776154860afcddd467e27143714dd70dcfda1ab47",
+      "source_e2e": "ev_b9ef62f038e5613f81b145c46c8a9c6a59e005c4deb1fcb27938845dca546b0f",
+      "website_passed": 28,
+      "website_skipped": 0,
+      "website_local_d1": true,
+      "real_core_loopback_https": true,
+      "verified": [
+        "安装令牌每次只请求原仓库及一项权限。普通评论的初选权限返回 422 时，可请求 GitHub 接口接受的另一项权限。安装返回 404 时请求一次。",
+        "仅有 Pull requests 权限时，普通评论仍沿原 PR 的评论接口发布。提供方回包丢失后降至只读，沿原发布尝试找到同一条回复，累计发布一次。"
+      ],
+      "pending": "真实 GitHub 安装、线上 D1 与真实模型。"
+    },
+    "github_review_candidate_1d04ad88": {
+      "app_manifest_evidence": "ev_333a83483356e7f7381a0da7b4378e151146233bda15db0d090de4bf7909ccda",
+      "website_test_evidence": "ev_7214c8216747f57d9feba9121032743bdab77b987305bb7e5c1ef8b417dc6bcf",
+      "headless_test_evidence": "ev_8a9158dba3610e8067749d092d3da29c54f3ab452c366929c4f96ad5b4d931fe",
+      "version": "0.17.7",
+      "source_sha256": "1d04ad883a4100cf423b2fb741a4d26b1d6786f3259d292211b8b9f234012f6f",
+      "source_entries": 3404,
+      "package_entries": 3760,
+      "app_entries": 3172,
+      "codesign_and_icon_verified": true,
+      "website_passed": 28,
+      "headless_access_passed": 4,
+      "scope": "使用候选内 Node 与 Core 复验。桌面设置使用源码组件和无头浏览器，GitHub 与 Codex 使用隔离协议夹具。"
+    },
+    "github_comment_bot_selection": {
+      "d1_test_evidence": "ev_bf325fb32899915e4663dca58e97ff1b1bbf506630695e2c35f0d14150b2d1c3",
+      "sqlite_test_evidence": "ev_6b354170e69f97c0b998b1faaaa08b0aea26002213a059eb8093dabac013d88d",
+      "test_assertions": "ev_369810411ba6f883b4c67ed3b29104238d5f01b5f6637024c447f2cd274adb19",
+      "source_evidence": "ev_a632e32a3ef8b09193df513978889d2d99cb2e6d96c2733e1b6db491e8486649",
+      "d1_tests_passed": 28,
+      "sqlite_tests_passed": 28,
+      "website_worker_build": true,
+      "verified": [
+        "多个获权且提及名称可区分时，在原讨论只发布一次提示。候选提示没有复述原问题。",
+        "原发言人的并行选择只入队一次，原宿主领取的是原问题。拒绝错发言人、错讨论、原问题编辑及过期。",
+        "行内提示发布丢回包后核对原回复标记，只有同一顶层评论下的选择可派发。",
+        "一个候选撤权后拒绝该候选，同批的有效候选仍可选择。"
+      ],
+      "initial_failure": "Node SQLite 返回无原型记录，已有断言比较了原型。改为检查业务字段后按原两套测试通过。",
+      "pending": "Orca 托管服务选择交互、无公开名称或重名候选、真实 GitHub 工作区和已部署 D1。"
+    },
+    "github_selection_public_handles": {
+      "orca_folder_name": "ev_02c302b8c5c0eb9a347d25becbbf4977afee1849bf14da8863b3547c21d6fa6e",
+      "orca_folder_collision": "ev_5ff00c8eead62381c31801fc981f2ab4d55c67725fd6f4554b850148b7305113",
+      "orca_mention": "ev_50d5c80be6e28f1e0c7ae1a998201781220973f394062176252612c7aa2abf53",
+      "d1_test_evidence": "ev_3b5005d69629b635f914871b0943d9ea817a5cb6a8419c95b73770127331573f",
+      "sqlite_test_evidence": "ev_d5552e2e855edb4cc76375205df242b5bf401af0689da8fc14735aa21028d1be",
+      "headless_test_evidence": "ev_2dc06e0d24b54aa03f1ee309a54a4fa0bc2ab8e61869d1c1043fb0a83bc35bc4",
+      "test_assertions": "ev_6d78d74855a36deddd22bc951ff51f99deb4fc364a88d200a757297f4de6a749",
+      "d1_tests_passed": 28,
+      "sqlite_tests_passed": 28,
+      "headless_tests_passed": 4,
+      "verified": [
+        "未设置自定义名称的已启用 Bot 可进入候选并接收原问题。",
+        "不同河图账号的同名 Bot 同时列出，稳定名称对应原 Bot，直接提及仍检查权限。",
+        "真实 Core 回读稳定名称并拒绝将其设为自定义名称，桌面设置可用键盘展开重名提示。"
+      ],
+      "pending": "真实 GitHub、线上 D1、Orca 托管选择交互、超过 20 个候选以及新版安装验收。"
+    },
+    "github_selection_pagination": {
+      "orca_connector_capacity": "ev_a2f8f8e093f4ff0e591e62c0832eaba7fa7c3c6c3e6f8a44f1789d6b358bc799",
+      "d1_test_evidence": "ev_5a00b07e68ab1737ad8064375557e8b57f9880c88106db868a394c23316031e7",
+      "sqlite_test_evidence": "ev_4113db153fa084735203e1cfbf9db5277a892caa06d6392c495e380aae1e0616",
+      "test_assertions": "ev_e6a0dced245b0aeba625a97ddecc263f44089f3833390e648cba0af1dfad26a9",
+      "source_evidence": "ev_9d94189c25f5e9abce13dcb19992d01cec3b6af674faf903def894fdfd120f0c",
+      "d1_tests_passed": 28,
+      "sqlite_tests_passed": 28,
+      "website_worker_build": true,
+      "verified": [
+        "603 个候选分两条评论，顺序连续，每条符合正文预算。",
+        "第二条丢回包时，第 603 项的选择保持待核对。该评论回读后，重投同一选择只提交一次原问题。",
+        "重投原问题沿已保存的候选评论尝试，发布次数仍为两次。"
+      ],
+      "pending": "真实 GitHub、线上 D1、Orca 托管交互和 2,020 候选上界的完整提供方验收。"
+    },
+    "github_selection_rate_limit": {
+      "provider_rate_limit_contract": "ev_ca30f42a99d638196804ecbb11351de12648215d280683883291f3dbfe824608",
+      "source": "ev_08c9668aed8ceee7decf2a0e7d1dd4a01d11e7ffe96238c24f9c18c30cf50aeb",
+      "test_assertions": "ev_8cda44729fc09eba69b6f1dfb155a2f8ef662fca782d60ca9e964df8d2e48b08",
+      "d1_test_evidence": "ev_e9647ee0125f51fa308f60ab7bb5a0063ef1010e7a00c5104ac5abbec56b0ca8",
+      "sqlite_test_evidence": "ev_cfb0d927a9569ec3fcd48bc1711571884a9af6b9c4913e802e3ed06265bf689d",
+      "d1_tests_passed": 28,
+      "sqlite_tests_passed": 28,
+      "website_worker_build": true,
+      "verified": [
+        "2,020 个候选按正文预算发五条评论，序号连续。",
+        "首条返回 429 时取 Retry-After 与重置时间中的较晚时间。冷却期间重投跳过安装令牌和后续发布。",
+        "冷却后两个并发重投只发布五条评论。末条发布回包丢失后，原选择在同一回执恢复后派发原问题。"
+      ],
+      "pending": "真实 GitHub 安装、线上 D1、真实回调时限与 Orca 托管服务的具体交互。"
+    }
+  }
+}

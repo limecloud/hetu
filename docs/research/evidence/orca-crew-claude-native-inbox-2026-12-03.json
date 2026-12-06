@@ -1,0 +1,45 @@
+{
+  "date": "2026-12-03",
+  "reference_evidence": "ev_693bf87ac30ca287eae76d1bd3975f0ed1085275b3749cec0f55ff79de29b05f",
+  "verification_evidence": "ev_ac11e8c3663aa6626762cda9f14fd60c428e18550c9cb6d575688aa8fff2980f",
+  "installation": {
+    "installed_path": "/Applications/Hetu.app",
+    "version": "0.17.7",
+    "source_sha256": "e35360963ef312ee496fe7089490f9e8670130db9575e1f7a35357a2176399ce",
+    "bundle_entries_verified": 3163,
+    "codesign_verified": true,
+    "previous_app_retained": false,
+    "profile_json_entries": 10215,
+    "profile_json_unchanged": true
+  },
+  "installed_cli_mcp_and_native_pty": {
+    "engine": "Claude Code 2.1.332",
+    "public_cli_and_mcp": true,
+    "same_original_pty_pid": true,
+    "same_original_native_session": true,
+    "distinct_original_turns": true,
+    "author_draft_blocks_followup": true,
+    "retention_inherited": true,
+    "only_successor_may_close": true,
+    "original_report_remains_readable": true,
+    "native_inbox_tool_received_original_note": true,
+    "fixed_note_recipient": true,
+    "cross_reader_and_generation_rejected": true,
+    "original_message_replay_and_content_conflict": true,
+    "browsing_and_pagination": true,
+    "acknowledgement_shared_and_idempotent": true,
+    "read_after_original_pty_close": true,
+    "loopback_requests": 4
+  },
+  "regression_passed": 15,
+  "validation_transport": "Claude Code 2.1.332，本地隔离 SSE。两次原任务、原生收件工具调用及其答复。夹具关闭原生延迟工具搜索以直接请求已枚举的工具。",
+  "observed_failures": [
+    "默认延迟工具搜索下，夹具假定工具随第一包枚举而失败。",
+    "渲染尾部断言超时，实际提供方原生事件记录已有结果。改从原生会话与回环交叉核验。",
+    "显式停止会推进代次。首轮安装测试旧代次被拒绝，最终复跑同时核对旧代次拒绝和当前代次读取。"
+  ],
+  "pending": [
+    "自动唤醒与收件送达回执",
+    "实际桌面窗口和跨平台"
+  ]
+}

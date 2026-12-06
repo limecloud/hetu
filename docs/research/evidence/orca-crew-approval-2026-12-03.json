@@ -1,0 +1,49 @@
+{
+  "reference": {
+    "orca_commit": "0ebba154500614b001e56b29465e0399049f31d8",
+    "coordinator_access": "ev_b67fbcf9cf6dcc494213ae46dd04961c42bf1165ed44fc42e5b142b661cae0a1",
+    "codex_cancel_reject_once": "ev_292dcc1825e3a810c0f4e7a4f214a4e175a21d98440f0c13dac28e8e701e6ceb",
+    "codex_resolved_event": "ev_ee97def90ba7dde3f6fa269c8d875833ea6a932daee7f0baec947b81fe7ee8b6",
+    "approval_stack": "ev_574ea4a4ca09f00768145dfd2a2a6e6f3c54fe6a08ab6a8bc569daa0eca763e1"
+  },
+  "verification": {
+    "source_crew_passed": 4,
+    "candidate_crew_passed": 4,
+    "installed_crew_passed": 4,
+    "installed_crew_run": "ev_74f639faa0be9eeb437da572879565816b799798602af0c7350e4c7c1754d2ba",
+    "installed_native_approval": "ev_ba906bb08d1925eb308c11b0c0bbaee28a8a1697c8d8b71855d6ea4751f601ef",
+    "first_native_attempt": "ev_8448186a290ed31d7a927bc26a725b304892c6da9119b24774efa2899e99eb98",
+    "first_native_correction": "实机只提供 accept、规则扩展和 cancel。按 Orca 单次拒绝语义映射 cancel，确认原轮次已停止，原命令未执行。",
+    "native_engine": "Codex CLI 0.172.0",
+    "last_install_external_model_calls": 0,
+    "mcp_app_html_unchanged": true
+  },
+  "first_installation": {
+    "version": "0.17.7",
+    "source_sha256": "622fa807ca684a0a9b88fd0f1baf1e0bd08bb51d0893f715b0c913f1c1de32cc",
+    "bundle": "/Applications/Hetu.app",
+    "rollback_bundle": "/Applications/Hetu.previous-622fa807.app",
+    "receipt": "ev_a239d57eacb68525db354bf6a1c2169036b6e501d6f5db5fdd81337797497a55",
+    "artifact_count": 3163,
+    "author_json_count": 10215,
+    "author_json_identical": true,
+    "native_electron_window_launched": false
+  },
+  "approval_stack_installation": {
+    "version": "0.17.7",
+    "source_sha256": "7645ec0afa0359726ac2ae8edaa5af83bb1dd215f479b03e682000e2d9467257",
+    "rollback_bundle": "/Applications/Hetu.previous-7645ec0a.app",
+    "receipt": "ev_3ca899e11a9ce7ca5132745baf1dd981dbcfb5ff767c17768932dc874223695d",
+    "source_crew_passed": 4,
+    "candidate_crew_passed": 4,
+    "installed_crew_passed": 4,
+    "installed_crew_run": "ev_aa2e843fd9bf5a29b3cf8dbeebbe7d7d516d0a373d7ae75763526894a328ba3f",
+    "installed_native_approval": "ev_7d7ccb3b8ab4ace2a9911fc55be45f2bac8cbb45412e6c576f09c1cba5291154",
+    "first_retired_case_run": "ev_55f356485436701e182bb242ce89d35cd3c4090207d15bd98bb3ae1e4562f5b1",
+    "first_retired_case_correction": "新增历史派发后，测试将审批控件定位到当前派发行，原宽泛定位在两条同名控件处失败。",
+    "artifact_count": 3163,
+    "author_json_count": 10215,
+    "author_json_identical": true,
+    "native_electron_window_launched": false
+  }
+}

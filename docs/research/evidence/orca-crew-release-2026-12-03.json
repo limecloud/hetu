@@ -1,0 +1,37 @@
+{
+  "reference": {
+    "orca_commit": "0ebba154500614b001e56b29465e0399049f31d8",
+    "worker_keep_open": "ev_cce3b095511163e06cf4d37b15728139dd663049935b6d98e68e5ce1d9d99c9a",
+    "resource_release": "ev_c22531cf6590db9023943fdc523480a7d376722dd532be59e44e5263c61b9d88",
+    "reconcile_release": "ev_4be086772d81775b166a680a2553cd906584dbe960174bcfb0653b79957d81c1"
+  },
+  "verification": {
+    "agent_tests_passed": 265,
+    "agent_tests": "ev_a53c4b0d6b3f17e94f55cf2f178da18fbc143347fccc38308246445c356f3b5e",
+    "external_execution_tests_passed": 99,
+    "external_execution": "ev_4d3d239bb1150ce7aa712bd9481b343a1327d8e0ff5a77d6ec77cfdb1a5b3339",
+    "source_headless_passed": 20,
+    "source_headless": "ev_eb0c51417389680a0171b66e556cfa2955bcb116b3aabd755b656f6c086658c8",
+    "source_native": "ev_2c5649a605e353f7ae69468f579f664b79c00cc10d860b4dfa0487811104b4c5",
+    "candidate_headless_passed": 20,
+    "candidate_headless": "ev_e1e6980aa763ea1a047e2ccbb1a7d68844556a7253c87313e754214016e7192a",
+    "candidate_native": "ev_f84d5d46e8ba934012e3bed6d98ba74302b3a4c950a40626d59426d2d241997b",
+    "external_model_calls": 0,
+    "initial_candidate_preflight": "ev_a241e967f229316181b36b37ff1c86704213e2d2d9204ebc27c23c7db08c2e09",
+    "task_view_rebuild": "ev_126d9604dcdd9ab243247cf2a35fad20230815050131205d2da8185c4eaa3a18"
+  },
+  "candidate": {
+    "version": "0.17.7",
+    "platform": "macOS arm64",
+    "source_sha256": "9b8777bb13bd3f6bd016bc59e027d9f924b2211ebd013f2d29aa149bfad8210a",
+    "app_artifact_count": 3163,
+    "integrity": "ev_b5125a622f6ade28fff1ce395c6db8e9f6abb8f4c5269a68cf17500253342b8b",
+    "installed": false,
+    "original_install_source_prefix": "8f8bb517",
+    "native_electron_window_launched": false
+  },
+  "open": [
+    "关闭回执未知且原进程身份无法核对时继续保持待核对。",
+    "自动关闭、切换终端后的生命周期、转交、其他引擎和无窗口资源仍待对齐。"
+  ]
+}

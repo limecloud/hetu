@@ -1,0 +1,148 @@
+{
+  "date": "2026-12-03",
+  "reference": "0ebba154500614b001e56b29465e0399049f31d8",
+  "native_provisioning": {
+    "launch_id_persisted_before_create": true,
+    "model_and_directory_read_back": true,
+    "restore_only_reads_existing_record": true,
+    "wrong_directory_and_initial_model_mismatch_rejected": true,
+    "confirmed_missing_record_attempt_does_not_create": true
+  },
+  "source": {
+    "launch_and_restore": {
+      "engine": "OpenCode 2.0.18",
+      "machine_cli_mcp_terminal": true,
+      "scoped_mcp_visible": true,
+      "fixed_model_verified_by_native_api": true,
+      "pty_restores_same_id_and_title": true,
+      "old_generation_rejected": true,
+      "original_restore_key_replay": true,
+      "model_inputs": 0
+    },
+    "imported_history": {
+      "engine": "OpenCode 2.0.18",
+      "machine_cli_mcp_terminal": true,
+      "scoped_mcp_visible": true,
+      "fixed_model_verified_by_native_api": true,
+      "pty_restores_same_id_title_and_imported_native_history": true,
+      "recovered_provisioning_intent": true,
+      "old_generation_rejected": true,
+      "original_restore_key_replay": true,
+      "model_inputs": 0
+    }
+  },
+  "candidate": {
+    "build_sha256": "8a7d5f778398cab8114b4e825c54efa507ad70eff77be05f7263c443e722a13b",
+    "artifacts": 3751,
+    "signature_verified": true,
+    "results": {
+      "launch_and_restore": {
+        "engine": "OpenCode 2.0.18",
+        "machine_cli_mcp_terminal": true,
+        "scoped_mcp_visible": true,
+        "fixed_model_verified_by_native_api": true,
+        "pty_restores_same_id_and_title": true,
+        "old_generation_rejected": true,
+        "original_restore_key_replay": true,
+        "model_inputs": 0
+      },
+      "imported_history": {
+        "engine": "OpenCode 2.0.18",
+        "machine_cli_mcp_terminal": true,
+        "scoped_mcp_visible": true,
+        "fixed_model_verified_by_native_api": true,
+        "pty_restores_same_id_title_and_imported_native_history": true,
+        "recovered_provisioning_intent": true,
+        "old_generation_rejected": true,
+        "original_restore_key_replay": true,
+        "model_inputs": 0
+      },
+      "controller_recovery": {
+        "engine": "OpenCode 2.0.18",
+        "machine_cli_mcp_terminal": true,
+        "scoped_mcp_visible": true,
+        "fixed_model_verified_by_native_api": true,
+        "pty_restores_same_id_and_title": true,
+        "old_generation_rejected": true,
+        "original_restore_key_replay": true,
+        "controller_reconnect_keeps_pty_and_engine_pids": true,
+        "model_inputs": 0
+      }
+    }
+  },
+  "regressions": {
+    "external": 104,
+    "build": true,
+    "capability_map": true,
+    "diff_check": true
+  },
+  "installation": {
+    "evidence_id": "ev_9a22ddc4ffd4a0d0bb12aa56ee99aaad80b2204d032003b78988b877370a6a3c",
+    "path": "/Applications/Hetu.app",
+    "version": "0.17.7",
+    "build_sha256": "8a7d5f778398cab8114b4e825c54efa507ad70eff77be05f7263c443e722a13b",
+    "bundle_entries_verified": 3163,
+    "codesign_verified": true,
+    "previous_app_retained": false,
+    "profile_json_entries": 10215,
+    "profile_json_unchanged": true
+  },
+  "installed_work_read": {
+    "evidence_id": "ev_b1ba53922e0a4001c357a28419337f3fd9f683335a74149dfef81c4a794e7d01",
+    "engine": "OpenCode 2.0.18",
+    "model": "OpenAI-compatible loopback fixture",
+    "loopback_requests": 4,
+    "tool_discovery": "OpenCode execute catalog search",
+    "fixed_document_revision": true,
+    "original_native_turn_succeeded": true,
+    "restored_same_native_id_and_reply": true,
+    "same_tool_receipt_from_cli_and_mcp_after_restore": true,
+    "probe_notes": [
+      "The first probe looked for a top-level MCP tool. OpenCode exposed its 16 tools in the execute catalog.",
+      "Terminal pagination may require a fresh read when the output sequence changes.",
+      "The first immediate session receipt read returned an empty list. The successful rerun waited for the recorded receipt before comparing it with the MCP result after restore."
+    ]
+  },
+  "installed_work_write": {
+    "evidence_id": "ev_1465daed754f7cf10a89bc5587f2c91c61e14a75a96409021f8366d858161dc9",
+    "engine": "OpenCode 2.0.18",
+    "loopback_requests": 4,
+    "original_native_turn_succeeded": true,
+    "same_tool_receipt_from_cli_and_mcp_after_restore": true,
+    "fixed_resource_revision_read_back": true,
+    "original_operation_key_read_back": true,
+    "one_resource_after_restore": true
+  },
+  "terminal_history_selection": {
+    "orca_route_evidence": "ev_2f2e44db28c872fe6248eb5b2e3b2837c32a696b83bdacf229a54ca4e6cdf201",
+    "installed_baseline_evidence": "ev_b071903ba4acda7404cc0c66bec661804ba7eae249a2e495fed183a7a7192c59",
+    "source_new_session_evidence": "ev_a35e693c2e8b84653e724fcadebcd0f0a5d6712172272c57188173bacd87c6b9",
+    "source_history_evidence": "ev_a9862c87513b99ba2e9e68c82448a1b1128fec32ab8d88141373b041d2cbb166",
+    "baseline_mismatch": "OpenCode navigated to a new native route while Hetu retained its startup ID.",
+    "source_route_scope_regression_passed": true,
+    "source_old_generation_rejected": true,
+    "source_new_native_session_and_original_history_restored": true,
+    "source_restore_key_replay": true,
+    "external_regressions_passed": 105,
+    "candidate": {
+      "build_sha256": "7008dce1b7bfd8a84386be96c6dee209f08fb5a8390405f359aa1ad2eea3d004",
+      "artifacts_verified": 3751,
+      "signature_verified": true,
+      "package_evidence": "ev_495b57a96bb5edae1ddd0b0f4c7ee85481dbf25c587ff4e1e5f0d2ff52960a66",
+      "history_evidence": "ev_c35ba9efe37f60183de1a831ebb1b5c420c1713e9f9f5681c70a374eec1de6b4",
+      "native_history_restore": true,
+      "loopback_requests_during_history_selection_and_restore": 0
+    }
+  },
+  "scope": {
+    "platform": "macOS arm64",
+    "history": "sample messages entered through the native import API during creation of an isolated scenario",
+    "terminal_restoration_under_test": true,
+    "restore_baseline_runs_without_model_input": true
+  },
+  "pending": [
+    "Native desktop validation for OpenCode terminal history selection",
+    "Gemini and OpenCode Crew",
+    "Native desktop and other operating systems"
+  ]
+}

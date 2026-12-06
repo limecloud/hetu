@@ -18,6 +18,16 @@ Cursor, Grok Build, DeepSeek Harness and Doubao are also developing their own Ag
 
 When a Codex session inside Hetu needs sign-in, choose “Sign in to Codex” and complete the browser flow, then return to the same conversation. If you close the browser page, use “Open sign-in page” to continue the same sign-in. Unsent drafts remain available. If no sign-in prompt appears, continue with your existing configuration.
 
+## Answer your assistant's questions
+
+Open an assistant in the desktop AI workspace and choose an answer in an item under “Needs you”, or write your own. Recommended choices appear first. Questions that allow several choices keep your selections; use “Change” to revise an answer.
+
+Answer several questions in order. Confirming the last answer sends the combined reply; if you have another comment draft, it stays available and you choose “Send” to submit the answers. You can also send the answers completed so far. A written reply identifies its question, and unsent input remains available after leaving the page or reopening it.
+
+In a Codex chat or item reply, use the plus button to attach images and files. You can also drop files or paste an image. Longer pasted text is kept as a text attachment. Preview or remove attachments before sending; materials added to each question stay with that answer and are sent together. If an upload is pending or fails, your input stays available so you can retry the original upload.
+
+If the original questions change, review the new questions first. Earlier answers can still be recovered into the reply box. Item replies continue the assistant's work; manuscript adoption, asset selection and finalization remain decisions on the corresponding results. In an MCP App, collaboration continues in the host conversation.
+
 ## MCP: connect books and tasks
 
 <span id="mcp"></span>
@@ -25,6 +35,8 @@ When a Codex session inside Hetu needs sign-in, choose “Sign in to Codex” an
 External agents use MCP to discover capabilities, create authorized projects, organize chapters and references, submit candidates, prepare delivery and retrieve feedback. Your chosen client manages the connection, so the native window need not stay open. Configure the stable connection once; each explicit work and task identifies its authorized material. Novels, related scripts and videos keep separate access scopes, even in the same folder. A connection does not grant library-wide access, and reauthorization does not revive revoked tasks.
 
 In Settings → AI Collaboration, expand the section for external clients, MCP Apps and Skills. Under “Install to Codex Desktop”, choose “Install MCP App” and “Install Skills Suite” separately. Confirm the installation target and Hetu completes the installation, then refresh or restart Codex as prompted. Only the selected genre suite is installed. Verify registration and current-session loading separately.
+
+After updating Hetu, an existing Codex conversation may report that your local settings require a newer runtime. Reconnect the Hetu tools in Codex. If the conversation still uses the old connection, restart Codex and return to the original task. Ask your agent to check the Hetu connection and execution mode before continuing.
 
 Hosts that support MCP Apps open the same workspace as the desktop application. Open registered local works directly to read, edit, review references and tasks, preview images and audiovisual material, compare candidates and save feedback, without a separate authorization step for each work. Use the contextual AI handoff to continue from the fixed manuscript. Message drafts, accepted messages and returned results have separate states. Adoption, finalization and costs still require reviewing the exact result. Other hosts continue with tool results and the desktop workspace.
 

@@ -1,0 +1,54 @@
+{
+  "date": "2026-12-03",
+  "reference": {
+    "orca_source": "0ebba154500614b001e56b29465e0399049f31d8",
+    "activity_inbox": "ev_f00d132c03cba00a4bc6857835aee3c955ecdbd99c392022ca7c3bddb15561f1",
+    "activity_verdict": "ev_55debf9fc5b5cec99289c1eee95377c8db4029a7397e82bfedf063f810e26154",
+    "opened_row": "ev_8992d5865fa3d5e28a0cec7c472251701382a80641c929b13a8e8e6ffbb64395"
+  },
+  "source_validation": {
+    "node_passed": 104,
+    "headless_passed": 5,
+    "sidebar_node_passed": 3,
+    "typecheck": true,
+    "mcp_resource_check": true,
+    "capability_map_check": true,
+    "verified": [
+      "同轮消重、失败分类、原已读回读与损坏记录保护",
+      "批量已读保留原生待答，断开去掉失效待答",
+      "原会话选择失败保留未读，成功打开标为已读，保留草稿且不启动引擎",
+      "真实 Core 的 Bot 双事项独立标记，保留原 Bot 水位和另一条未读，零新增模型轮次",
+      "左侧收件箱保留当前结果，Shift+F10 标记未读，批量标为已读",
+      "480px 窗口下左侧收件箱浅暗主题无横向溢出，Escape 返回可见入口"
+    ]
+  },
+  "observed_failures": [
+    "首轮 Node 专项遇到 strip-only 不支持的 TS 参数属性，改成私有字段后复验通过。",
+    "首轮 Bot 无头用例读详情时被列表水位刷新推进序号而丢弃，复用原 Bot 事项选择与验证后通过。",
+    "随包回归第一次从仓库根找配置，在浏览器启动前终止。从桌面工作区重跑后两条通过。",
+    "c9a51b1a 首轮随包复验缺少 Core 测试夹具；补建后发现 Playwright 自带浏览器缓存也已缺失。指定本机 Chrome 无头执行后三条通过。"
+  ],
+  "installed_test_build": "8a7d5f77",
+  "open": [
+    "原生窗口、与 Orca 同视口对照和辅助技术",
+    "访问请求、Bot 会话通知与远程活动"
+  ],
+  "candidate": {
+    "version": "0.17.7",
+    "platform": "darwin arm64",
+    "source_sha256": "fefe1244d69ed0381165298e7f7489b3a4765bcfc0e0b209bc787ae444ea4da0",
+    "manifest_sha256": "9fe6b882b930b0e640cfda5e237db5658bee44acb1572e805159c8c8fe86a12e",
+    "artifact_entries_verified": 3751,
+    "signature_verified": true,
+    "core_node_worker_headless_passed": 2
+  },
+  "sidebar_candidate": {
+    "version": "0.17.7",
+    "platform": "darwin arm64",
+    "source_sha256": "c9a51b1a458627f826cc97900f977dbe43dffedf7ab7f0602751eb54e3c87db7",
+    "manifest_sha256": "18fb933e4825a9dac86af6d3eb87500297383a9d3edd0777f0fadea21aa63540",
+    "artifact_entries_verified": 3751,
+    "signature_verified": true,
+    "core_node_worker_headless_passed": 3
+  }
+}

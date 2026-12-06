@@ -1,0 +1,42 @@
+{
+  "reference": {
+    "orca_commit": "0ebba154500614b001e56b29465e0399049f31d8",
+    "created_worker_custody": "ev_aa37f9dc72e54d4f64c46b5585479121c6ad35ac0b3900e1199e344a21f792d9",
+    "worker_keep_open": "ev_cce3b095511163e06cf4d37b15728139dd663049935b6d98e68e5ce1d9d99c9a",
+    "resource_release": "ev_c22531cf6590db9023943fdc523480a7d376722dd532be59e44e5263c61b9d88"
+  },
+  "verification": {
+    "agent_tests_passed": 265,
+    "agent_tests": "ev_9a5f377a88367f4848d1dc773753607082670e59b419c5300304d9563f758688",
+    "external_execution_tests_passed": 99,
+    "external_execution": "ev_4ced34ecdd86cd7f0d4b8f948f69fed322b607c8d0d8b62a9f84e79034114d6a",
+    "source_headless_passed": 19,
+    "source_headless": "ev_d0764f2d27cdf56e704b058134d87c1db90c75e54946278cf7953ccd99820349",
+    "source_native": "ev_aa2556d850bd234ec24d26bc3a4e3591330836cc95e62cc2be7b93aade3f2bb8",
+    "candidate_headless_passed": 19,
+    "candidate_headless": "ev_e155d911570df86a1070441901d20e8bc52d6b1c03cd688e48dfaff9bc869d7f",
+    "candidate_native": "ev_fe9f86bc6b933e87b0c41e0502c1895420b4cabdfa56e540770f00d12f9dcf2f",
+    "external_model_calls": 0,
+    "initial_native_scope": "ev_c58b4535652ec41108412c09487413b54a9e1676325e9246c2dd3aa0ba2d3df2",
+    "initial_candidate_preflight": "ev_2c02f1afdb3626b592b78a2ab03af685e9fa94a33a8867cc2a33a60f7371f9b8",
+    "task_view_rebuild": "ev_1eba8054154e91021f5defba826229a69268356c4710db8706dfae66b77885f1",
+    "corrections": [
+      "实际 Codex 控制端重接时，首个探针沿用了旧输入代次，宿主拒绝查询。探针回读当前代次后重试，仍查询同一原派发与线程。",
+      "能力地图更新后，首次装配的工作台产物检查失败。重新生成并核验工作台产物后再装配。"
+    ]
+  },
+  "candidate": {
+    "version": "0.17.7",
+    "platform": "macOS arm64",
+    "source_sha256": "7f51e1ce4d7f4f0ae8f50e3d19bd2c974e7ea934212f95b5fc24cc863985b552",
+    "app_artifact_count": 3163,
+    "integrity": "ev_843de687fedf2221b2b437d08af32c4d45202638416602d62622ba49809a0907",
+    "installed": false,
+    "original_install_source_prefix": "8f8bb517",
+    "native_electron_window_launched": false
+  },
+  "open": [
+    "原生启动可能受理但线程身份未落盘时保持待核对。",
+    "执行端保留、释放和原历史接续，以及无窗口执行资源生命周期继续实施。"
+  ]
+}

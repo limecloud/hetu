@@ -56,6 +56,11 @@ Pages 服务端须配置以下项目。缺项时模型 API 返回 `service_uncon
 | `HETU_CLOUD_CLIENT_SECRET` | 对应环境 Web Client 的 Secret，仅存服务端 Secret | 是 |
 | `HETU_CLOUD_ENCRYPTION_KEY` | 32 字节独立随机密钥的 Base64，用于会话加密 | 是 |
 | `HETU_CLOUD_DB` | 独立 D1 binding；表结构由 `server/schema.sql` 声明 | 是 |
+| `HETU_SLACK_APP_ID`、`HETU_SLACK_CLIENT_ID` | Slack 应用与 OAuth Client 标识 | 启用 Slack 访问申请时 |
+| `HETU_SLACK_CLIENT_SECRET`、`HETU_SLACK_SIGNING_SECRET` | Slack OAuth 和入站请求签名凭据，仅写服务端 Secret | 启用 Slack 访问申请时 |
+| `HETU_SLACK_BOT_APPS` | 已为河图账号、Bot 和工作区登记的 Slack 专用 App 列表，作为服务端 JSON Secret | 使用 Slack 专用 App 时 |
+| `HETU_LINEAR_CLIENT_ID`、`HETU_LINEAR_CLIENT_SECRET` | Linear OAuth 应用标识与服务端 Secret | 启用 Linear 工作区授权时 |
+| `HETU_LINEAR_WEBHOOK_SECRET` | Linear OAuth 应用入站事件签名密钥，仅存服务端 Secret | 启用 Linear Bot 派发时 |
 
 `HETU_CLOUD_CONFIG` 不进入 Astro 公共环境变量或静态制品：
 
@@ -76,6 +81,18 @@ Cloud Web Client 须登记精确回调 `https://hetu.limeai.run/api/hetu/auth/ca
 “订阅与额度”通过独立的 `lime_product` 会员授权，申请 `openid profile commerce.membership.read`；回调绑定原网站会话和同一用户，服务端保存加密Token并读取正式 Commerce 本人会员接口。页面只返回方案、周期和额度，不下发Cloud Token。支付及订阅变更进入经校验的 Cloud 托管订阅页，在那里核对商品、金额及支付模式；返回河图后刷新会员，跳转不表示支付成功。客户端和 Agent 不执行支付。
 
 会话有效期为Cloud Token有效期与一小时的较小值，过期重新连接；会员授权不延长原会话。同账号、环境可恢复原计划。服务端在线核验 UserInfo 的本人、Client、应用、环境、Audience 和撤销状态；网络超时仅查询原键。图片只使用临时生成，首版不上传参考图。Cloud 当前文字目录合同最多一个模型，超出时明确报合同不一致。作者自定义渠道在本机 Core 执行，不经过网站或使用平台额度。
+
+Slack 应用使用 `commands` scope，OAuth 回调为当前河图站点的 `/api/hetu/connectors/slack/callback`，`/hetu-access` 命令提交到同站点的 `/api/hetu/connectors/slack/access`。桌面作者从对应 Bot 的“连接器与访问”完成安装并复制该 Bot 的申请命令。Slack 申请与决定由网站管理，已授予记录由原桌面回读并保存到固定 Bot。相关表位于同一 D1 Schema。
+
+在 Bot 的“连接器与访问”选择“创建专用 App”，使用 Slack 应用管理页对应工作区的配置刷新令牌。河图按 Slack 返回的工作区创建 App、配置签名事件，再打开 Slack 安装授权页。网站在配置期间加密保存临时配置凭据，配置完成后释放该凭据。原配置结果可在同一设置页核对。
+
+使用已登记的专用 App 时，`HETU_SLACK_BOT_APPS` 的每项包含 `owner`、`bot_id`、`workspace_id`、`workspace_name`、`app_id`、`client_id`、`client_secret`、`signing_secret`。其中 `owner` 为河图设备连接回读的 `account_ref`。专用 App 使用同一 OAuth 回调与申请命令地址，Bot scopes 为 `commands`、`app_mentions:read`、`im:history`、`chat:write` 和 `metadata.message:read`。Events URL 为 `/api/hetu/connectors/slack/events/<APP_ID>`，接收 `app_mention`、`message.im` 和 `message_metadata_posted`。安装凭据以服务端加密存储。已有专用 App 添加 scope 后，可在原 Bot 的 Slack 设置中重新授权。
+
+在 Bot 的“连接器与访问”可逐个断开 Slack 工作区。断开会停止当前 Bot 接收该工作区的请求，撤回相关成员权限并释放河图保存的安装凭据。Slack App 仍留在工作区。重新连接后，成员使用新的申请命令。
+
+Linear OAuth 应用登记本站的 `/api/hetu/connectors/linear/callback`。作者从 Bot 的“连接器与访问”关联本人工作区，工作区管理员可通过同一设置页提供的链接安装应用。网站回读并保存确切工作区和应用身份，安装令牌保存在加密字段中。
+
+在 Linear OAuth 应用中将 `AgentSessionEvent` 和 `Issue` 事件发往 `/api/hetu/connectors/linear/events`。获权成员在工单新增 `bot:<名称>` 标签即可触发对应的 Bot，名称来自该 Bot 的 Linear 设置。
 
 ## 发布
 

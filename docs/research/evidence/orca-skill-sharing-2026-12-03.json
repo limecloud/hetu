@@ -1,0 +1,598 @@
+{
+  "reference": {
+    "version": "1.4.284",
+    "commit": "0ebba154500614b001e56b29465e0399049f31d8",
+    "craft_anything": {
+      "preparation": "ev_17076d6e578acff6e2935f0cf6c928d61e66a9fb67f1c939cfdc715186750908",
+      "dialog": "ev_842c6d802a036f0602490da3c5fb035550d0efd49f05c09b13dc7d0c4a29232b",
+      "file_identity": "ev_ef20c732c5ec77a0ab920020f5fe2cb6debf2192ecad4368eee92ccf1a4e34cc",
+      "archive_verification": "ev_a3db8d1a861ed71690d6056a77ac371bbc8ae3067db0dbcc0cfd496af3181e53",
+      "desktop_preview": "ev_c44397a66b0769655811fc423c830e9483db734cb510ab6401b4bbec33f64d2a",
+      "cloud": "ev_466c2896bdb4f74b054ad40b015a71ab6f71882fc7f0c5fa1736ae1279079879",
+      "install_preview": "ev_d2d178f79dc4cd246fa7c37f336c343fdd3b9030564f62172081c80363c6de33",
+      "core_publish_recovery": "ev_8e18a5183766c3f99612f8d3f1814cb232c5fa456bfd0da77280fb85ae27f7ca",
+      "core_receive": "ev_c282fb97749e59e2dc6a6e39889143c5062c169c506f4c8120f38ae01b2e401a"
+    }
+  },
+  "preview": {
+    "desktop": "共享链接",
+    "same_snapshot": [
+      "逐项文本预览",
+      "精确摘要",
+      "压缩归档"
+    ],
+    "checks": [
+      "多个技能",
+      "二进制字节",
+      "脚本模式",
+      "长 Unicode 文件名",
+      "源文件保存后原候选保持",
+      "软硬链接和重名拒绝",
+      "候选关闭和过期",
+      "键盘返回和窄栏"
+    ],
+    "tests": {
+      "node": 7,
+      "headless": 2,
+      "desktop_build": "passed",
+      "capability_map": "passed"
+    }
+  },
+  "pending": [
+    "其他引擎的位置装配、回滚管理及 Windows 原生验收",
+    "原生界面对照",
+    "线上服务"
+  ],
+  "local_install": {
+    "version": "0.17.7",
+    "platform": "macOS arm64",
+    "source_sha256": "62a9af938a4d99c485b0ce44e780d338b9d6c95493c7a4b2fcbc3c0df3fddaf6",
+    "application_entries": 3172,
+    "package_entries": 3760,
+    "signature_and_icon_verified": true,
+    "retained_backup": false,
+    "headless_with_installed_core": 1,
+    "craft_anything": "ev_25e95591ad6150d97211357cc62886f6b55cc7c03d210a95dc9d59e87051c1bd"
+  },
+  "local_install_with_windows_skill_changes": {
+    "version": "0.17.7",
+    "platform": "macOS arm64",
+    "source_sha256": "8f48bfe9eb035a36b5aaca9480996fcb746f9e7b5a73b4f72973ec8a08af5064",
+    "application_entries": 3172,
+    "package_entries": 3760,
+    "signature_and_icon_verified": true,
+    "retained_backup": false,
+    "installed_core_https_regression": 1,
+    "craft_anything": {
+      "installation": "ev_6f21664552a1c8690e9405a4f9873e630fb11a54560a07e11817550a6635f59b",
+      "installed_core": "ev_7311494394189707ebdbf281c9df7fdfbf152a4d6d7331219c90ae8dbad753ec"
+    }
+  },
+  "received_installation": {
+    "scope": ["个人 Codex", "已登记项目 Codex"],
+    "verified_on": "macOS arm64",
+    "checks": ["固定受审版本与所选目录", "排他发布与并发同名目录保留", "注入暂存中断并保留半截文件后恢复", "丢回包后关闭 Core 并沿原操作回读", "二进制字节、原文和执行位", "实际 Codex skills/list 读到确切文件且未发送模型轮次"],
+    "tests": { "sqlite_full_before_staging_recovery": 30, "local_d1_full_before_staging_recovery": 30, "sqlite_staging_recovery": 1, "local_d1_staging_recovery": 1, "headless": 2, "node": 15 },
+    "craft_anything": {
+      "assertions": "ev_8bc66c717f715263c58c3d063c755694dd45b21bc243d6f8654f23cd57647014",
+      "d1": "ev_ddb59e2fa22e26481da9ffc84eadcfd7d2ea6faa5bd5c0a3d424cc4ce37e8fbe",
+      "headless": "ev_d965d69bc051bf97c10d1d640ceee44969fdfdaea10d38481c6f0205640db0fd",
+      "codex": "ev_23427c5bcf769dbd3f56692c9ee03e7ddf2bafcef39288dcb7e26897a8f454a5",
+      "staging_assertions": "ev_f0fd06d5677eb16a0c8c3c0c879c70978e6ff92ccd279217cb73804d209cd626",
+      "staging_d1": "ev_0b8989ae9bfde15ec15608e7ef22ee92139c05d9379e439526a4d920c48f7e56",
+      "existing_state_assertions": "ev_e26888220fdffc185a985801f2d1fc38aa1cb48b9e1f2e41e344788f2a867ba8",
+      "existing_state_d1": "ev_3c9570ac4ae7879b2a7285f36b192da10ab0b1ac70b5e8d99e643335473808aa"
+    }
+  },
+  "received_installation_candidate": {
+    "version": "0.17.7",
+    "platform": "macOS arm64",
+    "source_sha256": "d397f284b0a7c96e1558f28d6da404a25f19fb25fb4d1a9700810dbc23752712",
+    "package_entries": 3760,
+    "signature_and_icon_verified": true,
+    "packaged_core_focused": 1,
+    "craft_anything": {
+      "package": "ev_d053e4ff8dd9d9d86485df0fd6044f10bace166a33467bb5dc4b623803d42674",
+      "core": "ev_35abfef15eaacbc69504772900fb34e06e4dae218c93cbb0e4660f4bbad30987",
+      "staging_process_exit_assertions": "ev_d5a34805c081548ddf3422dacf1653942bfdcd79242aae28dace2d924fba056d",
+      "staging_process_exit_with_d1": "ev_38867a3d85bdc626549156fd6bd5584165cbeedfae05238e65ad202b0fb65d83"
+    }
+  },
+  "managed_installation": {
+    "platform": "macOS arm64",
+    "checks": ["每个目标技能记录原链接和版本", "同链接第二版更新", "替换前并发编辑时恢复原内容", "按原键恢复丢失的更新或移除回执", "保留移除后同路径的独立副本"],
+    "tests": { "sqlite_full": 30, "local_d1_full": 30, "headless": 2 },
+    "craft_anything": {
+      "assertions": "ev_a95008d25a51593e2442b7d9295336f966ad4d7d369a1b0af77b5eb07327300a",
+      "sqlite": "ev_cf66cf854804ba7125b23e2f98189e33929920abbef20de6816c8e5a175affe3",
+      "d1": "ev_813ee404e460a2068a8f030597c12b12a06710ddcb398b813483bb15f76242e6",
+      "headless": "ev_0b57389fc38070a1a5e91a9d1bd4f1e3a024b4028b8f93a72f3f30228e3720be"
+    }
+  },
+  "explicit_replacement": {
+    "platform": "macOS arm64",
+    "checks": ["逐项保留或明确替换", "锁定原副本的内容和身份", "符号链接和同名大小写冲突保留", "预览后及交换时的并发编辑保留", "回执丢失沿原决定恢复"],
+    "tests": { "sqlite_full": 30, "local_d1_full": 30, "headless": 2 },
+    "craft_anything": {
+      "assertions": "ev_3deaefa83333fe1e3f9e940bc6ebe22e3841152f19ee2c4fe90735ffe0ddfb60",
+      "d1": "ev_a5cae899fe909a426fb424cda32df05bb04f52a825052af8eaae0491e8acbceb",
+      "headless": "ev_aad572ad58369951f0a81b7fd3c7c243352dd11ff89a88d2195bf5cdcf2a8bc4"
+    }
+  },
+  "gemini_cli_discovery": {
+    "version": "0.68.0",
+    "command": "gemini skills list --all",
+    "checks": ["读取个人安装结果", "读取受信任项目的共享技能", "隔离 Gemini 用户配置"],
+    "craft_anything": {
+      "personal_install": "ev_650871d5b3ea6909346890a9a7982a2e6836922010ddc0e8a68019e5355650c9",
+      "trusted_project": "ev_5f83d05c4374140609a2c40f2c5ffe0684f9d9f092b5852e44efa282e095fed9"
+    }
+  },
+  "opencode_discovery": {
+    "version": "2.0.18",
+    "platform": "macOS arm64",
+    "checks": [
+      "初次探测的模型请求只有个人技能，原服务目录也读到项目技能",
+      "对照仅改变 PWD，继承旧值会漏读项目技能，去除旧值后首次轮次和续接轮次均提供个人和项目 .agents/skills 测试技能",
+      "河图 OpenCode 聊天与终端启动剔除继承的 PWD，使用子进程实际工作目录",
+      "原服务目录核对个人及项目技能"
+    ],
+    "source_tests": { "protocol": 32, "headless": 2, "typecheck": "passed" },
+    "craft_anything": {
+      "orca_provider": "ev_502fa616019a1d0c7c3802a7c66f351663ae57559c84f9c5d807544388774e0c",
+      "orca_install_path": "ev_eb99d72e09b50b4e0cc732a7a7c71f31c963c3666c075853c61c4aea2c0e55a4",
+      "opencode_initial_probe": "ev_28d30949a6e8321173d5856c17e63574734e18b9c134b0dc4ef8c0470fb08c7f",
+      "opencode_loopback": "ev_122f91eedda12387e3752a970f5a4c0ce6ff3b43bb0380568b5a251f54202349",
+      "stale_pwd": "ev_bb24f2258964b612dc437054b07c016bfa46b2f1112540da61f5e1cfeefcf655",
+      "without_stale_pwd": "ev_efc634909e979aa6db1e1193655e5821ae0e053a324eb1105ce05526ff95d7fc",
+      "launch_protocol": "ev_fa03ec6cb31653aae75b2a7d211d12f93b1a25f16ce1b9e308e0301a1870c7ef"
+    }
+  },
+  "pi_discovery": {
+    "version": "1.8.0",
+    "checks": ["发行包资源加载器读到个人 .agents/skills", "受信项目读到项目 .agents/skills", "未受信项目不返回项目技能"],
+    "model_requests": 0,
+    "craft_anything": {
+      "orca_provider": "ev_502fa616019a1d0c7c3802a7c66f351663ae57559c84f9c5d807544388774e0c",
+      "pi_package": "ev_451c57aba07c15ac0240cbe5d8fbc974671f24d79ddd1d4f4147ff59858e7378",
+      "pi_loader": "ev_bfca655d000ecf6ab2314410181cf7b71ac23129f450e34aa08e1ba9ff8152cf"
+    }
+  },
+  "claude_code_placement": {
+    "platform": "macOS arm64",
+    "cli_version": "2.1.332",
+    "checks": ["个人自定义配置与项目目录", "同名独立副本保留", "发布和移除回执丢失后恢复", "版本更新沿原链接", "真实 CLI 加载项目链接的确切正文"],
+    "tests": { "sqlite_full": 30, "local_d1_full": 30, "headless": 2, "claude_loopback_requests": 1 },
+    "craft_anything": {
+      "assertions": "ev_3d4c4f1b2346e004408139e77375e16e5683d335c09624900848be84c01e4647",
+      "d1": "ev_b6b740716d12e2c3a2c0f079890c982d949e808ee168e1a46af964bd80a869b2",
+      "headless": "ev_5772fb19ad0f992e5131e380086efe05a32e8503c3ac41d61fa0cd39dcf58fa4",
+      "cli": "ev_63dabfaf7225ed3b682ff493aa6684e6721754cf2ff4b7451dee2df18703cce0"
+    }
+  },
+  "claude_code_copy_fallback": {
+    "platform": "macOS arm64",
+    "link_refusal": "隔离用例注入 ENOTSUP",
+    "checks": ["独立目录、二进制文件和执行位", "同链接更新列出已有副本", "保留并发本地编辑", "安装、交换和移除丢回执恢复", "保留同路径重新创建的本地副本"],
+    "tests": { "sqlite_full": 30, "local_d1_full": 30, "headless": 2 },
+    "craft_anything": {
+      "assertions": "ev_a46c214780892961748e4dd2e27d57aeb76e06ae33132891e083d26b208d2166",
+      "sqlite": "ev_e6c6c0e201bee8315b2ca24ea9eef958065c862d5cf53be23888e6af812eb746",
+      "d1": "ev_648514804921d4173f2ce84ce65cec08e87a3ed14c55397ff6e776d7f657f4b6",
+      "headless": "ev_234cb2cf552c49d3866fb5c3eea2d147fb1cfce10d75073266ad17f30b9089cb"
+    }
+  },
+  "windows_skill_install": {
+    "target": "x86_64-pc-windows-msvc",
+    "cross_check": "隔离检查 Windows 文件适配、技能发布及平台测试通过",
+    "workspace_cross_check": "ring 编译缺 Windows SDK 的 assert.h",
+    "execution_platform": "macOS arm64 分步协议测试",
+    "checks": ["晚到本地编辑恢复", "旧目录退役后回执丢失", "保留分步更新间隙的同名技能", "新版发布后回执丢失与原操作恢复"],
+    "tests": { "sqlite_full": 30, "local_d1_full": 30, "headless": 2 },
+    "craft_anything": {
+      "assertions": "ev_a8b21a93c2a421fd4e4435da4d4c7c658d43856e573b21487c839ae37ae603d4",
+      "windows_typecheck": "ev_507aa27e5541ee47fe2cb795174153511548b27261941d15d5693dbca41d7dc9",
+      "workspace_cross_check": "ev_b41e03354801b4d493cfc46023a558e3c69c513be6b496bf1ee7e48d5e540fe6",
+      "sqlite": "ev_0e6bb761562b07ed996bd4e17e019559bcfce9ef2947632ba77b23262ef54c9c",
+      "d1": "ev_30ffccef3f4a65a66231c99ba87c5014a32ddf029890c7efcd480ce179b0995d",
+      "headless": "ev_0e4bd15e8b6fd6cd192b6d86cceaa3e5f80536a924d6cbcac8594de17d968f80"
+    }
+  },
+  "interrupted_skill_update_rollback": {
+    "execution_platform": "macOS arm64 使用真实 Core 驱动分步协议",
+    "checks": ["恢复原目录及原安装记录", "丢失恢复回执后沿原键回读", "新版已发布时沿原键结算", "保留同名新目录、替换的暂存目录和恢复期间的本机编辑"],
+    "tests": { "sqlite_full": 30, "local_d1_full": 30, "headless": 3, "typecheck": "passed" },
+    "candidate": {
+      "source_sha256": "b966d1674570e29e08db02db8d2e03330db1b403f9c0e1fd207efaf452c0e768",
+      "artifacts": 3760,
+      "signature_and_icon_verified": true,
+      "source_desktop_with_packaged_core": 1,
+      "installed": false
+    },
+    "craft_anything": {
+      "reference": "ev_19d0c971cdb26f12aca460dddc08f160228938f0654453781d59ad70051530b6",
+      "assertions": "ev_3bc1b1d0d776cc127d16fce0bc1ca5e7a950e6bf6befd66f75fa308f5ddeee02",
+      "before": "ev_952f36527839117f438ca5fdec3b6e900a21bebea88315b7253d5b04d233608d",
+      "sqlite": "ev_2725cc7b94379ecf2103890fe7ab417debf2ff7016445566a447fceebfc903dd",
+      "d1": "ev_17b355d55bdb38f7ac211ede046d9954539af59dc4e5bfd52c5aac4198deade5",
+      "headless": "ev_0dd24473b6d187f6985a76dd4baaecb5913f71a222d048c6cc54a25a516221e3",
+      "candidate": "ev_8dda89fbf4a3b48c8ae6e88aead9bf77f9f67e496477f22045564d7c4c03b6b4",
+      "candidate_core": "ev_3552a06c829b98a5728ed72a93ef6039655e438a3261059da51f2ae6e3ef2076"
+    }
+  },
+  "multiple_provider_locations": {
+    "reference": "Orca 1.4.284 固定源码",
+    "optional_providers": ["Claude Code", "Cursor", "Droid", "Continue", "Trae", "Grok", "Augment", "ZCode", "CodeBuddy", "Kiro", "Antigravity", "OpenClaude"],
+    "checks": ["已检测引擎按个人或项目范围显示", "Grok 自定义路径和 Droid 项目路径", "确认前配置变更拒绝", "同一计划同时安装及移除两个引擎的链接", "第一处丢回执后保留原链接并继续第二处", "旧 Claude Code 日志，以及安装记录的读取和移除"],
+    "tests": { "sqlite_full": 30, "local_d1_full": 30, "headless": 3, "typecheck": "passed" },
+    "grok_cli": {
+      "version": "1.0.70",
+      "personal_override_discovered": true,
+      "untrusted_project_skill_discovered": false,
+      "trusted_project": "待验收"
+    },
+    "candidate": {
+      "source_sha256": "02e75c44cb716b27c538a825395adbde9a696ba251cead278c12d1a6f2bb73d2",
+      "artifacts": 3760,
+      "signature_and_icon_verified": true,
+      "source_desktop_with_packaged_core": 1,
+      "installed": false
+    },
+    "craft_anything": {
+      "provider_paths": "ev_9b4aa413394b7a61092cf80239ca688a7f9fd30d7283d9e046bb7281fba47ea0",
+      "destination": "ev_47627ebfe60ab7a343702c7c36c4d879203cb150797a1b8022aa68d4cb9f40b9",
+      "preview": "ev_4dfb6adb1c97fd7fd9d4457130db52b4fecc46113f4949c0f3297f383c2cdd28",
+      "sqlite": "ev_e3a439718559b31769b38ad03522160aee5e28f2814af0e36bb8628641943ede",
+      "d1": "ev_08ef5d549f922ebe9ac8dfc5915a35165560a37ef5ec34db5196bfb33d650638",
+      "headless": "ev_785e7fbb4215645a67321410150ff5a0ba8c02b0ec23f30bb657206b00e7cf38",
+      "grok_inspect": "ev_3e5052c851819e23e261c4424646e6662229f8376192fa8ff2fc1c0e48b1d517",
+      "candidate": "ev_97571108aea6e053f2d5a2eb4bc9f52e1c95fa1916e2ed0fdf498a1bdd75dd18",
+      "candidate_core": "ev_930243976332682aa24ae908dd00c7a1475b2e641870383c7240611d8fd1f957"
+    }
+  },
+  "native_provider_path_overrides": {
+    "droid": {
+      "version": "0.39.0",
+      "personal": "FACTORY_HOME_OVERRIDE/.factory/skills",
+      "project": "登记项目的 .factory/skills",
+      "interactive_inventory": "隔离 PTY 停在登录前置"
+    },
+    "codebuddy": {
+      "version": "2.161.4",
+      "personal": "CODEBUDDY_CONFIG_DIR/skills",
+      "project": "CODEBUDDY_PROJECT_CONFIG_DIR 指向登记项目根或其子目录"
+    },
+    "tests": { "sqlite_full": 30, "local_d1_full": 30, "typecheck": "passed" },
+    "craft_anything": {
+      "droid_home": "ev_2ce093637910c032384f38f133b79daa1c21551cb42b246ae3c4a67730957cde",
+      "droid_config_scope": "ev_027bc9636191c537f1be72cb9e03c16771189f8085ec321ed8b29ec07428ddf0",
+      "droid_documentation": "ev_4887583986294cd5340f15f069e9f4c300b3d60b7c716de8f1892254032cc9c2",
+      "droid_pty": "ev_58b8211c42bf67c44c9d557d65b3d54c663ee771a66a66c864220f4aec160a87",
+      "codebuddy_home": "ev_0f506825af1b1c4c544cc08bef8df89bedea235deacda513b191249b6eaaafd8",
+      "codebuddy_skill_directory": "ev_d17a16e44c82e655c2c8bb60e9a0f4163bdc2885d35f34c9866b25e79bbd65df",
+      "codebuddy_project": "ev_4de5f24df39a1a9b6ce302f2f54b8bcd363784276255a25c59d37109c3fc96c1",
+      "grok_untrusted_repository": "ev_c863e8981001cd429fa816e7e31d3f088558266c3a8991c1df021fdf679d0494",
+      "sqlite": "ev_8fc2360d0a1ffb6f4fbad55b333f129b78d2a7b96972a14115d32c9d06aeb49c",
+      "d1": "ev_8867f4ab52472be727fbac21e066d288aa371f796ac675efcdea1593d638c32a"
+    }
+  },
+  "codebuddy_session_project_config": {
+    "version": "2.161.4",
+    "checks": ["聊天和真实隔离 PTY 按原会话工作目录解析相对配置", "更换位置时拒绝继续", "恢复原配置后可继续", "旧记录可补记默认位置"],
+    "tests": { "external_suite": 111, "typecheck": "passed" },
+    "native_acp": { "initialized": true, "session_creation": "authentication_required", "model_requests": 0 },
+    "craft_anything": {
+      "launch_protocol": "ev_565970ce120e1da9f7493a662b9dee2b59aef310a0d2c0b967cf69efcb84f7a3",
+      "pty": "ev_7c0ecc747be10dbd28962b1e2de3c497dd2aaaec4ea558e78b75bdc9f681d225",
+      "full_suite": "ev_f30cefb0eb8a4b2c2b27a7870cfe75e84de8ddb1ee83aeee1da5b52ea41e12f4",
+      "native_acp": "ev_ba918851c44323ad9ba0d774c9c0e2375d3bbb68d87c3b4a2d0aa7b67f72d03d"
+    }
+  },
+  "claude_bot_launch": {
+    "platform": "macOS arm64",
+    "cli": "Claude Code 2.1.332",
+    "tests": { "desktop_skills": 6, "core_skills": 4, "desktop_external": 111, "model_inputs": 0 },
+    "verified": ["河图结构化启动后在原生目录发现测试技能", "普通会话和移除来源后的启动排除该技能", "关联项目其他命令保持隔离", "原生会话按同一 ID 恢复并核对技能移除"],
+    "pending": ["Claude 已加载目录的设置投影"],
+    "craft_anything": {
+      "orca_claude": "ev_8af2ac53ba68dbde1c2181fc6ddbcd9cc65c82daa217ec90128f073b516efeae",
+      "orca_project_mount": "ev_32f00e9810dd0b5555a8e5784518739dcef43a6e269b74248c80c73abbf26550",
+      "hetu_native_discovery": "ev_7e00f78c69c2c095164fa38df2482c24eb978e2d4ba798a37978d8f462dd03cf",
+      "claude_resume": "ev_4dcad233034b4621b5c5295be861b4eea8068667844573bcdb253e7988e5ff47",
+      "desktop": "ev_4a4ba9d6f17381ee704f24bcfa14284c3b1687a9f09e9565980665b7bdd2833e",
+      "external": "ev_e64226d6e7eb0a9862bf415d8a786060faea1aaf7f6844c910576315997941e8",
+      "core": "ev_23cb699b9ffc91c2972c78cc9430900800734b9ec9009ae4d42e78ca276b14a2"
+    }
+  },
+  "claude_bot_live_reload": {
+    "platform": "macOS arm64",
+    "cli": "Claude Code 2.1.332",
+    "tests": {"desktop_skills": 6, "desktop_external": 112, "model_inputs": 0},
+    "verified": ["相同 PID 的原生目录在关联后出现技能", "移除后原生目录排除该技能", "刷新失败保留原会话和草稿", "恢复刷新之后只投递一次"],
+    "pending": ["Linux 实机回读", "Windows 结构化刷新", "Claude 已加载目录的设置投影"],
+    "craft_anything": {
+      "atomic_link_switch": "ev_67eb74aae57c8bf1c2149ae82e4cf4acc1d3a0391b6e8d89e8b8e97d4d058c00",
+      "product_native": "ev_a3d825399c7231ba9afa39030693bd833685eb44187b3e18b9a890459d367ad1",
+      "external": "ev_ea0a9776460e4d5e07a94e4fae9a4924b3c5b1531b9f7b6568298d03a0d7fbab",
+      "retry": "ev_74dfccfe99ec425f23acb277853fec078d2152dae607ee5d611d4df1ae2c2f97"
+    }
+  },
+  "claude_bot_candidate": {
+    "source_sha256": "0535884891cf861e079c627fc5667be0345022a7f31f556c860bb084a8a71f54",
+    "signed_artifacts": 3760,
+    "chromium_headless_with_packaged_core": 5,
+    "installed_test_build": "0.17.7/8f48bfe9",
+    "craft_anything": {
+      "artifact_check": "ev_b508bbb55747d047b9a058f48d156cb8771008af8fd3f10f44886688522c2a5a",
+      "headless": "ev_227e06fce85d112f866f4755453413e7721febc2f17785bcc3c5a218dec7c6ff",
+      "native_terminal_probe": "ev_322d258b876bb0e19bee214eca8491da345b782bc543d187429e8ae5ec51d8d4"
+    }
+  },
+  "claude_bot_managed_terminal": {
+    "platform": "macOS arm64",
+    "cli": "Claude Code 2.1.332",
+    "source_sha256": "63a2eff6504d1e5787cff0ee9af2f4aba7a72537f04febb4872cc65c2203817b",
+    "signed_artifacts": 3760,
+    "tests": {"desktop_pty_and_skills": 19, "external_execution_and_protocols": 68, "model_requests": 0},
+    "verified": ["原生 /reload-skills 新增与移除", "斜杠补全", "保持原 PTY 宿主和进程", "拒绝旧输入代次", "目录读取失败保留已输入命令并拒绝原提交"],
+    "craft_anything": {
+      "source_native": "ev_7446cc85fe950b9fa079868a31788cff34087984d3deca5ad53c793415cd51bc",
+      "packaged_native": "ev_3d46323a3db4a1a6e35f31dfdc0b5d41f4837666669f438915f3661e71837080",
+      "artifacts": "ev_01ca9a32d31dde6ba6df09d435b255206da5e12e34e02afc4c6d2c3d995a20e8",
+      "fixture": "ev_c8b4aed2b46b129571c4ef1c79273c5ba860315a8e0d9cc0ff15113e0c478cee",
+      "regression": "ev_577cfe1b07b7361b5657dfed4a4c1de88640b6b24cbbb9940fb8c83a89c3e1d3",
+      "attach_race_before_fix": "ev_baec2c8590f43330ddf7f29c6f1e207e58b76fc56d13f0165ae62e607897b479"
+    }
+  },
+  "claude_bot_reported_catalog": {
+    "platform": "macOS arm64",
+    "cli": "Claude Code 2.1.332",
+    "verified": ["首次报告前显示等待", "原生技能与普通命令分类", "只读名称与说明", "分页绑定原主聊天、代次与修订", "过期修订拒绝", "打开设置零会话请求"],
+    "tests": {"headless": 6, "core": 5, "desktop_protocols_and_skills": 74, "remote_model_inputs": 0},
+    "craft_anything": {
+      "native_driver": "ev_535fdb0fb796c27aeaaea600e3d7a3284718106aaaf20e4576d136f403f95965",
+      "wire_reload": "ev_7663c85b6d45c7c4b0cab4220551c2cb705461143e87d2bb667cad6c04074d3b",
+      "wire_initialize": "ev_9fce69e2605a37c76576276966e1578ebad368e8a63ec84e89fbe9162837d72d",
+      "headless": "ev_cf3c1ad94d9bb3a6d75bccdd5537e625ba1d83ca373cd848092948040fe4cb89",
+      "core": "ev_b7f143a1e6f2b7cdb0021f2bb30554d38c4a396714f091a266371e2f7a2acfd2",
+      "protocol_regression": "ev_92e5cc6404fe24782fdb7e0a81db25a55f66474f7e67423b40f24a6889046935"
+    }
+  },
+  "claude_reported_catalog_candidate": {
+    "source_sha256": "159e1c692bda777dc5513c27e2947e3a80c44a0d9f5e84c1b78eeaf2c0b14f21",
+    "artifact_count": 3760,
+    "headless": 6,
+    "craft_anything": {"artifact_check":"ev_b62a27a8229cacfe9d172b1ce5490924490ac1a837d5bd8846dffc7666ba3dee","packaged_pty":"ev_5cfa36b8597b9379365cad623861212eeecc11dcaa750740cafea27083b79f7c","packaged_settings":"ev_67ff2384ecbd3531596da111f9c64df8062bfc4c5217e942c2ef94acecdeacca"}
+  },
+  "pi_bot_skill_launch": {
+    "cli": "Pi 1.8.0",
+    "verified": ["原生启动参数", "实际技能类型与原路径", "普通会话隔离", "移除来源后下次启动排除"],
+    "tests": {"desktop":41,"core_resources":6,"core_bot":100,"model_inputs":0},
+    "craft_anything": {"orca_source":"ev_92e127532267a1d712f5bee322ff3967bb80fc99db46fe4a9043645865fc5e0a","native":"ev_bb14a10820ff0b16c5eac0f028775f1b5576698a2ca9909cab1683ffcd8b3dec","desktop":"ev_fd5fe14f6bd88256ceb51db14d6db7ddc4502553385abf067604b6307cb8b1d0","core_resources":"ev_6b57198063417b094ad02dd710171617ad0cf7269ec97aba251183518ee5f1e8"}
+  },
+  "pi_bot_skill_candidate": {
+    "source_sha256": "217021e86db7f3c4a82e9228feaa5db2b8e184657beb53a9f378cfdad19a340d",
+    "artifact_count": 3760,
+    "headless": 7,
+    "pty": "Pi 1.8.0",
+    "verified": ["70 项分两页", "原生技能类型及目录路径", "旧修订和旧输入代次拒绝", "原 PTY 和进程重接", "新进程排除已移除来源", "零模型输入"],
+    "craft_anything": {"artifact_check":"ev_23c25dde192919bb97cdefb5697c2ce26ca979303bcf86f91be9c88b518bbae7","packaged_pty":"ev_c30eab164c1470e3726495c5f8b83dca5ba4cca8a1c821be9e468049d42620bd","packaged_settings":"ev_7ca9751ac32fa2ac1cdaf425bb94a8f315f750cd6f4061931346d93a166bfd74"}
+  },
+  "pi_bot_skill_sources": {
+    "source_sha256": "7c4953f70a5abc02d9a8000b84678c5453049b88151f758c7ff9bd5df41af7d3",
+    "artifact_count": 3760,
+    "headless": 12,
+    "verified": ["真实 Core 保存项目来源", "原生报告确切源路径", "技能只在来源分组出现一次", "移除后仍可查看原聊天已加载技能", "真实 Pi PTY 重接及下次启动", "零模型输入"],
+    "craft_anything": {"orca_source":"ev_2536a8765bcb830c7e20be6c45e6d0abd0b678a2546744a129a7b29ffac76e03","before":"ev_e50c63bf1c87ac1aa2e2dc3b0b57e03ceaa87e5fa5906d7861bba24554caac0b","source_settings":"ev_c0db0ff7c88d45bd0833d28fbb6eee9a656087ca2eca0149f0d8274f8983ec9c","artifact_check":"ev_acafad0dbf83369c0c9add721e7403b30deb5a7c2f2b9113d99107bd14c03be4","packaged_pty":"ev_4975b525a636cf13fc52edf120536cf1e2fbc3ce66290d916bde15be95792367","packaged_settings":"ev_be957564c60be46fcae6d065e8cfffa231dc8611f1f635da6cdfbdd4c9c6bef9"}
+  },
+  "acp_bot_skill_listing": {
+    "providers": 14,
+    "acceptance_provider": "CodeBuddy ACP protocol fixture with real Core",
+    "headless": 13,
+    "desktop": 75,
+    "core": 101,
+    "verified": ["真实 Core 关联及移除", "启动及打开设置零轮次", "首次清单和空清单替换", "原会话恢复及作者原文", "原生命令字节保持", "异常目录保留原草稿"],
+    "craft_anything": {"headless":"ev_f50b9d8e7736d2240d1155ba1fd774055d3a39aa8cb8e5d2229bc8199ac9b3c6","desktop":"ev_eec79b2a73374353063bb803e9f10a62b6e1b5b7d82d68ffdb34f13b88c71b16","core":"ev_534c9e60e3aa5f39d66c9e91b2bd7d834bd93072a9ebbcd13a43c43b9d147102"}
+  },
+  "opencode_native_skill_path_merge": {
+    "version": "2.0.18",
+    "verified": ["受管链接、原内联路径、原配置路径与个人技能共存", "原会话续接仍使用四类来源", "实际目录接口读回确切技能名称"],
+    "craft_anything": {"orca_source":"ev_6d17a5320d792b23de36946822fae0ce9d74799fe3f2daafc7211bd6ecebc8e6","native":"ev_83e87de1345ebca2d3dc5c8009e7f6072ba23320054f4f79cb7bb7f72206dd82"}
+  },
+  "acp_bot_skill_candidate": {
+    "source_sha256":"31ef5daa7742313b6f91d15f3b25c3ff1f6c4c63477d61fcc081357cfe2e506d",
+    "artifact_count":3760,
+    "headless":13,
+    "craft_anything":{"packaged_settings":"ev_e406f32c3e864f31e44466da3f1c0c7cdc3b217bf6a553089d663d7a7a4431ed","artifact_check":"ev_98f681a7515dcb15ac8b19f1bd18e7604cf6434f63ccd2e06c0ff0bee85e8961"}
+  },
+  "opencode_bot_skill_launch": {
+    "native_version": "2.0.18",
+    "minimum_merge_version": "2.0.14",
+    "headless": 15,
+    "desktop": 76,
+    "core": 101,
+    "native_probe": "OpenCode 独立运行使用河图生成的 ACP 启动环境，四次环回模型请求",
+    "acp_coverage": "真实 Core 与 1.18.31 和 2.0.18 协议夹具。真实 ACP 的隔离模型目录发现仍待验",
+    "craft_anything": {
+      "native": "ev_2fdb02c0ddd5e883b297daf854b4f9a603606d7df09d927de154ba1709def445",
+      "desktop": "ev_2bcf0092cfc4120298f97a7e848de639566ac6b42285f4293c3845a0aaaa4104",
+      "core": "ev_9dbf94a9381016a4e777cbe2a8f5045d93c0f7f15a0884e736448d79b25a1405",
+      "headless": "ev_206e992cdd220172de2691801d3cb4f04fc439e9936e4c5193459e25bbc8d048",
+      "acp_unconfirmed": "ev_f09afba18a9017117a05a66afdc9308ca6d6b4bd4a360285f3c56a09c9513753"
+    }
+  },
+  "opencode_bot_skill_candidate": {
+    "source_sha256": "14ff5e4aabdeee8b8f7bd9d0be3d2a5cf7d9422ad7858c7b9897953c290f1996",
+    "artifact_count": 3760,
+    "headless": 15,
+    "craft_anything": {"packaged_settings":"ev_0ba9af734e904f5299585b3f4d84083e10eb37140feb62d0bf0002f8634efc4d","artifact_check":"ev_6864a27187b9fca91fcaefd888dac93236f76ac23716e3fcd20e3b268ec88ad8"}
+  },
+  "auggie_native_skill_launch_reference": {
+    "version": "1.2.3",
+    "probe": "启动诊断通过两次显式技能参数读取聚合符号链接和对照目录",
+    "craft_anything": {"diagnostics":"ev_5cd56acff76932ab1bf6ff776141be0c4d2d5aee5f5b4091b00e678c6c130638","help":"ev_ce16e9e7942c434c851ff0103b6ac6615a6f03abaf431377aa53f7c0b2bea327"}
+  },
+  "additional_acp_bot_skill_sources": {
+    "native_versions": {"auggie":"1.2.3","copilot":"1.0.120","omp":"18.1.9"},
+    "native_checks": "Auggie 启动诊断、Copilot 原生技能列表和 OMP 原 ACP 命令目录验证关联及解除后的新启动。Copilot 原有路径继续可见。OMP 连接真实河图 MCP，零模型轮次。",
+    "desktop": 77,
+    "core": 101,
+    "candidate": {
+      "source_sha256": "92471237021ab14dc6d83ea353961c9cc516314bb949e85ce22ed3e6f6bdf87f",
+      "artifact_count": 3760,
+      "packaged_targeted_headless": 4
+    },
+    "craft_anything": {
+      "auggie_copilot_native": "ev_e056e8f6b0f0b6e7e488e56bd293b19a5bb8ebfb05f4f469b2ecb9b4f793c31a",
+      "omp_native": "ev_333b9e9642afdc97acab6d97af8f08b1ef316b03a912641b55aa63e0a81caa1b",
+      "candidate": "ev_76f5f5940f2839790729cdf02959d9543368ef36543c64c8735f4d899747f78d",
+      "packaged": "ev_eb89467b2ae47d69592accdba7393ec7298187bbd3abe8716582c1ec11451a9f"
+    }
+  },
+  "bot_settings_return_focus": {
+    "fixture": "暂扣并释放实际主聊天回执。旧版本的 GUI 编辑器和 TUI 首次挂载均夺回设置根页焦点，修复后两个表面保持原入口。",
+    "source_headless": 18,
+    "candidate": {
+      "source_sha256": "ea11c5ac82b38a4d5eb9ead89ecaf6221748daeaec6403632a04828c4057a7db",
+      "artifact_count": 3760,
+      "packaged_node_core_session_host_with_source_workbench": 18
+    },
+    "craft_anything": {
+      "before": "ev_b7dfb2d9551d189f5107f382c16cf10e95765b0ecd40d5357e03b822356fe480",
+      "targeted": "ev_3164a9386af09b9c0fa86fb2fc625d5eaf5ffd40fb3f2982d425bd2a8080a212",
+      "source": "ev_a725a534943a4abe817935a13ea39c6ee94a031109cfb8156231275ba7f57db0",
+      "candidate": "ev_28e1e3f5abea4dbef4a15b4c6b17afc8e8b00dc3d2d2f1d29e8bcf04142e9070",
+      "packaged": "ev_47ebb39905db8a746eeed6e47db28a06d2f9fd06a71feedcbaa65c95941c96c2"
+    }
+  },
+  "opencode_bot_terminal_skill_launch": {
+    "native_version": "2.0.18",
+    "minimum_merge_version": "2.0.14",
+    "core_external_execution": 126,
+    "desktop": 77,
+    "source_headless": 19,
+    "candidate": {
+      "source_sha256": "4f9a8737208db4846031aa2d541bcfc4d740d75c73356d313d84fc460d4e5fdb",
+      "artifact_count": 3760,
+      "packaged_node_core_session_host_with_source_workbench": 19
+    },
+    "native_checks": "真实 OpenCode 经河图受管 PTY 核对首次挂载、原进程重接、旧输入代次拒绝、同原生线程再次启动及原有三种来源保留。原生历史记录移除指令，原首轮技能上下文随历史保留。",
+    "craft_anything": {
+      "native_environment": "ev_c741dd2b8c7da30450b935fabaa08f83a0322c39b19b4735d6485a8fb1ca3714",
+      "terminal_reopen": "ev_e77f024f41f77632222d4a1385d1cd09f24b53d27a273f0d6714899bc5afbdaa",
+      "desktop": "ev_522d3ad27306291db1c22627d6d2109b022df10a1d2271a4856bf5a497e24315",
+      "source_headless": "ev_145ff0bd762db242236a743bdd6e74a98564cbf50b8cd65e701b8348c6124e32",
+      "candidate": "ev_cb2cae1b252d94d4fbcb9d8a7cd2ce5284d8babd462113ced8c76ce0d15044d2",
+      "packaged_headless": "ev_3f7d9e4da98f22ca1c9f11fc39e63932c6356a8442d1dde2df679de77e0b3a62",
+      "packaged_pty": "ev_29b5d210268e410a8fdab095f2c9baa21244667b70d2bdfe3ceb90977f4b84df",
+      "acp_native_directory_watches": "ev_33077556a5faeca64f2dce90067e4b7178b5c2a626f8c71b6afa552d61b0bf09"
+    }
+  },
+  "bot_linked_project_folder": {
+    "source_headless": 7,
+    "candidate": {
+      "source_sha256": "a15167b63df81e370d129086d18d762513955ac463316c738a5676a9f22d8b4a",
+      "artifact_count": 3760,
+      "packaged_node_core_session_host_with_source_workbench": 7
+    },
+    "craft_anything": {
+      "orca_source": "ev_07226b135e59602d456648f8493a1712703d63afbea76e7f54614780194d9fdb",
+      "source_headless": "ev_2488c4ace55eeb1ab6c548565ad22ae06536bee5878b020f56532aedffa5514c",
+      "candidate": "ev_91d716fbf79386a022c99899909266d576f9f3b1181a6b30d893d1fc9c9815d0",
+      "packaged": "ev_58a3159c49981a7e76130c758bc2f69126d5c3daa8cd2f2949e40b4fd50a93fe"
+    }
+  },
+  "bot_skill_source_overflow": {
+    "initial_items": 5,
+    "source_headless": 7,
+    "candidate": {
+      "source_sha256": "f503c1bda1ddd334a87ff0f7b5b626b646d4c1c97d605eb39d3e2888c9ac7d86",
+      "artifact_count": 3760,
+      "packaged_node_core_session_host_with_source_workbench": 7
+    },
+    "craft_anything": {
+      "orca_source": "ev_07226b135e59602d456648f8493a1712703d63afbea76e7f54614780194d9fdb",
+      "source_headless": "ev_ca20d312a88029eccce83999f87c2299746f7b738b1db6a6df4fc1c7227db02c",
+      "candidate": "ev_8bfbc443b28a3df61e1ae9b5e632438e6fd6760e6abdd5ea5aa4d0e6f1895c0c",
+      "packaged": "ev_f6b04d6cd06f96fe6ae6a5f6344aed28b750c818f00da9dd68c3cc11bd773a12"
+    }
+  },
+  "bot_own_skill_folder": {
+    "source_headless": 7,
+    "candidate": {
+      "source_sha256": "99f00b0031722f8503509b32e43027bda5557b5852bb5d896327f47ec1946eee",
+      "artifact_count": 3760,
+      "packaged_node_core_session_host_with_source_workbench": 7
+    },
+    "craft_anything": {
+      "source_headless": "ev_4be13c9204657502cfe196fa68fb72d5a860af3dcd3f0888c408c0e351d37e8f",
+      "candidate": "ev_bb0779a3263b12bde5e6062b866dbc7cc85118148425a0a200798af28d0c69fa",
+      "packaged": "ev_b54ede942ba64abd97ac59c406a2cc9ea0a4bece82c195d7147b522032fa39cc"
+    }
+  },
+  "omp_reported_bot_skills": {
+    "native_version": "18.1.9",
+    "desktop": 77,
+    "core_catalog": 6,
+    "source_headless": 20,
+    "candidate": {
+      "source_sha256": "d5f9166c92c822a279f9f63716e776f691c86df7b4fff6d2d537e64fbde754bb",
+      "artifact_count": 3760,
+      "packaged_node_core_session_host_with_source_workbench": 20
+    },
+    "craft_anything": {
+      "native": "ev_eff8f85f9b5af0624c2a2afa2bbe6cc074b878a66862794abbce08d583b0cd25",
+      "source_headless": "ev_c5222a74baf79698632ddb13079684e735235094714e583d0d16693b804bb083",
+      "candidate": "ev_5da5cca1a7a900cbf0de05d452117efe691250921c31c6b0664da9a7f893d41e",
+      "packaged": "ev_ee0e138aa1a428a114035fe2e30e6a610e81a2b3a689de94f7290ed4a5640093"
+    }
+  },
+  "open_code_acp_live_skills": {
+    "native_version": "2.0.18",
+    "loopback_model_requests_each_run": 4,
+    "candidate": "0.17.7/d5f9166c",
+    "craft_anything": {
+      "native_directory_watches": "ev_33077556a5faeca64f2dce90067e4b7178b5c2a626f8c71b6afa552d61b0bf09",
+      "source": "ev_28a8aa4679db254dde06020be311a94d8997e2d3314c07fd3ad7cd4f67607375",
+      "packaged_node_and_mcp": "ev_5ee55bc06a73863e7d179329e732950691aebfa808699448da547ef3c03cdc61"
+    }
+  },
+  "open_code_acp_refresh_before_input": {
+    "native_version": "2.0.18",
+    "installed_source_sha256": "6e33c63d481d58a0b7fb7bd58281d0e09833c58933ca66695961d13f97ba2bca",
+    "installed_artifacts": 3176,
+    "candidate_and_installed_probe": "真实 OpenCode、本地环回模型、源码会话控制端及对应包内 Node 和 MCP。前后两轮的工具调用使用各自的请求标识。首轮技能原响应保留在历史，刷新后新增工具响应明确拒绝；三个原有来源保持，重查原键零新增模型请求。",
+    "craft_anything": {
+      "stale_native_process": "ev_e4a0d43df42a14958f4099c3517ded7e80b3d6db3ac9d9157503f593957444a0",
+      "source_acp": "ev_88c25ff74bf4dfd2d2384da0b5d92957a093fc3a53eba7c5a8b5b25f0874800e",
+      "protocol_regression": "ev_0ac13fd6a797083ddec25664f2078a9c87343397ab64b567033dd35463c289ac",
+      "external_suite_124": "ev_7475389866277bfb871ce53b05e014ec2b17e0fa499262f361815830c8890def",
+      "candidate_missing_fixture_model": "ev_8984a1402a9b41a0d01943d74fb8964e21ecd92586ad4d3f83ad4d0a7cd93a02",
+      "candidate": "ev_219fe465c87120e5b34a4cb900cf86594002254c4bd42f9e9a16d31fb5cf964c",
+      "install": "ev_a082fd7143ec2c2b6b4225c0cccc808c21d406a7c159442f1c4582b4baee88d7",
+      "installed_probe": "ev_a3a16adf60d523b1f739d99cb9e094535e00c324d844fa28f6a89ff2ee2d4efc",
+      "mcp_context_menu": "ev_0917dafc67854416e5c7488abaa24647de5d94bda597d02451e0cba0c1dd613c"
+    }
+  },
+  "release": {
+    "storage": "D1 分段",
+    "chunk_bytes": 131072,
+    "isolated_https": [
+      "三段上传",
+      "首段写入后丢回包",
+      "关闭并重开 Core",
+      "最终发布成功后丢回包",
+      "原链接更新和失效",
+      "终态只读恢复",
+      "接收逐文件摘要及原文"
+    ],
+    "tests": {
+      "sqlite_full": 30,
+      "local_d1_full": 30,
+      "sqlite_targeted_with_reception": 2,
+      "local_d1_targeted_with_reception": 2,
+      "website_pages": 229,
+      "pages_worker": "passed"
+    }
+  }
+}

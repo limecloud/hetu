@@ -2040,3 +2040,142 @@ sequenceDiagram
 ```
 
 无作品范围时不返回整库名称；固定任务连接只搜索原任务来源。文稿目录的名称过滤与按需修订摘要归原`documents.list`，不逐篇重新打开作品取得搜索摘要。正文和结构化资料沿原领域读取；资源URI不含私有路径或管理授权。结构化任务来源保留原分类／字段展开和覆盖状态，不把目录当全文。真实宿主是否支持输入框提及、何时读取及附加上下文单独实测，不能从stdio协议成功推定。
+
+## 64. 固定交接与成果回传
+
+### 64.1 作者流程
+
+```mermaid
+flowchart TD
+    A["在固定选区的公开意见上点按此修改"] --> B["核对原任务、选区、意见和预期参考稿"]
+    B --> C{"当前宿主能怎样递送"}
+    C -->|"支持发送或草稿"| D["使用当前宿主对话"]
+    C -->|"仅支持复制"| E["复制到已接入的外部 Agent"]
+    D --> F["Agent 打开原任务并读取获权资料"]
+    E --> F
+    F --> G["经 MCP 或 CLI 提交参考稿"]
+    G --> H{"Agent 收到的提交结果"}
+    H -->|"已提交"| I["作品页回读并显示确切批次"]
+    H -->|"结果未知"| J["按原操作键查询"]
+    H -->|"明确拒绝"| K["保留原草稿并显示拒绝原因"]
+    J -->|"确认已提交"| I
+    J -->|"仍待核对"| L["保留待核对状态"]
+    I --> M["查看固定选区上的改动"]
+    M --> N["作者比较后另行决定是否采纳"]
+```
+
+### 64.2 跨进程时序
+
+```mermaid
+sequenceDiagram
+    actor Author as 作者
+    participant Review as 作品审阅面
+    participant Agent as 外部 Agent
+    participant Adapter as MCP 或 CLI
+    participant Core as 共享 Core
+    participant Store as 工作区事务存储
+    Author->>Review: 按此修改
+    Review->>Core: 核对原任务、固定选区与公开意见
+    Core-->>Review: 原任务引用和交接所需内容
+    Review-->>Agent: 宿主递送或作者复制
+    Agent->>Adapter: 定位原任务并读取输入
+    Adapter->>Core: 核验当前范围与请求修订
+    Core-->>Adapter: 获权输入、允许动作及输出合同
+    Adapter-->>Agent: 返回固定任务内容
+    Agent->>Adapter: 提交候选，携带原操作键
+    Adapter->>Core: 应用提交用例
+    Core->>Store: 一次提交候选、任务状态和操作回执
+    Store-->>Core: 事务已提交
+    par Agent 核对原操作
+        Core-->>Adapter: 已保存的固定提交引用
+        alt 回执送达
+            Adapter-->>Agent: 提交成功
+        else 回执丢失
+            Agent->>Adapter: 查询原操作键
+            Adapter->>Core: 回读原操作
+            Core-->>Adapter: 原提交结果
+            Adapter-->>Agent: 返回原结果
+        end
+    and 作者侧独立回读
+        Note over Review,Core: 宿主通知、前台检查、重开或手动刷新触发
+        Review->>Core: 通过本端桥接回读原任务及批次
+        Core-->>Review: 核验后的成果及原区间
+        Review-->>Author: 新参考稿 · 查看改动
+    end
+    Author->>Review: 打开该批次并比较
+```
+
+宿主消息回执只表示递送结果。作品审阅面和 Agent 独立回读，先读到结果的一方无需等待另一方确认。审阅面按作品、任务、请求修订和提交身份核验实际结果。迟到回包、重复通知及回传期间产生的未保存内容按[接口合同](30-应用API详细设计.md#固定交接与成果回传接口)处理。
+
+## 65. 比较改动影响与接续返工
+
+### 65.1 作者流程
+
+```mermaid
+flowchart TD
+    goal["提出情节改动，选定起始分集或选段、对照分集和镜头区间"] --> comparison["核对已登记的依赖及 Agent 的语义建议"]
+    comparison --> enough{"证据是否足以比较"}
+    enough -->|"还需资料或低成本预演"| check["补看指定场次、镜头或预演"] --> comparison
+    enough -->|"足以选择"| choose{"作者准备怎样继续"}
+    choose -->|"留作探索"| pause["按需要保留方案和待核对问题"]
+    choose -->|"选择一个方向"| plan["确定待改场次、复用镜头和执行范围"]
+    plan --> execute["固定继续意见和所选镜头，交给外部 Agent"]
+    execute --> script["逐集交回所选原句的参考稿"]
+    execute --> delivery["登记试剪文件及来源到本版的区间"]
+    script --> review["比较新旧成果，按确切结果作决定"]
+    delivery --> review
+    review --> future{"作者是否将理由用于后续创作"}
+    future -->|"用于后续创作"| rule["核对适用范围并保存作品资料草稿"]
+    future -->|"仅适用于本次"| reason["保留本次决定与理由"]
+```
+
+### 65.2 固定依据与执行时序
+
+```mermaid
+sequenceDiagram
+    actor Author as 作者
+    participant Review as 作品审阅面
+    participant Agent as 外部 Agent
+    participant Core as CLI / MCP 与共享 Core
+    Author->>Review: 选定改动目标、起始分集或选段、对照分集与片段区间
+    Review->>Core: 固定原分集、起始选段及逐项选择的其他来源
+    Core-->>Review: 返回原任务及来源清单
+    Review-->>Agent: 交接固定目标和所需成果
+    Agent->>Core: 沿原任务读取起始选段、固定分集和已登记依赖
+    Core-->>Agent: 获权证据、版本当前性与读取覆盖
+    Agent->>Core: 提交方案、引用、待核对范围及复用建议
+    Review->>Core: 回读固定候选与来源
+    Review-->>Author: 比较改动范围、现有镜头与预估代价
+    opt 作者重新核对依据
+        Author->>Review: 重新核对依据
+        Review->>Core: 查询原任务的剧本修订状态
+        Core-->>Review: 按来源返回当前状态
+        Review-->>Author: 定位变化分集并保留意见草稿
+    end
+    Author->>Review: 选择一个方向和执行范围
+    Review->>Core: 保存继续意见、原文选区与镜头，核对版本和授权
+    alt 依据有效
+        Core-->>Review: 返回固定交接内容
+        Review-->>Agent: 递送获权返工及复用范围
+        opt 已选剧本原句
+            Agent->>Core: 按分集提交补丁与原意见引用
+            Core-->>Review: 返回逐集参考稿及所用原稿
+            Review-->>Author: 查看前后差异及原方案
+        end
+        opt 已选试剪片段
+            Agent->>Core: 登记试剪文件，核对源区间在选用范围内
+            Review->>Core: 回读固定成果、复用区间和交付依据
+        end
+        Review-->>Author: 审阅并对所选成果作决定
+    else 依据已变化或权限不足
+        Core-->>Review: 返回需要重核的具体位置
+        Review-->>Author: 补齐依据后重新比较
+    end
+    opt 作者明确要用于后续创作
+        Author->>Review: 核对拟保存的约束与适用范围
+        Review->>Core: 随所选方案的公开意见保存资料草稿
+        Core-->>Review: 返回公开意见与作品资料的固定引用
+    end
+```
+
+以「把真相从第 4 集移到第 6 集」为例，已登记的剧本到镜头映射直接给出核对位置。第 5 集的误导对白是否过早泄露真相，由 Agent 引用具体场次提出判断。复用反应镜头前看片，核对口型、视线、声音衔接和时间映射。来源、估计与决定的职责见[作品变更架构](39-Electron与插件优先重构架构.md#作品变更影响与分工)。

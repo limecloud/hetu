@@ -1,0 +1,43 @@
+{
+  "reference": {
+    "orca_commit": "0ebba154500614b001e56b29465e0399049f31d8",
+    "terminal_input_detection": [
+      "ev_ed9f88daa6343f82731abd559188e9fac76c992e58aed54286c26e4d7a8d1453",
+      "ev_87aff99326c7b2be80f9ae6b4748462044c3dabc81deee11755ef80c1cbbf6d3"
+    ]
+  },
+  "verification": {
+    "agent_tests_passed": 265,
+    "agent_tests": "ev_c55b11d5827561eddb955fd5456e9fd5d909409f861f2211b71fce9f5255b984",
+    "source_headless_passed": 17,
+    "source_headless": "ev_7f0c6196a14bd3ba58660e5073d7d87d998c49c5a9b1e06f4561a47fad598a6f",
+    "source_native_idle": "ev_dd577fb19caf4499a2a1b2fae3411735d92e49ccb8ca8ac47537e2e9701e9a92",
+    "candidate_headless_passed": 17,
+    "candidate_headless": "ev_3eff95c183a7394f4412153ae8e1368a0c9ab614f2b23df22eb387e61a829b6c",
+    "candidate_native_idle": "ev_3278b0ec769a3c882aa3576799eee1400eafbef45d53992ff1267ad9426dbdd5",
+    "candidate_native_steer": "ev_89ea34ab5681c02181a26e488c1c1d0efe7076a8b89682bc9eb422159f70d5ee",
+    "external_model_calls": 0,
+    "initial_native_prompt": "ev_f4d07edcece4cd96c71ba21fef7da14ba733d28477fc6acd3254c7306c00140c",
+    "initial_headless_wait": "ev_af9f47471e848eb888e26e630d5200e3e0d7ae96e8984b4ed8c3d7397ab3d0a0",
+    "initial_candidate_source_changed": "ev_43af8f64f785ca81585f174a9e2a10bedf70b86401c81f370f1152fbea5129dc",
+    "corrections": [
+      "Codex 有未发送文字时可能隐藏快捷键提示。先识别占用状态，再严格核对空输入。",
+      "键入及缩放后的旧同步帧尾部无法确认空输入。Ctrl-U 清空后以新的完整同步帧确认空输入。",
+      "首次装配期间修改了终端源码，源摘要门禁拒绝生成清单。固定源码后重新装配并验签。"
+    ]
+  },
+  "candidate": {
+    "version": "0.17.7",
+    "platform": "macOS arm64",
+    "source_sha256": "55ed58145b64e8b605ef04d1e266853aa2d6b2f87f5b4cc33fff8ffea85129ad",
+    "app_artifact_count": 3163,
+    "integrity": "ev_264904a659eebda640ef96451af683f87a72b311fbedafd057ed87f0657d6721",
+    "installed": false,
+    "original_install_source_prefix": "8f8bb517",
+    "native_electron_window_launched": false
+  },
+  "open": [
+    "收件终端无法完整识别空输入时继续等待，涵盖过窄及不同原生提示布局。",
+    "其他终端收件、执行资源生命周期及真实桌面同视口继续验收。"
+  ]
+}

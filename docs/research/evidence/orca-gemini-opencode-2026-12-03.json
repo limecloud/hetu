@@ -1,0 +1,152 @@
+{
+  "date": "2026-12-03",
+  "reference": "0ebba154500614b001e56b29465e0399049f31d8",
+  "gemini_source_machine": {
+    "engine": "Gemini CLI 0.68.0",
+    "gui_session_through_cli_mcp": true,
+    "read_original_history_after_restore": true,
+    "preserved_native_session_id": true,
+    "old_input_generation_rejected": true,
+    "no_duplicate_inference": true,
+    "native_subcommand_without_extra_model_request": true,
+    "loopback_requests": 1
+  },
+  "gemini_native_pty": {
+    "isolated_project_trust": true,
+    "project_session_start_hook": true,
+    "prompt_hook": true,
+    "response_hook": true,
+    "resume_hook_same_uuid_in_new_process": true
+  },
+  "opencode_source_machine": {
+    "engine": "OpenCode 2.0.18",
+    "gui_session_through_cli_mcp": true,
+    "preserved_native_session_id": true,
+    "model_requests": 0
+  },
+  "opencode_native_start": {
+    "argv": [
+      "opencode",
+      "acp"
+    ],
+    "protocol_version": 1,
+    "capabilities_loaded": true,
+    "fresh_process_session_load": true,
+    "load_result_does_not_repeat_id": true
+  },
+  "regressions": {
+    "desktop_build": true,
+    "desktop_external_passed": 102,
+    "headless_command_composer_passed": 1,
+    "headless_browser": "locally installed Chrome",
+    "capability_map": true,
+    "diff_check": true
+  },
+  "installed_build": "e3536096",
+  "pending": [
+    "Gemini and OpenCode Crew and full product PTY restoration",
+    "OpenCode model and work tool result",
+    "native desktop and other platforms"
+  ],
+  "candidate": {
+    "source_sha256": "a5a91a74f1fc28c390729330649cf31c9c00eede713cda8866b7e8ab055927eb",
+    "artifacts": 3751,
+    "signing": "ad-hoc-development",
+    "platform": "darwin",
+    "arch": "arm64",
+    "signature_verified": true
+  },
+  "gemini_candidate_machine": {
+    "engine": "Gemini CLI 0.68.0",
+    "gui_session_through_cli_mcp": true,
+    "read_original_history_after_restore": true,
+    "preserved_native_session_id": true,
+    "old_input_generation_rejected": true,
+    "no_duplicate_inference": true,
+    "native_subcommand_without_extra_model_request": true,
+    "loopback_requests": 1
+  },
+  "gemini_source_work_tool": {
+    "engine": "Gemini CLI 0.68.0",
+    "isolated_project_trusted": true,
+    "declared_work_mcp": true,
+    "native_tool_read_fixed_work_document": true,
+    "tool_approval_once": true,
+    "loopback_requests": 2
+  },
+  "gemini_candidate_work_tool": {
+    "engine": "Gemini CLI 0.68.0",
+    "isolated_project_trusted": true,
+    "declared_work_mcp": true,
+    "native_tool_read_fixed_work_document": true,
+    "tool_approval_once": true,
+    "loopback_requests": 2
+  },
+  "opencode_candidate_machine": {
+    "engine": "OpenCode 2.0.18",
+    "gui_session_through_cli_mcp": true,
+    "preserved_native_session_id": true,
+    "model_requests": 0
+  },
+  "opencode_source_pty": {
+    "engine": "OpenCode 2.0.18",
+    "machine_cli_mcp_terminal": true,
+    "mcp_list_contains_session_scoped_server": true,
+    "stopped_original_terminal": true,
+    "model_requests": 0
+  },
+  "opencode_candidate_pty": {
+    "engine": "OpenCode 2.0.18",
+    "machine_cli_mcp_terminal": true,
+    "mcp_list_contains_session_scoped_server": true,
+    "stopped_original_terminal": true,
+    "model_requests": 0
+  },
+  "opencode_native_resume": {
+    "configured_title_with_private_native_api": true,
+    "pty_opened_exact_session_id": true,
+    "title_visible_in_tui": true,
+    "native_session_count": 1,
+    "model_inputs": 0,
+    "private_service_bootstrap": {
+      "native_session_id_confirmed": true,
+      "pty_sees_original_title": true,
+      "event_types": [
+        "server.connected",
+        "project.updated",
+        "integration.updated",
+        "provider.updated",
+        "model.updated",
+        "agent.updated",
+        "command.updated",
+        "skill.updated",
+        "websearch.updated",
+        "reference.updated",
+        "plugin.updated",
+        "models-dev.refreshed",
+        "integration.updated",
+        "provider.updated",
+        "model.updated",
+        "integration.updated",
+        "provider.updated",
+        "model.updated",
+        "agent.updated",
+        "command.updated",
+        "skill.updated",
+        "websearch.updated",
+        "reference.updated",
+        "plugin.updated"
+      ],
+      "native_id_event_types": [],
+      "model_inputs": 0
+    },
+    "fixed_id_create_replay_same_id_and_title_in_isolated_profile": true,
+    "openapi_provision_supports_fixed_id_and_model": true,
+    "event_observation_after_title_ms": 2800
+  },
+  "verification_notes": [
+    "前次原生重命名探针误把隔离测试文字送入 OpenCode 输入，未核实模型请求是否到达。最终探针仅用私有本机 API 设置样本标题，原生终端只打开并读取该标题。",
+    "旧的 Node 23.4.0 不识别打包使用的 --permission，最终使用 Node 25.0.0。",
+    "OpenCode 2.0.18 的根终端拒绝 --model。发布版公开会话创建协议接收 model 对象，仍需实际接入并验证模型选中。"
+  ]
+}

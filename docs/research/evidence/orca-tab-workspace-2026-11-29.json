@@ -430,5 +430,42 @@
     "journal": "output/verification/orca-tab-workspace-2026-11-29/installation-focus-final.json"
   },
   "craft_final_evidence": "ev_17bcd3cb08cae80b0c4ac2672ad5e4892590e63749184ad99ccb6b5adbecd345",
-  "craft_final_finding": "fnd_17"
+  "craft_final_finding": "fnd_17",
+  "mixed_tab_close": {
+    "reference_commit": "0ebba154500614b001e56b29465e0399049f31d8",
+    "reference_path": "src/renderer/src/components/tab-group/workspace-model/useTabGroupCloseScopeCommands.ts",
+    "reference_evidence": "ev_6c6f08c8bc5a97ce25a68be1312d458d5049a95fbd7652df5b45a17b78eda8f5",
+    "before_evidence": "ev_1d4f7bc173ccfc9ebfe5749262e7aea4352107fb9cb01e346533b4ba4b6ca592",
+    "source_headless": {
+      "passed": 8,
+      "log": "build/orca-mixed-tabs-source-final.log",
+      "evidence": "ev_5de8b3cbdabe44f9f8fce13479089b28c6bd689d0ae3c8a12884f46ea71777b8"
+    },
+    "delayed_selection_headless": {
+      "passed": 1,
+      "log": "build/orca-mixed-tabs-race.log",
+      "evidence": "ev_be884bb9ae6be13ce7d238799ee5048528061969bae9982f92c31597bb0cea76"
+    },
+    "installed_headless": {
+      "passed": 5,
+      "scope": "安装位置的 Node 与 Core 配合源码渲染面，覆盖普通工作区、Bot GUI 与 TUI",
+      "log": "build/orca-mixed-tabs-installed-retest.log",
+      "evidence": "ev_b266742194d079cdf3b78b86feee9fb33d0aaa14de9c9bc23417f518afe37a21"
+    },
+    "installation": {
+      "version": "0.17.7",
+      "source_sha256": "792acac7c32fdd1b2a8b0e7fd19b9523614e80696a48cd5ce402251153885f92",
+      "source_files": 3451,
+      "manifest": "build/hetu-dev-79xRS1/manifest.json",
+      "target": "/Applications/Hetu.app",
+      "previous_application_retained": false,
+      "entries_verified": 3176,
+      "signature_verified": true,
+      "icon_verified": true,
+      "crew_mcp_entry_verified": true,
+      "evidence": "ev_c58aecc2d5b98b6ec50bceed97bc754565a8194834cac2aa16475ff3be952a70"
+    },
+    "craft_export": "build/orca-mixed-tabs-craft.json",
+    "remaining": ["macOS 原生菜单焦点与同视口", "Windows 和 Linux 原生图形", "其他 Orca 工作面"]
+  }
 }

@@ -18,6 +18,12 @@ Bot专属工具复用`hetu.bots.request`的`tools_list/tools_get/tools_put/tools
 
 Bot专属技能复用`hetu.bots.request`的`skills_list/skills_put/skills_remove`。写入固定`expected_ref,expected_skills_ref,source_id,operation_key`；安装包另固定`label,package_sha256,files:[{path,sha256,base64}]`，最多64个文件、单文件512KB、总解码2MB，至少一个UTF-8 SKILL.md。目录CAS、包摘要、路径预算及原键重放在Core核验，未知结果只查询或继续原输入。可信作者设置另提供`skills_project_put`，由主进程将已登记项目标识解析为固定来源，不允许页面或公共动作任意指定路径；选择技能来源不取得该项目的作品读写权限。来源目录、实际扫描和引擎已加载通过各自回执核对。
 
+提供方目录的 `botSkillListing` 为原 ACP 图形 Bot 启用技能清单。此模式的原主聊天在技能资源查询返回 `instruction-list`，实际技能来源仍由技能目录读取。受管执行端在用户普通消息前核对最新来源，共用原轮次提交有界的替换清单，超出预算的条目给出省略数。
+
+提供方目录的 `botSkillNative` 定义 ACP Bot 的原生技能装配方式。此类 Bot 的技能资源查询返回 `provider-managed`，已登记来源仍由技能目录读取。执行端实际加载情况由提供方原生回读核对。
+
+Codex 和 Claude Code 采用同一套 Bot 技能写入及来源回读动作。原生会话加载按各引擎的启动合同执行。
+
 下列稳定动作由独立应用服务装配，精确Schema位于 `contracts/schemas/external-execution.schema.json`，提供方目录位于 `contracts/external-ai/providers.json`。它们不进入作品聚合，不使用作者句柄；作品绑定通过原Core资格核验。此处定义接入合同，源码与运行证据分别归38与20。
 
 | 动作 | 发现与读取 | 固定写入与恢复 |
@@ -29,6 +35,32 @@ Bot专属技能复用`hetu.bots.request`的`skills_list/skills_put/skills_remove
 会话输入原键绑定完整请求摘要，派发前落盘，结果未知只查询原账本和提供方身份；停止不证明原输入没有执行。读取超时返回 `session_read_timeout`，可重试原读取；写入回执超时、破损或超预算仍返回 `hetu.outcome_unknown` 并查询原键，不把读取失败包装成空操作键恢复。私密宿主仅监听本机，连接Secret不进入Prompt、日志或renderer。CLI/MCP退出保留仍运行的PTY，显式停止仅控制已核验的原执行端。读结果有界分页，不复制提供方凭据。
 
 `hetu.sessions.request`的`model`用例固定`model_id`、可选`effort_id`及`service_tier`，继续核验原`session_id`、`generation`与`operation_key`。速度仅接受原生模型目录声明的档位，标准请求使用`null`，原生恢复回包可返回规范值`default`并按原值保留；未接入速度的执行端拒绝该参数。配置在空闲GUI会话保存，下一轮才提交，读取及原操作回执返回原线程的`service_tier`，切换线程与重开不复用其他线程的选择。
+
+`hetu.sessions.request` 的 `crew_view` 读取当前协调会话的派发和可执行会话。调用固定 `work_ref`、`session_id`、`thread_id` 与 `generation`。同一机器客户端托管的独立 Codex 聊天可以通过 `crew_dispatch` 派发固定任务，Worker 也需绑定会话、线程和代次。派发服从当前执行模式，`crew_operation` 沿原 `operation_key` 读取已登记派发。桌面作者的审批动作沿原私有窗格执行。
+
+`crew_launch` 使用同一协调范围，固定任务标题、正文和 `operation_key`，登记专属执行会话后派发。建线程结果未知时，`crew_operation` 用原键读取已登记的启动记录和派发状态。原协调线程可以离线查询。已存在会话上的普通派发继续遵守该会话的资源归属。
+
+结构化 Gemini 和 OpenCode 由 `crew_view` 返回已发现的执行引擎，`crew_launch` 通过 `worker_client` 固定其中一个引擎。原 ACP 请求回执用于核对轮次受理和结束。执行方回报经 `crew_operation` 读取，保存的作品成果沿原领域动作回读。
+
+省略 `worker_client` 使用 Codex 聊天。当前宿主的 `crew_view` 返回 `claude_available: true` 时，可使用 `worker_client: "claude-code"` 创建专属 Claude 终端。信任、登录或启动提示尚待处理时，`crew_launch` 返回 `waiting_for_terminal` 及原 `launch`，其中包含工作会话和输入代次。处理原终端提示后，可在当前执行模式允许的范围内以相同任务、引擎和键继续 `crew_launch`。`crew_operation` 始终只读，已尝试送入终端的请求按原生回执恢复。
+
+原协调会话可通过 `crew_dispatch` 继续向 `crew_view.workers` 中同一个空闲 Claude 终端派发。固定工作会话、线程、代次、新任务及新操作键。新派发承接原运行实例与保留决定，旧派发和旧回报仍按各自的键读取。
+
+`crew_stop` 使用原协调范围和原派发 `operation_key`，服从本机执行模式。Crew 持有的执行端核对原运行实例后关闭，保留决定或作者输入会阻止关闭。借用的 Codex 聊天仅中断河图派发的原生轮次，会话进程继续可用。关闭或中断回执待核对时使用 `crew_operation` 查询原键，同键重试只读取已提交的停止意图。专属执行端退出后可读取原会话历史和终端输出回执。
+
+`crew_keep_open`、`crew_release` 与 `crew_resource_status` 使用原派发 `operation_key` 和原协调范围。保留与关闭服从当前执行模式。保留时本机的两分钟自动关闭暂停，显式关闭可覆盖保留决定，仅在原派发已结算和确切执行端空闲时执行。状态查询核对账本与原关闭回执。回执未知时，查询沿原键返回待核对的关闭状态。原报告、线程和会话记录可随原派发回读。
+
+`crew_terminal_archive` 使用相同的原派发键及原协调范围。已核对关闭回执后，返回关闭前的终端纯文本 `text` 和截断标志 `truncated`，文本上限为 64 KiB。确认模式下可读取。
+
+`crew_reopen` 使用已确认关闭的 Claude 派发的 `operation_key`、原协调范围和本次恢复的 UUID `resume_key`。原生确认后返回原 `session_id`、`thread_id` 和 `state: "ready"`，新 PTY 归主动打开的一方。`crew_reopen_status` 可沿该恢复键读取状态，省略时读取该派发最近的恢复。结果未知时沿原键核对。进程确认退出后，同一恢复键返回 `closed` 或 `failed`，再次打开使用新的恢复键。确认模式允许读取状态。
+
+`crew_messages` 按同一机器客户端和固定作品核验收件会话、原线程及当前代次，读取已保存的执行回报、审批理由和原生送达回执。默认返回最近 12 条，`limit` 可指定 1 至 24 条。按 `next_before` 翻阅更早消息，或用 `message_id` 重读确切消息。收件历史可随原会话离线读取。回执的 `delivery_turn_id` 标明确认受理的原轮次。读取保持原消息消费状态。
+
+`crew_acknowledge` 使用消息 `id` 作为 `operation_key` 明确确认收件，复用固定作品、会话、线程和代次。确认服从当前执行模式，重复确认返回原时间。原生投递与手动确认共享互斥，已确认的等待消息停止自动投递。原生送达未知时先沿原轮次核对。确认的回执可用 `crew_messages` 和原 `message_id` 读取，`acknowledged_at` 保存手动确认时间。
+
+`crew_note_send` 使用原协调会话、派发的 `dispatch_key` 和本次消息的 `operation_key`，将消息写入该 Claude 执行会话的收件记录。相同输入重试返回原消息，正文变化时拒绝该键。`crew_note_status` 按相同范围和键读取，允许在确认模式下使用。收件人以 `crew_messages` 查询原消息，以 `crew_acknowledge` 确认。写入收件记录返回 `queued`。
+
+Codex 有效回报随原派发返回 `report`，包含原生 `item_id`、执行方的 `outcome` 与 `summary`。历史暂不可读时返回 `report_pending`，按原键重读。旧派发和没有有效回报的轮次可读取执行状态，作品成果和作者决定仍走各自的固定用例。
 
 `fork`固定源`session_id`、`generation`、`through_message_id`及`operation_key`，仅接受原Codex普通GUI的已完成回复；复用源WorkRef与原生模型配置，回执分别为accepted／rejected／unknown。accepted的`session_id`是已登记的新会话，尚未发送模型轮次；机器用原`read`、`start`、`restore`及`operation`继续。未知结果不换键分叉；Bot通过普通会话入口调用仍拒绝，不以分叉绕过固定Bot目录或作品授权。
 
@@ -50,6 +82,10 @@ Bot主聊天和旁支启动沿原宿主传递固定`reasoning_effort/service_tie
 
 独立桌面`local_settings/host`的Bot作者设置提供同形只读`resources`，仅读取当前桌面客户端的既有主聊天；配置管理与执行仍分开。默认配置及目录来源分别显示，设置不获得通用会话派发能力。专属配置使用本节独立工具动作；原生已加载目录不代替专属配置或技能安装。TUI技能目录按现有宿主声明的能力发现，旧宿主没有该声明时准确返回不支持，保留原聊天与执行端。
 
+Claude Code GUI 的 `resources` 技能目录在原会话报告分类后返回技能名称和可用说明，等待报告时返回 `awaiting-report`。名称项可省略 `path`，目录类别为 `reported`。分页保持原会话、连接代次和目录修订。
+
+Pi GUI 复用同一只读目录，返回 Pi 明确分类的技能及其有效绝对路径。原生响应缺少路径时只返回名称与说明。
+
 GUI宿主的`/model`、`/effort`仅打开当前模型选择器，不属于提供方`commands`目录，也不生成`command`派发记录。实际模型选择继续调用已有会话`model`用例，Bot配置继续调用原`update`用例；不另增模型状态或绕过固定Bot配置核验。
 
 Bot会话写入返回原操作的 `state` 与 `result`，`result`包含实际会话身份和代次；`session_read`返回会话本身的状态及原 `bot_ref`。两种状态不能混用。所有Bot派发，包括停止和原请求答复，均能通过 `operation`查询原键；配置变化不使旧回执失效。只有PTY启动合同提供固定模型参数的引擎才能创建TUI Bot。
@@ -60,13 +96,39 @@ Bot会话写入返回原操作的 `state` 与 `result`，`result`包含实际会
 
 `sessions.read`与 `bots.session_read`的 `format`默认为 `text`，按原输出分页；`conversation`返回有界消息与工具投影，保留原身份、角色、状态和显示文字，并回读原草稿。`complete`、总消息/工具数与原文本读取入口明确省略范围。BotGUI复用普通聊天组件，只通过Bot动作发送及答复；投影不复制原生存储、授权或作品事实。
 
+`terminal_continuation` 格式固定原终端的 `session_id`、`thread_id` 和 `expected_generation`。Codex 从原线程读取分页，Claude 从已绑定配置中的原线程读取当前父链，Pi 按原生回执中的当前分支读取原会话文件。返回用户与助手文字及 `complete`。超过草稿容量时返回带省略标记的末尾节选。Bot 读取前后核验原作品权限及固定会话。
+
+PTY 文本读取的第一页可带 `terminal_replay_sizes`。每项包含原输出 UTF-16 偏移、列数及行数。接续页继续核对首读的代次和输出序号。原输出或尺寸记录超出保留预算时省略该字段。
+
+PTY 文本结果同时返回本代次从启动以来进入回放流的 UTF-16 单位数 `terminal_output_end`。持续读取者以该位置和已核对的重叠文本衔接滚动输出。读取间隔跨过整个保留窗口时，重新读取当前原终端。
+
+`terminal_clear` 和 `session_terminal_clear` 固定原会话、输入代次和操作键，沿原会话或 Bot 的写入路由清除保留输出。清屏会推进 `terminal_sequence` 并记录为 `terminal_clear_sequence`。输出游标继续累计原 PTY 输出。订阅者收到清屏标记，分页和轮询客户端发现清屏序号变化时回读检查点。
+
+`terminal_reset` 和 `session_terminal_reset` 使用同一会话围栏。宿主将模式恢复序列按顺序追加到回放流，实时窗口、轮询和重连均应用同一序列。子进程只接收正常输入通道送达的字节。
+
+原输出的尺寸记录超出预算后，首个文本页带可选的 `terminal_checkpoint_available` 和 `terminal_tail_offset`，供工作面定位实时轮询尾部。恢复时以 `format: terminal_checkpoint`、原代次和输出序号读取同一 PTY 的检查点。第一页从零开始，续页沿返回的偏移和摘要游标读取。宿主只在 VT 解析器处于初始状态时捕获屏幕，跨分片控制串由检查点后的原输出继续解析。检查点和输出属于当前已知进程。
+
+原生终端连接期间，首个文本页可包含 `terminal_observation`。其中 `cwd` 为当前目录，`cwd_local` 表示报告的主机是否属于本机。程序投影提供状态、阻塞原因与子记录数，Shell 命令投影提供当前运行状态或可用的退出码。该字段随当前 PTY 消失，原轮次与待答仍使用引擎回执。
+
+`attachment_begin/append/commit/status/read`由会话宿主统一处理，Bot聊天使用同名`session_`前缀动作。各请求固定原session与输入代次；begin固定`name/mime_type/byte_length/sha256/operation_key`，append固定原`attachment_id/offset/data/operation_key`，commit核验总长度、摘要和图片格式后返回不可变引用。status回读已接收字节，read按最多384KiB分块返回原字节。原键和偏移可恢复上传，不接受本机路径；上传和模型发送分别执行。send和draft可携带`attachments`固定引用，未声明支持的引擎在发送前拒绝。GUI草稿、消息及原投递保留同一引用，受理只消费原草稿版本；TUI不把这些引用当终端文字自动发送。
+
+原生分叉保留历史消息的同一附件引用，发布目标会话前核对并认领原字节；不复制文件、不继承未发送附件，也不改变原Owner或扩大作品范围。认领失败保留原分叉操作，沿原键核对，不补建原生线程。
+
+Claude、Pi 与实际握手声明支持图片的 ACP 图形会话复用受管图片引用。工作面按当前提供方能力显示图片入口。发送前核对媒体格式、整组预算与原字节，固定本机投递记录后再交给原生图片消息段。回执按原请求或原轮次绑定，只有明确受理才消费原草稿，未知保留原键及附件。
+
+Claude 图片投递在写入前固定原提供方会话、输入 UUID 和请求内容摘要。明确恢复原会话后，可用原生当前父链的同一输入记录核对文字、图片 MIME、顺序及字节摘要。没有确切记录时保持原状态，继续保留草稿与附件。
+
+可信作者事项入口使用`items_attachment_begin/append/commit/status/read`，Core核对原Bot事项与所属客户端后交给原宿主保存。`items_reply.attachments`在评论事务前核验，实际发送由原聊天认领；`reply_to.attachment_ids`按原问题逐题固定，合并后核验整条预算，未答或已跳过的题不能携带附件。`draft_text/draft_attachments`仅用于消费确切已提交草稿，不覆盖另一窗口的新输入。事项附件与普通机器配置权分离，不向MCP App开放桌面私有执行端。
+
+桌面通过私有 App Server 的 `attachments/item-begin` 启用事项附件回收，通过 `attachments/item-scope` 取得 Core 核定的原事项附件宿主。草稿、逐题草稿及首次回复恢复记录在附件锁内登记保留并发布。Core 回复意图从附件核验到事务提交受独立发布锁保护。原附件宿主通过私有 `attachments/item-references` 核对 Core 事件和对应原回复意图。旧调用保留 `items_attachment_retain`，旧上传在引用来源不全时继续保留。清扫先于认领时，宿主返回原附件需重新附加的错误。查询已固定的操作仍沿原键执行。
+
 `conversation.tools`保留原协议的`server/name`；`conversation.receipts`读取同一会话MCP中继保存的完整回执，`total_receipts/receipts_complete`标记预算省略，不从任意协议文本生成回执。Bot读取与派发均由宿主核对Core交付的原角色及WorkRef。桌面的Bot成果适配只读取原`session_id/bot_ref/generation`，再复用普通会话的Core成果核验与领域导航；它不是新的作品存储或公开写入口。
 
 Bot的 `session_draft`沿原会话、代次和operation_key保存草稿，停用或配置变化仍允许本客户端保留草稿，原工作区范围及执行策略继续核验。草稿保存不发送、不启动引擎，关闭及切换会话先核对本次保存；读取原草稿不变成新投递。
 
 Codex的`commands`／`session_commands`读取当前连接的技能目录，GUI与受管TUI共用原App Server适配，首项刷新、后续页固定`catalog_revision`，每页最多64项并受返回字节预算约束；不支持、空目录与读取失败分别表达。`draft`／`session_draft`及`send`／`session_send`可携带`skill_refs`固定原名称和路径，保存不读取文件或启动模型；发送前由原Codex连接重新核对已加载技能并生成结构化`skill`输入。非Codex或TUI请求携带技能选择时拒绝，错误路径与已移除技能在投递前拒绝；拒绝不制造结果未知，已写入引擎但回执未知仍沿原键查询。
 
-`bots.session_command`固定`command_name`、`command_arguments`、`command_revision`及原`session_id/generation/operation_key`，复用Bot派发账本、固定角色配置和执行策略锁。宿主验证原生协议实际报告的目录及修订，命令不经普通请求角色前缀拼接；普通`sessions.command`仍拒绝写入Bot会话。GUI历史回忆只投影当前原消息，文字键入及候选补全只更新原草稿，不创建领域动作或新线程。
+`bots.session_command`固定`command_name`、`command_arguments`、`command_revision`及原`session_id/generation/operation_key`，复用Bot派发账本、固定角色配置和执行策略锁。宿主验证原生协议实际报告的目录及修订，命令不经普通请求角色前缀拼接。普通`sessions.command`仍拒绝写入Bot会话。ACP 的 `command_name` 使用原目录中的完整名称，例如 `memory show`，参数写入 `command_arguments`，无参数时传空字符串。GUI历史回忆只投影当前原消息，文字键入及候选补全只更新原草稿，不创建领域动作或新线程。
 
 Codex的`command`／`session_command`对clear与compact核验适配器宿主目录，继续使用相同原会话和操作字段；不是外部引擎的slash文字透传。`read`／`session_read`的`command_catalog`给出宿主目录修订及实际可用命令，技能分页目录仍独立固定。clear固定原上下文并提交边界，compact的受理回执不等于完成，参数和附加来源在派发前核验。桌面`command_operation`查询同一会话的原记录，CLI／MCP及Bot通过既有`operation`核对原派发；恢复不得再次调用压缩。普通发送、草稿、模型选择、表面切换及Bot固定配置分别遵守现有围栏，clear不取得新的作品权限。
 
@@ -649,7 +711,7 @@ submit_result 先检查原键；请求摘要不符、跨 scope、目录逃逸、
 
 | 动作 | 输入 | 输出 | 权限与效果 |
 | --- | --- | --- | --- |
-| `hetu.interactions.get` | task_ref | 单任务投影、image_previews、允许的局部动作 | 固定请求、当前批次候选与最后偏好；图片为本机核验后的等比 JPEG 缩略图，不含其他作品 |
+| `hetu.interactions.get` | task_ref、submission_id? | 单任务投影、所属作品 `work_ref`、`submission_ref`、`image_previews`、允许的局部动作 | 从当前获权任务解析所属作品。有确定归属时返回 `work_ref`。有结果时返回本次读取的批次及摘要。图片为本机核验后的等比 JPEG 缩略图 |
 | `hetu.interactions.save_selection` | task_ref、candidate_refs、expected、comment、operation_key | 固定 InteractionDecision 和新修订 | 受限交互会话；选择偏好不等于采纳、定稿或正式封面选用 |
 
 同一内容视图有两种适配：MCP Apps 使用宿主工具桥接与 ui 资源；本地网页使用已配对的回环会话和 Node.js 白名单代理。普通网页不调用假定存在的 `window.openai`，MCP App 也不通过任意 fetch 绕过宿主权限。
@@ -1029,6 +1091,130 @@ Git 读取动作 references、read_version、merge_preview 提供版本线、固
 
 可信作者的 `local_settings/host` 使用 `method:bots` 读取全局配置并修改已有Bot，输入复用 `contracts/schemas/external-execution.schema.json` 的私有 `bot_settings` 子合同。它不接收WorkRef重绑定、创建或会话派发，不登记机器权限；普通 `hetu.bots.request` 仍按原客户端与确切作品核验。电脑设置的权限打开和重置沿专用作者适配执行，普通电脑Schema不接受权限申请。独立电脑技能包含在 `agent_connection` 固定包中，安装、指纹核对和原键恢复保持，题材套件关联不变。
 
+Bot 通知保存到原 `config.notifications`，保留 `muted` 与 `needs_permission`、`task_complete`、`could_not_finish`。缺少通知对象时按三类启用且未静音读取。变更复用既有 `expected_ref` 和 `operation_key`。桌面私有 `local_settings/host` 的 `bot_attention` 仅连接已经运行且声明该能力的会话宿主。空输入读取有界实时事件。给定目标时核对原 Bot、作品、会话、线程、代次与可选待答身份。该读取没有公开 CLI／MCP 方法。
+
+作者私有 `local_settings/host` 的 `bot_access` 复用河图账号的设备连接，通过固定 Bot 和申请标识读取及结算。网站的 Slack 安装绑定设备、账号、站点与 Bot，入站申请从 Slack 签名载荷确定工作区和成员。决定由网站先原子保存，允许后 Core 保存本机原申请授予，再以同一申请确认应用。回执未知时先读取原决定，已授予的申请可继续保存及确认，收件箱只投影本设备上已登记且启用的 Bot。
+
+Bot 分享经作者私有 `local_settings/host` 读取冻结来源及收发原回执。发布复用河图已连接账号，网站按账号和 Bot 保存唯一链接及内容摘要，更新及停止要求确切版本。操作账本只保存原请求摘要和回执，当前版本内容单独保存。接收创建请求固定来源版本、本机执行配置和所选工具，Core 用同一事务保存新 Bot、文稿、导入来源和原回执。取得回执后可沿原键恢复，即使链接已经停止。
+
+独立 Skill 分享复用河图已连接账号。桌面通过私有 `local_settings/host` 的 `skill_share` 固定归档摘要、版本说明及目标链接版本。网站按上传操作与分段序号保存回执，完成后在同一事务更新链接和发布回执。上传中断可按原操作查询已保存分段。停止分享固定版本，沿原操作查询撤销回执。公开读取使用链接及确切版本，逐段返回摘要供接收端复核。
+
+独立桌面的 `skill_share` 安装从接收预览选择技能与个人或登记项目范围。可信桌面核对分享仍指向受审版本后落盘原计划。私有 `skill_install_publish` 以目录身份核对暂存与目标，用同卷排他重命名发布每个已核对的技能目录。同名项保留。回包丢失按原安装键和目录身份确认，并核对实际文件和执行位。
+
+安装记录按目标目录与技能持久化，固定原链接、版本、归档摘要和已写入文件。`install_managed` 按记录读取本地状态。更新核对同一链接、原目录身份和原文件摘要后交换目录。移除使用 `install_remove_prepare` 和 `install_remove_apply`，将原目录排他移入暂存并复核。操作过程中发生本机编辑时恢复原目录。回执未知经 `install_resume` 继续原操作。
+
+`install_prepare` 对可完整核对的同名本地副本提供文件数量与大小，固定本地树摘要和原身份。`install_apply.replace` 可选传入本次计划逐项确认的技能名称。交换前后重新核对本地树，发现较晚修改则恢复原副本。原操作键固定替换选择，结果未知时沿原键查询或继续。
+
+`install_targets` 返回各范围内可选择的引擎，`install_prepare.providers` 固定所选引擎及额外安装目录。Claude Code、Droid、Continue、Trae、Grok、Augment、CodeBuddy、Kiro、OpenClaude 提供个人和项目位置，Cursor、ZCode、Antigravity 提供额外个人位置。个人位置可按 `CLAUDE_CONFIG_DIR`、`GROK_HOME`、`CODEBUDDY_CONFIG_DIR`、`KIRO_HOME`、`OPENCLAUDE_CONFIG_DIR` 解析配置目录，Droid 使用 `FACTORY_HOME_OVERRIDE` 内的 `.factory/skills`。CodeBuddy 的 `CODEBUDDY_PROJECT_CONFIG_DIR` 可指向选定项目根或其子目录。确认时重核检测结果、路径及身份，拒绝重复目录。旧 `claude` 选择、安装记录及未结算操作可沿原键恢复。
+
+私有 `skill_install_publish` 以排他重命名发布及移除已核对的引擎链接。系统禁止建立链接时，可信桌面逐文件核对共享技能，并在对应引擎目录的同卷暂存独立副本。私有 `provider_copy` 发布路径按目录身份排他写入或交换。安装记录逐引擎保存链接身份和目标，或副本文件摘要、执行位与目录身份。同链接更新核对旧副本，移除暂存后复核字节，外来链接及本地副本得到保留，结果未知沿同一安装操作恢复。
+
+Windows 使用目录句柄和文件身份执行排他重命名。更新先移入原操作的旧版暂存，再发布核对后的新版。恢复时若新版已经发布且可核对，则补齐原回执。若旧版已移走、目标仍为空且新版尚未发布，则先固定恢复决定，再排他恢复原目录。原目录及原字节核对通过后返回 `restored`，恢复时发现的本地编辑返回 `conflict` 并保留编辑。目标已出现新内容或暂存身份异常时保留待核对状态。Claude 位置优先使用目录联接。归档中的执行位继续留在安装清单，Windows 文件按系统执行规则处理。
+
+`members` 按固定 Bot 读取有效授予。`revoke` 以原申请标识为操作标识，网站用独立撤回记录保留撤回时间及历史决定。已撤回的原申请继续可读，旧确认返回同一撤回事实。Core 在原 Bot 下写入对应撤回回执，入站投递资格须同时核对当前网站授予、本机原授予、账号和作品。
+
+Slack 专用 App 安装固定河图账号、Bot、Slack 工作区、App 和 OAuth Client。网站为原连接保存 Slack Bot 用户及加密安装凭据。工作区、应用身份、授权范围或发起设备失效时终止结算。原连接与成员授予继续使用已有标识。连接目录只返回工作区、可安装项及连接状态。
+
+`slack_setup` 固定原 Bot 与操作标识，首次提交配置刷新令牌。网站通过 Slack 轮换回执确定工作区，先创建专用 App，再沿同一 App ID 配置签名 Events。未知创建结果保持原状态；配置可沿原操作续接。网站仅向 Core 投影工作区和状态，安装复用原 Slack OAuth 及执行宿主签名。
+
+`slack_disconnect` 以原 `bot_id`、`connector_id` 和 `connection_key` 固定断开。网站事务保存断开时间、撤回相关成员、清除待领取正文并释放安装凭据与宿主绑定。已开始的回复尝试保留原回执。Core 沿同一连接键查询断开，重连后旧操作仅返回原回执。重新授权保留连接标识并签发新连接键，断开前启动的安装流程无法恢复旧连接。
+
+Linear 分别登记本人工作区、管理员安装和启用的 Bot。网站从 Linear GraphQL 的 `viewer` 与 `organization` 回读身份。本人使用 `actor=user` 和 `read`，安装使用 `actor=app` 及提及和委派 scope。作者设备和原操作键固定 OAuth 状态，回调换码前认领原流程。管理员安装必须回到原已关联工作区。网站保管加密安装凭据，桌面仅收工作区、成员、安装及原操作状态。
+
+私有 `bot_access` 的 `github_list`、`github_connect` 和 `github_confirm` 读取目录、准备本人授权和确认原身份。授权固定账号、发起设备、Bot、应用和操作键。回调以 PKCE 换码，使用 GitHub 用户 API 获取数字标识，并以当前应用及该用户可见安装核对范围。作者设备提交操作键及确切用户 ID 后，以同一事务保存本人关联和原回执。目录中的安装及仓库范围带核对时间。安装页回跳参数不授予权限，重新核对取得此时能访问的安装。
+
+`github_unlink` 固定本人关联的数字用户标识、当前修订与操作键。在同一事务中保存解除回执、移出该身份的安装目录并登记序列水位。早于解除的未确认授权在换码或确认时失效，新授权使用新的序列。
+
+`github_repositories` 固定已确认关联、安装、核对修订及分页位置。网站在同次用户授权中获取 GitHub 返回的逐仓库名单，加密保存到安装快照。目录返回数量，展开时按同一修订读取名称。先前保存的安装及名单获取失败保留待核对状态。
+
+`github_policy` 固定原 Bot、执行宿主签名、当前设置修订和操作键。启用覆盖本人关联可见的安装，移除与加回按安装 ID 保存例外。移除最后一个可用安装关闭当前 Bot 的 GitHub。网站原子登记操作及修订，早期回执可查询。
+
+`github_default` 按河图账号和 GitHub 数字用户 ID 保存本人默认 Bot。设置请求固定原关联修订、当前默认修订、操作键与本机签名，目标 Bot 须与该账号有可用的共同安装。停用、移除适用范围或解除关联时清除已失效的选择并推进修订。原操作回执继续可读。
+
+`github_members` 返回当前 Bot 与安装的成员，按确切 GitHub 用户名查询可授权身份。`github_member` 固定原 Bot 设置、安装、数字用户 ID、操作键及执行宿主证据。授权再次核对用户名的账号 ID，撤回固定原成员修订。安装退出有效范围时同一事务撤回对应成员，重新启用需重新授权。
+
+GitHub 评论回调校验原字节签名，仅接收主动提及 App 的新工单评论、PR 普通评论和行内评论。网站用限制在原仓库的 App 安装令牌回读仓库与确切评论，复核原线程、作者、正文和时间。明确 Bot、本人默认与唯一获权候选按该顺序确定投递。按 App、仓库、事件类别及评论 ID 消重，正文加密限时保存，入队时再次核对原授权修订。
+
+没有唯一匹配且存在 2 至 2,020 个获权 Bot 时，河图在同一 GitHub 讨论中发布候选和选择用的评论文本。每条候选评论正文预算为 32,000 UTF-8 字节，超出时续发一条并使用连续序号。稳定提及名称从 GitHub App、Client、河图账号和 Bot 派生。候选可使用该名称，重名时它与自定义名称一同显示。候选快照固定原评论、原安装、讨论、发言人、Bot、候选所在评论和授权修订。原发言人发表选择评论后，网站核验原问题、该候选所在评论的回执和候选权限，将原问题派发给所选 Bot 一次。每条候选提示和 Bot 回复各有发布回执，未知结果沿各自的原标记核对。
+
+GitHub 回复明确返回限流时，网站按原安装保存允许再提交的时间。冷却结束后，重投原请求可继续同一发布尝试，最多继续三次。发布结果未知时仍查询原回复标记。
+
+私有 `bot_github_delivery` 及网站 `/github-deliveries` 固定当前河图账号、原执行宿主公钥及评论身份。目录只投影原投递和仓库信息。Core 先保存正文到本机原回执，再确认收到。网站同步清除远端待取正文并保留原时间，桌面重启沿原投递恢复。执行前分别核对当前授权、作品归属和本机 auto 模式，失效的正文不进入 Agent。
+
+桌面将原评论交给固定 Bot 的受限 Codex 会话。普通评论按安装、仓库、工单或 PR、发言人及其授权修订接续。行内评论另固定同一 PR 的顶层评论 ID，同一发言人在该行内线程继续原会话。缺行内线程或授权修订的已领取记录单独恢复。每条评论对应一个原生轮次，待核对时沿原输入回读。
+
+`reply` 和 `reply-status` 固定原投递及回复摘要。网站取得限原仓库的安装令牌后，在原会话保存一次发布尝试。GitHub 行内回复指向已核验的顶层评论，旧投递可在首次发布前补核目标。已有尝试使用原目标，回包未知时按原回复标记核对。Core 取得已发布或明确拒绝的回执后清除本机待处理正文。
+
+工单和 PR 普通评论共用 GitHub Issues comments API，可使用单独的 Issues 或 Pull requests 权限。令牌发行拒绝初选权限时，可在同一原仓库请求 API 支持的另一项权限。行内评论仅使用 Pull requests 权限。首次发布请求写权限，核对已存在的发布尝试只请求读权限。
+
+`linear_policy` 固定账号、工作区、Bot、操作键和预期工作区修订。Bot 需对当前 Linear 应用身份启用，才可被本人选为默认。移除只影响当前 Bot 的启用，若它是默认 Bot 则在同一事务清除设置。网站以同一事务保存原回执和新修订，旧操作重放只返回原回执。
+
+`linear_members` 使用当前工作区安装凭据分页查询活动成员，回读 App 用户和组织。授权固定实际成员 UUID、工作区、Bot 和原修订，撤回仍使用原成员 UUID。本人解除关联在同一事务清除该工作区的账号关联、Bot、默认值和成员授权，使用持久序号拒绝解除之前发起的旧 OAuth。管理员的工作区 App 安装独立管理。
+
+Linear 签名事件验证请求原字节、HMAC、时间及 OAuth Client。本人用默认 Bot 开启 Agent Session 时，网站固定工作区、App 用户、原会话及 Bot 启用代次。之后从 `agentActivity.userId` 核对发言者，匹配原会话后才接受提示或停止信号。队列以原会话及活动 UUID 去重，正文加密限时保存。撤回成员、移除 Bot 或解除关联时在原事务清除相应的待处理正文。
+
+启用工作区的 Bot 时，可信宿主以本机 Ed25519 密钥绑定原启用代次。已有未绑定的启用配置可从设置绑定此设备。网站投递目录只返回原标识。私有 `bot_linear_delivery` 领取后核对本机 Bot 的作品范围，持久保存正文及原会话再确认收到。响应丢失可按原投递查询接收结果。执行前单独核对绑定、授权与期限。
+
+Slack Events 回调先校验签名，再核对 App、工作区、Bot 用户和原成员授予。私聊及提及事件按 Slack 原事件标识去重，投递资格在事件产生五分钟后失效，入站批处理清理过期记录。消息正文加密，记录绑定原连接、授予、频道及线程。原成员被撤回时，待投递正文与撤回决定在同一事务处理。
+
+Slack 专用安装绑定原执行宿主公钥。私有 `bot_slack_delivery` 通过当前账号及本机签名读取投递目录，目录只返回领取所需的身份。Core 核对本机原授予后固定投递标识领取，把消息写入原宿主回执并确认收到。网站分别保存领取和确认时间，断线沿原投递回读。
+
+宿主按账号及站点保存 Ed25519 密钥。签名固定操作、投递标识、时间和单次随机值。领取前核对网站当前安装与成员授权。收到确认可在待投递消息到期清理后沿原标识回读，结果包含本机原消息和确认时间。已收到状态只证明本机持久保存，执行与回复继续核对各自的原回执。
+
+领取时网站从签名原消息固定回复频道和线程，生命周期独立于待投递正文。原已收到投递可提交签名答复。网站在发送前核对当前 App、宿主及成员授予，并保存原投递和答复摘要。结果分别为 `posted`、`refused` 或 `unknown`。原宿主沿同一投递查询提供方消息标识，提供方回执未知时保留原尝试。
+
+`authorize` 在原轮次启动前读取当前授予和投递截止时间。原线程答复使用同一尝试标识及独立于待投递正文的回复路由。Slack 签名的 `message_metadata_posted` 回报须匹配原 App、消息作者、频道与尝试，成功后补记原 Slack 消息标识。
+
+桌面通过 `pending` 恢复已保存的 Slack 本机投递，沿原答复回执用 `finish` 结算。当前 Codex 运行键由账号、Bot、原 App／工作区、成员授予、频道、线程及作品范围确定。桌面复用本机固定的受限结构化会话，启动前再次核对授权及原 Bot 配置。每条入站消息使用自己的原投递身份，只有原模型轮次完成的答复进入原 Slack 线程。模型权限限制为文本回复，外部成员的授权来自原 Slack 连接。
+
+后台计划在释放原时段的同一事务内为符合条件的原运行保存 `failure_notice`。`first_failure` 表示本段连续失败中首次确认原生轮次失败，`turned_off` 表示原计划达到自动停用阈值。桌面按 Bot、运行类型及原运行标识记录提交，再使用当前通知偏好投递。点击回读 `memory_run_read` 或 `look_run_read` 的原 Bot 和原运行。桌面转交的详情只包含结算类型、完成时间和经协议投影的失败信息。
+
+记忆整理准备时检查同一 Bot 的主聊天与旁支状态。后台阶段收到原宿主确认尚未启动或发送的忙碌回执时，Core 在同一事务保留原阶段、固定输入，并登记本次 `hetu.workspace_busy` 回执。相同操作键读取原拒绝。聊天空闲后沿最新的原运行引用推进，启动与发送继续使用原宿主阶段键。回执未知时继续查询原操作。
+
+私有Bot设置的`computer`只接受`bot_id`，读取当前Bot及Core登记的原主聊天身份、固定角色和执行选择。桌面主进程据此读取受管会话记录，核对原身份后展示实际工作目录；本机资料路径、主机与账户不进入公共`hetu.bots.request`。没有原聊天或记录时不启动宿主，不把资料目录当作执行目录，也不替换为新默认引擎。
+
+`hetu.bots.request` 的 `session_worker_history` 按原客户端、作品及固定 Bot 聊天角色核验。请求固定 `session_id`、`generation`、`parent_thread_id` 和 `child_thread_id`，可附上一页返回的 `cursor`。原宿主核对已登记子代理和原生父子关系后返回按时间正序排列的一页轮次与 `next_cursor`。桌面入口同时验证原窗格。读取直通共享会话协议。
+
+`session_worker_interrupt` 在上述原会话身份之外固定 `turn_id` 和 `operation_key`。原宿主只向确切子线程和运行轮次发送中断，随后回读原生终态。待定结果沿 `operation` 的原键查询，终态在 `result.interrupt_state` 返回。
+
+`session_worker_requests` 沿固定 Bot 会话和父子线程回读挂起请求，返回当前执行端的待答令牌。 `session_worker_respond` 携带该令牌、答复和原操作键，由原宿主核对原生请求并使用当前连接投递。机器宿主回执中的 `response_state=checking` 表示答复已交给原连接，原生确认以待答状态回读为准。恢复记录只保存输入摘要和回执。
+
+`session_background_commands` 按固定 Bot 聊天及父线程读取后台命令。提供 `child_thread_id` 时核对原生父子归属。`session_background_command_stop` 另固定 `process_id`、`item_id` 和 `operation_key`。以原目录核对停止结果，待定时沿 `operation` 的原键查询，终态在 `result.command_stop_state` 返回。
+
+`session_account_usage` 使用原 `session_id`、`generation` 和 `thread_id`。已连接时由原 Codex App Server 读取。离线时使用仅限查询的临时 App Server，读取前后核对持久会话与原账号、配置位置和渠道，查询结束后关闭。桌面请求同时核对原窗格。返回可展示的计划、用量窗口和重置时间，以及原生报告的 `reset_credits` 剩余次数和最近到期时间。离线、登录、身份变化、账号类型、版本和读取失败各有明确状态。读取无需操作键，响应省略账号资料、额度凭证标识和登录凭据。
+
+固定只读运行的MCP使用`hetu-mcp --client <client> --collaboration-dir <directory> --read-only-bot <bot_id>`，有作品时同时绑定`--work-ref <JSON>`。Bot身份和WorkRef必须与Core登记一致，停用、归档或撤权时拒绝后续读取。工具发现只提供读取及必要发现入口；直接调用隐藏写工具、借`hetu_call_action`包装写入、传入其他管理引用／目录、打开MCP App或使用作者桥接同样拒绝，不到达业务写入账本。已获权作品读取沿原Core动作及原固定修订，无作品的Bot不由同客户端的其他连接推导作品范围。该限制只收窄当前机器连接，不修改本机auto/confirm或普通聊天权限。
+
+巡视沿`hetu.bots.request`提供`look_read/look_prepare/look_run_read/look_run_advance/look_run_stop/look_decide`。读取使用原Bot，准备使用当前`expected_ref`、确切本机时段、时区偏移及原操作键；阶段使用`expected_run_ref`，未知时沿原运行回读。`look_decide`固定建议目录修订、建议身份及`start|dismiss`，返回原决定；start提供原主聊天与未发送的原`ask`，由宿主核对草稿版本后放入，不能调用send。设置宿主的立即巡视和停止仍走这些相同用例，后台MCP连接不拥有上述写入或决定权。
+
+Core固定阶段意图后，宿主回执可能尚未落盘；会话`operation`对此返回`state=unknown/recorded=false`，不新建记录、不判为拒绝，也不补发请求。后续只查询原键，读到实际回执后更新原阶段；损坏或不匹配的已有记录继续报错，不能当作暂无回执。
+
+Bot执行事项复用`hetu.bots.request`的`items_list/items_get/items_events/items_text/items_links/items_add/items_set/items_comment`。写入固定`bot_id`、已登记`session_id`、当前输入`generation`及原操作键；修改另带`expected_item_ref={bot_id,item_id,revision,sha256}`。Core核对原Bot、WorkRef、聊天快照、实际宿主及引擎客户端，普通Agent事件记录真实`client`与原聊天来源，不接受调用者自报作者身份或伪称原生Bot发言。原默认配置变化不重写旧聊天来源，停用／归档保留事项阅读，新的Agent写入按原生命周期拒绝。
+
+`items_add`固定标题、说明、完成标准及开放状态；`items_set.patch`修改字段或明确关闭／重新打开。等待状态必须给出`wait`，需要作者状态必须给出`question`；关闭项先明确重新打开为计划中或进行中才能修改字段。评论可在任何事项状态保存，保持原状态与关闭时间；作者取消的事项不能由Agent自行恢复执行。事项完成不采纳或定稿。`items_comment`保存Agent评论及事件，返回`sent=false`，不能据存储回执宣称已向模型投递。事项、稳定序号、事件、目录修订及原回执在同一事务提交；同键异参、跨Bot／作品／来源聊天及旧版本修改拒绝。
+
+可信作者的`local_settings/host`以独立`method=bot_items`装配原事项读取、字段／状态决定、评论、`items_snooze`、`items_seen`和确切原操作查询，不扩展配置专用的`method=bots`。延后与已读决定不向普通机器Schema开放。列表按固定目录修订分页并明确`next_offset`；详情和事件超出传输预算时提供固定`items_text`读取，Unicode按字符分页、摘要保持，不能截断长评论。MCP App拒绝该私有执行工作面，普通Agent仍通过公开机器身份操作已获权范围。
+
+作者在事项中回复使用私有`items_reply`：固定事项版本、原评论及操作键，Core核对原Bot、来源聊天、输入代次与作品范围，将评论和投递意图一次保存，再向原执行端派发。当前已连接且空闲的受管Codex聊天提供此能力，GUI与TUI保持原表面和双方草稿，派发期间原终端不得并发写线程；其他适配器按实际能力明确阻止投递。`operation`只查询原宿主键并更新送达，不重发、不自动创建或启动替代聊天。评论已保存、执行端受理及模型回复分别呈现，确定拒绝可继续查看原评论，未知继续保留原恢复项。
+
+`items_get.chat_target`核对原来源是否仍有已发布聊天记录。存在时保持该记录，即使执行端已停止；确证来源记录缺失后可指向同Bot、WorkRef及原客户端的当前主聊天，缺少主聊天返回null。读取错误和角色／客户端冲突不触发回退。`items_reply`消费同一解析规则，在投递意图提交前再次核对目标没有变化；回执固定此次目标的线程及宿主键，后续主聊天变化不重新派发。此投影不提供删除聊天动作，不改变原事项来源或作品决定。
+
+`items_set_many`固定`bot_id`、`expected_item_refs`及共同`patch`，修改状态及其`wait/question/close_note`；普通机器身份另带原`session_id/generation`，每个事项都须属于该来源。可信作者的`items_snooze_many`固定相同引用数组及`until_ms`，不向普通机器入口开放。每批一至一百项，引用不得重复；原闭项、作者取消及字段要求继续逐项核验。全部变更、原事件、目录修订与一个父回执在同一事务提交，任何错误全部不写；父键重放返回首次全部结果，未知查询不拆成逐项新请求。状态或延后均不自动发起模型轮次、停止执行端或代替作品决定。
+
+自定义延后复用`items_snooze`／`items_snooze_many`，本机月历及十五分钟时段转换成同一个`until_ms`，不新增时区字段、定时任务或执行端。Core继续核验未来365天及固定事项引用；打开弹窗不写入，未知只恢复首次固定的时刻与单项／父键。
+
+结构化问题复用`items_add`与`items_set.patch.ask`；`ask={context?,questions:[{prompt,options:[{label,detail?}],recommended?,multi?}]}`，一至五题、每题零至八项，问题最长五百字、标签一百五十字、详情五百字，推荐索引须属于原选项，问题及选项标签分别唯一。该输入只用于`needs_you`，Core生成普通`question`文本并固定`ask_event_id`，正文与选项不分两次提交；明确替换问题建立新事件，离开需要作者状态清除当前问题身份，原事件保留。
+
+私有`items_reply`可带`reply_to={question_event_id,answers,skipped}`，答案数组逐题对应，跳过索引准确覆盖本次仍未回答的题目；普通评论不冒充结构化答案。Core核验原问题事件、固定事项版本、未答范围及同一普通回复文本，答案与评论、原投递意图一次事务保存。已答或仍未知的同题不能另键重发，明确拒绝不显示为已答；已受理答案按原事件投影。选择及手写草稿由可信桌面按Bot／事项／问题事件保存，不能经公共Agent入口获得作者回复权或将草稿当模型受理。
+
+结构化合并回复的`draft_text`固定本次共同编辑器实际提供的文字，null表示卡片提交而不消费独立评论草稿；宿主仅清除与原提交相同的手写文字，另一窗口的新稿保留。该字段不改变评论、答案或作者身份，仍随同一原操作恢复。未确认勾选、其他文字、已选答案和手写目标使用独立本机草稿修订及CAS，原问题替换后保留可恢复副本。
+
+可信作者明确点击回复可在`auto|confirm`下发送，仍核对Bots启用、原作品权限和引擎审批；不能把机器执行模式当作禁止作者操作的开关。独立事项评论草稿通过私有`items_draft_get/items_draft_put`按原Bot、事项和草稿修订保存；同键异文和迟到旧稿拒绝，尚未提交的意见不覆盖主聊天草稿，也不作为已回复事件。
+
+宿主取得原回复意图或受理回执后，先核对并清除该事项的同文草稿，再交付回执；查询和确认原回执也完成相同清稿。不同的新文字保持，草稿写入失败保留原恢复项，不让已发送文字在关闭重开后重新成为可直接提交的新稿。
+
+未完成的开始决定由`look_read.pending_starts`回读原`start_request`，重试使用原输入及操作键。`look_decide.decision=placed`额外固定`start_operation_key`，只确认宿主已保存的草稿交接并移除待放入标记，不发送请求。`session_draft.expected_draft_version`可选；提供时必须与原会话当前稿相同，和输入代次一起在草稿写入前核验。宿主在异步返回后仍核对当前Bot、主聊天和本地稿，不能用迟到回执覆盖新输入。
+
 独立桌面的 `ExecutionSettings` 先保存Bot配置原键和输入，并提供私有 `pending` 与 `acknowledge` 用例；它们不转发为Core的新动作，也不向普通CLI/MCP开放作者身份。页面按原键查询或继续后核对固定回执，再清除同一恢复记录；Core成功与IPC回执到达分别处理。MCP App不初始化此执行设置服务；App桥接及服务端拒绝会话、Bots、电脑控制和引擎发现等桌面私有请求，确定性作品执行与共享偏好仍使用原合同。外部宿主Agent继续以独立机器身份调用已发现的CLI／MCP动作，不继承App作者通道。
 
 方案绑定 Owner、客户端、完整原值、套件指纹与安装目标、可选工作区身份和24小时期限。执行使用跨进程锁、CAS及可恢复事务；偏好和方案结果原子提交，executing 只接续原键与固定包。设置变化导致冲突，不能强行覆盖。套件选择可独立保存，受管安装按实际客户端能力执行；Codex 安装未知先只读核实官方登记及全部缓存字节，不自动重复安装。MCP Apps 的 `ui://hetu/operation-view/1` 只读方案及状态；批准来自可信作者工作面，任务面板的偏好和意见不构成批准。详细私有边界见插件20第21节。
@@ -1235,3 +1421,57 @@ assess在任务授权下只能读取已固定的专业来源；交付后新产�
 `hetu.plugin_results.list`为既有专业成果提供只读目录，接受work_ref、可选owner_plugin_id、query、limit和cursor，返回固定Owner／对象／修订／摘要。未指定Owner时从已保留记录核对所属作品与集合身份，按有界字节预算复用现有专业元数据投影；损坏和超预算明确失败，不能冒充空目录。分页绑定查询、对象快照及现有授权。既有`plugin_results.get`仍负责固定正文读取；安装目录、插件启停、任意路径及专业写入均不由该目录授权。
 
 hetu.local_settings.inspect_storage读取固定本机资料目录的分类占用及候选；hetu.local_settings.prepare的storage_cleanup类型接收selected_ids与storage_snapshot，不接受任意路径。record_decision绑定固定方案后，原execute执行并保留逐文件结果，即使auto也须先批准此清理方案。桌面及MCP工作台的存储空间入口调用同一Core用例并确认确切选择。
+
+## 固定交接与成果回传接口
+
+首期复用已存在的任务读取、提交和操作恢复动作。下表规定各步骤使用的字段及判定方式。工具及参数的完整输入以运行时发现的 Schema 为准。
+
+| 步骤 | 接口及必要上下文 | 结果与判定 |
+| --- | --- | --- |
+| 准备交接 | 在作品审阅面核对原 `TaskRef`、固定原文及选区、公开 `FeedbackRef`，从允许动作和输出合同生成交接内容 | 宿主递送同一交接，按实际能力发送、放入草稿或复制。已有返工任务沿原任务定位。请求基线或范围改变沿原请求修订用例 |
+| 打开并读取 | 稳定入口使用 `hetu_open_collaboration_task` 或对应 `hetu.collaboration.open`，读取时使用 `hetu_read_creative_task` 或对应 `hetu.creative_tasks.get`。原文及公开意见按需使用既有上下文与反馈动作 | 完整任务引用、目标、请求摘要、获权来源、选区、意见和输出要求。具体创作方法按任务读取 Skill |
+| 提交 | `hetu.creative_tasks.submit_result`，经实际发现的稳定工具或公开 CLI 调用。携带固定任务和请求摘要、原选区补丁或固定工作副本、`feedback_refs`、完整性声明及原 `operation_key` | Core 按当前权限和执行模式核验，返回 `submission_ref`、候选引用和提交状态。部分结果保留缺项。作者采纳沿原采纳动作 |
+| 发现新批次 | 桌面沿已有 `hetu.creative_tasks.list` 读取当前作品有界任务目录，再按精确任务读取。MCP App 沿宿主绑定的任务读取。任务详情使用 `detail: "review"` 或摘要投影核对 `observation.submission_refs` | 目录计数用于发现变化。发现引用后以指定 `submission_id` 回读，核对所属作品、任务、请求及批次摘要后显示可打开成果。已打开历史批次仍按自身固定引用读取 |
+| 恢复结果未知 | `hetu_read_task_operation` 或 CLI 对应原操作查询，输入原任务、动作及原键 | 成功回读同一提交。未查明时显示待核对。确知未提交并需继续时按原操作合同处理 |
+
+作品提示优先复用现有界面桥接。会话工具通知、MCP App 宿主事件及前台检查只触发读。收到提示后以本端可信身份回读，按固定引用去重。跨请求修订发现的提交保留在其原请求下，可明确打开历史。切换读取目标后重建观察基线，事务故障、过期权限及迟到回包按各自状态处理。重新读到原批次只更新可用性，作者明确选中时才切换审阅对象。重新打开工作面沿原任务补读可审阅批次，作品目录和任务继续使用有界分页。
+
+小说与剧本的选区返工共用 `revision` 任务。剧本场次内的行动和对白使用对应 Fountain 作者稿修订的 UTF-8 区间。交回的补丁沿任务原范围及原格式校验，结果按同一分集打开确切批次。
+
+视频意见沿视频成果继续返工。在 `hetu.handoffs.get` 的视频对象中传入原 `media_ref` 与 `video_feedback_ref`，核对意见归属与摘要后返回公开意见及原流时基。Agent 可带同一引用调用 `hetu.video.feedback.list` 精确读回。交回时在 `hetu.video.media.save` 固定 `previous_media_ref` 与 `revision_source.feedback_ref`。有可核验落点时填写 `revision_source.output_range`。使用 `hetu.video.media.list` 的 `feedback_ref` 分页查找关联成果，详情与基础交付回读两端区间。有对应区间时才能定位播放器。
+
+跨进程提交、可读成果和作者决定分别有确切证据。复用现有 CLI、MCP 和私有工作面合同，首期无需新增公开工具、后台服务或对话完成动作。架构见[39](39-Electron与插件优先重构架构.md#固定任务交接与成果回传)，数据见[29](29-数据字典与Schema设计.md#固定交接与成果回传的数据设计)。
+
+## 剧本改动影响的任务合同
+
+`hetu.creative_tasks.preview_prompt` 和 `prepare` 支持 `drama_change_impact`。以当前剧本的作者稿作为 `target_ref`，并将它和纳入比较的其他同作品剧本固定在 `input_refs`。完整批次通过 `submit_result` 提交两份 Markdown 大纲候选，并通过 `source_ref_indices` 标记引用依据。部分批次列出具体缺口，媒体用途及复用建议按实际制作版本说明。
+
+从选段开始时，预览和保存接收 `focus_range`，包含 `byte_start`、`byte_end` 和 `quote`。Core 按 `target_ref` 验证非空选段的 UTF-8 半开字节范围及原句。选段只用于定位比较起点。独立 MCP 可打开原任务并从 `request.focus_range` 读回。整集比较和没有此字段的历史任务沿原格式读取。
+
+方案可附加 `impact_costs.estimated` 和 `impact_costs.incurred`，分别记录预计新增支出与据提交凭证报告的已发生费用。每项填写十进制字符串 `amount`、币种代码 `currency`、说明 `basis` 和任务来源下标 `source_ref_index`。下标必须出现在该方案的 `source_ref_indices` 中。缺报价或费用凭证时省略对应字段，原有批次仍可读取。方案沿固定成果批次回读。模型费用批准、提供方任务与实际支付依据由各自入口管理。
+
+作者工作台的「比较改动影响」走可信作者入口固定当前分集及逐项选择的其他来源，再为当前客户端登记任务连接。工作台重试沿原任务标识和操作键，核对目标、起始选段、比较意图、来源及客户端。任务持有具体的剧本和片段引用，Agent 可沿任务读取片段的定位元数据。后续制作若需读取素材字节，使用视频作品已有的素材授权。
+
+新比较在预览和保存时由 Core 核对所有选中分集的当前修订。起始分集或对照分集已变化时返回 `revision_conflict`，作者刷新后可重新选择。已经保存的比较仍沿原任务回读。相同保存操作的重试返回原回执，已有候选继续引用当时的原文。
+
+作者可通过可信本机入口在 `input_refs` 逐项附加 `video_clip`。每项保存媒体所属 `work_ref`、完整 `media_ref`、`start_tick` 和 `end_tick`，区间沿媒体时基。当前分集、对照分集与片段合计受任务来源总量限制。Core 核对作品归属、媒体摘要与半开区间。任务会话从 `hetu.task_context.list` 和 `read` 回读固定片段元数据，再由候选的 `source_ref_indices` 引用。作者审阅面从该任务的 `context_ref` 回读媒体，沿受管媒体接口播放区间，返回方案后继续使用原有选择和草稿。
+
+已有剧本场次依据的镜头可在 `hetu.video.media.save` 提供 `script_scene`，使用 `documents.scene_index` 返回的剧本作品、文稿修订及摘要、完整场次的字节区间。登记要求当前连接能访问同一工作区内的剧本和视频。任务读取片段返回 `scene_dependency`。任务已纳入原剧本修订时，返回核验过的场次标题、原文范围和本任务来源序号。缺少登记或原修订未纳入任务时，分别返回 `unregistered` 或 `outside_scope`。仅获权视频作品的连接读取媒体或清单时，场次引用留在原记录中。
+
+读取任务返回 `impact_sources` 标记剧本依据的当前性，按任务来源序号定位。任务详情的 `impact_clip_time_bases` 以来源序号为键，提供经核验片段的有理数时基，供同名片段按区间显示。读取片段信息时再按原 `context_ref` 返回登记状态或错误。通过原局部选择动作保存单个方案和理由，通过原公开意见动作保存返工范围并交接。Core 在保存选择或带有选择的继续意见时重核剧本基线。定稿、采用素材、外部付费和实际制作仍沿各自领域入口。 [流程与时序](23-业务流程与MCP时序.md#65-比较改动影响与接续返工)
+
+作品内的作者审阅面可在 `hetu.task_feedback.save` 的单方案偏好中提交 `future_constraint.scope` 与 `future_constraint.rule`。Core 重核作者身份、方案所属任务与各剧本依据，在同一事务保存公开意见和当前剧本的资料草稿。草稿来源说明保留固定候选和意见标识。任务连接通过 `hetu.task_feedback.list` 回读理由、作者当时填写的适用范围及约束，以及对应的 `future_resource_ref`。后续修订通过作品资料入口获权读取，正式采用走资料原入口。回执丢失按原意见操作键恢复。
+
+单方案的继续意见可携带 `reuse_clips`，逐条固定作者在该方案中勾选的原片版本和区间。完整引用须属于所选候选，意见及固定片段沿同一操作保存和回读。空列表表示本次只交接剧本返工。
+
+同一继续意见可在 `target_refs` 加入一种或多种剧本原文选区，使用既有的 `context` 意见目标及原句。Core 核对 UTF-8 字节范围和原句，并确认选区所属分集的原稿修订已被该候选引用。所选方案继续以 `selected_refs` 登记。
+
+处理含原文选区的继续意见时，沿原 `submit_result` 引用该条意见。每个准备交回的分集提交一份 `text` 候选，使用原稿格式、单个原稿来源序号和 `patches`。Core 按各自分集的固定修订合成参考稿，校验每条补丁包含于作者所选范围，完整批次覆盖意见涉及的分集。原比较批次仍按原引用读取。
+
+用 `hetu.creative_tasks.list` 按 `target_document_id` 查找成果时，起始分集沿原任务入口回读。其他分集只有实际交回改稿后才命中，结果的 `episode_revision` 给出该分集、原稿修订及最近一次包含本集改稿的固定批次。后续部分批次可以只交部分分集，各分集仍能定位最近一次实际交回的稿件。
+
+跨集补丁参考稿沿 `hetu.drafts.preview_adoption` 和 `hetu.drafts.adopt` 采纳。两步都核对草稿绑定的本集原稿修订与目标当前修订。本集正文已变化时返回 `revision_conflict`，原参考稿仍可读取。各分集的采纳和定稿分别确认。
+
+制作工具导出文件后，先用 `hetu.assets.import` 固定字节，再经 `hetu.video.media.save` 登记成果。需要关联剧本方案时，在明确连接整个工作区的执行入口附上 `impact_handoff.candidate_ref` 与 `feedback_ref`，并提供场次依据 `script_scene`、镜头映射 `clip_mappings` 或两者。Core 核对原意见明确选择该候选、剧本依据仍有效。场次须属于任务剧本及候选引用的原稿修订，且与该条继续意见至少一处选区相交。镜头映射按固定媒体修订和两端范围校验。意见带 `reuse_clips` 时，每条映射须落在该意见所选区间内。旧意见省略字段时沿既有候选映射规则核验。已有成果可以继续回读，基线发生变化后的新制作须重核。同键重试返回原保存回执。
+
+`hetu.video.media.get` 和 `hetu.video.delivery.preview` 返回来源标题、固定媒体引用及两端时基和范围。整工作区连接可在交付项回读已登记的场次引用。交付预览重核本版文件、字幕及登记来源的当前交付权利。再次从中间版本剪取时，所剪区间与其中的复用区间相交，便沿该映射登记的整段来源继续查找。半开区间仅相邻时仍可独立交付。区间内的局部时间变换随剪辑工程核验。历史审阅可继续回读原版本和登记来源。字段见[视频审阅 Schema](../contracts/schemas/video-review.schema.json)。

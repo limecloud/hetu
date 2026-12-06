@@ -34,6 +34,20 @@ Attach feedback to the passage in Hetu, or return the exact draft and comment to
 
 Compare the new version with the old one. Follow a character’s appearances or inspect the changes, then read the whole scene again. Feedback on the earlier revision stays attached to that revision.
 
+## Compare a change that spans episodes
+
+Open the episode 4 script and choose the change comparison tool from the external Agent writing tools. Add episodes 5 and 6 as references. To include footage, open the video version in the same workspace and add the clip ranges you want to review. Return to the script and check the list of clips before preparing the request. Try a request like this.
+
+> Compare revealing the truth in episode 4 with moving the reveal to episode 6. List the scenes to revise, the lines that might give it away early and the shots we could try in a rough cut. Give me the episode and scene for each point, plus the clip version and interval where you can locate them. Flag any missing material.
+
+If an episode changes as you prepare the request, select **刷新分集** (Refresh episodes). Your description and selected clips stay in place. Check the episodes before preparing the request again. If you started with a passage from an episode that has changed, compare the current full episode or return to the script and select the passage again.
+
+When the comparison arrives, open it from the original episode. Read the scenes and play the attached footage to see what the audience knows at the end of each episode. Choose a direction, highlight the lines or action to revise, and click **Include in this revision**. Select any clips for the rough cut, add your feedback and continue with the selected plan. To carry the decision into later scenes, open **Use in future drafts** in the project review, specify the episodes or storyline and save it as a project draft.
+
+When the revised drafts arrive, open the original task to compare the changes across episodes. From the script, choose **查看本集改动** (View this episode’s changes) to see that episode’s draft. Select **View original plan** to revisit the two directions you considered.
+
+To apply the draft to this episode, open **采纳到作者正文** (Adopt into the script), preview the changes, then confirm. If you edited the episode while waiting, ask your Agent to recheck the current script first.
+
 ## Choose text, finalize it and prepare production separately
 
 Adopt a line or scene, keep editing and confirm a script revision when ready. Approving a preview or selecting a character image is a separate decision. It does not finalize the script or rewrite the source novel.

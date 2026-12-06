@@ -45,7 +45,12 @@
     "path": "output/verification/greeting-alignment-2026-11-28/orca-all-gui-inventory.json",
     "sha256": "bc4176ad8952622464e6379fd1348d85fa250e1ac74bbcdeac811b786cb727dc",
     "tsx_sources": 3447,
-    "fixture_variants": 1584
+    "fixture_variants": 1584,
+    "availability": {
+      "checked_on": "2026-12-01",
+      "available": false,
+      "meaning": "历史报告引用与原摘要保留；当前源码清单另行登记，不声称重建历史运行记录。"
+    }
   },
   "surface_groups": [
     {
@@ -269,7 +274,23 @@
         "apps/desktop/src/renderer/bot-home-tabs.tsx",
         "core/src/external_execution/bot_home.rs",
         "apps/desktop/src/shared/bot-home.ts",
-        "core/src/external_execution/bot_home_batch.rs"
+        "core/src/external_execution/bot_home_batch.rs",
+        "apps/desktop/src/renderer/bot-look-settings.tsx",
+        "apps/desktop/src/renderer/bot-suggestions.tsx",
+        "apps/desktop/src/renderer/use-bot-look.ts",
+        "apps/desktop/src/shared/bot-look-around.ts",
+        "core/src/external_execution/bot_look.rs",
+        "core/src/external_execution/bot_memory_runs.rs",
+        "apps/desktop/src/main/agent/bot-look-policy.ts",
+        "apps/mcp/src/read_only.rs",
+        "apps/desktop/src/renderer/bot-items-panel.tsx",
+        "apps/desktop/src/renderer/bot-item-comment.tsx",
+        "apps/desktop/src/renderer/bot-item-markdown.tsx",
+        "core/src/external_execution/bot_items.rs",
+        "core/src/external_execution/bot_item_replies.rs",
+        "apps/desktop/src/renderer/bot-item-questions.tsx",
+        "apps/desktop/src/main/bot-item-answers.ts",
+        "core/src/external_execution/bot_item_questions.rs"
       ],
       "state": "partial_existing_requires_review",
       "runtime_evidence": [
@@ -293,7 +314,10 @@
         "docs/research/evidence/orca-session-record-2026-12-01.json",
         "docs/research/evidence/orca-tool-paste-2026-12-01.json",
         "docs/research/evidence/orca-bot-home-2026-12-01.json",
-        "docs/research/evidence/orca-memory-plan-2026-12-01.json"
+        "docs/research/evidence/orca-memory-plan-2026-12-01.json",
+        "docs/research/evidence/orca-look-around-2026-12-01.json",
+        "docs/research/evidence/orca-bot-items-2026-12-01.json",
+        "docs/research/evidence/orca-item-questions-2026-12-02.json"
       ],
       "visual_score": null,
       "note": "持久主聊天、稳定旁支、标题CAS、菜单、跨引擎与GUI/TUI分屏及成果比较通过源码、包体、MCP与安装专项；398个源码所属全部界面仍逐面审查。；共享输入的原历史、命令、焦点及草稿竞态经源码、修正版包体与安装验证，整体分类仍未全量完成；Bot固定模型、明确强度／速度、异步目录与CAS弹层焦点已通过源码、真实Codex、同包及安装专项，整体分类继续逐面复核。；旧Bot配置接续、停止后原线程重开、TUI尺寸与未知状态、全局权限保存已按真实Core与工作面验证；安装和原生范围见本轮证据，整体GUI仍未完成。；Bot自身与项目技能来源、同线程动态加载及停止后原线程恢复已在395fdbe5安装核验，原生视觉、其他引擎和其余领域继续开放。"
@@ -1122,7 +1146,15 @@
         "apps/desktop/src/renderer/bot-home-tabs.tsx",
         "core/src/external_execution/bot_home.rs",
         "apps/desktop/src/shared/bot-home.ts",
-        "core/src/external_execution/bot_home_batch.rs"
+        "core/src/external_execution/bot_home_batch.rs",
+        "apps/desktop/src/renderer/bot-look-settings.tsx",
+        "apps/desktop/src/renderer/bot-suggestions.tsx",
+        "apps/desktop/src/renderer/use-bot-look.ts",
+        "apps/desktop/src/shared/bot-look-around.ts",
+        "core/src/external_execution/bot_look.rs",
+        "core/src/external_execution/bot_memory_runs.rs",
+        "apps/desktop/src/main/agent/bot-look-policy.ts",
+        "apps/mcp/src/read_only.rs"
       ],
       "state": "partial_existing_requires_review",
       "runtime_evidence": [
@@ -1131,7 +1163,8 @@
         "docs/research/evidence/orca-codex-commands-2026-11-29.json",
         "docs/research/evidence/orca-bot-continuation-2026-11-30.json",
         "docs/research/evidence/orca-bot-home-2026-12-01.json",
-        "docs/research/evidence/orca-memory-plan-2026-12-01.json"
+        "docs/research/evidence/orca-memory-plan-2026-12-01.json",
+        "docs/research/evidence/orca-look-around-2026-12-01.json"
       ],
       "visual_score": null,
       "note": "；Bot固定模型、明确强度／速度、异步目录与CAS弹层焦点已通过源码、真实Codex、同包及安装专项，整体分类继续逐面复核。；旧Bot配置接续、停止后原线程重开、TUI尺寸与未知状态、全局权限保存已按真实Core与工作面验证；安装和原生范围见本轮证据，整体GUI仍未完成。"
@@ -1357,7 +1390,8 @@
       ],
       "state": "partial_existing_requires_review",
       "runtime_evidence": [
-        "docs/research/evidence/orca-tab-workspace-2026-11-29.json"
+        "docs/research/evidence/orca-tab-workspace-2026-11-29.json",
+        "docs/research/evidence/orca-tab-workspace-2026-11-29.json#mixed_tab_close"
       ],
       "visual_score": null,
       "note": "四方向移动、两阶段失败恢复、固定/颜色/排序/关闭、原位标题及单窗格展开已完成本轮验证并安装e1a554e7；源码15、同包桌面15、安装4及真实Codex61/XHigh通过，MCP相同字节复用3项完整业务。全GUI与原生AX/其他平台仍按对应证据继续，visual_score不冒充全量评分。"
@@ -2590,18 +2624,37 @@
       "id": "chat-account-usage",
       "source": "src/renderer/src/app-shell/AppRootSurfaces.tsx",
       "line": 218,
-      "state": "mapping_required",
-      "hetu_entrypoints": [],
-      "runtime_evidence": []
+      "state": "installed_increment_validated_full_parity_open",
+      "hetu_entrypoints": [
+        "apps/desktop/src/renderer/agent-chat.tsx",
+        "apps/desktop/src/renderer/codex-account-usage-dialog.tsx"
+      ],
+      "runtime_evidence": [
+        "ev_8ca732f6e4795b4f63829b0026b5a8d13bc4e2ebe693f23f13ee68ed075c2b8d",
+        "ev_8d62ada6caae353eb3914fc8a7d703b9497589f99751bb4472e88881dedfcb7c",
+        "ev_896cadaf37b926da177623003b777dfd438ed8b89d760016586b3a8a7de52257",
+        "ev_3f0ebc6728506789c683e6dc8d3df197b41a2e162e96bc0db84f74cfb8ced08d",
+        "ev_6cb64242f7e11f77e5cfd82d43532f08546694d471fe0b257acfb933a9c83740",
+        "ev_5b775bbf3d76c6f7a1465a6811a285bce98a4df0279b3b589069bfd3b56c43fb",
+        "ev_9a6b3f9233b27e96865b3ec35a5ab8433a708daa50d91b851f9a17acb7abb938",
+        "ev_22c44cd736cb6e957d5b7c3431db60a1bc92a5e1fdb056e2aa971d289dedc2d3",
+        "ev_596670fc4b28593f06d20e1be8740ac8607eb593248ec22c58188c24e150343b",
+        "ev_d0540bb5f3ab9bef68bb0815e1f4b7a6cf61d985c1f6d350b1aefe64a2e0a690",
+        "ev_1d38fdf29dcd2f60059853c892db79230e2c2d879798856e1563831971465b66",
+        "ev_a5cf034ab430b406f54e761ec67362b74d71d7df7200c3aec3ac4bd5fe2da000",
+        "ev_3ba93ab54b8835e01590971514c173faed8bf9dd8d9b531fd4e4452c41937e5b",
+        "ev_2c58454eed27458818aba182278e62d0ac8336566156c17bbdfa5d92bf8f1f40"
+      ],
+      "limits": "普通聊天及 Bot 的在线与停止后查询、明确确认、取消和待核对后重试已有无头及协议证据。真实 Codex 0.173.0 使用本机模拟服务。原生 macOS 窗口及真实在线账号仍待验收。"
     },
     {
       "kind": "boundary",
       "id": "modal.chat-account-usage",
       "source": "src/renderer/src/app-shell/AppRootSurfaces.tsx",
       "line": 219,
-      "state": "mapping_required",
-      "hetu_entrypoints": [],
-      "runtime_evidence": []
+      "state": "implemented_headless_verified_native_pending",
+      "hetu_entrypoints": ["apps/desktop/src/renderer/codex-account-usage-dialog.tsx"],
+      "runtime_evidence": ["ev_6cb64242f7e11f77e5cfd82d43532f08546694d471fe0b257acfb933a9c83740"]
     },
     {
       "kind": "modal",
@@ -3002,13 +3055,222 @@
     "evidence": "docs/research/evidence/orca-memory-plan-2026-12-01.json",
     "installed": false,
     "whole_gui_completed": false,
-    "native_visual_verified": false
+    "native_visual_verified": false,
+    "integrated_delivery": {
+      "evidence": "docs/research/evidence/orca-memory-upkeep-2026-12-01.json",
+      "source_sha256": "fa9fbf22bbf7529acce98cc4b1075f8bd150344a7797985b3a872c9107a84219",
+      "installed": true
+    }
   },
   "background_runs_increment": {
     "state": "source_verified_schedule_ui_and_package_pending",
     "evidence": "docs/research/evidence/orca-background-runs-2026-12-01.json",
     "installed": false,
     "whole_gui_completed": false,
-    "native_visual_verified": false
+    "native_visual_verified": false,
+    "integrated_delivery": {
+      "evidence": "docs/research/evidence/orca-memory-upkeep-2026-12-01.json",
+      "source_sha256": "fa9fbf22bbf7529acce98cc4b1075f8bd150344a7797985b3a872c9107a84219",
+      "installed": true
+    }
+  },
+  "memory_upkeep_increment": {
+    "date": "2026-12-01",
+    "evidence": "docs/research/evidence/orca-memory-upkeep-2026-12-01.json",
+    "status": "installed_verified_memory_upkeep_full_goal_open",
+    "scope": [
+      "Core固定时段与新聊天锚点",
+      "两设置宿主计划内页",
+      "原记忆历史与撤销",
+      "仅回复单轮运行与原键恢复"
+    ],
+    "native_electron_verified": false,
+    "installed": true,
+    "does_not_close": [
+      "Look around",
+      "Items、连接器、访问、分享及通知",
+      "原生同视口及其余Orca GUI",
+      "Windows/Linux"
+    ],
+    "source_core_tests": 84,
+    "source_full_settings_flows": 4,
+    "source_sha256": "fa9fbf22bbf7529acce98cc4b1075f8bd150344a7797985b3a872c9107a84219",
+    "package_headless": 100,
+    "installed_collection": 68,
+    "configuration_recovery_flows": 3,
+    "installed_headless": 68,
+    "whole_gui_completed": false
+  },
+  "bot_computer_increment": {
+    "date": "2026-12-01",
+    "state": "installed_verified_native_visual_pending",
+    "evidence": "docs/research/evidence/orca-bot-computer-2026-12-01.json",
+    "source_sha256": "fece6e0cc45e5df9f092db916f3cef2eae3d1310497349c3fe64d4fbd5e68305",
+    "source_unit": 23,
+    "core_settings_tests": 2,
+    "package_flows": 10,
+    "installed_flows": 10,
+    "mcp_private_boundary_flows": 2,
+    "real_codex_restore": 2,
+    "actual_model_inputs": 0,
+    "installed": true,
+    "native_visual_verified": false,
+    "whole_gui_completed": false
+  },
+  "look_around_increment": {
+    "evidence": "docs/research/evidence/orca-look-around-2026-12-01.json",
+    "state": "installed_scoped_validation_passed",
+    "source_core_passed": 99,
+    "source_external_passed": 23,
+    "source_component_passed": 5,
+    "package_source_sha256": "cd4cf19d768b58e121648e5ab5c6d0e4879440b07480ff673475c727b1867844",
+    "package_headless_expected": 20,
+    "native_visual_score": null,
+    "remaining": [
+      "Items",
+      "连接器",
+      "访问、分享与通知",
+      "Claude巡视",
+      "原生同视口、系统输入和读屏",
+      "真实MCP图形宿主",
+      "Windows/Linux"
+    ],
+    "package_headless_passed": 20,
+    "installed_headless_passed": 20,
+    "mcp_full_and_reflow": 4,
+    "real_codex_restore_per_location": 2,
+    "restore_model_inputs": 0,
+    "work_package_model_inputs": 2,
+    "author_json_unchanged": 10211
+  },
+  "bot_items_increment": {
+    "evidence": "docs/research/evidence/orca-bot-items-2026-12-01.json",
+    "state": "installed_incremental_scope_full_parity_open",
+    "source_core_passed": 110,
+    "source_node_passed": 98,
+    "actual_model_inputs": 2,
+    "model": "gpt-6.1-sol",
+    "effort": "xhigh",
+    "native_visual": false,
+    "whole_items_completed": false,
+    "open": [
+      "图片、文件及结构化问题附件",
+      "其他引擎回复",
+      "原生与跨平台"
+    ],
+    "url_links_increment": {
+      "state": "installed_incremental_scope",
+      "source": [
+        "apps/desktop/src/renderer/bot-item-links.tsx",
+        "apps/desktop/src/renderer/bot-item-links.css"
+      ],
+      "evidence": "docs/research/evidence/orca-bot-items-2026-12-01.json",
+      "scope": "两行标签、完整URL列表、50项分页、裁切可访问性、版本冲突和关闭恢复",
+      "native_visual_verified": false
+    }
+  },
+  "source_update_increment": {
+    "evidence": "docs/research/evidence/orca-source-update-2026-12-01.json",
+    "git_sha": "4f4bcfaa7b18761bd266988123561dd2da98ee4d",
+    "source_version": "1.4.214",
+    "renderer_tsx_sources": 3813,
+    "source_snapshot": {
+      "path": "/Users/coso/.codex/verification/hetu-orca-source-update-2026-12-01/source-files.json",
+      "sha256": "fac008b0059b1fbc33a38aa06ff58412a2792ac753df31a344cd00ac19742fdd",
+      "evidence_id": "ev_322ee40fef0bbeabf0b09fb0f3c05b36ad8c273f78ce9d5d5aa65a91457ea61f"
+    },
+    "state": "installed_increment_verified_full_orca_open",
+    "complete_gui_parity": false,
+    "installed_version": "0.17.7",
+    "source_sha256": "610e23cc52662a37513c153ebc6017fdad9bdd86d64f5a7aa00fc2d18ac8ebff",
+    "headless_cases": 63,
+    "mcp_app_cases": 4,
+    "real_codex_restore_cases": 2,
+    "new_model_inputs": 0,
+    "installed_cases": 5
+  },
+  "latest_orca_reference": {
+    "source_commit": "17fb16cbe82a1edc887eb6bb7ba71c45b933e803",
+    "previous_source_commit": "0ebba154500614b001e56b29465e0399049f31d8",
+    "source_package_version": "1.4.214",
+    "installed_reference_version": "1.4.284",
+    "installed_reference_asar_sha256": "bfdacd9eda50d08060fe4e0d2a78d92ee2992c34b33a2b368e96ae09413b2572",
+    "installed_reference_plist_evidence": "ev_8276db827fd2da2c5a8b2f67d556ccf5ae50d977b06cc370aabaca4e784003af",
+    "delta": {
+      "commits": 1235,
+      "files": 9793,
+      "commit_log": "build/orca-upstream-17fb16c.tsv",
+      "commit_log_sha256": "94c09fafa0ac3ae38333c274f57d6c30e77d573b739d780999f70a12f2a045d1"
+    },
+    "ported": [
+      {
+        "source_commit": "49e8a5ddaa6be632e6879ade6e0fd80ab388c768",
+        "surface": "terminal search",
+        "source_evidence": "ev_65503d13d4ec756d1afd243bc516ea1526d55f15951a7ed84b332c5b20d49751",
+        "hetu": "apps/desktop/src/renderer/codex-terminal.tsx"
+      },
+      {
+        "source_commit": "17fb16cbe82a1edc887eb6bb7ba71c45b933e803",
+        "surface": "model effort and speed",
+        "source_evidence": [
+          "ev_f7d932ed5d101d80e467f878ece47f42054cb12b7a562d9955931adbf4daf95e",
+          "ev_bddbcaa94325888c3e8e427ce9dfdad78053f43527f5eebee5c23ea45444444a",
+          "ev_8792bcd25a8e9bc6f5fd9475e4c9c18a7c46aff366ad2d78351cb746e75baad5"
+        ],
+        "hetu": "apps/desktop/src/renderer/agent-speed-control.tsx"
+      }
+    ],
+    "source_headless": {
+      "passed": 8,
+      "log": "build/orca-17fb-regression-final.log",
+      "evidence": "ev_892999796636fb42657567d0447e0cd75a9a5b73f7dbb0935b8fe4450ed1cec6"
+    },
+    "installed": {
+      "version": "0.17.7",
+      "source_sha256": "24b000ca4e78b5baddab6eb84d758eaa2beaac2716e95158f2aaee6e02ba9c8b",
+      "manifest": "build/hetu-dev-XZh34D/manifest.json",
+      "target": "/Applications/Hetu.app",
+      "verified_entries": 3176,
+      "previous_application_retained": false,
+      "signature_and_icon_verified": true,
+      "installation_evidence": "ev_cc23f70fff3f8a594d8d518bf3455635c7ab1a34c508b9721eb3bda3af10f379",
+      "headless_passed": 4,
+      "headless_log": "build/orca-17fb-installed-final.log",
+      "headless_evidence": "ev_602de236e50102d4e12c16ddd4ad3d5e0eb9bbd6b714acd22776f5618c304767",
+      "headless_scope": "安装版 Node 和 Core 配合源码渲染层",
+      "initial_failure": "首轮 Fast 写入回执迟到时，Escape 关闭弹层后原触发器仍禁用，导致返回焦点失败。最终版在触发器启用时恢复焦点，并用固定延迟回执复验。"
+    },
+    "craft_export": "build/orca-17fb-craft.json",
+    "pending": ["chat typography e19c3d673f5 and a65da6b5d91", "chat retry and close queue 6f6061d0e5e", "remaining upstream changes and native desktop comparison"],
+    "complete_gui_parity": false
+  },
+  "item_questions_increment": {
+    "evidence": "docs/research/evidence/orca-item-questions-2026-12-02.json",
+    "state": "installed_and_verified_incremental_scope",
+    "source_sha256": "7daea0e298fd5bff257419c0cd65dea9e0a361702f290026e612b9315e79bab2",
+    "source_component_cases": 40,
+    "question_cases_with_packaged_programs": 9,
+    "question_cases_with_installed_programs": 9,
+    "mcp_unique_cases": 4,
+    "mcp_single_matrix_pass": false,
+    "machine_checks_passed": 10,
+    "real_native_zero_model_checks": 2,
+    "author_json_unchanged": 10215,
+    "native_visual_verified": false,
+    "whole_items_completed": false,
+    "whole_gui_completed": false,
+    "remaining": [
+      "图片、文件及结构化问题附件",
+      "其他引擎与原生平台"
+    ]
+  },
+  "attachment_increment_2026_12_02": {
+    "evidence": "orca-attachments-2026-12-02.json",
+    "status": "increment_installed_and_verified",
+    "scope": "Codex普通及Bot聊天、事项与逐题附件",
+    "complete_orca": false,
+    "installed_source_sha256": "08070e57ebba0a2d4fa98417c83f83b1d5b3f9c2f702bcc98399568e5969104d",
+    "preview_installed_source_sha256": "a2993cb5ad425dee7c63bba67e6d912cd7b252bbc8aa6247e5695b33d78839d9",
+    "lifecycle_installed_source_sha256": "a328052f5dd52a9283090cb94ad312afb488ca28ef8d4ae58d2991fcb10e2b60"
   }
 }

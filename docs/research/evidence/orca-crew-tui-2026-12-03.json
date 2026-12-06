@@ -1,0 +1,29 @@
+{
+  "reference": {
+    "orca_commit": "0ebba154500614b001e56b29465e0399049f31d8",
+    "terminal_pointer_submit": "ev_e1af311377ee6fdf9c9eedb400a84ff3b9467a978f3852f07275a9fef66feba8",
+    "terminal_delivery_hold": "ev_d4286cbd858550a387a3b9180888b1b5af2ac1859932396a3da113c0c7e5d88d",
+    "codex_steer": "ev_af2736096ea10d9eb172ffbdc3349c817c7e02f4de4e6561b52587667aa8e6c0"
+  },
+  "verification": {
+    "agent_tests_passed": 265,
+    "agent_tests": "ev_67ab06062335bd547e15e525ae03f5b25fb8e5d88b754616f561769e32f0ba64",
+    "source_headless_passed": 16,
+    "candidate_headless_passed": 16,
+    "candidate_headless": "ev_6e036be38765660cdb11639319666258c9584d352d1142427c082631cfc14cb0",
+    "candidate_native_codex_loopback": "ev_deced21dbf675ba54a919e3c6597b514f5d799e30c8d75438ac215503b4223a3",
+    "external_model_calls": 0,
+    "initial_pty_submission_probe": "ev_b0dcb5590ec7a91a78b8d578a98289bcb5e246bfd27d5b5dacf0970f1ccdaab0",
+    "initial_terminal_draft_observation": "ev_ac1a8d132f584eeae299753cd5f012f6b10c7c87c41447a064e63695d7cc4e8a",
+    "probe_correction": "使用原生 bracketed paste 后等待终端回显，再提交合成测试输入。终端差量重绘分割了草稿文本，最终用原轮次完成后显式提交的完整原生输入核对草稿。"
+  },
+  "candidate": {
+    "version": "0.17.7",
+    "platform": "macOS arm64",
+    "source_sha256": "787a190ebdaa592e093d6fd5e77918f08800fbd0866b31784248f168aab07a09",
+    "artifact_count": 3163,
+    "integrity": "ev_828099bfb1a24f02a675852889e79df3bef93a3624074ed9ccf3afc000815314",
+    "installed": false,
+    "native_electron_window_launched": false
+  }
+}

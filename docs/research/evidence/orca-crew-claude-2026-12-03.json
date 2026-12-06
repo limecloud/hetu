@@ -1,0 +1,46 @@
+{
+  "reference": {
+    "orca_commit": "0ebba154500614b001e56b29465e0399049f31d8",
+    "terminal_readiness_sources": "ev_fb10b93b5bbc16c1b45f82722142edcc4472da1eb54ac7d2706826a0b733d7b2",
+    "claude_native_probe": "ev_8f5f59dda7c01a3df807126ad28865951a3347b5cfeb6aa147424095220dc826"
+  },
+  "verification": {
+    "craft_evidence": "ev_033ce7c862ed52d93b3df1266111c5caeded83d47c499a71a3010d636181e213",
+    "engine": "Claude Code 2.1.332",
+    "source_agent_tests_passed": 269,
+    "source_external_execution_tests_passed": 100,
+    "source_crew_and_terminal_headless_passed": 26,
+    "real_claude_isolated_host": [
+      "多行内容经原生提交回执匹配固定摘要。完成回报与提交使用同一原生轮次。",
+      "控制端重接保留原进程。相同派发只产生一个本地模型请求。",
+      "关闭核对原进程组退出，并按原派发读取归档。",
+      "显式保留阻止停止。在运行时停止的响应丢失后按原键恢复退出及归档。"
+    ],
+    "headless_workbench": {
+      "source_real_claude_passed": true,
+      "candidate_real_claude_passed": true,
+      "local_provider": "每次旅程一条隔离 SSE 响应"
+    },
+    "corrected_during_verification": [
+      "实测 Claude 隐藏物理光标并自行绘制输入框。其自动权限模式用切换提示作为空闲页脚。",
+      "多行粘贴由原生 pasted_content 展开，仅在完整解包内容与固定摘要一致时接受。",
+      "先到达的 Stop 钩子可能早于最终重绘，资源关闭重新读取原生回执并等待可核验的终端画面。",
+      "恢复丢失的停止回执时持久写回原派发，保证后续可读取归档。"
+    ]
+  },
+  "candidate": {
+    "platform": "macOS arm64",
+    "version": "0.17.7",
+    "source_sha256": "03014b70a72503bdb358b27c8f1b0689b858090562f22ea1a5d4898f36663faa",
+    "artifacts_verified": 3751,
+    "signing": "ad-hoc-development",
+    "installed": false,
+    "installed_source_prefix": "8f8bb517",
+    "native_electron_window_launched": false
+  },
+  "outstanding": [
+    "Claude CLI/MCP 无窗口派发及两分钟自动关闭的真实计时验收",
+    "已创建 Claude 终端的后续 Crew 派发与原收件，以及其他提供方",
+    "原生界面与跨平台验收"
+  ]
+}

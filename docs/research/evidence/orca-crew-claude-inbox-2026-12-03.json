@@ -1,0 +1,41 @@
+{
+  "date": "2026-12-03",
+  "orca_commit": "0ebba154500614b001e56b29465e0399049f31d8",
+  "reference_evidence": "ev_693bf87ac30ca287eae76d1bd3975f0ed1085275b3749cec0f55ff79de29b05f",
+  "verification_evidence": "ev_5fcfc74450f17e9d94266861c4c08b44bbf87cd1345c33cda51dca2dd177074c",
+  "source_public": {
+    "engine": "Claude Code 2.1.332",
+    "public_cli_and_mcp": true,
+    "same_original_pty_pid": true,
+    "same_original_native_session": true,
+    "distinct_original_turns": true,
+    "author_draft_blocks_followup": true,
+    "retention_inherited": true,
+    "only_successor_may_close": true,
+    "original_report_remains_readable": true,
+    "successor_archive_read": true,
+    "fixed_note_recipient": true,
+    "cross_reader_and_generation_rejected": true,
+    "original_message_replay_and_content_conflict": true,
+    "browsing_and_pagination": true,
+    "acknowledgement_shared_and_idempotent": true,
+    "read_after_original_pty_close": true,
+    "loopback_requests": 2
+  },
+  "source_workbench": {
+    "headless_agent_crew_provider_picker": true,
+    "same_pty_pid_for_both_real_claude_tasks": true,
+    "transferred_resource_visible": true,
+    "successor_closes_and_archives": true,
+    "claude_note_is_visible_in_exact_terminal": true,
+    "returns_to_original_coordinator": true,
+    "author_acknowledgement_visible": true
+  },
+  "regression_passed": 15,
+  "observed_failure": "确认后全局菜单关闭收件弹层。回执已写入，调整为保留原收件弹层后复跑通过。",
+  "pending": [
+    "原生通知与原生收件工具",
+    "包体与安装验收",
+    "真实窗口与跨平台"
+  ]
+}

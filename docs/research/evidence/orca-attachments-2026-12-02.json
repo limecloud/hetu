@@ -1,0 +1,532 @@
+{
+  "status": "increment_installed_and_verified",
+  "reference": {
+    "root": "/Users/coso/Documents/dev/js/orca",
+    "git_sha": "0ebba154500614b001e56b29465e0399049f31d8",
+    "craft_project": "/Users/coso/.codex/verification/hetu-orca-bot-access-2026-11-30/craft.cany",
+    "evidence_ids": [
+      "ev_15264341bc9cfe3de6c6200410a361b07f00afb47c5a10187d3809eb34ed46e8",
+      "ev_48f08f4399b7662f1065cd5623b276e9a85464129ab53f7f9bf9e459d4a6ba8c",
+      "ev_1841a0b54aa31b300153cf0ccb00d3dded580a1f07f3bbda7db6978d38de4c8b",
+      "ev_b240abeb2bedbac104ae05d8d9a6f12c2f94f01af7e214f9330b856c3f03a41f",
+      "ev_a7423b1014f3ce9d5ed5648cd698ca3f3031230ed5adffc7744f7ce3a9ccd172",
+      "ev_b25c40482e52d5d5f3c081ade0ed131461e464044ccf6dc908a7331c4075c224",
+      "ev_57ec5db053846739056afd6c90a5518749b85298df054bf169d951be92690a35"
+    ]
+  },
+  "verification_directory": "/Users/coso/.codex/verification/hetu-orca-attachments-2026-12-02",
+  "implementation": [
+    "共享受管分块字节、固定Owner与不可变引用",
+    "Codex图片与文件交接、草稿和原键恢复",
+    "普通聊天、Bot聊天、事项评论及逐题附件",
+    "分叉历史引用认领，未发送附件不继承"
+  ],
+  "verified": {
+    "storage_drafts": 13,
+    "codex_delivery": 1,
+    "mismatched_image_unknown": 1,
+    "bundled_machine": 1,
+    "fork_claim": 1,
+    "core_external_execution": 122,
+    "node_agent_before_latest_fork_change": 246,
+    "node_external_before_machine_test_added": 86,
+    "headless_question_and_attachment_single_run": {
+      "expected": 13,
+      "unexpected": 0,
+      "skipped": 0,
+      "flaky": 0,
+      "report": "/Users/coso/.codex/verification/hetu-orca-attachments-2026-12-02/headless-final.json",
+      "scope": "最终交接修正，后续分叉认领与控件收敛单独验证"
+    },
+    "documents": 93,
+    "node_external_final": 87,
+    "headless_extended_initial": {
+      "expected": 5,
+      "unexpected": 1,
+      "report": "headless-attachments-extended.json",
+      "note": "普通事项为默认折叠的计划组，测试改为进行中并经原焦点刷新；同一用例定向通过。"
+    },
+    "candidate_dd4ca1a7_workbench_single_run": 15,
+    "candidate_dd4ca1a7_machine": 10,
+    "candidate_dd4ca1a7_mcp_single_run": 4,
+    "candidate_dd4ca1a7_real_engine_zero_model_restore": 2,
+    "cleanup_core": 6,
+    "cleanup_protected_records": 16
+  },
+  "historical_failures": [
+    {
+      "report": "headless-first.log",
+      "reason": "默认浏览器缓存缺失，业务前失败",
+      "resolved_by": "使用已验证的Chromium156隔离路径"
+    },
+    {
+      "report": "headless-initial.json",
+      "result": "2通过，1失败",
+      "reason": "窄窗导航遮罩拦截测试发送",
+      "resolved_by": "通过真实关闭导航按钮准备工作面"
+    },
+    {
+      "report": "node-agent.log",
+      "result": "3失败",
+      "reason": "无附件发送不应触发附件Owner验证",
+      "resolved_by": "空附件保持原发送路径"
+    },
+    {
+      "report": "headless-current.json",
+      "result": "12通过，1失败",
+      "reason": "上一题清稿保存与下一题手写交接竞态",
+      "resolved_by": "等待原清稿保存，关闭刷新等待在途交接"
+    },
+    {
+      "report": "machine-attachments.log",
+      "reason": "验证器重开后使用旧代次",
+      "resolved_by": "核对旧代次拒绝并读取新代次，沿原上传键继续"
+    },
+    {
+      "report": "machine-attachments-current.log",
+      "reason": "直接导入TS类无法按打包位置解析relay及guard",
+      "resolved_by": "使用实际ESM宿主产物"
+    },
+    {
+      "report": "headless-attachments-extended.json",
+      "reason": "测试新建普通事项进入默认折叠的计划组，且未刷新目录",
+      "resolved_by": "使用进行中事项并发送现有焦点刷新事件，完整旅程通过"
+    },
+    {
+      "report": "cleanup-red-confirmation.json",
+      "reason": "Core存储清理仅检查文字草稿，未保护附件草稿，八份记录误列候选。",
+      "resolved_by": "同一projection检查非空或异常gui_attachments，复用到全部线程及context_archives；六项清理回归通过。"
+    }
+  ],
+  "not_verified": [
+    "实际模型理解附件",
+    "本轮原生窗口、系统剪贴板与拖放",
+    "MCP实际图形宿主、Windows及Linux",
+    "其他提供方完整附件能力与原生终端附件输入",
+    "Orca完整附件生命周期清理及预览原生交互"
+  ],
+  "complete_orca": false,
+  "new_real_model_inputs": 0,
+  "native_desktop_started": false,
+  "installed_source_sha256": "a328052f5dd52a9283090cb94ad312afb488ca28ef8d4ae58d2991fcb10e2b60",
+  "core_cleanup": {
+    "red_report": "cleanup-red-confirmation.json",
+    "before": {
+      "actual_candidates": 9,
+      "expected_candidates": 1,
+      "protected_records_misclassified": 8
+    },
+    "final_report": "cleanup-archives-final.log",
+    "scope": [
+      "current projection",
+      "historical thread",
+      "context archive projection",
+      "archived thread",
+      "nonempty or non-array attachment fields"
+    ],
+    "protected_records": 16,
+    "state": "source_package_and_installed_verified",
+    "original_candidate_not_installed": true
+  },
+  "delivery": {
+    "verification_directory": "/Users/coso/.codex/verification/hetu-orca-attachments-2026-12-02/cleanup-final",
+    "version": "0.17.7",
+    "source_sha256": "08070e57ebba0a2d4fa98417c83f83b1d5b3f9c2f702bcc98399568e5969104d",
+    "frozen_files": 5019,
+    "runtime_source_files": 3327,
+    "artifacts": 3159,
+    "package_workbench_single_run": 15,
+    "installed_workbench_single_run": 15,
+    "machine_checks": 10,
+    "native_computer_not_run": 1,
+    "mcp_single_run": 4,
+    "real_native_zero_model_restore": 2,
+    "cleanup_protected_records_each": 16,
+    "signature_verified": true,
+    "brand_icon_equal": true,
+    "protected_author_json": 10215,
+    "user_json_unchanged_during_swap": true,
+    "previous_package_retained": true,
+    "author_main_windows_at_swap": 0,
+    "native_desktop_started": false,
+    "new_real_model_requests": 0,
+    "completed_report": "completed.json",
+    "completed_report_sha256": "03ff5c59dffccddb72a6ca7d614f6f9abe72dc63df1eb28b264bdddc7861c485"
+  },
+  "preview_increment": {
+    "reference": "0ebba154500614b001e56b29465e0399049f31d8",
+    "source_sha256": "a2993cb5ad425dee7c63bba67e6d912cd7b252bbc8aa6247e5695b33d78839d9",
+    "version": "0.17.7",
+    "status": "installed_and_verified",
+    "source_files": 3329,
+    "artifact_files": 3159,
+    "package_signature_verified": true,
+    "brand_icon_verified": true,
+    "private_preview_inputs_excluded_from_mcp": true,
+    "packaged_workbench": {
+      "passed": 16,
+      "report": "/Users/coso/.codex/verification/hetu-orca-attachment-preview-2026-12-02/packaged-attachments.json",
+      "sha256": "ded0037f7cb694e894ff65e5718271d15e69cc33fa63bd3994477d7c1c0374b2"
+    },
+    "packaged_mcp_reflow": {
+      "passed": 2,
+      "report": "/Users/coso/.codex/verification/hetu-orca-attachment-preview-2026-12-02/mcp-reflow-current.json",
+      "sha256": "0223b57c59b2f6d0faad24edb48c8df4bc1f31544b9dae49e0c1bd59f1368f7d"
+    },
+    "installed_targeted": {
+      "passed": 2,
+      "report": "/Users/coso/.codex/verification/hetu-orca-attachment-preview-2026-12-02/installed-targeted.json",
+      "sha256": "8cc7049a1b2e8208825a858c2c31e1658881d271623829d1e88a4d5a248f433a"
+    },
+    "mcp_initial_preflight_failure": {
+      "reason": "missing baseline_fixture",
+      "failed_before_browser_business": 2,
+      "report": "/Users/coso/.codex/verification/hetu-orca-attachment-preview-2026-12-02/mcp-reflow.json"
+    },
+    "protected_author_json": 10215,
+    "previous_install_retained": true,
+    "native_desktop_started": false,
+    "real_model_requests": 0,
+    "remaining": [
+      "native clipboard and save dialog validation",
+      "attachment lifecycle and additional providers",
+      "original native TUI attachment and terminal host migration"
+    ],
+    "reference_evidence": [
+      "ev_5ea1c313a8b26b748d92a48efba59da8ed957c47d6d7b21021ccd290bd4e8d89",
+      "ev_c516da378a155210a5c65fa47e9d9cbc2dbf7fe5cc6be9a7e49edd892957b118",
+      "ev_9a8580b4d6ac14d5c8fa2ac57c36aaf0eee8f281b570fb9c12734747aacbdd7a"
+    ],
+    "lifecycle_followup_finding": "fnd_16"
+  },
+  "lifecycle_increment": {
+    "reference": "0ebba154500614b001e56b29465e0399049f31d8",
+    "source_sha256": "a328052f5dd52a9283090cb94ad312afb488ca28ef8d4ae58d2991fcb10e2b60",
+    "version": "0.17.7",
+    "status": "installed_and_verified",
+    "source_files": 3330,
+    "artifact_files": 3159,
+    "package_signature_verified": true,
+    "brand_icon_verified": true,
+    "private_inputs_excluded_from_mcp": true,
+    "packaged_workbench": {
+      "passed": 7,
+      "report": "/Users/coso/.codex/verification/hetu-orca-attachment-lifecycle-2026-12-02/packaged-attachments.json",
+      "sha256": "79854c68b6df1c7e011a500457e088ac852790cb8ea3c7f7d4a9ed841d231970"
+    },
+    "packaged_mcp_reflow": {
+      "passed": 2,
+      "report": "/Users/coso/.codex/verification/hetu-orca-attachment-lifecycle-2026-12-02/mcp-reflow.json",
+      "sha256": "4a6156040b72549bcc970084e74e0351e5ee63ce4579f1e1dcecfa76eddaa37b"
+    },
+    "source_retention": {
+      "passed": 2,
+      "path": "/Users/coso/.codex/verification/hetu-orca-attachment-lifecycle-2026-12-02/item-draft-retention.json",
+      "sha256": "92002d520ffbe46e504a82198a10228f1c424035b3de90db0dedd9cbc5ee04a5"
+    },
+    "installed_retention": {
+      "passed": 2,
+      "path": "/Users/coso/.codex/verification/hetu-orca-attachment-lifecycle-2026-12-02/installed-retention.json",
+      "sha256": "6ca0d79789156113ae2c0a62861821ffe7b89d1043dacda9facf0c004091ddf3"
+    },
+    "node_unit": {
+      "passed": 23,
+      "path": "/Users/coso/.codex/verification/hetu-orca-attachment-lifecycle-2026-12-02/unit.log",
+      "sha256": "1f2379c68ce063fc85c0b5010cca0da5f08b9f807bda10d04aeba46e29fc3f4f"
+    },
+    "core_external": {
+      "passed": 122,
+      "path": "/Users/coso/.codex/verification/hetu-orca-attachment-lifecycle-2026-12-02/core.log",
+      "sha256": "72f5a427ada3aab5d29b2a8b694198768788cfcca48ee302e4fb2af601b8e8d0"
+    },
+    "protected_author_json": 10215,
+    "previous_install_retained": true,
+    "native_desktop_started": false,
+    "real_model_requests": 0,
+    "remaining": [
+      "reclaim formerly referenced attachments after all durable references are gone",
+      "native clipboard and save dialog validation",
+      "other attachment providers and native terminal attachment",
+      "original terminal host migration"
+    ],
+    "reference_finding": "fnd_16",
+    "scope": "never-retained interrupted or committed uploads",
+    "legacy_compatible_retention": true,
+    "fixture_clock_advanced_days": 8
+  },
+  "reclaim_session_retention": {
+    "reference_claim_release": "ev_4031d60f21b01c34f3833e720380700f3d17573fb39a4af882454c9ed6a408c8",
+    "craft_proof": "ev_cdaf615bddb378abfeecccc7edce8ef51d6fd0f8296257bfa6450808a0ecfcc2",
+    "source_verification": {
+      "node_attachment_codex_fork": 81,
+      "node_external": 92,
+      "suite_overlap": true,
+      "headless": {
+        "path": "/Users/coso/.codex/verification/hetu-orca-retained-session-attachments-2026-12-02/headless-fixed.json",
+        "sha256": "e3aad5ab46e7ff220b08b4837d9a9d0c63229418a1086d4bcc8df7f77a60f409",
+        "passed": 16,
+        "failed": 0,
+        "skipped": 0,
+        "flaky": 0
+      },
+      "first_headless_attempt": {
+        "path": "/Users/coso/.codex/verification/hetu-orca-retained-session-attachments-2026-12-02/headless.log",
+        "phase": "browser_launch",
+        "result": "missing configured headless executable"
+      },
+      "desktop_build": "passed"
+    },
+    "scope": "session-owned attachments; only newly or again retained uploads are enrolled; Bot item-owned attachments still protected",
+    "actual_native_window": false,
+    "real_model_requests": 0
+  },
+  "reclaim_session_install": {
+    "completion": {
+      "path": "/Users/coso/.codex/verification/hetu-orca-retained-session-attachments-2026-12-02/completed.json",
+      "sha256": "92cafaba0d6468611c070891a3e90401c9d2dddf4c7b27dac4c55b68873b2ffe"
+    },
+    "source_sha256": "b3df9b6fe376866312ae878b01c42f230548aa7f25a4af57e84a46c4fafef52b",
+    "version": "0.17.7",
+    "status": "installed_verified",
+    "artifacts": 3159,
+    "protected_author_json": 10215,
+    "previous_application": "/Applications/.Hetu.previous-10557f28f0924a7ea4f19ae6415424b2.app",
+    "packaged": {
+      "source_sha256": "b3df9b6fe376866312ae878b01c42f230548aa7f25a4af57e84a46c4fafef52b",
+      "workbench": {
+        "passed": 7,
+        "report": "/Users/coso/.codex/verification/hetu-orca-retained-session-attachments-2026-12-02/packaged-attachments.json",
+        "sha256": "6636842bffe60e2322ecc8e7ce7534f5d4d2886956a3d7668420b41ddccb5471"
+      },
+      "mcp": {
+        "passed": 2,
+        "report": "/Users/coso/.codex/verification/hetu-orca-retained-session-attachments-2026-12-02/mcp-reflow.json",
+        "sha256": "533683f246feff6c7ec8bcb712c4239f2b1a08cca5af80dccaa5bace32be2529"
+      }
+    },
+    "installed": {
+      "passed": 3,
+      "path": "/Users/coso/.codex/verification/hetu-orca-retained-session-attachments-2026-12-02/installed-fixed.json",
+      "sha256": "2fccac2280b212ae313cdff1e036340c06c8d06c579e89ff8277e6a2ae31a84e"
+    },
+    "first_install_check": {
+      "phase": "browser_launch",
+      "result": "previous isolated Chromium cache missing after installation",
+      "path": "/Users/coso/.codex/verification/hetu-orca-retained-session-attachments-2026-12-02/installed-retention.log",
+      "sha256": "98dd4fcc44c76e5aa8d682caba15531a6fd741f180edc50cfb29ff556e225d08"
+    },
+    "package_retries": [
+      {
+        "reason": "Node v23 runtime without --permission",
+        "path": "/Users/coso/.codex/verification/hetu-orca-retained-session-attachments-2026-12-02/package.log",
+        "sha256": "4e86564c2345f1cfa10f4cae5f003eea5794cda226d89549256e8f1db72ab023"
+      },
+      {
+        "reason": "bundled Node not in original distribution layout used for license discovery",
+        "path": "/Users/coso/.codex/verification/hetu-orca-retained-session-attachments-2026-12-02/package-fixed.log",
+        "sha256": "6e661cd64b48ab9c6ba598534c271f297fb131db646492e381162f122929f6e5"
+      }
+    ],
+    "native_window_started": false,
+    "real_model_requests": 0,
+    "remaining": [
+      "Bot item-owned attachment retention and reclamation",
+      "other providers and native terminal attachments",
+      "full Orca alignment matrix"
+    ]
+  },
+  "bot_reply_journal_retention": {
+    "scope": "desktop Bot item reply journal pre-retains fixed attachments; recovery queries original operation",
+    "node_passed": 26,
+    "typecheck": true,
+    "headless": {
+      "passed": 3,
+      "path": "/Users/coso/.codex/verification/hetu-orca-retained-session-attachments-2026-12-02/bot-reply-journal.json",
+      "sha256": "e0dff1d8a2a527d0152ccc3bfbbb7b677cabc8ebf7a20f436b2595abe57898f7"
+    },
+    "installed": false
+  },
+  "reclaim_bot_item_install": {
+    "completion": {
+      "path": "/Users/coso/.codex/verification/hetu-orca-item-attachment-reclaim-2026-12-02/completed.json",
+      "sha256": "0082433819a918eb21ed8603def556756a41577ee4d289b5ec514f6eb7aa26da"
+    },
+    "source_sha256": "23dc6614f07dd8d2f16a8868bc2072bf264c39cbcc32c58aeb8f968b6dd09a37",
+    "version": "0.17.7",
+    "status": "installed_verified_attachment_scope",
+    "artifacts": 3159,
+    "protected_author_json": 10215,
+    "previous_application": "/Applications/.Hetu.previous-75caf53374894964b94e0033710deea7.app",
+    "source_headless": {
+      "passed": 7,
+      "path": "/Users/coso/.codex/verification/hetu-orca-item-attachment-reclaim-2026-12-02/source-headless.json",
+      "sha256": "c82d74126d6c433f067724c38182e72bb688c0f1fa306ad4117e2ce92d2a7d70"
+    },
+    "core": {
+      "passed": 123,
+      "path": "/Users/coso/.codex/verification/hetu-orca-item-attachment-reclaim-2026-12-02/core.log",
+      "sha256": "90de037705e836a686fcea91688d1ed6a9936b061df79000bafa42e38115591c"
+    },
+    "external": {
+      "passed": 94,
+      "path": "/Users/coso/.codex/verification/hetu-orca-item-attachment-reclaim-2026-12-02/external.log",
+      "sha256": "f1f64555937658dfb4057ed35df8d4d6ec77752bc45b23bc8159f320c41a4017"
+    },
+    "packaged_attachments": {
+      "passed": 7,
+      "path": "/Users/coso/.codex/verification/hetu-orca-item-attachment-reclaim-2026-12-02/packaged-attachments.json",
+      "sha256": "3a8e1b4ab72a7937266e7d35a0896a8f678e39e0c728e8529591717060385fa7"
+    },
+    "installed_attachments": {
+      "passed": 3,
+      "path": "/Users/coso/.codex/verification/hetu-orca-item-attachment-reclaim-2026-12-02/installed-retention.json",
+      "sha256": "d1e641d7df63ff034b750e0eef6f30de00c50f10a1248715c8ebbf7a47043924"
+    },
+    "mcp_reflow_chrome_158": {
+      "candidate_failed": 2,
+      "baseline_failed": 1,
+      "same_navigation_timeout": true,
+      "unchanged_mcp_resources": 6,
+      "pinned_chromium_recheck": {
+        "passed": 2,
+        "browser": "Chromium 156 (Playwright pinned)",
+        "path": "/Users/coso/.codex/verification/hetu-orca-item-attachment-reclaim-2026-12-02/mcp-pinned.json",
+        "sha256": "7b36077005feaf3ba17724fcfe5e65a69ad0b5c482a77c04bc9d3494aa2a5d21"
+      },
+      "candidate": {
+        "path": "/Users/coso/.codex/verification/hetu-orca-item-attachment-reclaim-2026-12-02/mcp-reflow.json",
+        "sha256": "1a3f0b2f78a5cf35ebd3e64e2f2459453c9d6c5dc99a78b6604fae467b5ea473"
+      },
+      "baseline": {
+        "path": "/Users/coso/.codex/verification/hetu-orca-item-attachment-reclaim-2026-12-02/mcp-prior-chrome.json",
+        "sha256": "3603ba4133f9dd35a3dcb5748e2c122befcb7f2269d8b6280e4a09a4f1204dc0"
+      }
+    },
+    "native_window_started": false,
+    "real_model_requests": 0,
+    "legacy_item_attachments": "retained when original desktop references cannot be completely identified"
+  },
+  "native_attachment_content_security_policy": {
+    "linux_environment": "Ubuntu 24.04 ARM64 Rosetta、Jammy x64 根目录、Xvfb、Openbox、X11 剪贴板和 GTK",
+    "linux_baseline": "0.17.7/ecb66b3b",
+    "linux_revised_scope": "同一随包 Electron，仅改变主进程响应的独立工作台图片来源策略",
+    "engine": "真实 Codex 0.173.0 App Server 和本机环回响应",
+    "verified": [
+      "原桌面 CSP 记录 img-src 阻止 blob 请求，预览报告无法解码。",
+      "系统剪贴板粘贴后在应用打开预览。先换成纯文字剪贴板，再点击复制 PNG。读回 X11 的 PNG 与原 32×20 像素逐一一致。Escape 回到缩略图。",
+      "使用实际 GTK 选择文件，保存取消不落盘，确认后的副本字节与原件一致。",
+      "本机模型环回仅接受一次原提交。正常关闭再启动后读回相同会话、线程与两项附件引用，随后显式停止该会话并正常退出。重开探针换用新的调试端口。",
+      "桌面类型检查与构建、两条无头附件用例通过。新增的独立 Electron 回归已收集。"
+    ],
+    "macos_install": {
+      "version": "0.17.7/a6343f92",
+      "source_sha256": "a6343f92a17c6270167c177836a9fba8dcc5bc8c134a732d652b70e3ca3b985e",
+      "bundle_entries": 3176,
+      "developer_signature_verified": true,
+      "previous_bundle_retained": false
+    },
+    "craft_anything": {
+      "linux_finding": "fnd_86",
+      "macos_install_finding": "fnd_85",
+      "before": "ev_f83d82c5354237e2297ceb3de23466a266b81da64b2d4c459374fe9ccf26baf5",
+      "linux_native": "ev_355a4f403be28ea1ad2dd89e71928989ff9935c869230ecd357bb41801aededd",
+      "original_session_reopen": "ev_c746d58bff4ba5fa41e361cafd57fac8e3def828d49c24336139100c6275746d",
+      "macos_install": "ev_3db19816dd39a48de367325449caab885df9da8bc2bc44808d84b477d984553e"
+    }
+  },
+  "text_attachment_preview": {
+    "reference": "Orca 0ebba154500614b001e56b29465e0399049f31d8 按可见范围读取文本附件，提供 16 MiB 全文复制和原文件保存。",
+    "headless": {
+      "passed": 10,
+      "verified": [
+        "首尾键盘跳转、读取失败原位重试及 Esc 返回原入口",
+        "固定引用、UTF-8 与 CRLF、关闭期间迟到读取不触发复制",
+        "空文件、超过 16 MiB 的复制限制、无效 UTF-8 原字节保存",
+        "320 像素视口的浅色与深色预览"
+      ]
+    },
+    "external_execution_passed": 123,
+    "mcp_stdio_reflow_passed": 2,
+    "isolated_electron": {
+      "environment": "Ubuntu 24.04 ARM64、Rosetta x64、Jammy x64 根目录、Xvfb、Openbox、Electron 42",
+      "verified": [
+        "GTK 实际选择、保存取消、保存副本字节",
+        "X11 系统剪贴板复制的 UTF-8 和 CRLF 字节与原文件一致",
+        "实际 Codex 本机环回投递一次，重开读回原会话、原线程和两个固定附件",
+        "重开的历史文本附件能够再次复制，字节一致，同一入口恢复焦点"
+      ],
+      "recovery": [
+        "初次启动在 chroot 缺少 X11 授权，传入隔离 Xvfb 生成的 Xauthority 后通过",
+        "重开时临时 CDP 端口被占用，换新端口后在同一测试资料目录独立补验"
+      ]
+    },
+    "macos_install": {
+      "version": "0.17.7/d3d44dbd",
+      "source_sha256": "d3d44dbd5f772cfb87e052bf54e22da3e74bb5c6dec2bb20f1c0235e02c4f5ba",
+      "bundle_entries": 3176,
+      "developer_signature_verified": true,
+      "previous_bundle_retained": false,
+      "native_attachment_interaction_verified": false
+    },
+    "craft_anything": {
+      "reference_and_implementation": "fnd_89",
+      "native_attachment": "fnd_90",
+      "macos_install": "fnd_91",
+      "linux_clipboard_and_save": "ev_4ae6fb44abe00779a21cf6383ef34a41fc9eb8670061fa7b6796d53102be6597",
+      "linux_reopen": "ev_a6d9215ba44785e45807eb2f140ab7810f770c34eb19e8d02db7f1ceb445ed1c",
+      "macos_install_receipt": "ev_123674936165ce3e77e124ca0c00b4e08ed7dc05c54216c77904968b3fb92327"
+    }
+  },
+  "image_context_menu": {
+    "reference": "Orca 0ebba154500614b001e56b29465e0399049f31d8 在聊天缩略图与预览提供 Copy image，菜单交互保留预览。",
+    "linux_environment": "Ubuntu 24.04 ARM64 Rosetta、Jammy x64 根目录、Xvfb、Openbox、X11 系统剪贴板和装配的 Electron 加更新后的独立桌面渲染资源",
+    "verified": [
+      "缩略图右键点复制图片后保留原缩略图焦点和原分辨率。",
+      "预览右键后第一次 Escape 关闭菜单并返回预览。Shift+F10 打开键盘菜单，Enter 复制并保持预览，再按 Escape 返回缩略图。",
+      "两次系统剪贴板 PNG 均与原 32×20 像素逐一一致。隔离 Codex 会话显式停止，Electron 正常退出。",
+      "8 条无头附件回归、桌面类型检查与构建通过。"
+    ],
+    "macos_install": {
+      "source_sha256": "f6b4a4599fb3687b9b9b2def281a92c4fffca11e90161c615eb5d27d50771319",
+      "bundle_entries": 3176,
+      "developer_signature_verified": true,
+      "previous_bundle_retained": false
+    },
+    "craft_anything": {
+      "linux_finding": "fnd_88",
+      "macos_install_finding": "fnd_87",
+      "orca_context_menu": "ev_225fdf6b196af6592317be248130e6a5fefb587fe2a48e3739e3c76753d2b7b3",
+      "headless": "ev_706dce2d0e09cb114b36a0f7c0054ef6e4134faf0305c5d44194d7919c3bf0b2",
+      "linux_native": "ev_9814493606d10f36a20bddbeae19f48a51faeafe92ab6458960f6d084dd48e64",
+      "macos_install": "ev_33e61d9e6ba96a63c51c3b598d7a5c48d4b39ef3f1f4483659ddac7e545341ce"
+    }
+  },
+  "provider_image_install": {
+    "completion": {
+      "path": "/Users/coso/.codex/verification/hetu-orca-provider-images-2026-12-02/completed.json",
+      "sha256": "3e463b67b82c927640eb9459d38180478cd6f20272fc5afed59d0a1e6d82ece2"
+    },
+    "source_sha256": "20e0677c5716e892155ad14b26274ba7d821612400c4fc0acb881af3d07281c2",
+    "status": "installed_verified_provider_image_scope",
+    "external_node": {
+      "path": "/Users/coso/.codex/verification/hetu-orca-provider-images-2026-12-02/candidate-external.log",
+      "sha256": "44cbaad5694a2aed5b59f32422309c07ab5daf3634dd274a539cc05aa2e310c3",
+      "passed": 98
+    },
+    "runtime_headless": {
+      "path": "/Users/coso/.codex/verification/hetu-orca-provider-images-2026-12-02/packaged-attachments.json",
+      "sha256": "b9431dc9e1aa57e9aa73335713f2ad38363e1ff0284215e0a458349f7ed7683d",
+      "passed": 8
+    },
+    "installed_headless": {
+      "path": "/Users/coso/.codex/verification/hetu-orca-provider-images-2026-12-02/installed-pi.json",
+      "sha256": "6736a7c1eb7ed804f190f6f7582b7b6a8f79265e7283a6d70ba1c434ce9dfb57",
+      "passed": 3
+    },
+    "mcp_reflow": {
+      "path": "/Users/coso/.codex/verification/hetu-orca-provider-images-2026-12-02/mcp-reflow.json",
+      "sha256": "2ae33f390ed1ff1442e2d3611e84012976e5faf1b12bdfa108374af8b4d20697",
+      "passed": 2
+    }
+  }
+}

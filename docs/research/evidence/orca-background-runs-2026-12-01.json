@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "status": "source_verified_schedule_ui_and_package_pending",
+  "status": "source_increment_integrated_in_installed_memory_upkeep",
   "scope": "Codex仅回复适配与Core固定手动记忆运行，不含自动时段或计划设置",
   "reference": {
     "craft_project": "/Users/coso/.codex/verification/hetu-orca-bot-access-2026-11-30/craft.cany",
@@ -120,5 +120,14 @@
     "原生同视口、IME、读屏、MCP宿主及跨平台",
     "其他Orca GUI领域"
   ],
-  "whole_orca_gui_completed": false
+  "whole_orca_gui_completed": false,
+  "integrated_delivery": {
+    "evidence": "docs/research/evidence/orca-memory-upkeep-2026-12-01.json",
+    "source_sha256": "fa9fbf22bbf7529acce98cc4b1075f8bd150344a7797985b3a872c9107a84219",
+    "version": "0.17.0",
+    "installed": true,
+    "package_headless": 100,
+    "installed_headless": 68,
+    "note": "原源码和原失败回执保持本文件所记范围；自动时段、两设置宿主及最终包体安装状态以该集成证据为准。"
+  }
 }

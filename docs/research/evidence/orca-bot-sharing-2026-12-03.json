@@ -1,0 +1,89 @@
+{
+  "reference": {
+    "version": "1.4.284",
+    "commit": "0ebba154500614b001e56b29465e0399049f31d8",
+    "craft_anything": {
+      "prepare": "ev_f187b2cdeeb16b36f531bcb88c315784c64660d22deeab41d517bf983c582dce",
+      "allowlist": "ev_9c3b3af285dbbe5e49f9b2789b9f45fda0433b6cc675c2300705e2b50f32d2bc",
+      "defaults": "ev_47c6c23890b7f63d44639ac0387c57e1cee0e77163a31d0980a6f8f156649cf3",
+      "lifecycle": "ev_d15393e5197b79f72f194000dc699714b769c3e95d18f9387fd73a5fa2bf45f1",
+      "headless": "ev_25d8df0b482bc61d12f80345e0deb154bb4f2e6f189d66b0821ed09b2a49009c",
+      "receiver": "ev_dbef6bc82477e5f4a95a9172f417dcd536e2cc58080b452a9b65f7dbe5fc0daf",
+      "native_shared_links": "ev_ee2622a4e26f43874d10860d452d309a50a32b5f14f0f1eb5e696573098da7b5",
+      "real_core_fixture": "ev_4df33d83d7b6bdc3cdfb5735a80514f11b52b4e25868c2c8179e0752466bef21",
+      "fixed_import": "ev_1dd542a8d309772ad2b1437becd48bf6db335d6576ee867139ca0a1fd6abfbe9",
+      "project_skill_reference": "ev_db2963361071aab27dc857dbf51d7440027fb6fdfc4bab2062809b7ce9c5456e",
+      "project_and_outside_skill_fixture": "ev_6fd734947f010da266a329211060f0b7eb6c63faa4c0a5561120e9978a8ac2ed"
+    }
+  },
+  "preview": {
+    "source": "apps/desktop/tests/headless/bot-share.spec.ts",
+    "result": {
+      "headless_passed": 1,
+      "core_settings_passed": 2,
+      "desktop_build": "passed",
+      "capability_map": "passed"
+    },
+    "cases": [
+      "global and Bot settings",
+      "fixed document after source edit",
+      "memory opt-in",
+      "cross-Bot denial",
+      "unsupported skill files and tool credentials excluded",
+      "focus and narrow layout",
+      "candidate replaced and released",
+      "registered project skill files",
+      "outside skill initially metadata only",
+      "explicit opt-in bound to resolved directory",
+      "old opt-in rejected after retarget"
+    ],
+    "fixture_corrections": [
+      "acknowledge accepts only the operation key",
+      "tool header uses the existing name/value contract",
+      "wait for async checkbox update and use desktop-width workspace navigation"
+    ],
+    "installed": "0.17.7/aeeea3ac",
+    "pending": [
+      "native comparison",
+      "updated signed bundle"
+    ]
+  },
+  "link_lifecycle": {
+    "implementation": [
+      "apps/website/server/bot-shares.mjs",
+      "core/src/external_execution/bot_share_receive.rs",
+      "apps/desktop/src/main/bot-share-publication.ts"
+    ],
+    "result": {
+      "sqlite_passed": 29,
+      "local_d1_passed": 29,
+      "desktop_types": "passed",
+      "website_pages": 228,
+      "pages_worker": "passed"
+    },
+    "cases": [
+      "same-key concurrent publish and receipt recovery",
+      "versioned update of original link",
+      "stale receive refusal",
+      "no public read after revoke",
+      "atomic receive and its receipt after revoke",
+      "fixed soul, selected memory, documentation only skills, selected tool without credentials",
+      "paused imported automation and source provenance",
+      "account-isolated global directory and remote revoke recovery",
+      "restore previous picks and origin-bound outside choice only for current account and published version"
+    ],
+    "pending": [
+      "standalone Skill links",
+      "native visual verification",
+      "deployed D1 and signed app"
+    ],
+    "targeted_latest_runs": {
+      "sqlite_passed": 2,
+      "local_d1_passed": 2,
+      "desktop_headless_passed": 1
+    },
+    "fixture_corrections": [
+      "compare imported skills by fixed path, not by array offset"
+    ]
+  }
+}

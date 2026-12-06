@@ -1,5 +1,7 @@
 # MCP 与 Agent 接入
 
+固定任务交接使用已发现的稳定工具定位任务、读取输入和提交候选。外部 Agent 也可通过独立 CLI 执行相同应用动作。MCP App 在宿主提供工具结果通知时用它触发回读，在重开或宿主提供的合适可见时机补读，并提供手动刷新。首次固定交接的步骤与工具映射见[30 接口合同](30-应用API详细设计.md#固定交接与成果回传接口)。
+
 ## 外部执行工具
 
 稳定MCP通过精简目录的 `hetu_inspect_collaboration` 发现 `hetu.sessions.request`、`hetu.bots.request`、`hetu.computer.request`，再用 `hetu_call_action` 调用；完整工具目录及App另提供 `hetu_sessions`、`hetu_bots`、`hetu_computer` 别名，对应[30外部执行应用入口](30-应用API详细设计.md#外部执行应用入口)。先以 `method=capabilities`发现当前Schema，再选择已安装提供方、固定会话或原窗口；不因目录登记推定模型、认证或平台可用。

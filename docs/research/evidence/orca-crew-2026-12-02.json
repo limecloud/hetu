@@ -1,0 +1,61 @@
+{
+  "reference": {
+    "orca_commit": "0ebba154500614b001e56b29465e0399049f31d8",
+    "crew_query_watch": "ev_2d4f43bb7bbe8fa72224263ea4fc319066461da81c3e4f56211b2e833131bc5b",
+    "dispatch": "ev_5812b6f472e9ad74cd11c8715df705a019ea6db11de39fc7417c94d5815ccb00",
+    "worker_dock": "ev_d4a9238b94c5e7dc0ce86164261fe53eeb9892cc3c0128d880dbb62ed14f9389"
+  },
+  "installation": {
+    "version": "0.17.7",
+    "source_sha256": "c2db5781571401f1f62966c459c366db451866aa88ba2c2d083a592656debd92",
+    "bundle": "/Applications/Hetu.app",
+    "rollback_bundle": "/Applications/Hetu.previous-c2db5781.app",
+    "artifact_count": 3163,
+    "author_json_count": 10215,
+    "author_json_identical": true,
+    "receipt": "ev_8cf21abe0c008f6d144b282bbf9f1d91eff88d0c2c24acbf46c27ea2c3b1a49d"
+  },
+  "verification": {
+    "agent_tests_passed": 264,
+    "source_headless_passed": 3,
+    "source_crew_receipt": "ev_2b01bed16c29b70be6f74c4572f277d370fdda72e278060cc3e10dc23b121369",
+    "candidate_crew_passed": 1,
+    "installed_crew_passed": 1,
+    "installed_crew_receipt": "ev_5bde9cdacce2a12a796a10d9d80a787eec8cf61fc718008f16c959dfdedc1848",
+    "scope": "隔离 Codex 协议夹具，单次派发、丢失回执、原键回读、未知围栏、历史分页、草稿、窗口视图重开",
+    "native_electron_window_launched": false,
+    "external_model_requests": 0
+  },
+  "mcp_app": {
+    "first_run_headless_browser": "本机 Google Chrome 158.0.8127.89",
+    "candidate_failures": 3,
+    "previous_installed_baseline_same_failure": true,
+    "failure": "项目导航点击结束后侧栏保持原层级。DOM 命中结果包含按钮，iframe 点击审计未记录该点击。",
+    "hit_evidence": "ev_d9d072d1f4cb02aacadb2f9f8ffe240df8474138bf02a5b3dcba167f056619df",
+    "follow_up": "Playwright 锁定的 Chrome Headless Shell v1248 中，完整 stdio 业务及浅暗窄窗三条通过。真实图形宿主和系统 Chrome 158 点击兼容性继续验收。",
+    "locked_browser_receipt": "ev_0a948e600bb0b661350f6aec87c12459a194eec92f064bc12cd4739b91c54a4f"
+  },
+  "crew_stop": {
+    "source_sha256": "cfb6efc7364f4b0220c67f3332452c22dedb4de497fc998707adba4236c489ba",
+    "rollback_bundle": "/Applications/Hetu.previous-cfb6efc7.app",
+    "installation_receipt": "ev_fbcd8e1e62476dffd082491e433e0ce655348ffeb77036000524c9a4e52c167d",
+    "source_headless_passed": 2,
+    "candidate_headless_passed": 2,
+    "installed_headless_passed": 2,
+    "native_codex_source": "ev_efc0b766ca0c309b58dde9ce7ef5ddc8dfc02199bdcef5b6fa413c98bc4f56e9",
+    "native_codex_installed": "ev_a186ecd7a2a99ebb913de765599e6c81f52ae39054f0cd72b100aaee8e1263fd",
+    "scope": "独立 Codex 宿主保留原两个线程和工作草稿，回环模型驱动实际 Codex 0.172.0 轮次并核对针对同一轮次的中断。"
+  },
+  "crew_machine": {
+    "source_sha256": "2b6877cec3b3aa60d9f710441b27a17bd009b3227b554ef75aeb3a6c86da3c1b",
+    "rollback_bundle": "/Applications/Hetu.previous-2b6877ce.app",
+    "installation_receipt": "ev_44953a087921228acbf711485e617093e38a72a61dad153b52a8dcc16942bc6b",
+    "cli_source": "ev_6a2b9c2643742a6456fc9cea58f8de8e58d99e28395c5aa9adf24f69f5d493fe",
+    "mcp_cli_candidate": "ev_6448482f5da403e5debe14f93b4dedfc7df7ff20f92d6d2ed153f90d846a3ad1",
+    "mcp_cli_installed": "ev_4764f3805c86c6e3ee35d8989718019d1ffffdc08e5e6395baa391c50270d081",
+    "external_tests_passed": 99,
+    "broker_tests_passed": 6,
+    "installed_headless_crew_passed": 2
+  },
+  "open": ["Crew 执行方回报、协调者审批与执行资源生命周期", "真实 Orca 与河图原生工作面", "完整验收矩阵其余条目"]
+}

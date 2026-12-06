@@ -1,0 +1,42 @@
+{
+  "date": "2026-12-03",
+  "orca_reference_commit": "0ebba154500614b001e56b29465e0399049f31d8",
+  "orca_reference_evidence": "ev_693bf87ac30ca287eae76d1bd3975f0ed1085275b3749cec0f55ff79de29b05f",
+  "verification_evidence": "ev_9c17716fc3b02d3649fdf7d9ef98712c8ef2a476e86f8a11230b9ad3193a0941",
+  "source_native_cli_mcp_and_pty": {
+    "engine": "Claude Code 2.1.332",
+    "public_cli_and_mcp": true,
+    "same_original_pty_pid": true,
+    "same_original_native_session": true,
+    "distinct_original_turns": true,
+    "author_draft_blocks_followup": true,
+    "retention_inherited": true,
+    "only_successor_may_close": true,
+    "original_report_remains_readable": true,
+    "native_inbox_tool_received_original_note": true,
+    "automatically_submitted_one_notice": true,
+    "first_ack_suppressed": true,
+    "draft_blocked_notice": true,
+    "raw_pty_buffer_preserved": true,
+    "remains_queued_during_active_notification": true,
+    "original_report_did_not_change": true,
+    "controller_restart_same_pty_and_receipt": true,
+    "fixed_note_recipient": true,
+    "cross_reader_and_generation_rejected": true,
+    "original_message_replay_and_content_conflict": true,
+    "browsing_and_pagination": true,
+    "acknowledgement_shared_and_idempotent": true,
+    "read_after_original_pty_close": true,
+    "loopback_requests": 4
+  },
+  "source_tests_passed": 16,
+  "model_transport": "隔离 SSE 回环，提供方为本机测试夹具。",
+  "retest": "首轮控制端重启专项遗漏 start 的旧输入代次。改用公开 Schema 所需的确切代次后通过。",
+  "install_under_user_test": "e3536096",
+  "pending": [
+    "新源码候选与原生界面验收",
+    "真实工具审批待答、待答解除后的自动通知和原生结束后自动关闭专项",
+    "其他终端提供方、来源与跨平台矩阵"
+  ],
+  "additional_evidence": "ev_0fe1ac1d72c0d6a4e39e4c52758c31fb2a92cb8c3ddd98dd03e576e5f764f490"
+}

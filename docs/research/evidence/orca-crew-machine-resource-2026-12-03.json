@@ -1,0 +1,56 @@
+{
+  "reference": {
+    "orca_commit": "0ebba154500614b001e56b29465e0399049f31d8",
+    "worker_resource_control": "ev_9d29151763b3999b097a2b7ac4ccb642e19ace2be65e02ed863a8bb6370cf9a6"
+  },
+  "verification": {
+    "core_external_execution_passed": 123,
+    "core_external_execution": "ev_0656189416aab37dd24cb7206498ded5b4d74b78b5dfa0bbc48087e6f00ad335",
+    "desktop_external_execution_passed": 100,
+    "desktop_external_execution": "ev_5701a8fd8c6e056b0d069450977821d4034e7d2d2b3da07ecf818711f9efe4c8",
+    "source_native_explicit_close": "ev_ba6f60d548e43fd9e0bcd58672dd084236f88a9016528ac6dc88710816851e1f",
+    "source_native_automatic_close": "ev_91d3835f0dfd9daef847c7adedd2552d2d39c382c029e341d274a368a68058ab",
+    "candidate_native_explicit_close": "ev_e4e67b790dc4e1ffdf146f62204a7d12f06ecdb5fb990a839f48737804a89f47",
+    "candidate_native_automatic_close": "ev_8189b02772b92ff4de19ad6b2e20bbb4066559a18638c4c62011610ef4ec8d7e",
+    "native_engine": "Codex CLI 0.172.0",
+    "external_model_calls": 0,
+    "initial_harness_scope_error": "ev_4c8389a801fea3224f4564b70cb23d238e7c538856679003c4329804e26c0b58",
+    "initial_concurrent_lookup_failed": "ev_7eefb36e330abce67b565d5a1f4ee4519ca84845bf4708fd90648d8865a652e2",
+    "concurrent_lookup_fix": "关闭持有派发租约期间，状态查询仍可沿原派发返回已落盘状态。",
+    "candidate_desktop_initial": "ev_6de3f1f32d34fd2518d70344fb0f7da5d02fa780e8d66ba193cbbf97099e2ec8",
+    "candidate_desktop_failure_trace": "ev_e06afa6b9d34985d7ca66338b575030f86d768fff4fbd6b37c3aff0e52e7b24e",
+    "initial_receipt_reconciliation": "ev_a7b5cd58331ed78bbc0c5f74f4a197005fe0f27dc3dd80cf968899493d620958",
+    "initial_receipt_package": "ev_7a484f06737c3c3048035bcb72e40d68b3bc38d1775885e5c952a3a053b51ad9",
+    "receipt_corrections": [
+      "会话快照暂缺原消息或只含较早尝试时，界面保留查询已核对的送达状态。",
+      "引擎明确拒绝轮次内送达时，宿主持久撤销该尝试并通知界面按原键查询等待状态。",
+      "首个送达修复包的源码在签名期间变化，装配校验拒绝发布，最终按新源码重新装配。"
+    ],
+    "agent_tests_passed": 266,
+    "agent_tests": "ev_bb4e2ef30d9bc5c6373967763eff51d674a145f3fef45d46538d1b44eeb03d86",
+    "receipt_repeat_passed": 6,
+    "receipt_repeat": "ev_55afbcda87661da39da8ce74e76e0d09a4ea9ce45738761a5bdd1de7b0e86c1e",
+    "final_source_headless_passed": 24,
+    "final_source_headless": "ev_fa6a0e2c8f58a09f6efbd834ac46778fe2c4a418bde957df2327a4eec5b0decd",
+    "final_candidate_headless_passed": 24,
+    "final_candidate_headless": "ev_af449b65a1e881f19f573419c6e20b285375baec5c21ea91f5924bac53a96d10",
+    "final_candidate_native_explicit_close": "ev_3eeb4177decbbe52ee48ec6140c0bc70b2319e7eb62eab53d157f0834e6bfa62",
+    "final_candidate_native_automatic_close": "ev_f20fea52c659bdb0108190fe25d04411d796a956b3c174ea1074b2c793b1c1bd"
+  },
+  "candidate": {
+    "version": "0.17.7",
+    "platform": "macOS arm64",
+    "source_sha256": "cbd5d25a0966c64454ca8c3d0df030c2e1831a48833919bc6800023a92edb60f",
+    "app_artifact_count": 3163,
+    "integrity": "ev_bacc151afef025f94e234193c5714692f622767d60104c3e627407b800bc6496",
+    "installed": false,
+    "original_install_source_prefix": "8f8bb517",
+    "native_electron_window_launched": false
+  },
+  "final_candidate": {
+    "source_sha256": "a2346be7ea1a38ea1c35cf4af77c7d8539f959ed6bb781bafa9da6e20ec54a0f",
+    "app_artifact_count": 3163,
+    "integrity": "ev_b1d0c4eb0cfbad494de75c24ef6f736d75178d04f5bdc35111c978e438b247d0",
+    "installed": false
+  }
+}

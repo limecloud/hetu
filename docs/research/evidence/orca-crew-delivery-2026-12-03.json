@@ -1,0 +1,32 @@
+{
+  "reference": {
+    "orca_commit": "0ebba154500614b001e56b29465e0399049f31d8",
+    "structured_mail_custody": "ev_de5692371f59fb34f114498ccbd70d7d86ecd76502b395f97d52590c4622f7f6",
+    "codex_steer_source": "ev_af2736096ea10d9eb172ffbdc3349c817c7e02f4de4e6561b52587667aa8e6c0",
+    "codex_steer_protocol_probe": "ev_73ad08b83649d8afd2a607cbe7054658de292b5f53f1e8dbc04f1656f0bf74ba",
+    "codex_queue_persistence_probe": "ev_7881bc8d0527b1e6ae185e06ca5c97b87d38dc94a9a4f3380d1028087c6ce7eb"
+  },
+  "verification": {
+    "agent_tests_passed": 265,
+    "agent_result": "ev_2dd2b88219fb850f44e482d2377199a00c32f129af4450f32d4ee363d21d6a78",
+    "source_hosted_crew_passed": 8,
+    "source_hosted_crew_run": "ev_1260f8ece70028d19f120d4577c40ac63ba6dcbcde02d733ddd30e499a4133df",
+    "candidate_crew_passed": 8,
+    "candidate_crew_run": "ev_f11f0d450766e648038ba9a1e91eaaa1d68e1cce9ac4899b2ec5fa43c74a1b3e",
+    "candidate_codex_with_loopback_provider": "ev_5e7f731e0d481df67dc1c1660c1b9ece50f79428c0afbb8549c0fc08c83e81ed",
+    "external_model_calls": 0,
+    "initial_steer_regression": "ev_aa6ef5c39385f0b8ba2c7c7cfacebd9e8d5e7369411cf78cbb8d31722bfd3f4b",
+    "initial_steer_correction": "明确缺少原生方法时从当前输入记录重新投影等待。派发表单读取刷新期间保留编辑，提交仍等待当前候选返回。",
+    "interrupted_candidate": "ev_1a9a966ac849f1d3a50a0676ef988bfbab99f41f7a8a46641e09d11d7e88d455",
+    "interrupted_candidate_correction": "保留入口兼容错误提示后，用固定源码重新装配。真实宿主交接验证只由接管后的控制端关闭两个原宿主。"
+  },
+  "candidate": {
+    "version": "0.17.7",
+    "platform": "macOS arm64",
+    "source_sha256": "a037982c2f4993f13628b22de5b68b03892cec9693d8ec2c2ad1cb0b516272e5",
+    "artifact_count": 3163,
+    "integrity": "ev_d0dc1472d433a7605a2e2426f55b21a76d8e9695d3b8f313a650b2b9329634c5",
+    "installed": false,
+    "native_electron_window_launched": false
+  }
+}

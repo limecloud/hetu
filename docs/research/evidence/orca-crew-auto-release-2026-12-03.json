@@ -1,0 +1,45 @@
+{
+  "reference": {
+    "orca_commit": "0ebba154500614b001e56b29465e0399049f31d8",
+    "default_settings": "ev_a4754624200779c9da9dedd55a0c2095e02ee62a400a636b03c67e993fb058a4",
+    "grace_period": "ev_99816d6af3105f737ec941e5441ebb0fc30be748cf310bc0a99b6ef067d1f6d8",
+    "suspend_and_restart": "ev_c43537ba61b9988502becf703beb094303a97ab6a42dd232f4a96166fed30cf4"
+  },
+  "verification": {
+    "core_local_settings_passed": 21,
+    "core_local_settings": "ev_66ebffc32d105f63fb069508cb44e80fc30ab59e126b7a0aee54286d44a1434c",
+    "agent_tests_passed": 265,
+    "agent_tests": "ev_b8a2e409a72d4c01e871bc36ac33dae0266529ccd6536e08af670c81c42afc6d",
+    "external_execution_tests_passed": 99,
+    "external_execution": "ev_a0f466eaf013bfd314d78019e6cba60955b3ed9cf9b7072c79bd83c976d136db",
+    "source_headless_passed": 21,
+    "source_headless": "ev_edfa55a6222b8e5871ef485b9175f610a598f95f8317802f30c7d96d665bd059",
+    "source_native": "ev_9bc8a548f195b4973e362660f0f771b43d47a4134572b7aebd9670649f4e997e",
+    "source_native_elapsed_ms": 120143,
+    "candidate_headless_passed": 21,
+    "candidate_headless": "ev_db3cc314cc8e2f73e7cca994c945d0144eb535452dd4571179f59fae68ed3eb4",
+    "candidate_native": "ev_5abebb8d70cde5edd1d85b0508cd55d5c8623f29293a8d973a43261df9446ac8",
+    "candidate_native_elapsed_ms": 120152,
+    "external_model_calls": 0,
+    "initial_agent_type_stripping": "ev_c7619fc5b15e62ab0f367fb1cc15e0204887a2ab9be814ce46e3147c7995e4c0",
+    "initial_candidate_source_changed": "ev_5c7c956b65e3cb1c4b25a68d93da512ac8f80f3e283b6d468847dcaafc6e28e8",
+    "corrections": [
+      "构造器参数属性改为普通字段，使 Node 的仅移除类型模式可直接载入。",
+      "首轮装配期间再生成机器能力地图触发源摘要门禁。先验证能力地图再冻结源码重建。"
+    ]
+  },
+  "candidate": {
+    "version": "0.17.7",
+    "platform": "macOS arm64",
+    "source_sha256": "1c71b3b6ef3e7ce54b7e34b65ea7feaaf833e9831a85d56f9eaf72b988bbb839",
+    "app_artifact_count": 3163,
+    "integrity": "ev_2e6f8dea1a9a322783e0a2e9b3654baa7d911650b0907ebd3b49627fbda1bd79",
+    "installed": false,
+    "original_install_source_prefix": "8f8bb517",
+    "native_electron_window_launched": false
+  },
+  "open": [
+    "本批自动关闭覆盖独立桌面的受管 Codex 聊天与控制端重接。原生 Electron 重启和真实设置点击待验。",
+    "资源转交、切换终端和无窗口资源继续对齐。"
+  ]
+}

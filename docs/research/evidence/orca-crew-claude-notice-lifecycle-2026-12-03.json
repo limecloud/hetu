@@ -1,0 +1,55 @@
+{
+  "date": "2026-12-03",
+  "reference": "0ebba154500614b001e56b29465e0399049f31d8",
+  "reference_evidence": "ev_93dd4b8ecc02c9d0526d68f11b7ff3a36efa98fc8ee4d2747a8838844b4b1755",
+  "verification_evidence": "ev_14c863b4737bbbb0959c49780513d83918ac3d0eb73f4240862bb82416303d77",
+  "findings": [
+    "fnd_57"
+  ],
+  "source_approval": {
+    "engine": "Claude Code 2.1.332",
+    "real_permission_prompt_held": true,
+    "native_approval_resumed_original_prompt": true,
+    "queued_notice_sent_once_after_approval_resolved": true,
+    "notice_and_dispatch_turns_distinct": true,
+    "original_report_unchanged": true,
+    "loopback_requests": 4
+  },
+  "source_auto_close": {
+    "engine": "Claude Code 2.1.332",
+    "pending_notice_keeps_pty_active_after_original_deadline": true,
+    "same_pty_after_broker_restart": true,
+    "closed_at_ms_after_notice": 120989,
+    "archive_read_from_original_assignment": true,
+    "native_notice_turn_distinct": true,
+    "loopback_requests": 3
+  },
+  "candidate": {
+    "source_sha256": "2ad93a03e742a53c62afeebfeb91cd93acf4e425b7c219e04ade7d461c5a0943",
+    "artifacts": 3751,
+    "code_signature_verified": true,
+    "version": "0.17.7",
+    "platform": "darwin",
+    "arch": "arm64"
+  },
+  "candidate_approval": {
+    "engine": "Claude Code 2.1.332",
+    "real_permission_prompt_held": true,
+    "native_approval_resumed_original_prompt": true,
+    "queued_notice_sent_once_after_approval_resolved": true,
+    "notice_and_dispatch_turns_distinct": true,
+    "original_report_unchanged": true,
+    "loopback_requests": 4
+  },
+  "related_regressions": 16,
+  "installed_build": "e3536096",
+  "observed_failures": [
+    "夹具未显式请求 Bash 审批时未出现提示。经隔离配置 ask 后复现。",
+    "原宿主已确认受理而账本仍待核对时，留言入口错拒。入口现沿原生提交回执判定，实际审批期间成功排队。",
+    "Escape 原生拒绝会结束该次交互，验证器原先误等待模型继续。最终审批旅程在隔离终端明确允许无写入的 printf 后验证原任务继续。"
+  ],
+  "pending": [
+    "候选包原生桌面窗口与跨平台",
+    "其他终端、连接器与完整对齐矩阵"
+  ]
+}

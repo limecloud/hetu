@@ -1,0 +1,16 @@
+{
+  "$schema": "../../node_modules/wrangler/config-schema.json",
+  "name": "hetu-linear-refresh",
+  "main": "./server/linear-refresh-worker.mjs",
+  "compatibility_date": "2026-10-30",
+  "workers_dev": false,
+  "preview_urls": false,
+  "triggers": { "crons": ["*/5 * * * *"] },
+  "d1_databases": [
+    {
+      "binding": "HETU_CLOUD_DB",
+      "database_name": "hetu-website-sandbox",
+      "database_id": "337b630a-7653-457f-81ec-46de21e47398"
+    }
+  ]
+}

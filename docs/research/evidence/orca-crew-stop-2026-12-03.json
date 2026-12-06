@@ -1,0 +1,40 @@
+{
+  "reference": {
+    "orca_commit": "0ebba154500614b001e56b29465e0399049f31d8",
+    "public_stop_contract": "ev_48916deb7a575e310d7f218159b1adb61bb07cae754236ed663dcba4a53578ec",
+    "runtime_stop": "ev_941e6b5da1fb5a335f2abd8b258f9ad52c685f6d684937b0b19d3a6063f5a191",
+    "structured_stop": "ev_b59fb2c802cca0eb72cc663efb0c63cbca013b5271fb3116dab1937f20d4d2b2"
+  },
+  "verification": {
+    "native_source": "ev_0f1296ec8ae91a3552fb88ab17c275899917db3a3ed82424dbd957242cf56dcb",
+    "native_candidate": "ev_3d95b738a4effd53790e33e9d0541f4143008737c03d71edf885e137873c6660",
+    "native_engine": "Codex CLI 0.172.0",
+    "external_model_calls": 0,
+    "source_headless_passed": 25,
+    "source_headless": "ev_fe5ca1baee487c542c8a9555700095d9df6b34688dd5478b87356422fb0da673",
+    "candidate_headless_passed": 25,
+    "candidate_headless": "ev_b1318c70da92a83ac2c58dc551fa8f58c42dfa4b228820aaf0be3e0d47ec7172",
+    "agent_tests_passed": 267,
+    "agent_tests": "ev_db891a17ec91245d429dc7d46bedce51e9dfd4d719e57edb9c5cd86582365e81",
+    "desktop_external_execution_passed": 100,
+    "desktop_external_execution": "ev_fe48b8ff462a36b307083f8d10c4563b85ba18788d96d730af0bc9ee89540e83",
+    "core_external_execution_passed": 123,
+    "core_external_execution": "ev_2405a212fe62c305f5744f9db86f2a4a8e9575713ed867d37abe88dbdc772d67",
+    "core_recovery": "ev_2e1c74980607a3ed690ae0c8976916dceaeaff4dbe6fe847bd9f307eb78015fb",
+    "initial_headless": "ev_1852503a2d490e8007f3076bb75c9f0fb91d1ae963733207525b41ef83c0fe98",
+    "late_native_read_reproduced": "ev_dcd4b7b317aba1fd0c4ec4e6ce67f784e72f0f7ad8d602a60a95428c7d7bb2dd",
+    "late_native_read_fixed": "ev_a673ace909c6c713031f979e9af082bbc555913734046c8c42bd15e0491f03dc",
+    "initial_candidate_recovery_error": "ev_1de7fdc0f03ada200869574f3f9316150cb920c5900a153f3cda3ebd309a12e6",
+    "initial_package_source_changed": "ev_3e71c971b94344a25c9214f333683b711fc9ba4ada32eff42623803a20d72a0d"
+  },
+  "candidate": {
+    "version": "0.17.7",
+    "platform": "macOS arm64",
+    "source_sha256": "5fbc159e3b9ead8d0d6a351d9c5378549e684cfc4ada7183da7bbcf66b9864cf",
+    "app_artifact_count": 3163,
+    "integrity": "ev_15f20f339f9e6a744ea3ffc1d8de6868a6334b1bf60844ebffd1e240ad20479c",
+    "installed": false,
+    "original_install_source_prefix": "8f8bb517",
+    "native_electron_window_launched": false
+  }
+}

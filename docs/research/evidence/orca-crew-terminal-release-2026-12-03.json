@@ -1,0 +1,35 @@
+{
+  "reference": {
+    "orca_commit": "0ebba154500614b001e56b29465e0399049f31d8",
+    "terminal_output_archive": "ev_9168e2265146be3d285acb825bce426bf0f69e0244e43281f78b41854b30705f",
+    "release_archive_capture": "ev_2eb74d518cf75cc4aef74f446c66f27baed5ce977181667add67404745bbdfc8"
+  },
+  "verification": {
+    "agent_tests_passed": 265,
+    "agent_tests": "ev_b985f1b4d5adbf50324b6361ea5b22f8913473e21befc6db3cded25df9f46f98",
+    "external_execution_tests_passed": 99,
+    "external_execution": "ev_aa93e03cdd84f4bff26706a057904807d3b093bf273db70e56f09413d96ab9fa",
+    "source_headless_passed": 24,
+    "source_headless": "ev_889e36e2c00626174e91ba11129f4120fe7af8923fbe9bb2f29a9734b37103dd",
+    "source_native": "ev_3d1ee5200a624e754530697a2b52d8733737de76b7bc68167ddb021fe31b0ff6",
+    "candidate_headless_initial": "ev_96b021a8aa38ab2a16a56811afd4fd47052c0d44b9bb8abb3090250078010fb7",
+    "candidate_headless_initial_failure": "运行中送达用例首轮停在等待会话空闲，失败原因未复现。",
+    "candidate_headless_failed_case_repeated_passed": 4,
+    "candidate_headless_failed_case_repeated": "ev_5d8aca9e2850acf689ceaec407ffe79dbb472e5811f869c83a31ed9648127615",
+    "candidate_headless_passed": 24,
+    "candidate_headless": "ev_b2c936bb538d3fdc75b71eee2ded4aca808a6a59843141e146b9f208076361a0",
+    "candidate_native": "ev_43013504fab11bab99ceadaa9b31275dc23c5e2e49f03d6f49a18fa5429d8f13",
+    "native_engine": "Codex CLI 0.172.0",
+    "external_model_calls": 0
+  },
+  "candidate": {
+    "version": "0.17.7",
+    "platform": "macOS arm64",
+    "source_sha256": "22e2e64ccb9cecdbd9f62d60e5d06c2a27c6311d8be8cd7de0f4411a700a819e",
+    "app_artifact_count": 3163,
+    "integrity": "ev_212e2c9de8eba0c093d78034617f9fc6cc2d0646e24ceb1387c20eb142703acd",
+    "installed": false,
+    "original_install_source_prefix": "8f8bb517",
+    "native_electron_window_launched": false
+  }
+}
