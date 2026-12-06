@@ -87,10 +87,9 @@ export async function closeApplication(application: ElectronApplication, via: "w
   const confirmExit = async () => {
     await expect.poll(() => child.exitCode, { timeout: 30000 }).toBe(0);
     if (process.platform !== "win32") return;
-    // Windows 的命令包装进程已退出后，仍可能有子孙进程持有继承的管道句柄。
-    // 此时释放测试端读取句柄，避免 Playwright 等待与应用退出无关的 EOF。
-    child.stdout?.destroy();
-    child.stderr?.destroy();
+    // Playwright 还打开了第 3、4 号管道。Windows 启动包装进程退出后，
+    // 关闭测试端所有管道，让 ChildProcess 的 close 事件完成回收。
+    for (const stream of child.stdio) stream?.destroy();
   };
   if (child.exitCode !== null) {await confirmExit(); return;}
   await application.evaluate(({dialog})=>{

@@ -285,7 +285,7 @@ jobs:
           if [ "$RUNNER_OS" = Linux ]; then
             xvfb-run -a npm run test:e2e --workspace @hetu/desktop -- packaged.spec.ts startup-layout.spec.ts
           else
-            npm run test:e2e --workspace @hetu/desktop -- packaged.spec.ts startup-layout.spec.ts
+            DEBUG=pw:browser npm run test:e2e --workspace @hetu/desktop -- packaged.spec.ts startup-layout.spec.ts
           fi
       - name: Retain failure evidence
         if: failure()
