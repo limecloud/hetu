@@ -24,7 +24,7 @@ fn attachment_reference_scan_keeps_unknown_and_completed_replies_and_refuses_par
     let requested = json!([owner]);
     let scan = || attachment_host(f.directory.path(), "attachments/item-references", &requested);
     let scope = attachment_host(f.directory.path(), "attachments/item-scope", &owner).unwrap();
-    assert_eq!(scope["profile"], json!(f.directory.path().join("sessions/generic/profile")));
+    assert_eq!(scope["profile"], json!(f.directory.path().join("sessions").join("generic").join("profile")));
     assert_eq!(scan().unwrap()["referenced"], json!([]));
     let publication = f.store.item_attachment_publication_lock().unwrap();
     assert_eq!(scan().unwrap_err().code, "hetu.workspace_busy");

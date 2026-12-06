@@ -342,8 +342,14 @@ pub mod fs {
     ) -> crate::domain::Result<bool> {
         use cap_std::fs::OpenOptionsExt as _;
         use std::{mem::{offset_of, size_of}, os::windows::io::AsRawHandle};
-        use windows_sys::Win32::{Foundation::{ERROR_ACCESS_DENIED, ERROR_LOCK_VIOLATION, ERROR_SHARING_VIOLATION},
-            Storage::FileSystem::{DELETE, FILE_ATTRIBUTE_DIRECTORY, FILE_READ_ATTRIBUTES, FILE_RENAME_INFO, FileRenameInfo, SetFileInformationByHandle}};
+        use windows_sys::{
+            Wdk::Storage::FileSystem::{FILE_RENAME_INFORMATION, FileRenameInformation, NtSetInformationFile},
+            Win32::{
+                Foundation::{ERROR_ACCESS_DENIED, ERROR_LOCK_VIOLATION, ERROR_SHARING_VIOLATION, RtlNtStatusToDosError},
+                Storage::FileSystem::{DELETE, FILE_ATTRIBUTE_DIRECTORY, FILE_READ_ATTRIBUTES},
+                System::IO::IO_STATUS_BLOCK,
+            },
+        };
 
         let leaf = leaf(name)?;
         let from = directory(from)?;
@@ -361,14 +367,14 @@ pub mod fs {
 
         let name: Vec<u16> = name.encode_utf16().collect();
         let name_bytes = name.len() * size_of::<u16>();
-        let size = size_of::<FILE_RENAME_INFO>() + name_bytes;
+        let size = size_of::<FILE_RENAME_INFORMATION>() + name_bytes;
         let mut buffer = vec![0usize; size.div_ceil(size_of::<usize>())];
-        let info = buffer.as_mut_ptr().cast::<FILE_RENAME_INFO>();
+        let info = buffer.as_mut_ptr().cast::<FILE_RENAME_INFORMATION>();
         // 布局与 Win32 结构一致。目标名称相对于已打开的目录句柄解析。
         unsafe {
             (*info).RootDirectory = to.as_raw_handle();
             (*info).FileNameLength = name_bytes as u32;
-            info.cast::<u8>().add(offset_of!(FILE_RENAME_INFO, FileName)).cast::<u16>()
+            info.cast::<u8>().add(offset_of!(FILE_RENAME_INFORMATION, FileName)).cast::<u16>()
                 .copy_from_nonoverlapping(name.as_ptr(), name.len());
         }
 
@@ -382,11 +388,16 @@ pub mod fs {
                     expected_identity != format!("{}:{}", identity.dev(), identity.ino()) {
                     return Ok(false);
                 }
-                // 源与目标目录句柄在调用期间存活。ReplaceIfExists 为零，保留并发创建的目标。
-                if unsafe { SetFileInformationByHandle(file.as_raw_handle(), FileRenameInfo, info.cast(), size as u32) } != 0 {
+                // 使用 NT 文件信息调用，把相对名称和目标目录句柄直接交给文件系统。
+                // 源和目标句柄在调用期间存活，ReplaceIfExists 为零。
+                let mut io_status = IO_STATUS_BLOCK::default();
+                let status = unsafe {
+                    NtSetInformationFile(file.as_raw_handle(), &mut io_status, info.cast(), size as u32, FileRenameInformation)
+                };
+                if status >= 0 {
                     return Ok(true);
                 }
-                Err(io::Error::last_os_error())
+                Err(io::Error::from_raw_os_error(unsafe { RtlNtStatusToDosError(status) } as i32))
             });
             match result {
                 Ok(published) => return Ok(published),
