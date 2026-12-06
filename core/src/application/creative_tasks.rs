@@ -56,7 +56,10 @@ pub(super) fn definition(name: &str) -> Value {
         ))
         .expect("embedded creative task schema")
     });
-    let mut input = works::bundle_reference(domain::schema::definition(schema, name));
+    bundle_media_reference(works::bundle_reference(domain::schema::definition(schema, name)))
+}
+
+pub(super) fn bundle_media_reference(mut input: Value) -> Value {
     let video_resource = "https://hetu.limeai.run/schemas/video-review.schema.json";
     if input.to_string().contains(video_resource) {
         input["$defs"]["video_resource"] = json!({"$id":video_resource,

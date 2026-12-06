@@ -636,8 +636,14 @@ mod dispatch_tests {
     }
 
     fn host_record(folder: &Path, port: u16) {
-        let root=folder.join("sessions/generic");std::fs::create_dir_all(&root).unwrap();
-        std::fs::write(root.join("instance.json"),serde_json::to_vec(&json!({"version":1,"pid":std::process::id(),"port":port,"secret":"a".repeat(64)})).unwrap()).unwrap();
+        let root = folder.join("sessions/generic");
+        std::fs::create_dir_all(&root).unwrap();
+        let pid = std::process::id();
+        let instance = uuid::Uuid::new_v4().to_string();
+        let lease = json!({"pid": pid, "instance": instance});
+        let record = json!({"version": 1, "pid": pid, "instance": instance, "port": port, "secret": "a".repeat(64)});
+        std::fs::write(root.join("lease.json"), serde_json::to_vec(&lease).unwrap()).unwrap();
+        std::fs::write(root.join("instance.json"), serde_json::to_vec(&record).unwrap()).unwrap();
     }
 
     #[test]

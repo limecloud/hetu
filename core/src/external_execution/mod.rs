@@ -118,7 +118,8 @@ pub(crate) fn crew_recovery_input(input: &serde_json::Value) -> Option<serde_jso
     if method == "crew_note_status" {
         query["dispatch_key"] = input["dispatch_key"].clone();
     }
-    let schema = validation_schema(&definition("sessions"), &query)?;
+    let sessions = definition("sessions");
+    let schema = validation_schema(&sessions, &query).unwrap_or(sessions);
     jsonschema::validator_for(&schema).ok()?.is_valid(&query).then_some(query)
 }
 
