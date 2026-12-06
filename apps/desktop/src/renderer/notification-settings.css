@@ -1,0 +1,11 @@
+.local-settings .notification-volume > input[type=range] {
+  padding: 0;
+  border: 0;
+  accent-color: var(--jade);
+}
+
+.local-settings .notification-sound-file {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

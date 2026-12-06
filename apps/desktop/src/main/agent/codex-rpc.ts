@@ -7,6 +7,7 @@ import { randomBytes } from "node:crypto";
 import WebSocket from "ws";
 import {StringDecoder} from "node:string_decoder";
 import {codexHttpStatus,type CodexHttpStatus} from "./codex-http-status.ts";
+import type { ReserveRuntimeProcess } from "./desktop-runtime-recovery.ts";
 
 export class CodexRpcError extends Error {
   delivery: "not_sent" | "rejected" | "unknown";
@@ -19,6 +20,7 @@ export type CodexRpcOptions = {
   transport?: "socket" | "stdio"; timeout?: number;
   message: (value: CodexWireMessage) => void; disconnected: (reason: string) => void;
   guardian?: {node:string;script:string}; spawned?: (pid:number)=>Promise<void>;
+  reserveRuntimeProcess?: ReserveRuntimeProcess;
   httpStatus?:(status:CodexHttpStatus)=>void;
   outgoing?:(value:CodexWireMessage)=>CodexWireMessage;
 };
@@ -70,7 +72,14 @@ export class CodexRpc {
     }
     const guardian=this.options.guardian;
     const env=this.options.httpStatus?{...this.options.env,RUST_LOG:[this.options.env.RUST_LOG??"warn","codex_http_client::client=debug"].filter(Boolean).join(",")}:this.options.env;
-    const child = (guardian?fork(guardian.script,[this.options.binary,...args],{execPath:guardian.node,execArgv:[],cwd:this.options.cwd,env,stdio:["pipe","pipe","pipe","ipc"],windowsHide:true,detached:process.platform!=="win32"}):spawn(this.options.binary, args, { cwd: this.options.cwd, env, stdio: "pipe", windowsHide: true, shell: false, detached: process.platform !== "win32" })) as ChildProcessWithoutNullStreams;
+    const recordGroup = await this.options.reserveRuntimeProcess?.();
+    let child: ChildProcessWithoutNullStreams;
+    try {
+      child = (guardian?fork(guardian.script,[this.options.binary,...args],{execPath:guardian.node,execArgv:[],cwd:this.options.cwd,env,stdio:["pipe","pipe","pipe","ipc"],windowsHide:true,detached:process.platform!=="win32"}):spawn(this.options.binary, args, { cwd: this.options.cwd, env, stdio: "pipe", windowsHide: true, shell: false, detached: process.platform !== "win32" })) as ChildProcessWithoutNullStreams;
+    } catch (error) {
+      await recordGroup?.(undefined);
+      throw error;
+    }
     this.#child = child;
     this.#exit = new Promise(resolve => child.once("exit", () => resolve()));
     child.once("error", error => this.#disconnect(error.message));
@@ -99,6 +108,7 @@ export class CodexRpc {
       }
       if (this.#buffer.length > MAX_MESSAGE_BYTES) this.#disconnect("Codex消息超过传输预算。");
     });
+    await recordGroup?.(child.pid);
     if(!child.pid)throw new CodexRpcError("无法启动受管Codex执行端。","not_sent");
     await this.options.spawned?.(child.pid);
     if(guardian)await new Promise<void>((resolve,reject)=>child.send({type:"start"},error=>error?reject(error):resolve()));

@@ -1,5 +1,6 @@
 import {createHash,randomUUID} from "node:crypto";
 import type {CodexAuthentication} from "../../agent-session-contract.ts";
+import type {CodexResetScope} from "./codex-account-reset.ts";
 
 export type CodexIdentityBinding={schema_version:1;salt:string;home_sha256:string;provider_sha256:string;account_sha256:string};
 type Request=(method:string,params:unknown)=>Promise<any>;
@@ -19,7 +20,7 @@ function endpoint(value:unknown){
  try{const url=new URL(value);return url.origin+url.pathname;}catch{throw unavailable();}
 }
 /** 仅投影公开身份和渠道路由；不复制账号对象、配置、环境或凭据。 */
-export async function verifyCodexIdentity(request:Request,home:string,previous?:CodexIdentityBinding):Promise<{binding:CodexIdentityBinding;authentication:CodexAuthentication;provider:string}>{
+export async function verifyCodexIdentity(request:Request,home:string,previous?:CodexIdentityBinding):Promise<{binding:CodexIdentityBinding;authentication:CodexAuthentication;provider:string;resetScope?:CodexResetScope}>{
  let account:any,configuration:any;
  try{account=await request("account/read",{refreshToken:false});configuration=await request("config/read",{includeLayers:false});}catch{throw unavailable();}
  if(typeof account?.requiresOpenaiAuth!=="boolean"||!configuration?.config||typeof configuration.config!=="object")throw unavailable();
@@ -40,5 +41,9 @@ export async function verifyCodexIdentity(request:Request,home:string,previous?:
    throw new CodexIdentityError({state:"changed",mode},reason+"请核对原配置后重新连接，或新建会话；原线程和草稿已保留。");
   }
  }
- return {binding,authentication:{state:"ready",mode},provider};
+ const resetScope=mode==="chatgpt"&&(typeof account.userId==="string"&&account.userId||typeof identity.email==="string"&&identity.email)
+  ? {key:hash("hetu-codex-reset",[accountProjection,endpoint(account.workspaceRouting?.backendOrigin??configuration.config.chatgpt_base_url)]),
+     accountId:typeof account.workspaceRouting?.chatgptAccountId==="string"?account.workspaceRouting.chatgptAccountId:undefined}
+  : undefined;
+ return {binding,authentication:{state:"ready",mode},provider,resetScope};
 }

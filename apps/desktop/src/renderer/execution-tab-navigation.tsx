@@ -1,12 +1,22 @@
-import React,{useEffect,useLayoutEffect,useRef,useState} from "react";
+import React,{createContext,useEffect,useLayoutEffect,useRef,useState} from "react";
 import {matchesShortcut} from "./workbench-shortcuts.ts";
 import {createPortal} from "react-dom";
-import {Icon} from "@hetu/workbench-ui";
+import {Icon,type ContextMenuItem} from "@hetu/workbench-ui";
 import {executionViewStorage} from "./execution-view-storage.ts";
 import {desktop} from "./bridge.ts";
 
 export type NavigationTab={id:string;title:string;type:"terminal"|"agent-session"|"document"|"resource";dirty?:boolean};
-export type PreviewTabNavigation={items:NavigationTab[];activeId?:string;select(id:string):void|Promise<void>;onSession():void|Promise<void>;closedAt:number;reopen():Promise<string|undefined>};
+export type PreviewTabNavigation={
+  items:NavigationTab[];
+  renderTab(id:string,edge?:"left"|"right"):React.ReactNode;
+  activeId?:string;
+  select(id:string):void|Promise<void>;
+  onSession():void|Promise<void>;
+  close(ids:string[],beforeClose:(check?:()=>void)=>Promise<boolean>):Promise<boolean>;
+  closedAt:number;
+  reopen():Promise<string|undefined>;
+};
+export const ExecutionTabCloseMenu=createContext<((id:string)=>ContextMenuItem[])|undefined>(undefined);
 type Options={scope:string;root:React.RefObject<HTMLElement>;items:NavigationTab[];activeId?:string;disabled?:boolean;order?:string;select(id:string):void|Promise<void>;reopen():Promise<string|undefined>;notify(message:string):void};
 type Switcher={scope:string;items:NavigationTab[];index:number;held:{ctrl:boolean;meta:boolean;alt:boolean}};
 let closedAt=0;

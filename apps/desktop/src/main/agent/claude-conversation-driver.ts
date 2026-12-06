@@ -1,9 +1,13 @@
 import {randomUUID} from "node:crypto";
+import {realpath} from "node:fs/promises";
+import {isDeepStrictEqual} from "node:util";
 import {JsonLineProcess} from "./json-line-process.ts";
 import type {ConversationEvent,ExternalConversationDriver} from "./external-conversation-driver.ts";
 import {boundedExternalQuestions,validExternalForkOrigin,validExternalRewindOrigin,type ExternalAnswers,type ExternalModel,type ExternalForkOrigin,type ExternalRewindOrigin} from "../../shared/external-session.ts";
 import type {ExternalImageAttachment} from "../../shared/external-attachment.ts";
 import {ClaudeTranscriptHistory} from "./claude-transcript-history.ts";
+import {validSkillName} from "../../shared/agent-skills.ts";
+import type {ReportedSkill,ReportedSkillCatalog} from "../../shared/bot-resources.ts";
 
 function claudeRunError(value:any){
   const detail=JSON.stringify([value.result,value.errors]);
@@ -33,12 +37,21 @@ export class ClaudeConversationDriver implements ExternalConversationDriver {
   #bootstrap?:{id:string;resolve():void;reject(error:Error):void};
   #plannedClose=new WeakSet<JsonLineProcess>();#lifecycle=0;
   readonly capabilities={questions:true,context:true,compact:true,images:true,history:true,fork:false,rewind:false};
-  private options:{binary:string;args:string[];cwd:string;env:NodeJS.ProcessEnv;event(value:ConversationEvent):void};
-  constructor(options:ClaudeConversationDriver["options"]){this.options=options;}
+  #skillsReloadPending = false;
+  #skillCatalog: ReportedSkillCatalog = {revision:0};
+  #skillDetails = new Map<string,string>();
+  #launchDirectory?: string;
+  prepareInput?: () => Promise<void>;
+  private options:{binary:string;args:string[];cwd:string;env:NodeJS.ProcessEnv;event(value:ConversationEvent):void;refreshClaudeSkills?:()=>Promise<boolean>};
+  constructor(options:ClaudeConversationDriver["options"]){
+    this.options=options;
+    if (options.refreshClaudeSkills) this.prepareInput = () => this.#refreshSkills();
+  }
   get connected(){return this.#connection?.connected??false;}
   get processId(){return this.#connection?.processId;}
   get sessionId(){return this.#sessionId;}
   get models(){return this.#models;}
+  get reportedSkills(){return this.connected ? this.#skillCatalog : undefined;}
   async open(resumeId?:string,fork?:ExternalForkOrigin){
     if(this.connected)throw Error("Claude原会话仍连接，没有重复启动。");
     if(fork&&(!validExternalForkOrigin(fork)||!fork.source_directory||!fork.checkpoint_token||fork.checkpoint_id!==fork.turn_id||!fork.target_provider_session_id||fork.target_provider_session_id===fork.provider_session_id||resumeId&&resumeId!==fork.target_provider_session_id))throw Error("Claude分支缺少固定来源、历史快照或独立身份。");
@@ -52,12 +65,17 @@ export class ClaudeConversationDriver implements ExternalConversationDriver {
   }
   async #connect(id:string,args:string[],options:{history?:boolean;native?:boolean;materialize?:boolean;verify?():Promise<void>}={}){
     this.#sessionId=id;this.#history=new ClaudeTranscriptHistory(this.options.cwd,this.options.env,id);this.#historyOwnChange=false;this.#selectedModel=undefined;this.#selectedEffort=undefined;
+    this.#launchDirectory = await realpath(this.options.cwd);
+    this.#skillCatalog = {revision:this.#skillCatalog.revision+1};
+    this.#skillDetails.clear();
     const connection=new JsonLineProcess({...this.options,args:[...this.options.args,...args],message:value=>{if(this.#connection===connection)this.#message(value);},closed:error=>{
       if(this.#connection!==connection||this.#plannedClose.has(connection))return;
       this.#bootstrap?.reject(error??Error("Claude在会话确认前退出，请核对原身份。"));this.options.event({type:"closed",error:error?.message});
     }});this.#connection=connection;
     try{
       const initialized=await this.#connection.request("initialize",{},30000,"claude");
+      this.#skillsReloadPending = false;
+      this.#describeSkills(initialized.commands);
       this.#models=claudeModels(initialized.models);this.capabilities.fork=this.capabilities.rewind=nativeForkSupported(initialized.claude_code_version);
       if(options.native&&!this.capabilities.fork)throw Error("当前Claude版本未核验原生分支或回退参数，请升级后重新核对。");
       this.options.event({type:"identity",id});
@@ -72,9 +90,9 @@ export class ClaudeConversationDriver implements ExternalConversationDriver {
     try{await new Promise<void>((resolve,reject)=>{this.#bootstrap={id,resolve,reject};timer=setTimeout(()=>reject(Error("Claude原生会话回执超时，请按原身份核对，没有再次创建。")),30000);this.#user("/status");});}
     finally{clearTimeout(timer);this.#bootstrap=undefined;}
   }
-  #begin(compact=false){
+  #begin(compact=false,inputId:string=randomUUID()){
     if(!this.#connection||!this.#sessionId||this.#running)throw Error("Claude会话未就绪或原运行尚未结束。");
-    this.#running=true;this.#inputId=randomUUID();this.#interrupted=false;this.#messageId="";
+    this.#running=true;this.#inputId=inputId;this.#interrupted=false;this.#messageId="";
     if(!compact)this.options.event({type:"turn",id:this.#inputId});
     this.#historyOwnChange=true;
     this.#compact=compact?{boundary:false,failed:false}:undefined;
@@ -86,6 +104,9 @@ export class ClaudeConversationDriver implements ExternalConversationDriver {
   #tool(id:string,detail:string){this.options.event({type:"message",message:{id,role:"tool",text:detail}});}
   #message(value:any){
     if(value.session_id&&value.session_id!==this.#sessionId){this.#bootstrap?.reject(Error("Claude返回了不同的分支会话身份。"));this.options.event({type:"closed",error:"Claude返回了不同的会话身份；原运行待核对。"});void this.close();return;}
+    if (value.type === "system" && !value.parent_tool_use_id &&
+        (value.session_id === this.#sessionId || !value.session_id && value.subtype === "commands_changed"))
+      this.#observeSkills(value);
     if(this.#bootstrap){
       if(value.type==="result"&&value.session_id===this.#sessionId&&!value.parent_tool_use_id&&(!value.user_message_uuid||value.user_message_uuid===this.#bootstrap.id)){
         if(value.subtype==="success"&&!value.is_error)this.#bootstrap.resolve();else this.#bootstrap.reject(Error("Claude未确认原生分支成功，请核对原操作。"));
@@ -142,6 +163,8 @@ export class ClaudeConversationDriver implements ExternalConversationDriver {
       const usages=Object.values(value.modelUsage??{}) as any[];
       if(usages.length){const last=usages.at(-1);const used=(last.inputTokens??0)+(last.cacheReadInputTokens??0)+(last.cacheCreationInputTokens??0);if(used>0)this.options.event({type:"context",usage:{used_tokens:used,window_tokens:last.contextWindow??undefined}});}
       const compact=this.#compact;this.#compact=undefined;
+      if(!compact&&!this.#interrupted&&this.#inputId&&value.session_id===this.#sessionId&&!value.is_error&&value.subtype==="success")
+        this.options.event({type:"input_accepted",turn_id:this.#inputId});
       if(compact){
         const failed=compact.failed||value.is_error||value.subtype!=="success"||!compact.boundary&&!this.#interrupted;
         if(compact.boundary&&!failed)this.options.event({type:"message",message:{id:this.#inputId+":compact",role:"system",text:"外部会话上下文已压缩。"}});
@@ -151,7 +174,53 @@ export class ClaudeConversationDriver implements ExternalConversationDriver {
       }else this.options.event({type:"complete",outcome:this.#interrupted?"interrupted":"completed"});
     }
   }
-  async send(text:string,model?:string,effort?:string,images:ExternalImageAttachment[]=[]){
+  async #refreshSkills() {
+    const connection = this.#connection;
+    const lifecycle = this.#lifecycle;
+    const check = () => {
+      if (!connection?.connected || connection !== this.#connection || lifecycle !== this.#lifecycle || this.#running)
+        throw Error("原 Claude 会话已变化，技能未刷新。");
+    };
+    check();
+    const changed = await this.options.refreshClaudeSkills!();
+    check();
+    this.#skillsReloadPending ||= changed;
+    if (!this.#skillsReloadPending) return;
+    const revision = this.#skillCatalog.revision;
+    const result = await connection!.request("reload_plugins", {}, 5000, "claude");
+    check();
+    if (!Array.isArray(result?.commands)) throw Error("Claude 未回读刷新后的技能目录。");
+    this.#describeSkills(result.commands);
+    if (this.#skillCatalog.revision === revision && this.#skillCatalog.skills)
+      this.#skillCatalog = {revision:revision+1};
+    this.#skillsReloadPending = false;
+  }
+
+  #describeSkills(commands: unknown) {
+    if (!Array.isArray(commands) || commands.length > 4096) return;
+    const details = new Map<string,string>();
+    for (const command of commands) {
+      if (validSkillName(command?.name) && typeof command.description === "string")
+        details.set(command.name, command.description.replace(/[\u0000-\u0020\u007f]+/g," ").trim().slice(0,600));
+    }
+    this.#skillDetails = details;
+  }
+
+  #observeSkills(value: any) {
+    if (value.subtype !== "init" && value.subtype !== "commands_changed") return;
+    if (value.cwd !== undefined && value.cwd !== this.#launchDirectory && value.cwd !== this.options.cwd) return;
+    if (value.subtype === "commands_changed") this.#describeSkills(value.commands);
+    let skills: ReportedSkill[] | undefined;
+    if (Array.isArray(value.skills) && value.skills.length <= 4096 && value.skills.every(validSkillName)) {
+      skills = [...new Set<string>(value.skills)].map(name => {
+        const description = this.#skillDetails.get(name);
+        return {name,...(description ? {description} : {})};
+      });
+    } else if (value.subtype !== "commands_changed" || !Array.isArray(value.commands)) return;
+    if (!isDeepStrictEqual(skills,this.#skillCatalog.skills))
+      this.#skillCatalog = {revision:this.#skillCatalog.revision+1,...(skills ? {skills} : {})};
+  }
+  async send(text:string,model?:string,effort?:string,images:ExternalImageAttachment[]=[],inputId?:string){
     if(!this.#connection||!this.#sessionId||this.#running)throw Error("Claude会话未就绪或原运行尚未结束。");
     if(effort&&!this.#models.find(row=>row.id===model)?.efforts?.some(option=>option.id===effort))throw Error("Claude思考强度不在当前模型提供的选项中。");
     if(model&&model!==this.#selectedModel){await this.#connection.request("set_model",{model},30000,"claude");this.#selectedModel=model;this.#selectedEffort=undefined;}
@@ -160,7 +229,10 @@ export class ClaudeConversationDriver implements ExternalConversationDriver {
       const settings=await this.#connection.request("get_settings",{},30000,"claude");
       if(settings.applied?.effort!==effort)throw Error("Claude未回读到选定的思考强度，本轮目标没有发送。");this.#selectedEffort=effort;
     }
-    this.#begin();this.#user(text,images);
+    this.#begin(false,inputId);this.#user(text,images);
+  }
+  async confirmManagedInput(...input:Parameters<ClaudeTranscriptHistory["confirmManagedInput"]>){
+    return !this.#running&&!!this.#history&&await this.#history.confirmManagedInput(...input);
   }
   async compact(){this.#begin(true);this.#user("/compact");}
   async history(cursor?:string){

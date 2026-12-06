@@ -1,6 +1,7 @@
 import {createHash} from "node:crypto";
 import type {AgentForkInput,AgentForkOrigin,AgentForkResult} from "../../shared/agent-fork.ts";
 import type {CodexRecord} from "./session-storage.ts";
+import {terminalContinuationMessage, terminalContinuationText} from "./external-history.ts";
 export type CodexForkOperation=AgentForkResult&{sha256:string;destination:string;source_thread:string;source_turn:string;prefix:string[];native_thread?:string;model:string;model_provider:string;reasoning_effort?:string;service_tier?:string|null;at:string;phase:"prepared"|"dispatching"|"finished";seed?:CodexRecord};
 const bounded=(value:unknown,max=256):value is string=>typeof value==="string"&&value.length>0&&value.length<=max&&!/[\u0000-\u001f\u007f]/.test(value);
 export const forkHash=(input:AgentForkInput)=>createHash("sha256").update(JSON.stringify([input.generation,input.through_message_id])).digest("hex");
@@ -30,6 +31,21 @@ export async function readForkThread(request:(method:string,params:unknown)=>Pro
    if(typeof result.nextCursor!=="string"||seen.has(result.nextCursor)||page===31)throw Error("原生历史游标未推进或超过预算。");seen.add(result.nextCursor);cursor=result.nextCursor;
   }
  }
- if(!Array.isArray(thread.turns)||thread.turns.length>2000||Buffer.byteLength(JSON.stringify(thread.turns))>8*1024*1024||thread.turns.some((turn:any)=>!bounded(turn?.id)||!Array.isArray(turn.items))||new Set(thread.turns.map((turn:any)=>turn.id)).size!==thread.turns.length)throw Error("原生历史前缀无效或不完整。");
+ if(!Array.isArray(thread.turns)||thread.turns.length>2000||Buffer.byteLength(JSON.stringify(thread.turns))>8*1024*1024||thread.turns.some((turn:any)=>!bounded(turn?.id)||!Array.isArray(turn.items)||turn.itemsView!==undefined&&turn.itemsView!=="full")||new Set(thread.turns.map((turn:any)=>turn.id)).size!==thread.turns.length)throw Error("原生历史前缀无效或不完整。");
  return thread;
+}
+
+export function continuationTranscript(turns: { items: unknown[] }[]): { text: string; complete: boolean } {
+ const messages: string[] = [];
+ for (const turn of turns) for (const item of turn.items) {
+  if (!item || typeof item !== "object" || !("type" in item)) continue;
+  if (item.type === "agentMessage" && "text" in item && typeof item.text === "string")
+   messages.push(terminalContinuationMessage("assistant", item.text));
+  if (item.type === "userMessage" && "content" in item && Array.isArray(item.content)) {
+   const text = item.content.filter(part => part?.type === "text" && typeof part.text === "string")
+    .map(part => part.text).join("\n");
+   messages.push(terminalContinuationMessage("user", text));
+  }
+ }
+ return terminalContinuationText(messages.filter(Boolean));
 }

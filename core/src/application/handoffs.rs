@@ -68,6 +68,17 @@ impl Kernel {
             ensure(object["video_episode_id"].is_null() || object["video_episode_id"] == media["video_episode_id"], "forbidden", "交接媒体不属于所选分集。")?;
             fixed.push(json!({"kind":"video_media","media_ref":object["media_ref"],"sha256":sha,"asset_ref":media["asset_ref"],"read_action":"hetu.video.media.get","feedback_action":"hetu.video.feedback.list"}));
         }
+        if let Some(reference) = object.get("video_feedback_ref") {
+            ensure(page == "video", "invalid_input", "视频意见须从视频作品交接。")?;
+            let fixed_feedback = self.fixed_video_feedback(&object["work_ref"], reference)?;
+            let feedback = &fixed_feedback["feedback"];
+            ensure(feedback["media_ref"] == object["media_ref"], "forbidden", "意见不属于所选视频版本。")?;
+            fixed.push(json!({
+                "kind":"video_feedback","feedback_ref":reference,"media_ref":feedback["media_ref"],
+                "range":feedback["range"],"time_base":feedback["time_base"],"comment":feedback["comment"],
+                "read_action":"hetu.video.feedback.list","result_action":"hetu.video.media.list"
+            }));
+        }
         if let Some(document) = object["document_id"].as_str() {
             let value = self.document_content(document, object["revision_id"].as_str())?;
             fixed.push(json!({"kind":"document","document_id":document,"revision_id":value["revision"]["revision_id"],"sha256":value["revision"]["sha256"]}));
@@ -322,6 +333,11 @@ impl Kernel {
                     "hetu.drama.create_script",
                     "hetu.drama.get_script_mapping",
                     "hetu.drama.projects.attach",
+                    "hetu.documents.get",
+                    "hetu.work_links.list",
+                    "hetu.creative_tasks.list",
+                    "hetu.creative_tasks.preview_prompt",
+                    "hetu.creative_tasks.prepare",
                 ],
                 &[],
             ),

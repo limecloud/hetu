@@ -11,7 +11,7 @@ const projectPreferences = (value: any) => ({theme:document.documentElement.data
 const emit=(name:string,value:any)=>{
  if(name === "onPreferences") latestPreferences=value;
  listeners.get(name)?.forEach(listener=>listener(value));
- if(name==="onPreferences")pluginFrame?.contentWindow?.postMessage({hetuPlugin:pluginChannel,preferences:projectPreferences(value)},"*");
+ if(name==="onPreferences")publishPluginPreferences();
 };
 let session="",started=false,closing=false;
 const ready:Promise<void>=new Promise(resolve=>{
@@ -20,12 +20,16 @@ const ready:Promise<void>=new Promise(resolve=>{
   if(typeof token!=="string"){if(!started){started=true;await host.close();document.getElementById("legacy-style")?.removeAttribute("media");document.getElementById("root")!.hidden=true;await import("./workbench.ts");}return;}
   if(started)return;
   const data=((result.structuredContent as any)?.data??{}),rows=data.works??[];
-  (window as any).hetuWorkbenchInitial={work_ref:data.request?.work_ref??data.work_ref??(data.app?.route==="works"&&rows.length===1?rows[0].work_ref:undefined),task_id:data.task_ref?.task_id};
+  (window as any).hetuWorkbenchInitial={work_ref:data.work_ref??(data.app?.route==="works"&&rows.length===1?rows[0].work_ref:undefined),
+    task_id:data.task_ref?.task_id,submission_ref:data.submission_ref};
   session=token;document.getElementById("app")!.style.display="none";started=true;resolve();
  };
 });
 const media=new Map<string,{source:string}>();
 let pluginFrame:HTMLIFrameElement|undefined,pluginChannel="";
+function publishPluginPreferences() {
+ pluginFrame?.contentWindow?.postMessage({hetuPlugin:pluginChannel,preferences:projectPreferences(latestPreferences)},"*");
+}
 const flushes=new Map<string,{resolve():void;reject(error:Error):void}>();
 async function releasePlugin(){
  if(pluginFrame){const id=crypto.randomUUID();await new Promise<void>((resolve,reject)=>{const timer=setTimeout(()=>{flushes.delete(id);reject(new Error("插件恢复稿未完成，请保留当前工作面。"));},10000);flushes.set(id,{resolve:()=>{clearTimeout(timer);resolve();},reject:error=>{clearTimeout(timer);reject(error);}});pluginFrame!.contentWindow!.postMessage({hetuPlugin:pluginChannel,flush:id},"*");});pluginFrame.remove();pluginFrame=undefined;}
@@ -39,11 +43,32 @@ addEventListener("message",async event=>{
  catch(error){pluginFrame?.contentWindow?.postMessage({hetuPlugin:pluginChannel,id:value.id,error:(error as Error).message},"*");}
 });
 async function releaseMedia(url:string){const entry=media.get(url);if(entry){URL.revokeObjectURL(url);media.delete(url);return call("media",["release",{url:entry.source}]);}}
-async function mediaFile(opened:any){
- const parts:Uint8Array[]=[];
- try{for(let offset=0;offset<opened.size_bytes;offset+=512*1024){const length=Math.min(512*1024,opened.size_bytes-offset);const value=await call("mediaChunk",[opened.url,offset,length]);parts.push(Uint8Array.from(atob(value.base64),char=>char.charCodeAt(0)));}return new Blob(parts as BlobPart[],{type:opened.media_type});}catch(error){await call("media",["release",{url:opened.url}]);throw error;}
+async function mediaFile(opened: {url: string; size_bytes: number; media_type: string}, signal?: AbortSignal) {
+ const parts: Uint8Array[] = [];
+ let releasing: Promise<unknown> | undefined;
+ const release = () => releasing ??= call("media", ["release", {url: opened.url}]).catch(() => {});
+ signal?.addEventListener("abort", release, {once: true});
+ try {
+  signal?.throwIfAborted();
+  for (let offset = 0; offset < opened.size_bytes; offset += 512 * 1024) {
+   const length = Math.min(512 * 1024, opened.size_bytes - offset);
+   const value = await call("mediaChunk", [opened.url, offset, length]);
+   signal?.throwIfAborted();
+   parts.push(Uint8Array.from(atob(value.base64), char => char.charCodeAt(0)));
+  }
+  return new Blob(parts as BlobPart[], {type: opened.media_type});
+ } catch (error) {
+  await release();
+  throw error;
+ } finally {
+  signal?.removeEventListener("abort", release);
+ }
 }
-async function mediaBlob(opened:any){const blob=await mediaFile(opened),url=URL.createObjectURL(blob);media.set(url,{source:opened.url});return {...opened,url};}
+async function mediaBlob(opened: {url: string; size_bytes: number; media_type: string}, signal?: AbortSignal) {
+ const blob = await mediaFile(opened, signal), url = URL.createObjectURL(blob);
+ media.set(url, {source: opened.url});
+ return {...opened, url};
+}
 async function call(method:string,args:any[]=[]):Promise<any>{
  assertMcpAppMethod(method,args);
  await ready;
@@ -76,8 +101,31 @@ const bridge=new Proxy({} as DesktopBridge,{
   if(method.startsWith("on"))return (listener:(value:any)=>void)=>{assertMcpAppMethod(method);const group=listeners.get(method)??new Set();listeners.set(method,group);group.add(listener);return()=>group.delete(listener);};
   if(method==="settingsWindow")return async(action:string)=>{window.dispatchEvent(new CustomEvent("hetu:settings-window",{detail:action}));};
   if(method==="closeSurface")return async()=>{await releasePlugin();return call(method);};
-  if(method==="view")return async(...args:any[])=>{await releasePlugin();const value=await call(method,args);pluginChannel=value.channel;await new Promise(requestAnimationFrame);const target=document.querySelector(".surface");if(!target)throw new Error("插件工作面未能装配。");pluginFrame=document.createElement("iframe");pluginFrame.title="创作插件";pluginFrame.setAttribute("sandbox","allow-scripts");pluginFrame.style.cssText="width:100%;height:100%;border:0;display:block";target.append(pluginFrame);pluginFrame.srcdoc=value.html;};
+  if(method==="view")return async(...args:any[])=>{
+    await releasePlugin();
+    const value=await call(method,args);
+    await new Promise(requestAnimationFrame);
+    const target=document.querySelector(".surface");
+    if(!target)throw new Error("插件工作面未能装配。");
+    const frame=document.createElement("iframe");
+    frame.title="创作插件";
+    frame.setAttribute("sandbox","allow-scripts");
+    frame.style.cssText="width:100%;height:100%;border:0;display:block";
+    frame.addEventListener("load",()=>{
+      if(pluginFrame===frame)publishPluginPreferences();
+    },{once:true});
+    pluginFrame=frame;
+    pluginChannel=value.channel;
+    frame.srcdoc=value.html;
+    target.append(frame);
+  };
+  if (method === "openMediaPreview") return async (input: unknown, signal: AbortSignal) =>
+   mediaBlob(await call("media", ["open", input]), signal);
   if(method==="media")return async(action:string,input:any)=>action==="release"?releaseMedia(input.url):mediaBlob(await call("media",[action,input]));
+  if(method==="tasks")return async(...args:any[])=>{
+    const result=await call(method,args);
+    return args[0]==="clip"?mediaBlob(result):result;
+  };
   return (...args:any[])=>call(method,args);
  }
 });
@@ -90,7 +138,7 @@ let taskViewResource: Promise<string> | undefined;
  if(typeof html!=="string"||!html.trim())throw new Error("审阅资源为空，请重新打开面板。");
  return html;
 }).catch(error=>{taskViewResource=undefined;throw error;});
-window.addEventListener("hetu:effective-appearance",()=>pluginFrame?.contentWindow?.postMessage({hetuPlugin:pluginChannel,preferences:projectPreferences(latestPreferences)},"*"));
+window.addEventListener("hetu:effective-appearance",publishPluginPreferences);
 host.onhostcontextchanged=context=>{window.hetuWorkbenchHostTheme=context.theme;window.dispatchEvent(new Event("hetu:host-appearance"));};
 async function closeSettings(){
  if(!document.querySelector("dialog.embedded-settings"))return;

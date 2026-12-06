@@ -1,6 +1,8 @@
 import React, {useEffect, useLayoutEffect, useRef, useState} from "react";
 import {Icon, IconButton} from "./workbench.tsx";
 import {manuscriptLayoutEvent, type AnnotationSurface, type DocumentNote, type SourceQuote} from "./annotation-anchors.ts";
+import {RevisionFeedback} from "./revision-feedback.tsx";
+import type {WorkRef} from "@hetu/plugin-sdk";
 
 export function ManuscriptAnnotations(props: {
   container: React.RefObject<HTMLElement>;
@@ -18,20 +20,31 @@ export function ManuscriptAnnotations(props: {
   save: (items: DocumentNote[]) => Promise<boolean>;
   recover: () => void;
   ai: (quote: SourceQuote) => void;
+  revisionFeedback?: {work: WorkRef; title: string; onDelivery(label: string): void};
   formatting?: React.ReactNode;
 }) {
   const [mode, setMode] = useState<string | null>(null);
   const [draft, setDraft] = useState<{quote: SourceQuote; text: string; revision: string; id?: string}>();
   const [geometry, setGeometry] = useState<{left: number; top: number; width: number; showSelection: boolean; markers: {id: string; left: number; top: number}[]}>({left: 8, top: 8, width: 320, showSelection: false, markers: []});
   const panel = useRef<HTMLDivElement>(null), selection = useRef<HTMLDivElement>(null);
+  const revisionButton = useRef<HTMLButtonElement>(null);
+  const [revisionDraft, setRevisionDraft] = useState<{quote: SourceQuote; revision: string}>();
   const pointer = useRef<{x: number; y: number}>();
   const callbacks = useRef(props); callbacks.current = props;
   const note = props.notes.find(item => item.id === mode);
-  const activeQuote = mode === "compose" ? draft?.quote : note?.source_ref ?? props.quote;
+  const activeQuote = mode === "compose" ? draft?.quote : mode === "revision" ? revisionDraft?.quote : note?.source_ref ?? props.quote;
   const canAnchor = (props.current || mode === "selection" && !!props.formatting) && (!note || note.source_ref.revision_id === props.revision) && (mode !== "compose" || draft?.revision === props.revision);
   const active = props.notes.filter(item => props.current && !item.resolved && item.source_ref.revision_id === props.revision);
   const activeRef = useRef(active); activeRef.current = active;
   function close() {
+    if (mode === "revision") {
+      setMode(props.quote ? "selection" : null);
+      requestAnimationFrame(() => {
+        if (revisionButton.current) revisionButton.current.focus({preventScroll: true});
+        else props.container.current?.querySelector<HTMLElement>('button[aria-label="原文批注"]')?.focus({preventScroll: true});
+      });
+      return;
+    }
     const target = props.container.current?.querySelector<HTMLButtonElement>('.annotation-marker[aria-expanded="true"]') ?? props.container.current?.querySelector<HTMLButtonElement>('button[aria-label="原文批注"]');
     setMode(null); requestAnimationFrame(() => target?.focus({preventScroll: true}));
   }
@@ -40,7 +53,7 @@ export function ManuscriptAnnotations(props: {
     const locatingNote = props.current && opened?.revision_id === props.revision && props.quote
       && opened.byte_start === props.quote.byte_start && opened.byte_end === props.quote.byte_end && opened.quote === props.quote.quote;
     // 从批注列表定位原文时保留当前批注；另选正文才切换到选区工具。
-    if (props.quote && mode !== "compose" && !locatingNote) setMode("selection");
+    if (props.quote && mode !== "compose" && mode !== "revision" && !locatingNote) setMode("selection");
     else if (!props.quote && mode === "selection") setMode(null);
   }, [props.quote]);
   useEffect(() => { if (props.listRequest) setMode("list"); }, [props.listRequest]);
@@ -106,7 +119,7 @@ export function ManuscriptAnnotations(props: {
     function outside(event: PointerEvent) {
       pointer.current = {x: event.clientX, y: event.clientY};
       const target = event.target as Element;
-      if (!panel.current?.contains(target) && !selection.current?.contains(target) && !target.closest(".annotation-marker") && mode !== "compose") setMode(null);
+      if (!panel.current?.contains(target) && !selection.current?.contains(target) && !target.closest(".annotation-marker") && mode !== "compose" && mode !== "revision") setMode(null);
     }
     function openAnchor(event: PointerEvent) {
       if ((event.target as Element).closest(".annotation-layer") || !callbacks.current.current || event.shiftKey || !pointer.current || Math.hypot(event.clientX - pointer.current.x, event.clientY - pointer.current.y) > 4) return;
@@ -131,9 +144,22 @@ export function ManuscriptAnnotations(props: {
     {mode === "selection" && props.quote && (props.current || props.formatting) && geometry.showSelection && <div className="annotation-selection" role="toolbar" aria-label="选区操作" ref={selection} style={position} onMouseDown={event => event.preventDefault()}>
       {props.formatting}
       <button type="button" disabled={!props.current || props.busy || props.recovery} aria-label="添加批注" title={props.current ? "添加批注 ⌘⌥M / Ctrl+Alt+M" : "保存当前修改后添加固定修订批注"} onClick={compose}><Icon name="comment" size={18}/></button>
+      {props.revisionFeedback && <button type="button" ref={revisionButton} disabled={!props.current || props.busy}
+        onClick={() => {
+          const quote = props.quote!;
+          setRevisionDraft(previous => previous?.revision === props.revision && previous.quote.byte_start === quote.byte_start &&
+            previous.quote.byte_end === quote.byte_end && previous.quote.quote === quote.quote ? previous : {quote, revision: props.revision});
+          setMode("revision");
+        }}>提意见</button>}
       <button type="button" disabled={!props.current} aria-label="让 AI 处理选区" title={props.current ? "让 AI 处理选区" : "保存当前修改后交给 AI"} onClick={() => props.ai(props.quote!)}><Icon name="sparkles" size={18}/></button>
     </div>}
-    {mode && mode !== "selection" && <div ref={panel} className="annotation-popover" role="dialog" aria-label="原文批注" style={position}>
+    {props.revisionFeedback && revisionDraft && <div ref={mode === "revision" ? panel : undefined} hidden={mode !== "revision"} className="annotation-popover" role="dialog" aria-label="返工交接" style={position}>
+      <RevisionFeedback key={JSON.stringify([revisionDraft.revision, revisionDraft.quote.byte_start, revisionDraft.quote.byte_end])}
+        work={props.revisionFeedback.work} documentId={props.documentId} revisionId={revisionDraft.revision}
+        title={props.revisionFeedback.title} range={revisionDraft.quote} active={mode === "revision"} valid={props.current && revisionDraft.revision === props.revision}
+        onClose={close} onDelivery={props.revisionFeedback.onDelivery}/>
+    </div>}
+    {mode && mode !== "selection" && mode !== "revision" && <div ref={panel} className="annotation-popover" role="dialog" aria-label="原文批注" style={position}>
       <div className="dialog-heading"><strong>{mode === "compose" ? draft?.id ? "编辑批注" : "添加批注" : mode === "list" ? `原文批注 ${props.notes.length}` : "原文批注"}</strong><IconButton icon="close" label="关闭批注" onClick={close}/></div>
       {props.saveError && <p className="manuscript-load-error" role="alert">批注保存失败：{props.saveError}</p>}
       {props.recovery && <div className="recover"><span>发现未确认的批注操作</span><button disabled={props.busy} onClick={props.recover}>恢复原批注</button></div>}

@@ -123,6 +123,9 @@ export class CodexTerminalBridge {
     try{await run;}finally{if(this.#reconfiguration===run)this.#reconfiguration=undefined;}
   }
   #failReady(error: Error) { this.#rejectReady?.(error); this.#rejectReady = undefined; }
+  observes(thread: string) {
+    return [...this.#routes].some(route => route.upstream.readyState === WebSocket.OPEN && route.threads.has(thread));
+  }
   async ready() {
     let timer: NodeJS.Timeout | undefined;
     try { await Promise.race([this.#ready, new Promise((_, reject) => { timer = setTimeout(() => reject(new Error("Codex终端尚未恢复确切线程，请查看终端后继续。")), 30_000); })]); }

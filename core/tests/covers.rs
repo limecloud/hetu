@@ -202,12 +202,15 @@ fn damaged_images_links_bad_crops_and_changed_previews_preserve_the_current_cove
         call(&k, "select", wrong)["error"]["code"],
         "revision_conflict"
     );
-    let linked = root.path().join("linked.png");
-    std::os::unix::fs::symlink(&source, &linked).unwrap();
-    assert_ne!(
-        call(&k, "select", manual(&linked, &bytes, Value::Null, "linked"))["status"],
-        "succeeded"
-    );
+    #[cfg(unix)]
+    {
+        let linked = root.path().join("linked.png");
+        std::os::unix::fs::symlink(&source, &linked).unwrap();
+        assert_ne!(
+            call(&k, "select", manual(&linked, &bytes, Value::Null, "linked"))["status"],
+            "succeeded"
+        );
+    }
     fs::write(&source, &bytes[..bytes.len() / 2]).unwrap();
     assert_ne!(
         call(

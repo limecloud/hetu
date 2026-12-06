@@ -4,10 +4,10 @@ import { fileURLToPath,pathToFileURL } from "node:url";
 import {execFileSync} from "node:child_process";
 import { verifyBaseline } from "./baseline.mjs";
 const baseline = await verifyBaseline(fileURLToPath(new URL("../../../", import.meta.url)));
-import { mkdir, copyFile, writeFile, readFile } from "node:fs/promises";
+import { mkdir, copyFile, cp, writeFile, readFile } from "node:fs/promises";
 import {createRequire} from "node:module";
 import path from "node:path";
-import {preparePtyHelpers} from "./pty-helper.mjs";
+import {buildPtyHelpers} from "./pty-helper.mjs";
 import {buildComputerHelper} from "./computer-helper.mjs";
 import { createHash } from "node:crypto";
 const buildMain = (file, out) =>
@@ -21,11 +21,16 @@ const buildMain = (file, out) =>
     external: ["electron", "node-pty"],
     sourcemap: true,
   });
-await preparePtyHelpers(path.dirname(createRequire(import.meta.url).resolve("node-pty/package.json")));
+await buildPtyHelpers(path.dirname(createRequire(import.meta.url).resolve("node-pty/package.json")));
 await mkdir("dist/renderer", { recursive: true });
+await cp("src/main/notification-sounds", "dist/notification-sounds", { recursive: true });
 await buildComputerHelper(process.cwd());
 await writeFile("dist/baseline.json", JSON.stringify(baseline, null, 2) + "\n");
 await buildMain("main", "main");
+await buildMain("agent/pty-host-worker", "agent-pty-host");
+await buildMain("agent/pty-hook-worker", "agent-pty-hook");
+await buildMain("agent/codex-desktop-worker", "agent-codex-desktop");
+await buildMain("agent/crew-mcp-worker", "agent-crew-mcp");
 await buildMain("shell-preload", "shell-preload");
 await buildMain("plugin-preload", "plugin-preload");
 await build({entryPoints:["src/main/agent/mcp-relay.mjs"],outfile:"dist/agent-mcp-relay.mjs",bundle:true,platform:"node",target:"node24",format:"esm"});

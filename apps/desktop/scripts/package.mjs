@@ -106,6 +106,7 @@ const sourceRoots = [
 ];
 async function sourceSnapshot() {
   const inputs = [
+    ".cargo/config.toml",
     "Cargo.toml",
     "Cargo.lock",
     "package.json",
@@ -302,7 +303,7 @@ await copyFile(
   path.join(root, "assets/licenses/radix-colors-MIT.txt"),
   path.join(licenses, "Radix-Colors-MIT.txt"),
 );
-await copyFile(path.join(root, "assets/licenses/orca-MIT.txt"), path.join(licenses, "Orca-MIT.txt"));
+await copyFile(path.join(root, "assets/licenses/orca-MIT.txt"), path.join(licenses, "Third-party-MIT.txt"));
 await copyFile(path.join(root, "assets/licenses/lucide-ISC.txt"), path.join(licenses, "Lucide-ISC.txt"));
 await copyFile(path.join(root, "assets/fonts/OFL-Geist.txt"), path.join(licenses, "OFL-Geist.txt"));
 let runtimeLicense;

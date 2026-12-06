@@ -517,6 +517,7 @@ impl Kernel {
                         | "episode_id"
                         | "video_episode_id"
                         | "media_ref"
+                        | "video_feedback_ref"
                         | "revision"
                         | "entity_ref"
                         | "blueprint_revision"

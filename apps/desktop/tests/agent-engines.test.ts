@@ -5,7 +5,7 @@ import path from "node:path";
 import os from "node:os";
 import {ProcessSession} from "../src/main/agent/process-session.ts";
 import {AgentSessions} from "../src/main/agent/session-manager.ts";
-import {EngineCatalog,discoverEngines} from "../src/main/agent/engines.ts";
+import {EngineCatalog,discoverEngines,resolveEngine} from "../src/main/agent/engines.ts";
 
 test("引擎发现不启动会话，拒绝未知引擎、表面和伪造模型",async()=>{
   const profile=await mkdtemp(path.join(os.tmpdir(),"hetu-engine-catalog-")),catalog=new EngineCatalog({directory:profile});
@@ -14,6 +14,19 @@ test("引擎发现不启动会话，拒绝未知引擎、表面和伪造模型",
   await assert.rejects(catalog.validate({client:"shell",surface:"gui"}),/原生终端/);
   await assert.rejects(catalog.validate({client:"shell",surface:"tui",model:"invented"}),/不可用/);
   assert.deepEqual(await catalog.validate({client:"shell",surface:"tui",title:"  本机  "}),{client:"shell",surface:"tui",title:"本机"});
+});
+test("没有继承 SHELL 时使用账号登记的登录 Shell",{skip:process.platform==="win32"},async t=>{
+  const shell = "/bin/sh";
+  const account = os.userInfo();
+  t.mock.method(os, "userInfo", () => ({ ...account, shell }));
+  const original = process.env.SHELL;
+  delete process.env.SHELL;
+  try {
+    assert.equal((await resolveEngine("shell")).binary, shell);
+    assert.equal((await discoverEngines()).find(engine => engine.id === "shell")?.available, true);
+  } finally {
+    if (original !== undefined) process.env.SHELL = original;
+  }
 });
 test("原生PTY并发启动一次、拒绝旧代次，关闭重开不伪造模型线程",async()=>{
   const profile=await mkdtemp(path.join(os.tmpdir(),"hetu-engine-process-"));let replay="";

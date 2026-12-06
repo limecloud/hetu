@@ -2,6 +2,27 @@ export type PaneDirection="right"|"left"|"down"|"up";
 export type PaneTree={id:string}|{id:string;direction:"right"|"down";ratio:number;first:PaneTree;second:PaneTree};
 export type PaneRect={x:number;y:number;width:number;height:number};
 export const paneLeaves=(tree:PaneTree):string[]=>"first" in tree?[...paneLeaves(tree.first),...paneLeaves(tree.second)]:[tree.id];
+
+export function paneSplitEdge(body: PaneRect, x: number, y: number): PaneDirection | undefined {
+  if (body.width <= 0 || body.height <= 0 || x < body.x || x > body.x + body.width || y < body.y || y > body.y + body.height) return;
+  if (x < body.x + body.width * .2) return "left";
+  if (x > body.x + body.width * .8) return "right";
+  if (y < body.y + body.height * .2) return "up";
+  if (y > body.y + body.height * .8) return "down";
+}
+
+export function paneSiblingAtEdge(tree: PaneTree, target: string, direction: PaneDirection): string | undefined {
+  if (!("first" in tree)) return;
+  const near = direction === tree.direction;
+  const opposite = tree.direction === "right" ? "left" : "up";
+  if (near || direction === opposite) {
+    const anchor = near ? tree.first : tree.second;
+    const sibling = near ? tree.second : tree.first;
+    if (!("first" in anchor) && anchor.id === target && !("first" in sibling)) return sibling.id;
+  }
+  return paneSiblingAtEdge(tree.first, target, direction) ?? paneSiblingAtEdge(tree.second, target, direction);
+}
+
 export function splitPane(tree:PaneTree,id:string,next:string,direction:PaneDirection):PaneTree{
   if(tree.id===id&&!('first' in tree))return {id:"split-"+next,direction:direction==="right"||direction==="left"?"right":"down",ratio:.5,first:direction==="left"||direction==="up"?{id:next}:tree,second:direction==="left"||direction==="up"?tree:{id:next}};
   return 'first' in tree?{...tree,first:splitPane(tree.first,id,next,direction),second:splitPane(tree.second,id,next,direction)}:tree;

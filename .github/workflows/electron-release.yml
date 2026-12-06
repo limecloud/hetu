@@ -164,7 +164,7 @@ jobs:
 
   portable:
     name: Electron ${{ matrix.target }}
-    if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')
+    if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
     strategy:
       fail-fast: false
       matrix:
@@ -215,6 +215,68 @@ jobs:
       - name: Build portable release
         id: package
         run: node "tools/release-portable.mjs"
+      - name: Verify packaged Windows delivery scale
+        if: runner.os == 'Windows'
+        shell: pwsh
+        env:
+          HETU_PACKAGED_APP: ${{ steps.package.outputs.executable }}
+        run: |
+          cargo build --locked --release -p hetu-app-server --example baseline_fixture --jobs 2
+          if ($LASTEXITCODE -ne 0) { throw "Delivery fixture build failed: $LASTEXITCODE" }
+          $resources = Join-Path (Split-Path -Parent $env:HETU_PACKAGED_APP) "resources"
+          $server = Join-Path $resources "bin/hetu-app-server.exe"
+          Get-CimInstance Win32_Processor | Select-Object Name
+          Get-CimInstance Win32_ComputerSystem | Select-Object TotalPhysicalMemory
+          Get-PhysicalDisk | Select-Object MediaType, BusType
+          python "tools/verify-delivery-scale.py" "$server" "target/release/examples/baseline_fixture.exe"
+          if ($LASTEXITCODE -ne 0) { throw "Windows delivery scale verification failed: $LASTEXITCODE" }
+      - name: Verify packaged Windows terminal protocols
+        if: runner.os == 'Windows'
+        shell: pwsh
+        env:
+          HETU_PACKAGED_APP: ${{ steps.package.outputs.executable }}
+        run: |
+          $resources = Join-Path (Split-Path -Parent $env:HETU_PACKAGED_APP) "resources"
+          $packagedNode = Join-Path $resources "bin/node.exe"
+          $env:HETU_PTY_TEST_WORKER = Join-Path $resources "app/dist/agent-pty-host.cjs"
+          $env:HETU_TEST_PWSH = Join-Path $PSHOME "pwsh.exe"
+          foreach ($file in @($packagedNode, $env:HETU_PTY_TEST_WORKER, $env:HETU_TEST_PWSH)) {
+            if (!(Test-Path -LiteralPath $file -PathType Leaf)) { throw "Required executable or worker is missing: $file" }
+          }
+          $shareName = "hetu-pty-" + [guid]::NewGuid().ToString("N")
+          $sharePath = Join-Path $env:RUNNER_TEMP $shareName
+          New-Item -ItemType Directory -Path $sharePath -ErrorAction Stop | Out-Null
+          try {
+            $user = [System.Security.Principal.WindowsIdentity]::GetCurrent().Name
+            New-SmbShare -Name $shareName -Path $sharePath -FullAccess $user -ErrorAction Stop | Out-Null
+            $env:HETU_TEST_UNC = "\\localhost\$shareName"
+            if (!(Test-Path -LiteralPath $env:HETU_TEST_UNC -PathType Container)) { throw "Terminal test share is inaccessible" }
+            $report = & $packagedNode --experimental-strip-types --test --test-concurrency=1 --test-reporter=tap --test-name-pattern "ConPTY 优先|Windows OSC 7|original PTY answers OSC 7501|真实 PowerShell|PowerShell 分屏继承实时目录" "apps/desktop/tests/terminal-pty.test.ts"
+            $testExitCode = $LASTEXITCODE
+            $report | Write-Output
+            if ($testExitCode -ne 0 -or $report -notcontains '# pass 5' -or $report -notcontains '# skipped 0') {
+              throw "Expected all five packaged Windows terminal tests to pass without skips."
+            }
+          } finally {
+            if (Get-SmbShare -Name $shareName -ErrorAction SilentlyContinue) { Remove-SmbShare -Name $shareName -Force -ErrorAction Stop }
+            Remove-Item -LiteralPath $sharePath -Recurse -Force -ErrorAction Stop
+          }
+      - name: Verify packaged Linux terminal protocols
+        if: runner.os == 'Linux'
+        env:
+          HETU_PACKAGED_APP: ${{ steps.package.outputs.executable }}
+        run: |
+          resources="$(dirname "$HETU_PACKAGED_APP")/resources"
+          packaged_node="$resources/bin/node"
+          export HETU_PTY_TEST_WORKER="$resources/app/dist/agent-pty-host.cjs"
+          test -x "$packaged_node"
+          test -f "$HETU_PTY_TEST_WORKER"
+          report="$(mktemp)"
+          "$packaged_node" --experimental-strip-types --test --test-concurrency=1 --test-reporter=tap \
+            --test-name-pattern "original PTY answers OSC 7501|桌面控制端 .*接回同一真实 Shell|截断后两块屏幕和历史行的 OSC 8|真实 Bash" \
+            "apps/desktop/tests/terminal-pty.test.ts" | tee "$report"
+          grep -Fxq '# pass 5' "$report"
+          grep -Fxq '# skipped 0' "$report"
       - name: Verify packaged CLI, MCP, plugins and reopen
         env:
           HETU_PACKAGED_APP: ${{ steps.package.outputs.executable }}

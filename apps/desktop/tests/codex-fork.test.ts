@@ -6,10 +6,21 @@ import os from "node:os";
 import {CodexSession} from "../src/main/agent/codex-session.ts";
 import {atomicJson,recordPath,loadRecord} from "../src/main/agent/session-storage.ts";
 import {pathToFileURL} from "node:url";
-import {readForkThread} from "../src/main/agent/codex-fork.ts";
+import {readForkThread,continuationTranscript} from "../src/main/agent/codex-fork.ts";
 import {CodexRpc} from "../src/main/agent/codex-rpc.ts";
+import {createHash} from "node:crypto";
 
 const history=[0,1].map(index=>({id:"turn-"+index,status:"completed",items:[{id:"user-"+index,type:"userMessage",content:[{type:"text",text:"问题"+index}]},{id:"answer-"+index,type:"agentMessage",text:"回复"+index}]}));
+
+test("原生接续文本读取完整消息，超过草稿容量时保留有效字符和末尾",()=>{
+ assert.deepEqual(continuationTranscript(history),{complete:true,text:"作者\n问题0\n\n助手\n回复0\n\n作者\n问题1\n\n助手\n回复1"});
+ const result=continuationTranscript([...history,{items:[{type:"agentMessage",text:"稿📝".repeat(7500)+"\r\n末尾\x1b"}]}]);
+ assert.equal(result.complete,false);
+ assert.match(result.text,/^［已省略较早的会话消息］/);
+ assert.match(result.text,/\n末尾$/);
+ assert.doesNotMatch(result.text,/回复0|\uFFFD|\x1b/);
+ assert.ok(Buffer.byteLength(result.text)<31_000);
+});
 async function fixture(timeout=5000){
  const profile=await mkdtemp(path.join(os.tmpdir(),"hetu-fork-unit-")),control=path.join(profile,"control.json"),binary=path.join(profile,"codex"),cwd=path.join(profile,"sandbox");
  await atomicJson(control,{history_turns:history,fork_unsubscribe_keeps_writer:true});await writeFile(path.join(profile,"wire.jsonl"),"");
@@ -34,6 +45,20 @@ test("原生分叉固定前缀、模型提供方与作品，原键重入和目�
   assert.equal(r.source.snapshot().state,"ready");assert((await r.source.models()).data.length>0);
   const forks=(await r.wire()).filter(row=>row.method==="thread/fork");assert.equal(forks.length,1);assert.equal(forks[0].params.lastTurnId,"turn-0");assert.equal(forks[0].params.modelProvider,"fixture-provider");assert.equal(forks[0].params.deferGoalContinuation,true);assert.equal(forks[0].params.config.model_reasoning_effort,"xhigh");assert.equal(forks[0].params.serviceTier,"fast");assert.equal((await r.wire()).filter(row=>row.method==="turn/start").length,0);
  }finally{await target?.stop();await r.source.stop();r.restore();}
+});
+
+test("分叉发布前认领历史附件，原会话字节不复制且未发送附件不带入",async()=>{
+ const r=await fixture();let source:CodexSession|undefined,target:CodexSession|undefined;
+ try{
+  const bytes=Buffer.from("原历史参考🌿"),start=await r.source.attachmentRequest({method:"begin",name:"历史参考.txt",mime_type:"text/plain",byte_length:bytes.length,sha256:createHash("sha256").update(bytes).digest("hex"),operation_key:"historical-file"});
+  await r.source.attachmentRequest({method:"append",attachment_id:start.attachment_id,offset:0,data:bytes.toString("base64"),operation_key:"append"});const {attachment}=await r.source.attachmentRequest({method:"commit",attachment_id:start.attachment_id,operation_key:"commit"});
+  await r.source.updateDraft("原未发送的稿",undefined,{attachments:[attachment]});const id=r.source.snapshot().session_id!;await r.source.stop();
+  const file=recordPath(r.profile,r.work,id),saved=await loadRecord(file,r.work,r.cwd);saved!.messages.find(row=>row.role==="user")!.attachments=[attachment];await atomicJson(file,saved);
+  source=r.create(id);await source.start();const view=source.snapshot(),fork=await source.fork({operation_key:"with-file",generation:view.generation!,through_message_id:view.messages.find(row=>row.role==="assistant")!.id!});assert.equal(fork.state,"accepted");
+  target=r.create(fork.session_id);await target.load();assert.equal((await target.attachmentRequest({method:"read",attachment_id:attachment.attachment_id,offset:0,limit:100})).data,bytes.toString("base64"));
+  assert.equal(target.snapshot().draft,"");assert.deepEqual(target.snapshot().gui_attachments??[],[]);assert.deepEqual(target.snapshot().messages.find(row=>row.role==="user")?.attachments,[attachment]);assert.deepEqual(source.snapshot().gui_attachments,[attachment]);
+  assert.equal((await r.wire()).filter(row=>row.method==="thread/fork").length,1);assert.equal((await r.wire()).filter(row=>row.method==="turn/start").length,0);
+ }finally{await target?.stop();await source?.stop();await r.source.stop();r.restore();}
 });
 
 test("已知新线程读取失败沿原键恢复，停止重开不重复fork",async()=>{
@@ -91,6 +116,9 @@ test("分页历史核对全部前缀，游标循环不能冒充完整历史",asy
  const calls:any[]=[];const request=async(method:string,params:any)=>{calls.push({method,params});return method==="thread/read"?{thread:{id:"source",historyMode:"paginated",turns:[]}}:params.cursor?{data:[history[1]],nextCursor:null}:{data:[history[0]],nextCursor:"next"};};
  assert.deepEqual((await readForkThread(request,"source")).turns,history);assert(calls.every(row=>row.method!=="thread/turns/list"||row.params.itemsView==="full"));
  await assert.rejects(readForkThread(async method=>method==="thread/read"?{thread:{id:"source",historyMode:"paginated"}}:{data:[],nextCursor:"cycle"},"source"),/游标/);
+ for(const itemsView of ["notLoaded","summary"])
+  await assert.rejects(readForkThread(async method=>method==="thread/read"
+   ? {thread:{id:"source",historyMode:"paginated"}} : {data:[{...history[0],itemsView}],nextCursor:null},"source"),/不完整/);
 });
 
 test("无窗口公开会话动作返回同一分叉、来源与原operation，Bot和跨作品不能绕过",async()=>{

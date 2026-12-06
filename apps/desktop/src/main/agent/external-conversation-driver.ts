@@ -3,12 +3,19 @@ import type {ExternalImageAttachment} from "../../shared/external-attachment.ts"
 import type {ExternalElicitation,ExternalElicitationResponse} from "../../shared/external-elicitation.ts";
 import type {ExternalBackgroundPage,ExternalBackgroundRef,ExternalBackgroundStopResult} from "../../shared/external-background.ts";
 import type {ExternalCommandCatalog} from "../../shared/external-command.ts";
+import type {ReportedSkillCatalog} from "../../shared/bot-resources.ts";
 import type {ExternalInstallation} from "../../shared/external-installation.ts";
+import type {SessionAttachment} from "../../shared/session-attachments.ts";
+import type {CrewReport} from "../../shared/crew.ts";
+
+export type CrewPromptReceipt = { completed?: true; report?: CrewReport };
 
 export type ConversationEvent=
   |{type:"installation";value:ExternalInstallation}
   |{type:"identity";id:string}
   |{type:"turn";id:string}
+  |{type:"input_accepted";turn_id:string}
+  |{type:"prompt_receipt";turn_id:string;outcome?:ExternalRunOutcome}
   |{type:"message";message:ExternalMessage}
   |{type:"history";page:ExternalHistoryPage}
   |{type:"history_changed"}
@@ -22,7 +29,7 @@ export type ConversationEvent=
   |{type:"elicitation";request:ExternalElicitation;standalone?:boolean}
   |{type:"interaction_resolved";id:string}
   |{type:"context";usage:ExternalContextUsage}
-  |{type:"complete";outcome?:ExternalRunOutcome;error?:string}
+  |{type:"complete";outcome?:ExternalRunOutcome|null;error?:string}
   |{type:"closed";error?:string};
 /** 应用用例依赖提供方能力端口；适配器持有协议、请求ID和进程。 */
 export interface ExternalConversationDriver {
@@ -33,8 +40,12 @@ export interface ExternalConversationDriver {
   readonly capabilities?:ExternalConversationCapabilities;
   readonly configuration?:ExternalConfigurationOption[];
   readonly commandCatalog?:ExternalCommandCatalog;
+  readonly reportedSkills?:ReportedSkillCatalog;
   open(resumeId?:string,fork?:ExternalForkOrigin):Promise<void>;
-  send(text:string,model?:string,effort?:string,images?:ExternalImageAttachment[]):Promise<void>;
+  prepareInput?(text?:string):Promise<void|"reconnect">;
+  send(text:string,model?:string,effort?:string,images?:ExternalImageAttachment[],inputId?:string):Promise<void>;
+  confirmManagedInput?(inputId:string,textDigest:string,attachments:SessionAttachment[]):Promise<boolean>;
+  readCrewPrompt?(textDigest: string): Promise<CrewPromptReceipt | undefined>;
   interrupt():Promise<void>;
   approve(id:string,option:string):Promise<void>;
   answer?(id:string,answers:ExternalAnswers):Promise<void>;

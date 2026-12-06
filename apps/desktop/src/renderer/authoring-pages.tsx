@@ -29,7 +29,6 @@ export function AuthoringPlugins({state, busy, run, setState, navigate}: {
                   </div>
                   <div className="actions">
                     {plugin.installed && (
-                      <>
                         <button
                           disabled={busy}
                           onClick={() =>
@@ -45,6 +44,8 @@ export function AuthoringPlugins({state, busy, run, setState, navigate}: {
                         >
                           {plugin.state === "active" ? "停用" : "启用"}
                         </button>
+                    )}
+                    {(plugin.installed || plugin.state === "unavailable") && (
                         <button
                           disabled={busy}
                           onClick={() =>
@@ -55,7 +56,6 @@ export function AuthoringPlugins({state, busy, run, setState, navigate}: {
                         >
                           卸载
                         </button>
-                      </>
                     )}
                     {state.work && (
                       <button

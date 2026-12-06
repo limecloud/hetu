@@ -1,7 +1,42 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {sessionTranscript,transcriptToolRuns,toolDuration,shouldSendKey} from "../src/session-transcript.ts";
+import {sessionTranscript,transcriptToolRuns,toolDuration,shouldSendKey,withCrewMessages} from "../src/session-transcript.ts";
 import type {SessionSnapshot,AgentTool} from "../src/agent-session-contract.ts";
+import {crewMessageAttempt,type CrewMessage} from "../src/shared/crew.ts";
+import {terminalContinuationOptions} from "../src/renderer/terminal-renderer.ts";
+
+test("终端接续优先使用已同步的原生消息并保留有界输出选项", () => {
+ const snapshot:SessionSnapshot={client:"codex",state:"ready",updated_at:"",thread_id:"native-1",messages:[
+  {role:"assistant",text:"已完成核对",turn_id:"turn-1",sequence:2,at:""},
+  {role:"user",text:"核对目录",turn_id:"turn-1",delivery:"accepted",sequence:1,at:""},
+  {role:"user",text:"未送达草稿",turn_id:"turn-2",delivery:"unknown",at:""},
+  {role:"system",text:"内部信息",turn_id:"turn-2",at:""},
+ ]};
+ const options=terminalContinuationOptions(snapshot,"早期输出"+"🙂".repeat(6000)+"\n结果\x1b");
+ assert.deepEqual(options.map(option=>option.label),["已同步的会话消息","最近的终端输出"]);
+ assert.match(options[0].draft,/核对目录[\s\S]*已完成核对/);
+ assert.doesNotMatch(options[0].draft,/未送达草稿|内部信息/);
+ assert.match(options[1].draft,/已省略较早的内容[\s\S]*结果$/);
+ assert.doesNotMatch(options[1].draft,/早期输出|\x1b|[\uD800-\uDFFF]/u);
+ assert.deepEqual(terminalContinuationOptions({...snapshot,thread_id:undefined},""),[]);
+});
+
+test("Crew 原回执不会被缺少尝试或落后的会话快照降级", () => {
+ const report: CrewMessage = {
+  id: "crew-report-" + "a".repeat(64), at: "2026-12-03T00:00:00.000Z",
+  operation_key: "crew-original", title: "审阅", sender: {session_id: "worker", thread_id: "thread", generation: 1},
+  text: "已核对", kind: "report", outcome: "succeeded", delivery: "checking",
+ };
+ const view = (receipt: CrewMessage, attempt?: "unknown" | "accepted") => withCrewMessages(
+  transcriptToolRuns(sessionTranscript({messages: attempt ? [{
+   id: crewMessageAttempt(report.id), at: report.at, role: "user", text: report.text, delivery: attempt,
+  }] : []})), [receipt],
+ );
+ assert.deepEqual(view(report), [{kind: "crew", key: report.id, crew: report}]);
+ const accepted = {...report, delivery: "accepted" as const};
+ assert.deepEqual(view(report, "accepted"), [{kind: "crew", key: report.id, crew: accepted}]);
+ assert.deepEqual(view(accepted, "unknown"), [{kind: "crew", key: report.id, crew: accepted}]);
+});
 
 test("消息和工具按实际事件顺序混排，流式追加保持原键",()=>{
  const snapshot:SessionSnapshot={client:"codex",state:"running",updated_at:"",messages:[{id:"user",role:"user",text:"读稿",at:"",sequence:1},{item_id:"reply",role:"assistant",text:"正文",at:"",sequence:3}],tools:[{id:"read",turn_id:"turn",kind:"mcpToolCall",title:"读取",state:"running",sequence:2}]};

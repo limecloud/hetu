@@ -20,7 +20,7 @@ export function skillInText(text:string,skill:AgentSkillRef){
 export const skillsInText=(text:string,refs:readonly AgentSkillRef[])=>refs.filter(skill=>skillInText(text,skill));
 
 const variables=new Set("PATH HOME USER SHELL PWD TMPDIR TEMP TMP LANG TERM XDG_CONFIG_HOME".split(" "));
-/** 与Orca保持原生技能前缀，Shell变量与命令替换仍是普通文字。 */
+/** 保留原生技能前缀，Shell变量与命令替换仍是普通文字。 */
 export function skillTrigger(text:string,caret:number):{query:string;start:number;skillsOnly:boolean}|undefined{
  const before=text.slice(0,caret),slash=/(?:^|\s)\/([^\s/]*)$/.exec(before);
  if(slash)return {query:slash[1],start:before.length-slash[1].length-1,skillsOnly:before.length-slash[1].length-1!==0};

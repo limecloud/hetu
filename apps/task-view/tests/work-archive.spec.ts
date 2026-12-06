@@ -7,6 +7,7 @@ import {AppServer} from "../../desktop/src/main/rpc.ts";
 import {fixtureBinary,machineBinary} from "../../desktop/tests/acceptance-paths.ts";
 import {openWorkbenchHost,type WorkbenchSurface} from "./workbench-host.ts";
 import {navigate} from "../../desktop/tests/navigation.ts";
+import {writeNativeDialogFixture} from "./native-dialog-fixture.ts";
 
 for(const surface of ["desktop","stdio","codex"] as WorkbenchSurface[])test(`${surface} 创作库右键归档与恢复三类作品，取消零写且同根资料保持`,async({page},info)=>{
   test.skip(surface==="codex"&&!process.env.HETU_ACCEPT_CODEX_BINARY,"需指定官方Codex CLI");
@@ -20,7 +21,7 @@ for(const surface of ["desktop","stdio","codex"] as WorkbenchSurface[])test(`${s
   const choice=path.join(folder,"choice.json"),dialogFixture=path.join(folder,"archive-decision.cjs"),calls=path.join(folder,"dialogs.jsonl");
   await writeFile(choice,"false");
   const detail="作品正文、历史、任务和关联资料会保留；此操作可从创作库的已归档状态恢复。";
-  await writeFile(dialogFixture,`#!${process.execPath}
+  await writeNativeDialogFixture(dialogFixture,`
 const fs=require("node:fs");let text="";
 process.stdin.on("data",bytes=>text+=bytes);
 process.stdin.on("end",()=>{
@@ -30,7 +31,7 @@ process.stdin.on("end",()=>{
   fs.appendFileSync(${JSON.stringify(calls)},JSON.stringify(options)+"\\n");
   process.stdout.write(JSON.stringify({ok:true,value:JSON.parse(fs.readFileSync(${JSON.stringify(choice)},"utf8"))}));
 });
-`,{mode:0o700});
+`);
   const environment={...process.env,HETU_DESKTOP_PROFILE:profile,HETU_LOCAL_SETTINGS_DIR:path.join(profile,"local-settings"),HETU_PLUGIN_STATE_DIR:profile,HETU_COLLABORATION_DIR:collaboration,HETU_PLUGIN_NODE:process.execPath,HETU_DESKTOP_EXECUTABLE:dialogFixture};
   const core=await AppServer.open(machineBinary("hetu-app-server"),workspace);
   const call=async(action:string,input:any)=>{const result=await core.request("workspace/request",{action,input,contract_revision:"1"});expect(result.status,JSON.stringify(result)).toBe("succeeded");return result.data;};

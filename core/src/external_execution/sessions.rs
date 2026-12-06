@@ -1,5 +1,5 @@
 //! 无窗口宿主与桌面共用会话类；机器连接只控制本客户端的固定会话。
-use super::{definition, private_dir, read_checked};
+use super::{definition, private_dir, read_checked, session_runtime};
 use crate::{
     Error, Result, collaboration::CollaborationHub, domain::ensure, local_settings::LocalSettings,
 };
@@ -11,6 +11,20 @@ use std::{
     process::{Command, Stdio},
     time::Duration,
 };
+use uuid::Uuid;
+
+#[derive(serde::Serialize, serde::Deserialize)]
+struct HostLease {
+    pid: u32,
+    instance: String,
+}
+
+impl HostLease {
+    fn matches(&self, record: &Value) -> bool {
+        record["pid"].as_u64() == Some(u64::from(self.pid))
+            && record["instance"].as_str() == Some(self.instance.as_str())
+    }
+}
 
 pub(crate) struct SessionBroker {
     root: PathBuf,
@@ -30,6 +44,9 @@ impl SessionBroker {
             client: client.into(),
             collaboration: directory.to_owned(),
         })
+    }
+    pub(super) fn profile_path(&self) -> PathBuf {
+        self.root.join("profile")
     }
     fn record(&self) -> Result<Option<Value>> {
         let file = self.root.join("instance.json");
@@ -57,26 +74,45 @@ impl SessionBroker {
             Duration::from_millis(300),
         )
     }
+    fn wait_for_host(&self, lease: &HostLease) -> Result<Option<Value>> {
+        for _ in 0..100 {
+            if session_runtime::process_exited(lease.pid) {
+                return Ok(None);
+            }
+            if let Some(record) = self.record()?
+                && lease.matches(&record)
+                && Self::connect(&record).is_ok()
+            {
+                return Ok(Some(record));
+            }
+            std::thread::sleep(Duration::from_millis(30));
+        }
+        Err(Error::new(
+            "hetu.runtime_unavailable",
+            "原外部会话宿主仍在运行或状态未知，请重试原操作。",
+        ))
+    }
+
     fn ensure(&self) -> Result<Value> {
         private_dir(&self.root)?;
         let store = crate::infrastructure::store::Store::open(&self.root)?;
         store.directory(".hetu/transactions")?;
         let _lock = store.lock()?;
-        if let Some(record) = self.record()? {
-            match Self::connect(&record) {
-                Ok(_) => return Ok(record),
-                Err(error)
-                    if matches!(
-                        error.kind(),
-                        std::io::ErrorKind::ConnectionRefused | std::io::ErrorKind::NotFound
-                    ) => {}
-                Err(_) => {
-                    return Err(Error::new(
-                        "hetu.runtime_unavailable",
-                        "原会话宿主状态无法核对，没有启动替代进程。",
-                    ));
+        session_runtime::remove_abandoned_staging(&self.root);
+        match read_checked(&self.root.join("lease.json"), 4096) {
+            Ok(bytes) => {
+                let lease: HostLease = serde_json::from_slice(&bytes)?;
+                ensure(
+                    lease.pid >= 2 && Uuid::parse_str(&lease.instance).is_ok(),
+                    "hetu.integrity_failure",
+                    "原宿主租约无效。",
+                )?;
+                if let Some(record) = self.wait_for_host(&lease)? {
+                    return Ok(record);
                 }
             }
+            Err(error) if error.code == "not_found" => {}
+            Err(error) => return Err(error),
         }
         let executable = std::env::current_exe()?;
         let bin = executable
@@ -86,11 +122,10 @@ impl SessionBroker {
             bin.file_name().and_then(|value| value.to_str()),
             Some("debug" | "release")
         );
-        let packaged = bin
-            .parent()
-            .unwrap_or(bin)
-            .join("app/dist/agent-machine-service.mjs");
-        let script = if packaged.is_file() {
+        let resources = bin.parent().unwrap_or(bin);
+        let packaged = resources.join("app/dist/agent-machine-service.mjs");
+        let is_packaged = packaged.is_file();
+        let script = if is_packaged {
             packaged
         } else if development {
             PathBuf::from(env!("CARGO_MANIFEST_DIR"))
@@ -131,43 +166,71 @@ impl SessionBroker {
             "invalid_input",
             "受管Node路径必须为绝对路径。",
         )?;
+        let runtime = if is_packaged {
+            Some(session_runtime::stage(&self.root, resources, &node)?)
+        } else {
+            None
+        };
+        let (node, script, bin) = runtime.as_ref().map_or_else(
+            || (node, script, bin.to_owned()),
+            |runtime| (runtime.node(), runtime.script(), runtime.bin()),
+        );
+        let instance = Uuid::new_v4().to_string();
         let mut command = Command::new(&node);
         command
             .arg(&script)
             .env("HETU_AGENT_SERVICE", "1")
+            .env("HETU_AGENT_SERVICE_INSTANCE", &instance)
             .env("HETU_AGENT_SERVICE_DIR", &self.root)
             .env("HETU_AGENT_PROFILE", self.root.join("profile"))
-            .env("HETU_AGENT_BIN_DIR", bin)
+            .env("HETU_AGENT_BIN_DIR", &bin)
             .env("HETU_AGENT_CLIENT", &self.client)
             .env("HETU_COLLABORATION_DIR", &self.collaboration)
             .env("HETU_PLUGIN_NODE", &node)
             .env_remove("ELECTRON_RUN_AS_NODE")
-            .stdin(Stdio::null())
+            .stdin(Stdio::piped())
             .stdout(Stdio::null())
             .stderr(Stdio::null());
+        if let Some(runtime) = &runtime {
+            command.env("HETU_AGENT_SERVICE_RUNTIME", runtime.path());
+            for name in [
+                "HETU_WORKBENCH_RUNTIME",
+                "HETU_PLUGIN_MANAGER",
+                "HETU_PLUGIN_CLI",
+                "HETU_INTEGRATIONS_DIR",
+            ] {
+                if let Some(relative) = std::env::var_os(name)
+                    .and_then(|setting| PathBuf::from(setting).canonicalize().ok())
+                    .and_then(|setting| setting.strip_prefix(resources).ok().map(Path::to_owned))
+                {
+                    command.env(name, runtime.path().join(relative));
+                }
+            }
+        } else {
+            command.env_remove("HETU_AGENT_SERVICE_RUNTIME");
+        }
         #[cfg(unix)]
         {
             use std::os::unix::process::CommandExt;
             command.process_group(0);
         }
         let mut child = command.spawn()?;
-        for _ in 0..100 {
-            if let Some(record) = self.record()?
-                && Self::connect(&record).is_ok()
-            {
-                std::thread::spawn(move || {
-                    let _ = child.wait();
-                });
-                return Ok(record);
-            }
-            if child.try_wait()?.is_some() {
-                break;
-            }
-            std::thread::sleep(Duration::from_millis(30));
+        let lease = HostLease { pid: child.id(), instance };
+        let mut start = child.stdin.take().expect("host stdin is piped");
+        std::thread::spawn(move || {
+            let _ = child.wait();
+        });
+        // 子进程取得启动字节前不打开监听端口。CLI退出会关闭管道。
+        let runtime = runtime.map(session_runtime::Runtime::handoff);
+        if let Some(runtime) = runtime {
+            runtime.record_broker(lease.pid)?;
         }
-        Err(Error::new(
+        store.install("lease.json", &serde_json::to_vec(&lease)?, false)?;
+        start.write_all(b"1")?;
+        drop(start);
+        self.wait_for_host(&lease)?.ok_or_else(|| Error::new(
             "hetu.runtime_unavailable",
-            "外部会话宿主未就绪，请核对原进程；没有发送输入。",
+            "外部会话宿主在就绪前已退出，请重试原操作。",
         ))
     }
     pub(crate) fn exchange(&self, input: Value) -> Result<Value> {
@@ -181,6 +244,24 @@ impl SessionBroker {
     /// 设置目录仅读取现有宿主；没有连接时不创建私有运行时。
     pub(crate) fn read_existing(&self, input: Value) -> Result<Option<Value>> {
         ensure(is_read_method(input["method"].as_str().unwrap_or_default()), "invalid_input", "目录读取不接受会话派发。")?;
+        self.exchange_existing(input)
+    }
+    pub(crate) fn bot_attention(&self, input: Value) -> Result<Option<Value>> {
+        let Some(record) = self.record()? else { return Ok(None) };
+        if !record["capabilities"].as_array().is_some_and(|items| items.iter().any(|item| item == "bot_attention")) {
+            return Ok(None);
+        }
+        let mut stream = match Self::connect(&record) {
+            Ok(stream) => stream,
+            Err(error) if error.kind() == std::io::ErrorKind::ConnectionRefused => return Ok(None),
+            Err(error) => return Err(error.into()),
+        };
+        stream.set_read_timeout(Some(Duration::from_millis(600)))?;
+        stream.set_write_timeout(Some(Duration::from_millis(300)))?;
+        Self::exchange_stream(&mut stream, &record["secret"], &input).map(Some)
+    }
+    /// 只向已连接的原宿主派发；固定事项回复不能创建替代宿主或聊天。
+    pub(crate) fn exchange_existing(&self, input: Value) -> Result<Option<Value>> {
         let Some(record) = self.record()? else { return Ok(None); };
         let mut stream = match Self::connect(&record) {
             Ok(stream) => stream,
@@ -315,6 +396,12 @@ fn is_read_method(method: &str) -> bool {
     matches!(
         method,
         "capabilities"
+            | "bot_attention"
+            | "bot_attention_target"
+            | "bot_foreground_busy"
+            | "attachment_status"
+            | "attachment_read"
+            | "item_attachments_verify"
             | "background_result"
             | "describe"
             | "providers"
@@ -325,7 +412,19 @@ fn is_read_method(method: &str) -> bool {
             | "interaction"
             | "history"
             | "native_history"
+            | "worker_history"
+            | "worker_requests"
+            | "background_commands"
+            | "account_usage"
+            | "crew_view"
+            | "crew_operation"
+            | "crew_messages"
+            | "crew_resource_status"
+            | "crew_terminal_archive"
+            | "crew_reopen_status"
+            | "crew_note_status"
             | "commands"
+            | "bot_skill_catalog"
             | "mcp"
             | "mcp_login"
             | "operation"
@@ -338,7 +437,7 @@ pub(crate) fn request(client: &str, directory: &Path, input: Value) -> Result<Va
         .ok_or_else(|| Error::new("invalid_input", "缺少会话方法。"))?;
     if method == "capabilities" {
         return Ok(
-            json!({"input_schema":definition("sessions"),"provider_catalog":"contracts/external-ai/providers.json","protocols":["codex-app-server","claude-stream-json","acp","pi-rpc"],"persistent_operation_keys":true,"read_limit":16000,"work_completion_authority":false,"instruction_authority":"none"}),
+            json!({"input_schema":definition("sessions"),"provider_catalog":"contracts/external-ai/providers.json","protocols":["codex-app-server","claude-stream-json","acp","pi-rpc"],"persistent_operation_keys":true,"read_limit":16000,"attachments":{"file_bytes":52428800,"chunk_bytes":393216,"image_count":20,"image_bytes":67108864,"file_count":10,"fixed_bytes_only":true},"work_completion_authority":false,"instruction_authority":"none"}),
         );
     }
     let broker = SessionBroker::new(directory, client)?;

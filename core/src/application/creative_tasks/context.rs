@@ -3,6 +3,11 @@ use super::*;
 const DEFAULT_READ_BYTES: usize = 16 * 1024;
 const MAX_READ_BYTES: usize = 64 * 1024;
 
+pub(super) fn clip_metadata_fingerprint(clip: &Value) -> Result<(String, usize)> {
+    let data = bytes(clip)?;
+    Ok((digest(&data), data.len()))
+}
+
 pub(super) fn entries(request: &Value) -> Vec<Value> {
     request["input_snapshot"]["sources"]
         .as_array()
@@ -41,6 +46,41 @@ fn text_source_ref(entry: &Value, content: &str, start: usize, end: usize) -> Va
 }
 
 impl Kernel {
+    pub(super) fn impact_clip(&self, reference: &Value) -> Result<Value> {
+        let (media, _) = self.fixed_video_media(&reference["work_ref"], &reference["media_ref"])?;
+        let start = integer(reference, "start_tick")?;
+        let end = integer(reference, "end_tick")?;
+        ensure(
+            start < end && end <= integer(&media, "duration_ticks")?,
+            "invalid_range",
+            "片段区间超出固定媒体时长。",
+        )?;
+        Ok(json!({"title":media["title"],"stream_index":media["stream_index"],
+            "time_base":media["time_base"],"duration_ticks":media["duration_ticks"],
+            "work_ref":reference["work_ref"],"media_ref":reference["media_ref"],
+            "start_tick":start,"end_tick":end}))
+    }
+
+    fn clip_scene_dependency(&self, request: &Value, clip: &Value) -> Result<Value> {
+        let (media, _) = self.fixed_video_media(&clip["work_ref"], &clip["media_ref"])?;
+        let Some(scene) = media.get("script_scene") else {
+            return Ok(json!({"status":"unregistered"}));
+        };
+        let owner = &request["input_snapshot"]["scope_context"]["work_ref"];
+        let document = &scene["document_ref"];
+        let source_index = request["input_snapshot"]["sources"].as_array().unwrap().iter().position(|source| {
+            let reference = &source["reference"];
+            reference["kind"] == "document" && reference["document_id"] == document["document_id"]
+                && reference["revision_id"] == document["revision_id"] && source["sha256"] == document["sha256"]
+        });
+        let Some(index) = source_index.filter(|_| scene["work_ref"] == *owner) else {
+            return Ok(json!({"status":"outside_scope"}));
+        };
+        let fixed = self.fixed_media_script_scene(scene)?;
+        Ok(json!({"status":"registered","source_index":index,
+            "heading":fixed["heading"],"range":fixed["range"],"document_ref":document}))
+    }
+
     fn read_structured_context(
         &self,
         input: &Value,
@@ -213,6 +253,15 @@ impl Kernel {
                 )?;
             }
             Ok(json!({"content":document["content"]}))
+        } else if reference["kind"] == "video_clip" {
+            let clip = self.impact_clip(reference)?;
+            let (sha256, size_bytes) = clip_metadata_fingerprint(&clip)?;
+            ensure(
+                source["sha256"] == sha256 && source["size_bytes"] == size_bytes,
+                "hetu.integrity_failure",
+                "固定视频片段摘要或大小不一致。",
+            )?;
+            Ok(json!({"video_clip":clip}))
         } else if reference["kind"] == "outline" {
             let (item, sha) = self.fixed_outline_source(reference)?;
             ensure(
@@ -279,6 +328,19 @@ impl Kernel {
         let budget = input["max_bytes"]
             .as_u64()
             .unwrap_or(DEFAULT_READ_BYTES as u64) as usize;
+        if entry["kind"] == "video_clip" {
+            ensure(
+                ["range", "section", "entity_id", "cursor", "limit", "result_path", "offset"]
+                    .iter().all(|key| input.get(*key).is_none()),
+                "invalid_input",
+                "片段来源按已固定的媒体区间读取。",
+            )?;
+            let scene_dependency = self.clip_scene_dependency(&request, &source["video_clip"])?;
+            ensure(bytes(&source["video_clip"])?.len() + bytes(&scene_dependency)?.len() <= budget,
+                "hetu.budget_exceeded", "读取预算不足以返回片段元数据。")?;
+            return Ok(json!({"context_ref":input["context_ref"],"fixed_ref":entry["fixed_ref"],
+                "sha256":entry["sha256"],"video_clip":source["video_clip"],"scene_dependency":scene_dependency,"complete":true}));
+        }
         if entry["kind"] == "blueprint" {
             if let Some(id) = entry["fixed_ref"]["entity_ref"].as_str() {
                 let (section, _) = blueprint::entity(&source["blueprint"], id)?;
@@ -367,7 +429,7 @@ impl Kernel {
             if input.get("kind").is_some_and(|kind| *kind != entry["kind"]) {
                 continue;
             }
-            if entry["kind"] == "blueprint" || entry["kind"] == "plugin_object" {
+            if matches!(entry["kind"].as_str(), Some("blueprint" | "plugin_object" | "video_clip")) {
                 skipped_structured += 1;
                 continue;
             }

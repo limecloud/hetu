@@ -28,18 +28,15 @@ for (const mode of ["extensions", "standard", "none"] as const) test(`MCP写作�
   const resource = await client.readResource({uri}), html = (resource.contents[0] as {text: string}).text;
   const host = await build({entryPoints: ["tests/host.ts"], bundle: true, write: false, format: "esm", target: "es2022"});
   const copies: string[] = [], generated: any[] = [];
-  let nativeCopyCount = 0;
   const server = createServer(async (request, response) => {
     try {
       if (request.url === "/rpc") {
         const chunks: Buffer[] = []; for await (const chunk of request) chunks.push(Buffer.from(chunk));
         const {method, params} = JSON.parse(Buffer.concat(chunks).toString());
-        // macOS首次复制走真实原生通道；其余复制隔离系统副作用并核对完整参数。
+        // 在宿主边界核对复制参数，真实剪贴板由桌面专项验证。
         const copying = params.arguments?.method === "copy";
         if (copying) copies.push(params.arguments.args[0]);
-        const nativeCopy = copying && nativeCopyCount === 0 && process.platform === "darwin";
-        if (nativeCopy) nativeCopyCount++;
-        const result = copying && !nativeCopy ? {content: [], structuredContent: {value: null, events: []}} : method === "tools/call" ? await client.callTool(params) : await client.readResource(params);
+        const result = copying ? {content: [], structuredContent: {value: null, events: []}} : method === "tools/call" ? await client.callTool(params) : await client.readResource(params);
         if (params.arguments?.method === "writingPrompt") generated.push(result);
         response.setHeader("Content-Type", "application/json"); response.end(JSON.stringify(result));
       } else if (request.url === "/host.js") {response.setHeader("Content-Type", "application/javascript"); response.end(host.outputFiles[0].text);}
@@ -66,6 +63,7 @@ for (const mode of ["extensions", "standard", "none"] as const) test(`MCP写作�
         await view.locator('summary[aria-label="外部 Agent 写作工具"]').click();
         if (kind === "drama") await expect(view.getByRole("menuitem", {name: /^剧本改编/})).toHaveCount(0);
         await view.getByRole("menuitem", {name: new RegExp("^" + label)}).click();
+        const dialog = view.getByRole("dialog", {name: label + "提示词", exact: true});
         await expect(view.getByRole("button", {name: "发送给当前 Agent", exact: true})).toHaveCount(mode === "none" ? 0 : 1);
         await expect(view.getByRole("button", {name: "放入对话草稿", exact: true})).toHaveCount(mode === "extensions" ? 1 : 0);
         const field = view.getByRole("textbox", {name: "外部 Agent 提示词", exact: true});
@@ -81,15 +79,15 @@ for (const mode of ["extensions", "standard", "none"] as const) test(`MCP写作�
         if (label === "章纲") await page.screenshot({path: info.outputPath("mcp-" + kind + "-prompt.png")});
         expect(copies).toHaveLength(copyCount);
         await view.getByRole("button", {name: "复制提示词", exact: true}).click();
-        await expect(view.getByRole("status")).toHaveText("提示词已复制，请在外部 Agent 中粘贴。");
+        await expect(dialog.getByRole("status")).toHaveText("提示词已复制，请在外部 Agent 中粘贴。");
         expect(copies.at(-1)).toBe(prompt);
-        if (copies.length === 1 && process.platform === "darwin") expect(spawnSync("/usr/bin/pbpaste", [], {encoding: "utf8"}).stdout).toBe(prompt);
         expect(await page.evaluate(() => window.harness.messages)).toEqual([]);
         await view.getByRole("button", {name: "关闭提示词", exact: true}).click();
       }
     }
     expect(generated).toHaveLength(11); expect(copies).toHaveLength(11);
     if (mode !== "none") {
+      const dialog = view.getByRole("dialog", {name: "章纲提示词", exact: true});
       const open = async () => {
         await view.locator('summary[aria-label="外部 Agent 写作工具"]').click();
         await view.getByRole("menuitem", {name: /^章纲/}).click();
@@ -99,7 +97,7 @@ for (const mode of ["extensions", "standard", "none"] as const) test(`MCP写作�
       };
       const prompt = await open();
       await view.getByRole("button", {name: "发送给当前 Agent", exact: true}).click();
-      await expect(view.getByRole("status")).toHaveText("宿主已接收请求，等待 Agent 处理。");
+      await expect(dialog.getByRole("status")).toHaveText("宿主已接收请求，等待 Agent 处理。");
       await expect(view.getByRole("button", {name: "发送给当前 Agent", exact: true})).toBeDisabled();
       let messages = await page.evaluate(() => window.harness.messages) as any[];
       expect(messages).toHaveLength(1); expect(messages[0].role).toBe("user"); expect(messages[0].content[0].text).toBe(prompt);
@@ -109,7 +107,7 @@ for (const mode of ["extensions", "standard", "none"] as const) test(`MCP写作�
       if (mode === "extensions") {
         const draft = await open();
         await view.getByRole("button", {name: "放入对话草稿", exact: true}).click();
-        await expect(view.getByRole("status")).toHaveText("已放入当前对话草稿，请在对话中发送。");
+        await expect(dialog.getByRole("status")).toHaveText("已放入当前对话草稿，请在对话中发送。");
         messages = await page.evaluate(() => window.harness.messages) as any[];
         expect(messages.at(-1).content[0].text).toBe(draft);
         const wire = await page.evaluate(() => window.harness.wireMessages) as any[];
@@ -127,7 +125,7 @@ for (const mode of ["extensions", "standard", "none"] as const) test(`MCP写作�
         await open();
         const previous = await page.evaluate(() => window.harness.messages.length);
         await view.getByRole("button", {name: "发送给当前 Agent", exact: true}).click();
-        await expect(view.getByRole("status")).toHaveText(status === "rejected" ? "宿主未接收请求，可复制提示词后继续。" : "发送结果尚未确认，请先查看当前对话，避免重复执行。");
+        await expect(dialog.getByRole("status")).toHaveText(status === "rejected" ? "宿主未接收请求，可复制提示词后继续。" : "发送结果尚未确认，请先查看当前对话，避免重复执行。");
         expect(await page.evaluate(() => window.harness.messages.length)).toBe(previous + 1);
         await expect(view.getByRole("button", {name: "发送给当前 Agent", exact: true})).toBeDisabled();
         await expect(view.getByRole("button", {name: "复制提示词", exact: true})).toBeEnabled();

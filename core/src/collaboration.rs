@@ -243,6 +243,16 @@ impl CollaborationHub {
             .first()
             .cloned()
     }
+    /// 只分类真实Owner声明的效果，不授予作品权限；调用仍须经过原授权和Schema。
+    pub fn request_is_read(&self, action: &str, input: &Value) -> Result<bool> {
+        let descriptor = self.action_descriptor(action)
+            .ok_or_else(|| Error::new("hetu.capability_unavailable", "稳定入口未开放该动作。"))?;
+        if action == "hetu.plugins.invoke" {
+            return self.open_management_reference(&input["management_ref"])?.0.plugin_invocation_is_read(input);
+        }
+        Ok(crate::execution::read_only_effect(action, &descriptor["effect"], input)
+            || crate::external_execution::is_capabilities_request(action, input))
+    }
     fn catalog_selection(&self, include_schema: bool, exact: Option<&str>) -> Value {
         let mut actions = Kernel::task_action_metadata(include_schema, exact);
         for action in actions.as_array_mut().unwrap() {
@@ -301,9 +311,8 @@ impl CollaborationHub {
             .ok_or_else(|| Error::new("hetu.capability_unavailable", "稳定入口未开放该动作。"))?;
         crate::local_settings::LocalSettings::open_default()?.with_execution_policy(|mode, _revision| {
             let preparation = matches!(action, "hetu.agent_operations.prepare" | "hetu.agent_operations.record_decision" | "hetu.agent_operations.execute");
-            let read = if mode != "auto" && action == "hetu.plugins.invoke" {
-                self.open_management_reference(&input["management_ref"])?.0.plugin_invocation_is_read(input)?
-            } else { crate::execution::read_only_effect(action, &descriptor["effect"], input) };
+            let read = if mode != "auto" { self.request_is_read(action, input)? }
+                else { crate::execution::read_only_effect(action, &descriptor["effect"], input) };
             ensure(mode == "auto" || read || preparation,
                 "hetu.execution_confirmation_required", "请将本次写入准备为固定执行计划，确认后连续执行；管理和任务引用不能代替本次确认。")?;
             run()
@@ -319,7 +328,8 @@ impl CollaborationHub {
         let metadata = self
             .action_descriptor(action)
             .ok_or_else(|| Error::new("hetu.capability_unavailable", "稳定入口未开放该动作。"))?;
-        let validator = jsonschema::validator_for(&metadata["input_schema"])
+        let selected_schema=matches!(action,"hetu.bots.request"|"hetu.sessions.request").then(||crate::external_execution::validation_schema(&metadata["input_schema"],&request["input"])).flatten();
+        let validator = jsonschema::validator_for(selected_schema.as_ref().unwrap_or(&metadata["input_schema"]))
             .map_err(|_| Error::new("hetu.integrity_failure", "接入合同无效。"))?;
         if let Some(error) = validator.iter_errors(&request["input"]).next() {
             let refusal=Error::new("invalid_input",format!("接入参数不符合当前合同：{}", error.instance_path));

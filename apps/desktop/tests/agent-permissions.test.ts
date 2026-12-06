@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {mkdtemp} from "node:fs/promises";
+import {mkdir,mkdtemp,writeFile} from "node:fs/promises";
 import path from "node:path";
 import os from "node:os";
 import {botPermissionModes,externalPermissionArgs,validateBotPermission,type AgentPermissionMode} from "../src/shared/agent-permissions.ts";
@@ -43,8 +43,14 @@ test("缺省旧Bot沿原启动合同；Claude和Codex原生参数使用同一权
   const legacy=new CodexBotPermissions(()=>undefined);assert.deepEqual(legacy.thread(),{approvalPolicy:"on-request",sandbox:"workspace-write"});assert.deepEqual(legacy.turn(),{});
   assert.deepEqual(externalPermissionArgs("codex","ask"),["-a","on-request","-s","read-only","-c",'approvals_reviewer="user"']);
   const folder=await mkdtemp(path.join(os.tmpdir(),"hetu-bot-permission-args-"));
+  const bot_id="bot_00000000-0000-4000-8000-000000000001";
+  const profiles=path.join(folder,"bots","profiles");
+  await mkdir(profiles,{recursive:true});
+  await writeFile(path.join(profiles,bot_id+".json"),JSON.stringify({
+    bot_id,revision:1,status:"active",work_ref:null,config:{execution:{provider_id:"claude-code"}},
+  }));
   for(const mode of botPermissionModes("claude-code"))for(const surface of ["tui","structured"] as const){
-    const launch=await prepareExternalLaunch({providerId:"claude-code",mode:surface,directory:path.join(folder,mode,surface),binding:{workspace:folder,accessDirectory:folder,title:"权限验收"},mcp:"/fixture/hetu-mcp",cli:"/fixture/hetu",binary:"/bin/sh",codexBinary:"/bin/sh",env:{PATH:"/usr/bin:/bin",CLAUDE_CONFIG_DIR:path.join(folder,"home")},botContext:{bot_ref:{bot_id:"bot_00000000-0000-4000-8000-000000000001",revision:1,sha256:"a".repeat(64)},name:"测试",purpose:"不发送模型。",permission_mode:mode}});
+    const launch=await prepareExternalLaunch({providerId:"claude-code",mode:surface,directory:path.join(folder,mode,surface),binding:{workspace:folder,accessDirectory:folder,title:"权限验收"},mcp:"/fixture/hetu-mcp",cli:"/fixture/hetu",binary:"/bin/sh",codexBinary:"/bin/sh",env:{PATH:"/usr/bin:/bin",CLAUDE_CONFIG_DIR:path.join(folder,"home")},botContext:{bot_ref:{bot_id,revision:1,sha256:"a".repeat(64)},name:"测试",purpose:"不发送模型。",permission_mode:mode}});
     const args=externalPermissionArgs("claude-code",mode);assert.equal(launch.args.filter(x=>x==="--permission-mode").length,1);assert.equal(launch.args[launch.args.indexOf("--permission-mode")+1],args[1]);assert(!launch.args.includes("--dangerously-skip-permissions"));
   }
 });

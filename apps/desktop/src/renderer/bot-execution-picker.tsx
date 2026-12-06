@@ -5,7 +5,7 @@ import {AgentLaunchPicker,type AgentPickerValue} from "./agent-launch-picker.tsx
 import {desktop} from "./bridge.ts";
 import {botExecutionChoice,fixedBotExecution,botSurfaceChoice,botExecutionModels,type BotExecution} from "./bot-execution-choice.ts";
 
-export type BotConfig={name:string;purpose:string;execution:BotExecution;permission_mode?:import("../shared/agent-permissions.ts").AgentPermissionMode|null;memory_upkeep?:import("../shared/bot-upkeep-schedule.ts").BotMemoryUpkeep};
+export type BotConfig={name:string;purpose:string;execution:BotExecution;permission_mode?:import("../shared/agent-permissions.ts").AgentPermissionMode|null;memory_upkeep?:import("../shared/bot-upkeep-schedule.ts").BotMemoryUpkeep;look_around?:import("../shared/bot-look-around.ts").BotLookAround;notifications?:import("../shared/bot-notifications.ts").BotNotifications};
 const sessionModels=(client:string)=>desktop.agentSession("model_options",{client});
 
 /** 模型选择只提交固定执行配置；原聊天和执行端不会随配置修改而重启。 */

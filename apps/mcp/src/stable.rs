@@ -12,6 +12,7 @@ pub struct StableServer {
     all_tools: bool,
     output_validator: jsonschema::Validator,
     read_actions: Vec<String>,
+    read_only: Option<read_only::ReadOnlyBot>,
 }
 impl StableServer {
     pub fn open(directory: &Path, client: &str) -> Result<Self, Box<dyn std::error::Error>> {
@@ -66,6 +67,7 @@ impl StableServer {
             tools,
             gate: Arc::new(Semaphore::new(1)),
             all_tools: false,
+            read_only: None,
             read_actions: actions
                 .as_array()
                 .unwrap()
@@ -82,21 +84,26 @@ impl StableServer {
         self.all_tools = enabled;
         self
     }
+    pub fn with_read_only_bot(mut self, bot_id: &str) -> Result<Self, Box<dyn std::error::Error>> {
+        let binding = read_only::ReadOnlyBot::bind(&self.hub, bot_id, self.current_work.as_ref())?;
+        self.current_work = binding.work.clone();
+        self.read_only = Some(binding);
+        Ok(self)
+    }
 }
 impl ServerHandler for StableServer {
     fn supported_protocol_versions(&self) -> Cow<'static, [ProtocolVersion]> {
         Cow::Borrowed(SUPPORTED_PROTOCOL_VERSIONS)
     }
     fn get_info(&self) -> ServerConfig {
-        ServerConfig::new(
-            mentions::capabilities(ServerCapabilities::builder()
-                .enable_tools()
-                .enable_resources()
-                .build()),
-        )
+        let capabilities = ServerCapabilities::builder().enable_tools().enable_resources().build();
+        let capabilities = if self.read_only.is_none() || self.current_work.is_some() {
+            mentions::capabilities(capabilities)
+        } else { capabilities };
+        ServerConfig::new(capabilities)
         .with_protocol_version(ProtocolVersion::V_2026_07_28)
         .with_server_info(Implementation::new("hetu-mcp", env!("CARGO_PKG_VERSION")))
-        .with_instructions(MACHINE_INSTRUCTIONS)
+        .with_instructions(if self.read_only.is_some() { read_only::INSTRUCTIONS } else { MACHINE_INSTRUCTIONS })
     }
     async fn list_tools(
         &self,
@@ -104,9 +111,12 @@ impl ServerHandler for StableServer {
         context: RequestContext<RoleServer>,
     ) -> Result<ListToolsResult, ErrorData> {
         resources::no_cursor(request)?;
-        let apps = ui::supported(&context);
+        if let Some(binding) = &self.read_only { binding.check(&self.hub)?; }
+        let apps = self.read_only.is_none() && ui::supported(&context);
         let mut tools: Vec<Tool> = self.tools
                 .iter()
+                .filter(|(_, action)| self.read_only.as_ref().is_none_or(|binding|
+                    self.hub.action_descriptor(action).is_some_and(|descriptor| binding.exposes(action, &descriptor))))
                 .filter(|(tool, _)| {
                     (tool.name != model_confirmation::TOOL
                         || model_confirmation::available(&context))
@@ -134,12 +144,17 @@ impl ServerHandler for StableServer {
                         .hub
                         .action_descriptor(action)
                         .expect("registered tool action");
+                    let schema = self.read_only.as_ref().map(|binding|binding.schema(action, &descriptor["input_schema"]))
+                        .unwrap_or_else(||descriptor["input_schema"].clone());
                     tool.input_schema = Arc::new(
-                        descriptor["input_schema"]
+                        schema
                             .as_object()
                             .expect("action schema")
                             .clone(),
                     );
+                    if self.read_only.is_some() {
+                        tool.annotations = Some(ToolAnnotations::from_raw(None, Some(true), Some(false), Some(true), Some(false)));
+                    }
                     if tool.name == model_confirmation::TOOL {
                         tool.input_schema =
                             Arc::new(model_confirmation::input_schema(&tool.input_schema));
@@ -159,9 +174,15 @@ impl ServerHandler for StableServer {
                 })
                 .collect();
         // 全局目录探测尚未协商UI；静态入口必须先可发现，才能打开界面。
-        tools.push(app::tool());
-        tools.push(workbench::tool());
-        tools.push(mentions::tool());
+        if self.read_only.is_none() {
+            tools.push(app::tool());
+            tools.push(workbench::tool());
+        }
+        if self.read_only.is_none() || self.current_work.is_some() {
+            let mut tool = mentions::tool();
+            if self.read_only.is_some() { tool.meta = None; }
+            tools.push(tool);
+        }
         Ok(ListToolsResult::with_all_items(tools))
     }
     async fn call_tool(
@@ -169,7 +190,12 @@ impl ServerHandler for StableServer {
         request: CallToolRequestParams,
         context: RequestContext<RoleServer>,
     ) -> Result<CallToolResponse, ErrorData> {
+        if let Some(binding) = &self.read_only {
+            binding.check(&self.hub)?;
+            if request.name == workbench::TOOL || request.name == app::TOOL { return Err(ErrorData::invalid_request("只读连接不能打开App / Read-only connections cannot open an App", None)); }
+        }
         if request.name == mentions::TOOL {
+            if let Some(binding) = &self.read_only { binding.check_work(self.current_work.as_ref())?; }
             let permit = tokio::select! {
                 _ = context.ct.cancelled() => return Err(ErrorData::internal_error("读取已取消 / Read cancelled",None)),
                 permit = self.gate.clone().acquire_owned() => permit.map_err(|_|ErrorData::internal_error("本机入口已关闭 / Local entry closed",None))?,
@@ -177,9 +203,13 @@ impl ServerHandler for StableServer {
             let hub=self.hub.clone();
             let work=self.current_work.clone();
             let cancellation=context.ct.clone();
+            let read_only=self.read_only.clone();
             return tokio::task::spawn_blocking(move || {
                 let _permit=permit;
-                mentions::search_stable(request.arguments.unwrap_or_default(),&hub,work.as_ref(),&||cancellation.is_cancelled())
+                if let Some(binding)=&read_only { binding.check(&hub)?; }
+                let result=mentions::search_stable(request.arguments.unwrap_or_default(),&hub,work.as_ref(),&||cancellation.is_cancelled())?;
+                if let Some(binding)=&read_only { binding.check(&hub)?; }
+                Ok(result)
             }).await.map_err(|_|ErrorData::internal_error("来源搜索未完成 / Source search interrupted",None))?;
         }
         if request.name == workbench::TOOL { return self.workbench.call(request.arguments.unwrap_or_default()).await; }
@@ -214,7 +244,11 @@ impl ServerHandler for StableServer {
         } else {
             action.to_owned()
         };
-        if action == "hetu.collaboration.invoke" {
+        if let Some(binding) = &self.read_only {
+            if action == "hetu.collaboration.invoke" {
+                binding.prepare(&self.hub, &target_action, &mut arguments["input"])?;
+            } else { binding.prepare(&self.hub, &target_action, &mut arguments)?; }
+        } else if action == "hetu.collaboration.invoke" {
             if let Some(target_input) = arguments.get_mut("input") {
                 self.inject_current_management(&target_action, target_input);
             }
@@ -233,7 +267,7 @@ impl ServerHandler for StableServer {
         };
         let capabilities_read = hetu_core::external_execution::is_capabilities_request(actual, &recovery_input);
         // 引擎会并行发现领域Schema；只读排队，不把同一连接内的正常并发当作失败。
-        let permit = if (capabilities_read || self.read_actions.iter().any(|name| name == actual)) && request.name != model_confirmation::TOOL {
+        let permit = if (self.read_only.is_some() || capabilities_read || self.read_actions.iter().any(|name| name == actual)) && request.name != model_confirmation::TOOL {
             tokio::select! {
                 _ = context.ct.cancelled() => return Err(ErrorData::internal_error("读取已取消 / Read cancelled", None)),
                 permit = self.gate.clone().acquire_owned() => permit.map_err(|_| ErrorData::internal_error("本机入口已关闭 / Local entry closed", None))?,
@@ -262,13 +296,17 @@ impl ServerHandler for StableServer {
         let hub = self.hub.clone();
         let input = json!({"action":action,"contract_revision":"1","input":arguments.clone()});
         let cancellation = context.ct.clone();
+        let read_only = self.read_only.clone();
         let result = tokio::task::spawn_blocking(move || {
             let _permit = permit;
-            hub.request_cancellable(input, &|| cancellation.is_cancelled())
+            if let Some(binding) = &read_only { binding.check(&hub)?; }
+            let result = hub.request_cancellable(input, &|| cancellation.is_cancelled());
+            if let Some(binding) = &read_only { binding.check(&hub)?; }
+            Ok::<_, ErrorData>(result)
         })
         .await;
         let result = match result {
-            Ok(result) => result,
+            Ok(result) => result?,
             Err(_) => response::interrupted(
                 actual,
                 &recovery_input,
@@ -276,7 +314,9 @@ impl ServerHandler for StableServer {
                 "本机操作未返回，请沿原键查询。",
             ),
         };
-        let is_read = capabilities_read || response::plugin_read(&result) || result["action"]
+        let mut result = result;
+        if let Some(binding) = &self.read_only { binding.project(&mut result); }
+        let is_read = self.read_only.is_some() || capabilities_read || response::plugin_read(&result) || result["action"]
             .as_str()
             .is_some_and(|action| self.read_actions.iter().any(|name| name == action));
         let result = if is_read && arguments.get("view").is_none() {
@@ -312,6 +352,10 @@ impl ServerHandler for StableServer {
         context: RequestContext<RoleServer>,
     ) -> Result<ListResourcesResult, ErrorData> {
         resources::no_cursor(request)?;
+        if let Some(binding) = &self.read_only {
+            binding.check(&self.hub)?;
+            return Ok(ListResourcesResult::with_all_items(vec![]));
+        }
         Ok(ListResourcesResult::with_all_items(
             if ui::supported(&context) {
                 vec![ui::resource(), ui::operation_resource(), ui::workbench_resource()]
@@ -326,6 +370,7 @@ impl ServerHandler for StableServer {
         _: RequestContext<RoleServer>,
     ) -> Result<ListResourceTemplatesResult, ErrorData> {
         resources::no_cursor(request)?;
+        if let Some(binding) = &self.read_only { binding.check(&self.hub)?; }
         Ok(ListResourceTemplatesResult::with_all_items(vec![]))
     }
     async fn read_resource(
@@ -333,8 +378,13 @@ impl ServerHandler for StableServer {
         request: ReadResourceRequestParams,
         context: RequestContext<RoleServer>,
     ) -> Result<ReadResourceResponse, ErrorData> {
+        if let Some(binding) = &self.read_only {
+            binding.check(&self.hub)?;
+            if !request.uri.starts_with(mentions::URI_PREFIX) { return Err(ErrorData::invalid_request("只读连接不提供App资源 / App resources are unavailable on a read-only connection", None)); }
+        }
         if request.uri.starts_with(mentions::URI_PREFIX) {
             let work=mentions::work_for_uri(&request.uri)?;
+            if let Some(binding) = &self.read_only { binding.check_work(work.as_ref())?; }
             if self.current_work.as_ref().is_some_and(|current|Some(current)!=work.as_ref()) {
                 return Err(ErrorData::invalid_params("来源不属于当前作品 / Source outside the current work",None));
             }
@@ -344,9 +394,13 @@ impl ServerHandler for StableServer {
             };
             let hub=self.hub.clone();
             let cancellation=context.ct.clone();
+            let read_only=self.read_only.clone();
             return tokio::task::spawn_blocking(move || {
                 let _permit=permit;
-                mentions::read(&request.uri,&mut |action,input|mentions::read_stable(&hub,work.as_ref(),action,input,&||cancellation.is_cancelled()))
+                if let Some(binding)=&read_only { binding.check(&hub)?; }
+                let result=mentions::read(&request.uri,&mut |action,input|mentions::read_stable(&hub,work.as_ref(),action,input,&||cancellation.is_cancelled()))?;
+                if let Some(binding)=&read_only { binding.check(&hub)?; }
+                Ok(result)
             }).await.map_err(|_|ErrorData::internal_error("来源读取未完成 / Source read interrupted",None))?;
         }
         if request.uri == ui::workbench_uri() {
@@ -408,7 +462,7 @@ fn remove_private_management_refs(value: &mut Value) -> bool {
     removed
 }
 
-fn schema_declares_work_ref(schema: &Value) -> bool {
+pub(super) fn schema_declares_work_ref(schema: &Value) -> bool {
     schema["properties"].get("work_ref").is_some()
         || ["oneOf", "anyOf", "allOf"].iter().any(|key| schema[key].as_array().is_some_and(|branches| branches.iter().any(schema_declares_work_ref)))
 }

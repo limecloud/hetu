@@ -12,6 +12,7 @@ export function ModelSettings() {
     [busy, setBusy] = useState(false), [error, setError] = useState(""), [editor, setEditor] = useState<any>(),
     [apiKey, setApiKey] = useState(""), [unknown, setUnknown] = useState(false);
   const live = useRef(true), dialog = useRef<HTMLDialogElement>(null), returnFocus = useRef<HTMLElement | null>(null);
+  const channelForm = useRef<HTMLFormElement>(null);
   useEffect(() => {
     if (editor) {if (!dialog.current?.open) dialog.current?.showModal();}
     else if (!busy && returnFocus.current) {returnFocus.current.focus(); returnFocus.current = null;}
@@ -55,6 +56,10 @@ export function ModelSettings() {
     setApiKey(""); setUnknown(false); setEditor(undefined);
     await inspect();
   }
+  function submitChannel() {
+    // MCP App 的沙箱限制原生表单提交。约束校验和保存均在当前工作面完成。
+    if (!busy && !unknown && channelForm.current?.reportValidity()) void run(save);
+  }
   async function recover() {
     const state = await inspect(), profile = state?.custom_channels?.[editor.channel_id];
     const expectedBase = new URL(editor.base_url).origin + "/v1";
@@ -71,7 +76,11 @@ export function ModelSettings() {
   const channelEditor = editor && <dialog ref={dialog} className="model-channel-dialog" aria-labelledby="channel-editor-title" onCancel={event => { if (busy) event.preventDefault(); else closeEditor(); }}>
     <section className="model-settings" aria-label="编辑模型渠道">
     <h2 id="channel-editor-title" className="settings-section-heading">{editor.previous ? "编辑渠道" : "添加渠道"}</h2>
-    <form onSubmit={event => { event.preventDefault(); void run(save); }}>
+    <form ref={channelForm} onSubmit={event => { event.preventDefault(); submitChannel(); }} onKeyDown={event => {
+      if (event.key !== "Enter" || !(event.target instanceof HTMLInputElement) || event.nativeEvent.isComposing || event.keyCode === 229 || event.repeat) return;
+      event.preventDefault();
+      submitChannel();
+    }}>
       <fieldset disabled={busy || unknown}>
         <label>渠道名称<input required maxLength={200} value={editor.name} onChange={e => setEditor({ ...editor, name: e.target.value })}/></label>
         <label>服务地址<input required type="url" placeholder="https://…/v1" value={editor.base_url} onChange={e => setEditor({ ...editor, base_url: e.target.value })}/></label>
@@ -85,7 +94,7 @@ export function ModelSettings() {
       <div className="actions">
         <button type="button" disabled={busy} onClick={closeEditor}>取消</button>
         {unknown ? <button type="button" disabled={busy} onClick={() => void run(recover)}>检查本次保存</button>
-          : <button type="submit" className="primary" disabled={busy}>保存渠道</button>}
+          : <button type="button" className="primary" disabled={busy} onClick={submitChannel}>保存渠道</button>}
       </div>
     </form>
   </section></dialog>;

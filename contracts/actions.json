@@ -5095,6 +5095,16 @@
                   "sha256"
                 ]
               },
+              "video_feedback_ref": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "feedback_id": {"type": "string", "pattern": "^vfeedback_[0-9a-f-]{36}$"},
+                  "revision": {"type": "integer", "minimum": 1, "maximum": 9007199254740991},
+                  "sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"}
+                },
+                "required": ["feedback_id", "revision", "sha256"]
+              },
               "outline_id": {
                 "type": "string",
                 "pattern": "^outline_[0-9a-f-]{36}$"
@@ -5110,6 +5120,7 @@
               }
             },
             "dependentRequired": {
+              "video_feedback_ref": ["media_ref"],
               "outline_revision": [
                 "outline_id"
               ],
@@ -5666,12 +5677,18 @@
                   "chat_font_size": {
                     "type": "integer",
                     "minimum": 12,
-                    "maximum": 20
+                    "maximum": 28
                   },
                   "code_font_size": {
                     "type": "integer",
                     "minimum": 10,
-                    "maximum": 18
+                    "maximum": 24
+                  },
+                  "chat_line_height": {
+                    "type": "number",
+                    "minimum": 1.2,
+                    "maximum": 2.2,
+                    "multipleOf": 0.01
                   },
                   "chat_width": {
                     "type": "string",
@@ -9478,7 +9495,7 @@
     },
     {
       "name": "hetu.video.media.save",
-      "purpose": "登记分集固定媒体与声明时基，接收不代表选用",
+      "purpose": "登记分集固定媒体、流时基及可选场次与复用依据",
       "contract_revision": "1",
       "effect": "submit",
       "author_only": true,
@@ -9658,7 +9675,7 @@
     },
     {
       "name": "hetu.video.delivery.preview",
-      "purpose": "核对选择的固定媒体并准备基础文件交付清单",
+      "purpose": "核对固定媒体与复用来源并准备基础文件交付清单",
       "contract_revision": "1",
       "effect": "read",
       "author_only": false,

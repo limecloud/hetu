@@ -1,0 +1,31 @@
+.bot-item-snooze-dialog{box-sizing:border-box;width:min(340px,calc(100vw - 32px));max-height:calc(100dvh - 32px);overflow:auto;padding:20px;border:.5px solid var(--agent-workbench-border);border-radius:10px;background:var(--agent-workbench-popover);color:var(--agent-workbench-foreground);font-size:13px;line-height:20px}
+.bot-item-snooze-dialog>header{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:16px}
+.bot-item-snooze-dialog h4{margin:0;font-size:14px;font-weight:600}
+.bot-item-snooze-dialog>header>.icon-button{width:24px;min-width:24px;height:24px;min-height:24px;padding:0;border:0;background:transparent}
+.bot-item-snooze-dialog button,.bot-item-snooze-dialog select{font:inherit;color:inherit}
+.bot-snooze-presets{display:flex;flex-direction:column;gap:2px;margin-inline:-8px}
+.bot-snooze-presets>button{display:flex;align-items:center;gap:8px;width:100%;height:32px;padding:0 8px;border:0;border-radius:6px;background:transparent;text-align:left}
+.bot-snooze-presets>button>span{flex:1}
+.bot-snooze-presets time{font-size:12px;color:var(--agent-workbench-muted-foreground);font-variant-numeric:tabular-nums}
+.bot-snooze-presets>button:hover{background:var(--agent-workbench-accent)}
+.bot-snooze-presets>hr{width:100%;height:.5px;border:0;background:var(--agent-workbench-border);margin:4px 0}
+.bot-item-snooze-dialog form{display:flex;flex-direction:column;gap:12px}
+.bot-snooze-calendar header{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;font-weight:500}
+.bot-snooze-calendar header>div{display:flex}
+.bot-snooze-calendar .icon-button{width:32px;min-width:32px;height:32px;min-height:32px;padding:6px;border:0;background:transparent}
+.bot-snooze-calendar table{display:flex;flex-direction:column;width:100%;border-collapse:collapse}
+.bot-snooze-calendar thead,.bot-snooze-calendar tbody{display:flex;flex-direction:column;gap:4px}
+.bot-snooze-calendar tr{display:flex;justify-content:space-between;width:100%}
+.bot-snooze-calendar :is(th,td){display:flex;justify-content:center;align-items:center;box-sizing:border-box;width:32px;height:32px;padding:0;font-weight:400;font-variant-numeric:tabular-nums}
+.bot-snooze-calendar th{font-size:12px;color:var(--agent-workbench-muted-foreground)}
+.bot-snooze-calendar td>button{display:flex;align-items:center;justify-content:center;width:32px;height:32px;min-width:0;min-height:0;padding:0;border:0;border-radius:6px;background:transparent}
+.bot-snooze-calendar td>button:hover{background:var(--agent-workbench-accent)}
+.bot-snooze-calendar td>button[aria-current=date]{box-shadow:inset 0 0 0 .5px var(--agent-workbench-muted-foreground)}
+.bot-snooze-calendar [aria-selected=true]>button{background:var(--agent-workbench-primary);color:var(--agent-workbench-primary-foreground)}
+.bot-snooze-calendar [aria-selected=true]>button:hover{background:var(--agent-workbench-primary)}
+.bot-snooze-calendar button:disabled{opacity:.5;cursor:default}
+.bot-snooze-time{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:32px}
+.bot-snooze-time select{width:128px;height:32px;border:.5px solid var(--agent-workbench-border);border-radius:6px;padding:0 8px;background:var(--agent-workbench-background)}
+.bot-item-snooze-dialog footer{display:flex;align-items:center;justify-content:flex-end;gap:8px}
+.bot-snooze-summary{flex:1;color:var(--agent-workbench-muted-foreground);font-size:12px;font-variant-numeric:tabular-nums}
+.bot-item-snooze-dialog footer>button{padding:4px 8px;min-height:28px;font-size:12px}

@@ -10,6 +10,1007 @@
           "additionalProperties": false,
           "properties": {
             "method": {
+              "const": "crew_view"
+            },
+            "work_ref": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "workspace_id": {
+                  "type": "string",
+                  "pattern": "^workspace_[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+                },
+                "kind": {
+                  "enum": [
+                    "novel",
+                    "drama",
+                    "video"
+                  ]
+                },
+                "object_id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 80
+                }
+              },
+              "required": [
+                "workspace_id",
+                "kind",
+                "object_id"
+              ]
+            },
+            "session_id": {
+              "type": "string",
+              "pattern": "^(codex|terminal)-[a-zA-Z0-9-]{16,64}$"
+            },
+            "generation": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "thread_id": {
+              "type": "string",
+              "pattern": "^[a-zA-Z0-9_-]{1,160}$"
+            }
+          },
+          "required": [
+            "method",
+            "work_ref",
+            "session_id",
+            "generation",
+            "thread_id"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "method": {
+              "const": "crew_messages"
+            },
+            "work_ref": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "workspace_id": {
+                  "type": "string",
+                  "pattern": "^workspace_[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+                },
+                "kind": {
+                  "enum": [
+                    "novel",
+                    "drama",
+                    "video"
+                  ]
+                },
+                "object_id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 80
+                }
+              },
+              "required": [
+                "workspace_id",
+                "kind",
+                "object_id"
+              ]
+            },
+            "session_id": {
+              "type": "string",
+              "pattern": "^(codex|terminal)-[a-zA-Z0-9-]{16,64}$"
+            },
+            "generation": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "thread_id": {
+              "type": "string",
+              "pattern": "^[a-zA-Z0-9_-]{1,160}$"
+            },
+            "limit": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 24
+            },
+            "before": {
+              "type": "string",
+              "pattern": "^crew-(report|approval|note)-[a-f0-9]{64}$"
+            },
+            "message_id": {
+              "type": "string",
+              "pattern": "^crew-(report|approval|note)-[a-f0-9]{64}$"
+            }
+          },
+          "required": [
+            "method",
+            "work_ref",
+            "session_id",
+            "generation",
+            "thread_id"
+          ],
+          "not": {
+            "required": [
+              "before",
+              "message_id"
+            ]
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "method": {
+              "const": "crew_acknowledge"
+            },
+            "work_ref": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "workspace_id": {
+                  "type": "string",
+                  "pattern": "^workspace_[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+                },
+                "kind": {
+                  "enum": [
+                    "novel",
+                    "drama",
+                    "video"
+                  ]
+                },
+                "object_id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 80
+                }
+              },
+              "required": [
+                "workspace_id",
+                "kind",
+                "object_id"
+              ]
+            },
+            "session_id": {
+              "type": "string",
+              "pattern": "^(codex|terminal)-[a-zA-Z0-9-]{16,64}$"
+            },
+            "generation": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "thread_id": {
+              "type": "string",
+              "pattern": "^[a-zA-Z0-9_-]{1,160}$"
+            },
+            "operation_key": {
+              "type": "string",
+              "pattern": "^crew-(report|approval|note)-[a-f0-9]{64}$"
+            }
+          },
+          "required": [
+            "method",
+            "work_ref",
+            "session_id",
+            "generation",
+            "thread_id",
+            "operation_key"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "method": {
+              "const": "crew_operation"
+            },
+            "work_ref": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "workspace_id": {
+                  "type": "string",
+                  "pattern": "^workspace_[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+                },
+                "kind": {
+                  "enum": [
+                    "novel",
+                    "drama",
+                    "video"
+                  ]
+                },
+                "object_id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 80
+                }
+              },
+              "required": [
+                "workspace_id",
+                "kind",
+                "object_id"
+              ]
+            },
+            "session_id": {
+              "type": "string",
+              "pattern": "^(codex|terminal)-[a-zA-Z0-9-]{16,64}$"
+            },
+            "generation": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "thread_id": {
+              "type": "string",
+              "pattern": "^[a-zA-Z0-9_-]{1,160}$"
+            },
+            "operation_key": {
+              "type": "string",
+              "pattern": "^[a-zA-Z0-9_-]{8,80}$"
+            }
+          },
+          "required": [
+            "method",
+            "work_ref",
+            "session_id",
+            "generation",
+            "thread_id",
+            "operation_key"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "method": {
+              "const": "crew_stop"
+            },
+            "work_ref": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "workspace_id": {
+                  "type": "string",
+                  "pattern": "^workspace_[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+                },
+                "kind": {
+                  "enum": [
+                    "novel",
+                    "drama",
+                    "video"
+                  ]
+                },
+                "object_id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 80
+                }
+              },
+              "required": [
+                "workspace_id",
+                "kind",
+                "object_id"
+              ]
+            },
+            "session_id": {
+              "type": "string",
+              "pattern": "^(codex|terminal)-[a-zA-Z0-9-]{16,64}$"
+            },
+            "generation": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "thread_id": {
+              "type": "string",
+              "pattern": "^[a-zA-Z0-9_-]{1,160}$"
+            },
+            "operation_key": {
+              "type": "string",
+              "pattern": "^[a-zA-Z0-9_-]{8,80}$"
+            }
+          },
+          "required": [
+            "method",
+            "work_ref",
+            "session_id",
+            "generation",
+            "thread_id",
+            "operation_key"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "method": {
+              "const": "crew_launch"
+            },
+            "work_ref": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "workspace_id": {
+                  "type": "string",
+                  "pattern": "^workspace_[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+                },
+                "kind": {
+                  "enum": [
+                    "novel",
+                    "drama",
+                    "video"
+                  ]
+                },
+                "object_id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 80
+                }
+              },
+              "required": [
+                "workspace_id",
+                "kind",
+                "object_id"
+              ]
+            },
+            "session_id": {
+              "type": "string",
+              "pattern": "^(codex|terminal)-[a-zA-Z0-9-]{16,64}$"
+            },
+            "generation": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "thread_id": {
+              "type": "string",
+              "pattern": "^[a-zA-Z0-9_-]{1,160}$"
+            },
+            "operation_key": {
+              "type": "string",
+              "pattern": "^[a-zA-Z0-9_-]{8,80}$"
+            },
+            "title": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120
+            },
+            "worker_client": {
+              "enum": ["claude-code", "gemini", "opencode", "opencode2"]
+            },
+            "task": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 24000
+            }
+          },
+          "required": [
+            "method",
+            "work_ref",
+            "session_id",
+            "generation",
+            "thread_id",
+            "operation_key",
+            "title",
+            "task"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "method": {
+              "const": "crew_release"
+            },
+            "work_ref": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "workspace_id": {
+                  "type": "string",
+                  "pattern": "^workspace_[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+                },
+                "kind": {
+                  "enum": [
+                    "novel",
+                    "drama",
+                    "video"
+                  ]
+                },
+                "object_id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 80
+                }
+              },
+              "required": [
+                "workspace_id",
+                "kind",
+                "object_id"
+              ]
+            },
+            "session_id": {
+              "type": "string",
+              "pattern": "^(codex|terminal)-[a-zA-Z0-9-]{16,64}$"
+            },
+            "generation": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "thread_id": {
+              "type": "string",
+              "pattern": "^[a-zA-Z0-9_-]{1,160}$"
+            },
+            "operation_key": {
+              "type": "string",
+              "pattern": "^[a-zA-Z0-9_-]{8,80}$"
+            }
+          },
+          "required": [
+            "method",
+            "work_ref",
+            "session_id",
+            "generation",
+            "thread_id",
+            "operation_key"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "method": {
+              "const": "crew_keep_open"
+            },
+            "work_ref": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "workspace_id": {
+                  "type": "string",
+                  "pattern": "^workspace_[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+                },
+                "kind": {
+                  "enum": [
+                    "novel",
+                    "drama",
+                    "video"
+                  ]
+                },
+                "object_id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 80
+                }
+              },
+              "required": [
+                "workspace_id",
+                "kind",
+                "object_id"
+              ]
+            },
+            "session_id": {
+              "type": "string",
+              "pattern": "^(codex|terminal)-[a-zA-Z0-9-]{16,64}$"
+            },
+            "generation": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "thread_id": {
+              "type": "string",
+              "pattern": "^[a-zA-Z0-9_-]{1,160}$"
+            },
+            "operation_key": {
+              "type": "string",
+              "pattern": "^[a-zA-Z0-9_-]{8,80}$"
+            }
+          },
+          "required": [
+            "method",
+            "work_ref",
+            "session_id",
+            "generation",
+            "thread_id",
+            "operation_key"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "method": {
+              "const": "crew_resource_status"
+            },
+            "work_ref": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "workspace_id": {
+                  "type": "string",
+                  "pattern": "^workspace_[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+                },
+                "kind": {
+                  "enum": [
+                    "novel",
+                    "drama",
+                    "video"
+                  ]
+                },
+                "object_id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 80
+                }
+              },
+              "required": [
+                "workspace_id",
+                "kind",
+                "object_id"
+              ]
+            },
+            "session_id": {
+              "type": "string",
+              "pattern": "^(codex|terminal)-[a-zA-Z0-9-]{16,64}$"
+            },
+            "generation": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "thread_id": {
+              "type": "string",
+              "pattern": "^[a-zA-Z0-9_-]{1,160}$"
+            },
+            "operation_key": {
+              "type": "string",
+              "pattern": "^[a-zA-Z0-9_-]{8,80}$"
+            }
+          },
+          "required": [
+            "method",
+            "work_ref",
+            "session_id",
+            "generation",
+            "thread_id",
+            "operation_key"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "method": {
+              "const": "crew_terminal_archive"
+            },
+            "work_ref": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "workspace_id": {
+                  "type": "string",
+                  "pattern": "^workspace_[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+                },
+                "kind": {
+                  "enum": [
+                    "novel",
+                    "drama",
+                    "video"
+                  ]
+                },
+                "object_id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 80
+                }
+              },
+              "required": [
+                "workspace_id",
+                "kind",
+                "object_id"
+              ]
+            },
+            "session_id": {
+              "type": "string",
+              "pattern": "^(codex|terminal)-[a-zA-Z0-9-]{16,64}$"
+            },
+            "generation": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "thread_id": {
+              "type": "string",
+              "pattern": "^[a-zA-Z0-9_-]{1,160}$"
+            },
+            "operation_key": {
+              "type": "string",
+              "pattern": "^[a-zA-Z0-9_-]{8,80}$"
+            }
+          },
+          "required": [
+            "method",
+            "work_ref",
+            "session_id",
+            "generation",
+            "thread_id",
+            "operation_key"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "method": {
+              "const": "crew_note_send"
+            },
+            "work_ref": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "workspace_id": {
+                  "type": "string",
+                  "pattern": "^workspace_[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+                },
+                "kind": {
+                  "enum": [
+                    "novel",
+                    "drama",
+                    "video"
+                  ]
+                },
+                "object_id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 80
+                }
+              },
+              "required": [
+                "workspace_id",
+                "kind",
+                "object_id"
+              ]
+            },
+            "session_id": {
+              "type": "string",
+              "pattern": "^(codex|terminal)-[a-zA-Z0-9-]{16,64}$"
+            },
+            "generation": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "thread_id": {
+              "type": "string",
+              "pattern": "^[a-zA-Z0-9_-]{1,160}$"
+            },
+            "operation_key": {
+              "type": "string",
+              "pattern": "^[a-zA-Z0-9_-]{8,80}$"
+            },
+            "dispatch_key": {
+              "type": "string",
+              "pattern": "^[a-zA-Z0-9_-]{8,80}$"
+            },
+            "text": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4000
+            }
+          },
+          "required": [
+            "method",
+            "work_ref",
+            "session_id",
+            "generation",
+            "thread_id",
+            "operation_key",
+            "dispatch_key",
+            "text"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "method": {
+              "const": "crew_note_status"
+            },
+            "work_ref": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "workspace_id": {
+                  "type": "string",
+                  "pattern": "^workspace_[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+                },
+                "kind": {
+                  "enum": [
+                    "novel",
+                    "drama",
+                    "video"
+                  ]
+                },
+                "object_id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 80
+                }
+              },
+              "required": [
+                "workspace_id",
+                "kind",
+                "object_id"
+              ]
+            },
+            "session_id": {
+              "type": "string",
+              "pattern": "^(codex|terminal)-[a-zA-Z0-9-]{16,64}$"
+            },
+            "generation": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "thread_id": {
+              "type": "string",
+              "pattern": "^[a-zA-Z0-9_-]{1,160}$"
+            },
+            "operation_key": {
+              "type": "string",
+              "pattern": "^[a-zA-Z0-9_-]{8,80}$"
+            },
+            "dispatch_key": {
+              "type": "string",
+              "pattern": "^[a-zA-Z0-9_-]{8,80}$"
+            }
+          },
+          "required": [
+            "method",
+            "work_ref",
+            "session_id",
+            "generation",
+            "thread_id",
+            "operation_key",
+            "dispatch_key"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "method": {
+              "const": "crew_reopen"
+            },
+            "work_ref": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "workspace_id": {
+                  "type": "string",
+                  "pattern": "^workspace_[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+                },
+                "kind": {
+                  "enum": [
+                    "novel",
+                    "drama",
+                    "video"
+                  ]
+                },
+                "object_id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 80
+                }
+              },
+              "required": [
+                "workspace_id",
+                "kind",
+                "object_id"
+              ]
+            },
+            "session_id": {
+              "type": "string",
+              "pattern": "^(codex|terminal)-[a-zA-Z0-9-]{16,64}$"
+            },
+            "generation": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "thread_id": {
+              "type": "string",
+              "pattern": "^[a-zA-Z0-9_-]{1,160}$"
+            },
+            "operation_key": {
+              "type": "string",
+              "pattern": "^[a-zA-Z0-9_-]{8,80}$"
+            },
+            "resume_key": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$"
+            }
+          },
+          "required": [
+            "method",
+            "work_ref",
+            "session_id",
+            "generation",
+            "thread_id",
+            "operation_key",
+            "resume_key"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "method": {
+              "const": "crew_reopen_status"
+            },
+            "work_ref": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "workspace_id": {
+                  "type": "string",
+                  "pattern": "^workspace_[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+                },
+                "kind": {
+                  "enum": [
+                    "novel",
+                    "drama",
+                    "video"
+                  ]
+                },
+                "object_id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 80
+                }
+              },
+              "required": [
+                "workspace_id",
+                "kind",
+                "object_id"
+              ]
+            },
+            "session_id": {
+              "type": "string",
+              "pattern": "^(codex|terminal)-[a-zA-Z0-9-]{16,64}$"
+            },
+            "generation": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "thread_id": {
+              "type": "string",
+              "pattern": "^[a-zA-Z0-9_-]{1,160}$"
+            },
+            "operation_key": {
+              "type": "string",
+              "pattern": "^[a-zA-Z0-9_-]{8,80}$"
+            },
+            "resume_key": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$"
+            }
+          },
+          "required": [
+            "method",
+            "work_ref",
+            "session_id",
+            "generation",
+            "thread_id",
+            "operation_key"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "method": {
+              "const": "crew_dispatch"
+            },
+            "work_ref": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "workspace_id": {
+                  "type": "string",
+                  "pattern": "^workspace_[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+                },
+                "kind": {
+                  "enum": [
+                    "novel",
+                    "drama",
+                    "video"
+                  ]
+                },
+                "object_id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 80
+                }
+              },
+              "required": [
+                "workspace_id",
+                "kind",
+                "object_id"
+              ]
+            },
+            "session_id": {
+              "type": "string",
+              "pattern": "^(codex|terminal)-[a-zA-Z0-9-]{16,64}$"
+            },
+            "generation": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "thread_id": {
+              "type": "string",
+              "pattern": "^[a-zA-Z0-9_-]{1,160}$"
+            },
+            "operation_key": {
+              "type": "string",
+              "pattern": "^[a-zA-Z0-9_-]{8,80}$"
+            },
+            "worker": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "session_id": {
+                  "type": "string",
+                  "pattern": "^(codex|terminal)-[a-zA-Z0-9-]{16,64}$"
+                },
+                "thread_id": {
+                  "type": "string",
+                  "pattern": "^[a-zA-Z0-9_-]{1,160}$"
+                },
+                "generation": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                }
+              },
+              "required": [
+                "session_id",
+                "thread_id",
+                "generation"
+              ]
+            },
+            "title": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120
+            },
+            "task": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 24000
+            }
+          },
+          "required": [
+            "method",
+            "work_ref",
+            "session_id",
+            "generation",
+            "thread_id",
+            "operation_key",
+            "worker",
+            "title",
+            "task"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "method": {
               "const": "capabilities"
             }
           },
@@ -267,10 +1268,17 @@
               "minimum": 0,
               "maximum": 9007199254740991
             },
+            "thread_id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256
+            },
             "format": {
               "enum": [
                 "text",
-                "conversation"
+                "conversation",
+                "terminal_checkpoint",
+                "terminal_continuation"
               ]
             }
           },
@@ -925,6 +1933,47 @@
                   "path"
                 ]
               }
+            },
+            "attachments": {
+              "type": "array",
+              "maxItems": 30,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "attachment_id": {
+                    "type": "string",
+                    "pattern": "^attachment_[a-f0-9]{64}$"
+                  },
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "mime_type": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 120,
+                    "pattern": "^[-\\w.+]+/[-\\w.+]+$"
+                  },
+                  "byte_length": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 52428800
+                  },
+                  "sha256": {
+                    "type": "string",
+                    "pattern": "^[a-f0-9]{64}$"
+                  }
+                },
+                "required": [
+                  "attachment_id",
+                  "name",
+                  "mime_type",
+                  "byte_length",
+                  "sha256"
+                ]
+              }
             }
           },
           "required": [
@@ -1138,6 +2187,52 @@
                   "path"
                 ]
               }
+            },
+            "expected_draft_version": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "attachments": {
+              "type": "array",
+              "maxItems": 30,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "attachment_id": {
+                    "type": "string",
+                    "pattern": "^attachment_[a-f0-9]{64}$"
+                  },
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "mime_type": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 120,
+                    "pattern": "^[-\\w.+]+/[-\\w.+]+$"
+                  },
+                  "byte_length": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 52428800
+                  },
+                  "sha256": {
+                    "type": "string",
+                    "pattern": "^[a-f0-9]{64}$"
+                  }
+                },
+                "required": [
+                  "attachment_id",
+                  "name",
+                  "mime_type",
+                  "byte_length",
+                  "sha256"
+                ]
+              }
             }
           },
           "required": [
@@ -1215,6 +2310,66 @@
             "operation_key",
             "cols",
             "rows"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "method": {
+              "enum": [
+                "terminal_clear",
+                "terminal_reset"
+              ]
+            },
+            "session_id": {
+              "type": "string",
+              "pattern": "^(codex|terminal)-[a-zA-Z0-9-]{16,64}$"
+            },
+            "generation": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "work_ref": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "workspace_id": {
+                  "type": "string",
+                  "pattern": "^workspace_[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+                },
+                "kind": {
+                  "enum": [
+                    "novel",
+                    "drama",
+                    "video"
+                  ]
+                },
+                "object_id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 80
+                }
+              },
+              "required": [
+                "workspace_id",
+                "kind",
+                "object_id"
+              ]
+            },
+            "operation_key": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160,
+              "pattern": "^[^\\u0000-\\u001f\\u007f]+$"
+            }
+          },
+          "required": [
+            "method",
+            "session_id",
+            "generation",
+            "operation_key"
           ]
         },
         {
@@ -1912,6 +3067,62 @@
           "additionalProperties": false,
           "properties": {
             "method": {
+              "const": "account_usage"
+            },
+            "session_id": {
+              "type": "string",
+              "pattern": "^(codex|terminal)-[a-zA-Z0-9-]{16,64}$"
+            },
+            "generation": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "work_ref": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "workspace_id": {
+                  "type": "string",
+                  "pattern": "^workspace_[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+                },
+                "kind": {
+                  "enum": [
+                    "novel",
+                    "drama",
+                    "video"
+                  ]
+                },
+                "object_id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 80
+                }
+              },
+              "required": [
+                "workspace_id",
+                "kind",
+                "object_id"
+              ]
+            },
+            "thread_id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 255
+            }
+          },
+          "required": [
+            "method",
+            "session_id",
+            "generation",
+            "thread_id"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "method": {
               "const": "mcp_login"
             },
             "session_id": {
@@ -2280,6 +3491,343 @@
             "session_id",
             "generation"
           ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "method": {
+              "const": "attachment_begin"
+            },
+            "session_id": {
+              "type": "string",
+              "pattern": "^(codex|terminal)-[a-zA-Z0-9-]{16,64}$"
+            },
+            "generation": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "work_ref": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "workspace_id": {
+                  "type": "string",
+                  "pattern": "^workspace_[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+                },
+                "kind": {
+                  "enum": [
+                    "novel",
+                    "drama",
+                    "video"
+                  ]
+                },
+                "object_id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 80
+                }
+              },
+              "required": [
+                "workspace_id",
+                "kind",
+                "object_id"
+              ]
+            },
+            "name": {
+              "type": "string",
+              "maxLength": 4096
+            },
+            "mime_type": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120,
+              "pattern": "^[-\\w.+]+/[-\\w.+]+$"
+            },
+            "byte_length": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 52428800
+            },
+            "sha256": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            "operation_key": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160,
+              "pattern": "^[^\\u0000-\\u001f\\u007f]+$"
+            }
+          },
+          "required": [
+            "method",
+            "session_id",
+            "generation",
+            "name",
+            "mime_type",
+            "byte_length",
+            "sha256",
+            "operation_key"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "method": {
+              "const": "attachment_append"
+            },
+            "session_id": {
+              "type": "string",
+              "pattern": "^(codex|terminal)-[a-zA-Z0-9-]{16,64}$"
+            },
+            "generation": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "work_ref": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "workspace_id": {
+                  "type": "string",
+                  "pattern": "^workspace_[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+                },
+                "kind": {
+                  "enum": [
+                    "novel",
+                    "drama",
+                    "video"
+                  ]
+                },
+                "object_id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 80
+                }
+              },
+              "required": [
+                "workspace_id",
+                "kind",
+                "object_id"
+              ]
+            },
+            "attachment_id": {
+              "type": "string",
+              "pattern": "^attachment_[a-f0-9]{64}$"
+            },
+            "offset": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 52428800
+            },
+            "data": {
+              "type": "string",
+              "maxLength": 524288
+            },
+            "operation_key": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160,
+              "pattern": "^[^\\u0000-\\u001f\\u007f]+$"
+            }
+          },
+          "required": [
+            "method",
+            "session_id",
+            "generation",
+            "attachment_id",
+            "offset",
+            "data",
+            "operation_key"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "method": {
+              "const": "attachment_commit"
+            },
+            "session_id": {
+              "type": "string",
+              "pattern": "^(codex|terminal)-[a-zA-Z0-9-]{16,64}$"
+            },
+            "generation": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "work_ref": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "workspace_id": {
+                  "type": "string",
+                  "pattern": "^workspace_[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+                },
+                "kind": {
+                  "enum": [
+                    "novel",
+                    "drama",
+                    "video"
+                  ]
+                },
+                "object_id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 80
+                }
+              },
+              "required": [
+                "workspace_id",
+                "kind",
+                "object_id"
+              ]
+            },
+            "attachment_id": {
+              "type": "string",
+              "pattern": "^attachment_[a-f0-9]{64}$"
+            },
+            "operation_key": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160,
+              "pattern": "^[^\\u0000-\\u001f\\u007f]+$"
+            }
+          },
+          "required": [
+            "method",
+            "session_id",
+            "generation",
+            "attachment_id",
+            "operation_key"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "method": {
+              "const": "attachment_status"
+            },
+            "session_id": {
+              "type": "string",
+              "pattern": "^(codex|terminal)-[a-zA-Z0-9-]{16,64}$"
+            },
+            "generation": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "work_ref": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "workspace_id": {
+                  "type": "string",
+                  "pattern": "^workspace_[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+                },
+                "kind": {
+                  "enum": [
+                    "novel",
+                    "drama",
+                    "video"
+                  ]
+                },
+                "object_id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 80
+                }
+              },
+              "required": [
+                "workspace_id",
+                "kind",
+                "object_id"
+              ]
+            },
+            "attachment_id": {
+              "type": "string",
+              "pattern": "^attachment_[a-f0-9]{64}$"
+            }
+          },
+          "required": [
+            "method",
+            "session_id",
+            "generation",
+            "attachment_id"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "method": {
+              "const": "attachment_read"
+            },
+            "session_id": {
+              "type": "string",
+              "pattern": "^(codex|terminal)-[a-zA-Z0-9-]{16,64}$"
+            },
+            "generation": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "work_ref": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "workspace_id": {
+                  "type": "string",
+                  "pattern": "^workspace_[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+                },
+                "kind": {
+                  "enum": [
+                    "novel",
+                    "drama",
+                    "video"
+                  ]
+                },
+                "object_id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 80
+                }
+              },
+              "required": [
+                "workspace_id",
+                "kind",
+                "object_id"
+              ]
+            },
+            "attachment_id": {
+              "type": "string",
+              "pattern": "^attachment_[a-f0-9]{64}$"
+            },
+            "offset": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 52428800
+            },
+            "limit": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 393216
+            }
+          },
+          "required": [
+            "method",
+            "session_id",
+            "generation",
+            "attachment_id",
+            "offset",
+            "limit"
+          ]
         }
       ]
     },
@@ -2588,6 +4136,17 @@
                     "full-access"
                   ]
                 },
+                "notifications": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "muted": { "type": "boolean" },
+                    "needs_permission": { "type": "boolean" },
+                    "task_complete": { "type": "boolean" },
+                    "could_not_finish": { "type": "boolean" }
+                  },
+                  "required": ["needs_permission", "task_complete", "could_not_finish"]
+                },
                 "memory_upkeep": {
                   "type": "object",
                   "additionalProperties": false,
@@ -2605,6 +4164,36 @@
                   "required": [
                     "enabled",
                     "every"
+                  ]
+                },
+                "look_around": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "enabled": {
+                      "type": "boolean"
+                    },
+                    "every": {
+                      "enum": [
+                        "every-4h",
+                        "every-2h",
+                        "twice-daily",
+                        "mornings"
+                      ]
+                    },
+                    "weekdays_only": {
+                      "type": "boolean"
+                    },
+                    "focus": {
+                      "type": "string",
+                      "maxLength": 500
+                    }
+                  },
+                  "required": [
+                    "enabled",
+                    "every",
+                    "weekdays_only",
+                    "focus"
                   ]
                 }
               },
@@ -2783,6 +4372,17 @@
                     "full-access"
                   ]
                 },
+                "notifications": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "muted": { "type": "boolean" },
+                    "needs_permission": { "type": "boolean" },
+                    "task_complete": { "type": "boolean" },
+                    "could_not_finish": { "type": "boolean" }
+                  },
+                  "required": ["needs_permission", "task_complete", "could_not_finish"]
+                },
                 "memory_upkeep": {
                   "type": "object",
                   "additionalProperties": false,
@@ -2800,6 +4400,36 @@
                   "required": [
                     "enabled",
                     "every"
+                  ]
+                },
+                "look_around": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "enabled": {
+                      "type": "boolean"
+                    },
+                    "every": {
+                      "enum": [
+                        "every-4h",
+                        "every-2h",
+                        "twice-daily",
+                        "mornings"
+                      ]
+                    },
+                    "weekdays_only": {
+                      "type": "boolean"
+                    },
+                    "focus": {
+                      "type": "string",
+                      "maxLength": 500
+                    }
+                  },
+                  "required": [
+                    "enabled",
+                    "every",
+                    "weekdays_only",
+                    "focus"
                   ]
                 }
               },
@@ -3418,10 +5048,32 @@
               "minimum": 1,
               "maximum": 16000
             },
+            "expected_generation": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "expected_sequence": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "cursor": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 8192
+            },
+            "thread_id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256
+            },
             "format": {
               "enum": [
                 "text",
-                "conversation"
+                "conversation",
+                "terminal_checkpoint",
+                "terminal_continuation"
               ]
             }
           },
@@ -3659,6 +5311,47 @@
                 "required": [
                   "name",
                   "path"
+                ]
+              }
+            },
+            "attachments": {
+              "type": "array",
+              "maxItems": 30,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "attachment_id": {
+                    "type": "string",
+                    "pattern": "^attachment_[a-f0-9]{64}$"
+                  },
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "mime_type": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 120,
+                    "pattern": "^[-\\w.+]+/[-\\w.+]+$"
+                  },
+                  "byte_length": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 52428800
+                  },
+                  "sha256": {
+                    "type": "string",
+                    "pattern": "^[a-f0-9]{64}$"
+                  }
+                },
+                "required": [
+                  "attachment_id",
+                  "name",
+                  "mime_type",
+                  "byte_length",
+                  "sha256"
                 ]
               }
             }
@@ -4147,6 +5840,415 @@
           "additionalProperties": false,
           "properties": {
             "method": {
+              "const": "session_background_commands"
+            },
+            "session_id": {
+              "type": "string",
+              "pattern": "^(codex|terminal)-[a-zA-Z0-9-]{16,64}$"
+            },
+            "generation": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "work_ref": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "workspace_id": {
+                  "type": "string",
+                  "pattern": "^workspace_[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+                },
+                "kind": {
+                  "enum": [
+                    "novel",
+                    "drama",
+                    "video"
+                  ]
+                },
+                "object_id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 80
+                }
+              },
+              "required": [
+                "workspace_id",
+                "kind",
+                "object_id"
+              ]
+            },
+            "parent_thread_id": {
+              "type": "string",
+              "pattern": "^[a-zA-Z0-9_-]{1,160}$"
+            },
+            "child_thread_id": {
+              "type": "string",
+              "pattern": "^[a-zA-Z0-9_-]{1,160}$"
+            }
+          },
+          "required": [
+            "method",
+            "session_id",
+            "generation",
+            "parent_thread_id"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "method": {
+              "const": "session_background_command_stop"
+            },
+            "session_id": {
+              "type": "string",
+              "pattern": "^(codex|terminal)-[a-zA-Z0-9-]{16,64}$"
+            },
+            "generation": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "work_ref": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "workspace_id": {
+                  "type": "string",
+                  "pattern": "^workspace_[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+                },
+                "kind": {
+                  "enum": [
+                    "novel",
+                    "drama",
+                    "video"
+                  ]
+                },
+                "object_id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 80
+                }
+              },
+              "required": [
+                "workspace_id",
+                "kind",
+                "object_id"
+              ]
+            },
+            "parent_thread_id": {
+              "type": "string",
+              "pattern": "^[a-zA-Z0-9_-]{1,160}$"
+            },
+            "child_thread_id": {
+              "type": "string",
+              "pattern": "^[a-zA-Z0-9_-]{1,160}$"
+            },
+            "operation_key": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160
+            },
+            "item_id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256
+            },
+            "process_id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256
+            }
+          },
+          "required": [
+            "method",
+            "session_id",
+            "generation",
+            "parent_thread_id",
+            "operation_key",
+            "item_id",
+            "process_id"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "method": {
+              "const": "session_worker_interrupt"
+            },
+            "session_id": {
+              "type": "string",
+              "pattern": "^(codex|terminal)-[a-zA-Z0-9-]{16,64}$"
+            },
+            "generation": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "work_ref": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "workspace_id": {
+                  "type": "string",
+                  "pattern": "^workspace_[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+                },
+                "kind": {
+                  "enum": [
+                    "novel",
+                    "drama",
+                    "video"
+                  ]
+                },
+                "object_id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 80
+                }
+              },
+              "required": [
+                "workspace_id",
+                "kind",
+                "object_id"
+              ]
+            },
+            "parent_thread_id": {
+              "type": "string",
+              "pattern": "^[a-zA-Z0-9_-]{1,160}$"
+            },
+            "child_thread_id": {
+              "type": "string",
+              "pattern": "^[a-zA-Z0-9_-]{1,160}$"
+            },
+            "turn_id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256
+            },
+            "operation_key": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160
+            }
+          },
+          "required": [
+            "method",
+            "session_id",
+            "generation",
+            "parent_thread_id",
+            "child_thread_id",
+            "turn_id",
+            "operation_key"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "method": {
+              "const": "session_worker_requests"
+            },
+            "session_id": {
+              "type": "string",
+              "pattern": "^(codex|terminal)-[a-zA-Z0-9-]{16,64}$"
+            },
+            "generation": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "work_ref": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "workspace_id": {
+                  "type": "string",
+                  "pattern": "^workspace_[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+                },
+                "kind": {
+                  "enum": [
+                    "novel",
+                    "drama",
+                    "video"
+                  ]
+                },
+                "object_id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 80
+                }
+              },
+              "required": [
+                "workspace_id",
+                "kind",
+                "object_id"
+              ]
+            },
+            "parent_thread_id": {
+              "type": "string",
+              "pattern": "^[a-zA-Z0-9_-]{1,160}$"
+            },
+            "child_thread_id": {
+              "type": "string",
+              "pattern": "^[a-zA-Z0-9_-]{1,160}$"
+            }
+          },
+          "required": [
+            "method",
+            "session_id",
+            "generation",
+            "parent_thread_id",
+            "child_thread_id"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "method": {
+              "const": "session_worker_respond"
+            },
+            "session_id": {
+              "type": "string",
+              "pattern": "^(codex|terminal)-[a-zA-Z0-9-]{16,64}$"
+            },
+            "generation": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "work_ref": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "workspace_id": {
+                  "type": "string",
+                  "pattern": "^workspace_[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+                },
+                "kind": {
+                  "enum": [
+                    "novel",
+                    "drama",
+                    "video"
+                  ]
+                },
+                "object_id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 80
+                }
+              },
+              "required": [
+                "workspace_id",
+                "kind",
+                "object_id"
+              ]
+            },
+            "parent_thread_id": {
+              "type": "string",
+              "pattern": "^[a-zA-Z0-9_-]{1,160}$"
+            },
+            "child_thread_id": {
+              "type": "string",
+              "pattern": "^[a-zA-Z0-9_-]{1,160}$"
+            },
+            "request_token": {
+              "type": "string",
+              "format": "uuid",
+              "maxLength": 36
+            },
+            "response": {
+              "type": "object"
+            },
+            "operation_key": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160
+            }
+          },
+          "required": [
+            "method",
+            "session_id",
+            "generation",
+            "parent_thread_id",
+            "child_thread_id",
+            "request_token",
+            "response",
+            "operation_key"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "method": {
+              "const": "session_worker_history"
+            },
+            "session_id": {
+              "type": "string",
+              "pattern": "^(codex|terminal)-[a-zA-Z0-9-]{16,64}$"
+            },
+            "generation": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "work_ref": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "workspace_id": {
+                  "type": "string",
+                  "pattern": "^workspace_[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+                },
+                "kind": {
+                  "enum": [
+                    "novel",
+                    "drama",
+                    "video"
+                  ]
+                },
+                "object_id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 80
+                }
+              },
+              "required": [
+                "workspace_id",
+                "kind",
+                "object_id"
+              ]
+            },
+            "parent_thread_id": {
+              "type": "string",
+              "pattern": "^[a-zA-Z0-9_-]{1,160}$"
+            },
+            "child_thread_id": {
+              "type": "string",
+              "pattern": "^[a-zA-Z0-9_-]{1,160}$"
+            },
+            "cursor": {
+              "type": "string",
+              "format": "uuid",
+              "maxLength": 36
+            }
+          },
+          "required": [
+            "method",
+            "session_id",
+            "generation",
+            "parent_thread_id",
+            "child_thread_id"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "method": {
               "const": "session_commands"
             },
             "session_id": {
@@ -4527,6 +6629,66 @@
           "additionalProperties": false,
           "properties": {
             "method": {
+              "enum": [
+                "session_terminal_clear",
+                "session_terminal_reset"
+              ]
+            },
+            "session_id": {
+              "type": "string",
+              "pattern": "^(codex|terminal)-[a-zA-Z0-9-]{16,64}$"
+            },
+            "generation": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "work_ref": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "workspace_id": {
+                  "type": "string",
+                  "pattern": "^workspace_[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+                },
+                "kind": {
+                  "enum": [
+                    "novel",
+                    "drama",
+                    "video"
+                  ]
+                },
+                "object_id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 80
+                }
+              },
+              "required": [
+                "workspace_id",
+                "kind",
+                "object_id"
+              ]
+            },
+            "operation_key": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160,
+              "pattern": "^[^\\u0000-\\u001f\\u007f]+$"
+            }
+          },
+          "required": [
+            "method",
+            "session_id",
+            "generation",
+            "operation_key"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "method": {
               "const": "session_input"
             },
             "session_id": {
@@ -4638,6 +6800,11 @@
               "type": "string",
               "minLength": 0,
               "maxLength": 65536
+            },
+            "terminal_quote_thread_id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256
             }
           },
           "required": [
@@ -4723,6 +6890,52 @@
                 "required": [
                   "name",
                   "path"
+                ]
+              }
+            },
+            "expected_draft_version": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "attachments": {
+              "type": "array",
+              "maxItems": 30,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "attachment_id": {
+                    "type": "string",
+                    "pattern": "^attachment_[a-f0-9]{64}$"
+                  },
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "mime_type": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 120,
+                    "pattern": "^[-\\w.+]+/[-\\w.+]+$"
+                  },
+                  "byte_length": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 52428800
+                  },
+                  "sha256": {
+                    "type": "string",
+                    "pattern": "^[a-f0-9]{64}$"
+                  }
+                },
+                "required": [
+                  "attachment_id",
+                  "name",
+                  "mime_type",
+                  "byte_length",
+                  "sha256"
                 ]
               }
             }
@@ -4911,6 +7124,62 @@
             "method",
             "session_id",
             "generation"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "method": {
+              "const": "session_account_usage"
+            },
+            "session_id": {
+              "type": "string",
+              "pattern": "^(codex|terminal)-[a-zA-Z0-9-]{16,64}$"
+            },
+            "generation": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "work_ref": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "workspace_id": {
+                  "type": "string",
+                  "pattern": "^workspace_[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+                },
+                "kind": {
+                  "enum": [
+                    "novel",
+                    "drama",
+                    "video"
+                  ]
+                },
+                "object_id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 80
+                }
+              },
+              "required": [
+                "workspace_id",
+                "kind",
+                "object_id"
+              ]
+            },
+            "thread_id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 255
+            }
+          },
+          "required": [
+            "method",
+            "session_id",
+            "generation",
+            "thread_id"
           ]
         },
         {
@@ -7045,6 +9314,1819 @@
             "slot_ms",
             "operation_key"
           ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "method": {
+              "const": "look_read"
+            },
+            "bot_id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80
+            }
+          },
+          "required": [
+            "method",
+            "bot_id"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "method": {
+              "const": "look_prepare"
+            },
+            "expected_ref": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "bot_id": {
+                  "type": "string",
+                  "pattern": "^bot_[0-9a-f-]{36}$"
+                },
+                "revision": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 9007199254740991
+                },
+                "sha256": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{64}$"
+                }
+              },
+              "required": [
+                "bot_id",
+                "revision",
+                "sha256"
+              ]
+            },
+            "operation_key": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160,
+              "pattern": "^[^\\u0000-\\u001f\\u007f]+$"
+            },
+            "slot_ms": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            },
+            "manual": {
+              "type": "boolean"
+            },
+            "utc_offset_minutes": {
+              "type": "integer",
+              "minimum": -840,
+              "maximum": 840
+            }
+          },
+          "required": [
+            "method",
+            "expected_ref",
+            "slot_ms",
+            "operation_key",
+            "utc_offset_minutes"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "method": {
+              "const": "look_run_read"
+            },
+            "bot_id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80
+            },
+            "run_id": {
+              "type": "string",
+              "pattern": "^botrun_[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$"
+            }
+          },
+          "required": [
+            "method",
+            "bot_id",
+            "run_id"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "method": {
+              "const": "look_run_advance"
+            },
+            "bot_id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80
+            },
+            "expected_run_ref": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "run_id": {
+                  "type": "string",
+                  "pattern": "^botrun_[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$"
+                },
+                "revision": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 9007199254740991
+                },
+                "sha256": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{64}$"
+                }
+              },
+              "required": [
+                "run_id",
+                "revision",
+                "sha256"
+              ]
+            },
+            "operation_key": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160,
+              "pattern": "^[^\\u0000-\\u001f\\u007f]+$"
+            }
+          },
+          "required": [
+            "method",
+            "bot_id",
+            "expected_run_ref",
+            "operation_key"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "method": {
+              "const": "look_run_stop"
+            },
+            "bot_id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80
+            },
+            "expected_run_ref": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "run_id": {
+                  "type": "string",
+                  "pattern": "^botrun_[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$"
+                },
+                "revision": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 9007199254740991
+                },
+                "sha256": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{64}$"
+                }
+              },
+              "required": [
+                "run_id",
+                "revision",
+                "sha256"
+              ]
+            },
+            "operation_key": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160,
+              "pattern": "^[^\\u0000-\\u001f\\u007f]+$"
+            },
+            "reason": {
+              "enum": [
+                "sleep"
+              ]
+            }
+          },
+          "required": [
+            "method",
+            "bot_id",
+            "expected_run_ref",
+            "operation_key"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "method": {
+              "const": "look_decide"
+            },
+            "bot_id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80
+            },
+            "expected_revision": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            },
+            "suggestion_id": {
+              "type": "string",
+              "pattern": "^suggestion_[a-f0-9-]{36}$"
+            },
+            "decision": {
+              "enum": [
+                "start",
+                "dismiss",
+                "placed"
+              ]
+            },
+            "operation_key": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160,
+              "pattern": "^[^\\u0000-\\u001f\\u007f]+$"
+            },
+            "start_operation_key": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160,
+              "pattern": "^[^\\u0000-\\u001f\\u007f]+$"
+            }
+          },
+          "required": [
+            "method",
+            "bot_id",
+            "expected_revision",
+            "suggestion_id",
+            "decision",
+            "operation_key"
+          ],
+          "allOf": [
+            {
+              "if": {
+                "properties": {
+                  "decision": {
+                    "const": "placed"
+                  }
+                }
+              },
+              "then": {
+                "required": [
+                  "start_operation_key"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "method": {
+              "const": "items_list"
+            },
+            "bot_id": {
+              "type": "string",
+              "pattern": "^bot_[0-9a-f-]{36}$"
+            },
+            "offset": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 10000
+            },
+            "limit": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            },
+            "expected_catalog_revision": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            },
+            "work_ref": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "workspace_id": {
+                  "type": "string",
+                  "pattern": "^workspace_[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+                },
+                "kind": {
+                  "enum": [
+                    "novel",
+                    "drama",
+                    "video"
+                  ]
+                },
+                "object_id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 80
+                }
+              },
+              "required": [
+                "workspace_id",
+                "kind",
+                "object_id"
+              ]
+            },
+            "at_ms": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "seen_event_id": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": [
+            "method",
+            "bot_id"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "method": {
+              "const": "items_get"
+            },
+            "bot_id": {
+              "type": "string",
+              "pattern": "^bot_[0-9a-f-]{36}$"
+            },
+            "item_id": {
+              "type": "string",
+              "pattern": "^botitem_[0-9a-f-]{36}$"
+            },
+            "work_ref": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "workspace_id": {
+                  "type": "string",
+                  "pattern": "^workspace_[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+                },
+                "kind": {
+                  "enum": [
+                    "novel",
+                    "drama",
+                    "video"
+                  ]
+                },
+                "object_id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 80
+                }
+              },
+              "required": [
+                "workspace_id",
+                "kind",
+                "object_id"
+              ]
+            }
+          },
+          "required": [
+            "method",
+            "bot_id",
+            "item_id"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "method": {
+              "const": "items_events"
+            },
+            "bot_id": {
+              "type": "string",
+              "pattern": "^bot_[0-9a-f-]{36}$"
+            },
+            "expected_item_ref": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "bot_id": {
+                  "type": "string",
+                  "pattern": "^bot_[0-9a-f-]{36}$"
+                },
+                "item_id": {
+                  "type": "string",
+                  "pattern": "^botitem_[0-9a-f-]{36}$"
+                },
+                "revision": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 9007199254740991
+                },
+                "sha256": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{64}$"
+                }
+              },
+              "required": [
+                "bot_id",
+                "item_id",
+                "revision",
+                "sha256"
+              ]
+            },
+            "offset": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 10000
+            },
+            "limit": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            },
+            "work_ref": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "workspace_id": {
+                  "type": "string",
+                  "pattern": "^workspace_[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+                },
+                "kind": {
+                  "enum": [
+                    "novel",
+                    "drama",
+                    "video"
+                  ]
+                },
+                "object_id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 80
+                }
+              },
+              "required": [
+                "workspace_id",
+                "kind",
+                "object_id"
+              ]
+            }
+          },
+          "required": [
+            "method",
+            "bot_id",
+            "expected_item_ref"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "method": {
+              "const": "items_text"
+            },
+            "bot_id": {
+              "type": "string",
+              "pattern": "^bot_[0-9a-f-]{36}$"
+            },
+            "expected_item_ref": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "bot_id": {
+                  "type": "string",
+                  "pattern": "^bot_[0-9a-f-]{36}$"
+                },
+                "item_id": {
+                  "type": "string",
+                  "pattern": "^botitem_[0-9a-f-]{36}$"
+                },
+                "revision": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 9007199254740991
+                },
+                "sha256": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{64}$"
+                }
+              },
+              "required": [
+                "bot_id",
+                "item_id",
+                "revision",
+                "sha256"
+              ]
+            },
+            "field": {
+              "enum": [
+                "description",
+                "done_means",
+                "question",
+                "close_note",
+                "event"
+              ]
+            },
+            "event_id": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            },
+            "offset": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "limit": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 4000
+            },
+            "work_ref": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "workspace_id": {
+                  "type": "string",
+                  "pattern": "^workspace_[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+                },
+                "kind": {
+                  "enum": [
+                    "novel",
+                    "drama",
+                    "video"
+                  ]
+                },
+                "object_id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 80
+                }
+              },
+              "required": [
+                "workspace_id",
+                "kind",
+                "object_id"
+              ]
+            }
+          },
+          "required": [
+            "method",
+            "bot_id",
+            "expected_item_ref",
+            "field"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "method": {
+              "const": "items_add"
+            },
+            "bot_id": {
+              "type": "string",
+              "pattern": "^bot_[0-9a-f-]{36}$"
+            },
+            "title": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "description": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 0,
+                  "maxLength": 20000
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "done_means": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 0,
+                  "maxLength": 2000
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "status": {
+              "enum": [
+                "planned",
+                "working",
+                "waiting",
+                "needs_you",
+                "done",
+                "canceled"
+              ]
+            },
+            "wait": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 0,
+                  "maxLength": 200
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "question": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 0,
+                  "maxLength": 8000
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "close_note": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 0,
+                  "maxLength": 8000
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "links": {
+              "type": "array",
+              "maxItems": 1000,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "kind": {
+                    "const": "url"
+                  },
+                  "ref": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 2048
+                  }
+                },
+                "required": [
+                  "kind",
+                  "ref"
+                ]
+              }
+            },
+            "operation_key": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160,
+              "pattern": "^[^\\u0000-\\u001f\\u007f]+$"
+            },
+            "session_id": {
+              "type": "string",
+              "pattern": "^(codex|terminal)-[a-zA-Z0-9-]{16,64}$"
+            },
+            "generation": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "work_ref": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "workspace_id": {
+                  "type": "string",
+                  "pattern": "^workspace_[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+                },
+                "kind": {
+                  "enum": [
+                    "novel",
+                    "drama",
+                    "video"
+                  ]
+                },
+                "object_id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 80
+                }
+              },
+              "required": [
+                "workspace_id",
+                "kind",
+                "object_id"
+              ]
+            },
+            "ask": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "context": {
+                      "type": "string",
+                      "maxLength": 8000
+                    },
+                    "questions": {
+                      "type": "array",
+                      "minItems": 1,
+                      "maxItems": 5,
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {
+                          "prompt": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 500
+                          },
+                          "options": {
+                            "type": "array",
+                            "maxItems": 8,
+                            "items": {
+                              "type": "object",
+                              "additionalProperties": false,
+                              "properties": {
+                                "label": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 150
+                                },
+                                "detail": {
+                                  "type": "string",
+                                  "maxLength": 500
+                                }
+                              },
+                              "required": [
+                                "label"
+                              ]
+                            }
+                          },
+                          "recommended": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 7
+                          },
+                          "multi": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "prompt",
+                          "options"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "questions"
+                  ]
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "method",
+            "bot_id",
+            "title",
+            "operation_key",
+            "session_id",
+            "generation"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "method": {
+              "const": "items_set"
+            },
+            "bot_id": {
+              "type": "string",
+              "pattern": "^bot_[0-9a-f-]{36}$"
+            },
+            "expected_item_ref": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "bot_id": {
+                  "type": "string",
+                  "pattern": "^bot_[0-9a-f-]{36}$"
+                },
+                "item_id": {
+                  "type": "string",
+                  "pattern": "^botitem_[0-9a-f-]{36}$"
+                },
+                "revision": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 9007199254740991
+                },
+                "sha256": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{64}$"
+                }
+              },
+              "required": [
+                "bot_id",
+                "item_id",
+                "revision",
+                "sha256"
+              ]
+            },
+            "patch": {
+              "type": "object",
+              "additionalProperties": false,
+              "minProperties": 1,
+              "properties": {
+                "title": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                },
+                "description": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 0,
+                      "maxLength": 20000
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "done_means": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 0,
+                      "maxLength": 2000
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "status": {
+                  "enum": [
+                    "planned",
+                    "working",
+                    "waiting",
+                    "needs_you",
+                    "done",
+                    "canceled"
+                  ]
+                },
+                "wait": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 0,
+                      "maxLength": 200
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "question": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 0,
+                      "maxLength": 8000
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "close_note": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 0,
+                      "maxLength": 8000
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "links": {
+                  "type": "array",
+                  "maxItems": 1000,
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "kind": {
+                        "const": "url"
+                      },
+                      "ref": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 2048
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "ref"
+                    ]
+                  }
+                },
+                "ask": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "context": {
+                          "type": "string",
+                          "maxLength": 8000
+                        },
+                        "questions": {
+                          "type": "array",
+                          "minItems": 1,
+                          "maxItems": 5,
+                          "items": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "properties": {
+                              "prompt": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 500
+                              },
+                              "options": {
+                                "type": "array",
+                                "maxItems": 8,
+                                "items": {
+                                  "type": "object",
+                                  "additionalProperties": false,
+                                  "properties": {
+                                    "label": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 150
+                                    },
+                                    "detail": {
+                                      "type": "string",
+                                      "maxLength": 500
+                                    }
+                                  },
+                                  "required": [
+                                    "label"
+                                  ]
+                                }
+                              },
+                              "recommended": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 7
+                              },
+                              "multi": {
+                                "type": "boolean"
+                              }
+                            },
+                            "required": [
+                              "prompt",
+                              "options"
+                            ]
+                          }
+                        }
+                      },
+                      "required": [
+                        "questions"
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              }
+            },
+            "operation_key": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160,
+              "pattern": "^[^\\u0000-\\u001f\\u007f]+$"
+            },
+            "session_id": {
+              "type": "string",
+              "pattern": "^(codex|terminal)-[a-zA-Z0-9-]{16,64}$"
+            },
+            "generation": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "work_ref": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "workspace_id": {
+                  "type": "string",
+                  "pattern": "^workspace_[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+                },
+                "kind": {
+                  "enum": [
+                    "novel",
+                    "drama",
+                    "video"
+                  ]
+                },
+                "object_id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 80
+                }
+              },
+              "required": [
+                "workspace_id",
+                "kind",
+                "object_id"
+              ]
+            }
+          },
+          "required": [
+            "method",
+            "bot_id",
+            "expected_item_ref",
+            "patch",
+            "operation_key",
+            "session_id",
+            "generation"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "method": {
+              "const": "items_set_many"
+            },
+            "bot_id": {
+              "type": "string",
+              "pattern": "^bot_[0-9a-f-]{36}$"
+            },
+            "patch": {
+              "type": "object",
+              "additionalProperties": false,
+              "minProperties": 1,
+              "properties": {
+                "status": {
+                  "enum": [
+                    "planned",
+                    "working",
+                    "waiting",
+                    "needs_you",
+                    "done",
+                    "canceled"
+                  ]
+                },
+                "wait": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 0,
+                      "maxLength": 200
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "question": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 0,
+                      "maxLength": 8000
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "close_note": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 0,
+                      "maxLength": 8000
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "ask": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "context": {
+                          "type": "string",
+                          "maxLength": 8000
+                        },
+                        "questions": {
+                          "type": "array",
+                          "minItems": 1,
+                          "maxItems": 5,
+                          "items": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "properties": {
+                              "prompt": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 500
+                              },
+                              "options": {
+                                "type": "array",
+                                "maxItems": 8,
+                                "items": {
+                                  "type": "object",
+                                  "additionalProperties": false,
+                                  "properties": {
+                                    "label": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 150
+                                    },
+                                    "detail": {
+                                      "type": "string",
+                                      "maxLength": 500
+                                    }
+                                  },
+                                  "required": [
+                                    "label"
+                                  ]
+                                }
+                              },
+                              "recommended": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 7
+                              },
+                              "multi": {
+                                "type": "boolean"
+                              }
+                            },
+                            "required": [
+                              "prompt",
+                              "options"
+                            ]
+                          }
+                        }
+                      },
+                      "required": [
+                        "questions"
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "status"
+              ]
+            },
+            "operation_key": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160,
+              "pattern": "^[^\\u0000-\\u001f\\u007f]+$"
+            },
+            "session_id": {
+              "type": "string",
+              "pattern": "^(codex|terminal)-[a-zA-Z0-9-]{16,64}$"
+            },
+            "generation": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "work_ref": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "workspace_id": {
+                  "type": "string",
+                  "pattern": "^workspace_[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+                },
+                "kind": {
+                  "enum": [
+                    "novel",
+                    "drama",
+                    "video"
+                  ]
+                },
+                "object_id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 80
+                }
+              },
+              "required": [
+                "workspace_id",
+                "kind",
+                "object_id"
+              ]
+            },
+            "expected_item_refs": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 100,
+              "uniqueItems": true,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "bot_id": {
+                    "type": "string",
+                    "pattern": "^bot_[0-9a-f-]{36}$"
+                  },
+                  "item_id": {
+                    "type": "string",
+                    "pattern": "^botitem_[0-9a-f-]{36}$"
+                  },
+                  "revision": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9007199254740991
+                  },
+                  "sha256": {
+                    "type": "string",
+                    "pattern": "^[a-f0-9]{64}$"
+                  }
+                },
+                "required": [
+                  "bot_id",
+                  "item_id",
+                  "revision",
+                  "sha256"
+                ]
+              }
+            }
+          },
+          "required": [
+            "method",
+            "bot_id",
+            "expected_item_refs",
+            "patch",
+            "operation_key",
+            "session_id",
+            "generation"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "method": {
+              "const": "items_comment"
+            },
+            "bot_id": {
+              "type": "string",
+              "pattern": "^bot_[0-9a-f-]{36}$"
+            },
+            "expected_item_ref": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "bot_id": {
+                  "type": "string",
+                  "pattern": "^bot_[0-9a-f-]{36}$"
+                },
+                "item_id": {
+                  "type": "string",
+                  "pattern": "^botitem_[0-9a-f-]{36}$"
+                },
+                "revision": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 9007199254740991
+                },
+                "sha256": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{64}$"
+                }
+              },
+              "required": [
+                "bot_id",
+                "item_id",
+                "revision",
+                "sha256"
+              ]
+            },
+            "text": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 8000
+            },
+            "operation_key": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160,
+              "pattern": "^[^\\u0000-\\u001f\\u007f]+$"
+            },
+            "session_id": {
+              "type": "string",
+              "pattern": "^(codex|terminal)-[a-zA-Z0-9-]{16,64}$"
+            },
+            "generation": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "work_ref": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "workspace_id": {
+                  "type": "string",
+                  "pattern": "^workspace_[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+                },
+                "kind": {
+                  "enum": [
+                    "novel",
+                    "drama",
+                    "video"
+                  ]
+                },
+                "object_id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 80
+                }
+              },
+              "required": [
+                "workspace_id",
+                "kind",
+                "object_id"
+              ]
+            }
+          },
+          "required": [
+            "method",
+            "bot_id",
+            "expected_item_ref",
+            "text",
+            "operation_key",
+            "session_id",
+            "generation"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "method": {
+              "const": "items_links"
+            },
+            "bot_id": {
+              "type": "string",
+              "pattern": "^bot_[0-9a-f-]{36}$"
+            },
+            "expected_item_ref": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "bot_id": {
+                  "type": "string",
+                  "pattern": "^bot_[0-9a-f-]{36}$"
+                },
+                "item_id": {
+                  "type": "string",
+                  "pattern": "^botitem_[0-9a-f-]{36}$"
+                },
+                "revision": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 9007199254740991
+                },
+                "sha256": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{64}$"
+                }
+              },
+              "required": [
+                "bot_id",
+                "item_id",
+                "revision",
+                "sha256"
+              ]
+            },
+            "offset": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 10000
+            },
+            "limit": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 20
+            },
+            "work_ref": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "workspace_id": {
+                  "type": "string",
+                  "pattern": "^workspace_[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+                },
+                "kind": {
+                  "enum": [
+                    "novel",
+                    "drama",
+                    "video"
+                  ]
+                },
+                "object_id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 80
+                }
+              },
+              "required": [
+                "workspace_id",
+                "kind",
+                "object_id"
+              ]
+            }
+          },
+          "required": [
+            "method",
+            "bot_id",
+            "expected_item_ref"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "method": {
+              "const": "session_attachment_begin"
+            },
+            "session_id": {
+              "type": "string",
+              "pattern": "^(codex|terminal)-[a-zA-Z0-9-]{16,64}$"
+            },
+            "generation": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "work_ref": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "workspace_id": {
+                  "type": "string",
+                  "pattern": "^workspace_[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+                },
+                "kind": {
+                  "enum": [
+                    "novel",
+                    "drama",
+                    "video"
+                  ]
+                },
+                "object_id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 80
+                }
+              },
+              "required": [
+                "workspace_id",
+                "kind",
+                "object_id"
+              ]
+            },
+            "name": {
+              "type": "string",
+              "maxLength": 4096
+            },
+            "mime_type": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120,
+              "pattern": "^[-\\w.+]+/[-\\w.+]+$"
+            },
+            "byte_length": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 52428800
+            },
+            "sha256": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            "operation_key": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160,
+              "pattern": "^[^\\u0000-\\u001f\\u007f]+$"
+            }
+          },
+          "required": [
+            "method",
+            "session_id",
+            "generation",
+            "name",
+            "mime_type",
+            "byte_length",
+            "sha256",
+            "operation_key"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "method": {
+              "const": "session_attachment_append"
+            },
+            "session_id": {
+              "type": "string",
+              "pattern": "^(codex|terminal)-[a-zA-Z0-9-]{16,64}$"
+            },
+            "generation": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "work_ref": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "workspace_id": {
+                  "type": "string",
+                  "pattern": "^workspace_[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+                },
+                "kind": {
+                  "enum": [
+                    "novel",
+                    "drama",
+                    "video"
+                  ]
+                },
+                "object_id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 80
+                }
+              },
+              "required": [
+                "workspace_id",
+                "kind",
+                "object_id"
+              ]
+            },
+            "attachment_id": {
+              "type": "string",
+              "pattern": "^attachment_[a-f0-9]{64}$"
+            },
+            "offset": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 52428800
+            },
+            "data": {
+              "type": "string",
+              "maxLength": 524288
+            },
+            "operation_key": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160,
+              "pattern": "^[^\\u0000-\\u001f\\u007f]+$"
+            }
+          },
+          "required": [
+            "method",
+            "session_id",
+            "generation",
+            "attachment_id",
+            "offset",
+            "data",
+            "operation_key"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "method": {
+              "const": "session_attachment_commit"
+            },
+            "session_id": {
+              "type": "string",
+              "pattern": "^(codex|terminal)-[a-zA-Z0-9-]{16,64}$"
+            },
+            "generation": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "work_ref": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "workspace_id": {
+                  "type": "string",
+                  "pattern": "^workspace_[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+                },
+                "kind": {
+                  "enum": [
+                    "novel",
+                    "drama",
+                    "video"
+                  ]
+                },
+                "object_id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 80
+                }
+              },
+              "required": [
+                "workspace_id",
+                "kind",
+                "object_id"
+              ]
+            },
+            "attachment_id": {
+              "type": "string",
+              "pattern": "^attachment_[a-f0-9]{64}$"
+            },
+            "operation_key": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160,
+              "pattern": "^[^\\u0000-\\u001f\\u007f]+$"
+            }
+          },
+          "required": [
+            "method",
+            "session_id",
+            "generation",
+            "attachment_id",
+            "operation_key"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "method": {
+              "const": "session_attachment_status"
+            },
+            "session_id": {
+              "type": "string",
+              "pattern": "^(codex|terminal)-[a-zA-Z0-9-]{16,64}$"
+            },
+            "generation": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "work_ref": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "workspace_id": {
+                  "type": "string",
+                  "pattern": "^workspace_[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+                },
+                "kind": {
+                  "enum": [
+                    "novel",
+                    "drama",
+                    "video"
+                  ]
+                },
+                "object_id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 80
+                }
+              },
+              "required": [
+                "workspace_id",
+                "kind",
+                "object_id"
+              ]
+            },
+            "attachment_id": {
+              "type": "string",
+              "pattern": "^attachment_[a-f0-9]{64}$"
+            }
+          },
+          "required": [
+            "method",
+            "session_id",
+            "generation",
+            "attachment_id"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "method": {
+              "const": "session_attachment_read"
+            },
+            "session_id": {
+              "type": "string",
+              "pattern": "^(codex|terminal)-[a-zA-Z0-9-]{16,64}$"
+            },
+            "generation": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "work_ref": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "workspace_id": {
+                  "type": "string",
+                  "pattern": "^workspace_[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+                },
+                "kind": {
+                  "enum": [
+                    "novel",
+                    "drama",
+                    "video"
+                  ]
+                },
+                "object_id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 80
+                }
+              },
+              "required": [
+                "workspace_id",
+                "kind",
+                "object_id"
+              ]
+            },
+            "attachment_id": {
+              "type": "string",
+              "pattern": "^attachment_[a-f0-9]{64}$"
+            },
+            "offset": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 52428800
+            },
+            "limit": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 393216
+            }
+          },
+          "required": [
+            "method",
+            "session_id",
+            "generation",
+            "attachment_id",
+            "offset",
+            "limit"
+          ]
         }
       ]
     },
@@ -8089,6 +12171,54 @@
           "additionalProperties": false,
           "properties": {
             "method": {
+              "const": "share_source"
+            },
+            "expected_ref": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "bot_id": {
+                  "type": "string",
+                  "pattern": "^bot_[0-9a-f-]{36}$"
+                },
+                "revision": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 9007199254740991
+                },
+                "sha256": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{64}$"
+                }
+              },
+              "required": [
+                "bot_id",
+                "revision",
+                "sha256"
+              ]
+            },
+            "memory": {
+              "type": "array",
+              "maxItems": 33,
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 95
+              }
+            }
+          },
+          "required": [
+            "method",
+            "expected_ref",
+            "memory"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "method": {
               "const": "operation"
             },
             "operation_key": {
@@ -8141,6 +12271,23 @@
               "type": "string",
               "minLength": 1,
               "maxLength": 80
+            }
+          },
+          "required": [
+            "method",
+            "bot_id"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "method": {
+              "const": "computer"
+            },
+            "bot_id": {
+              "type": "string",
+              "pattern": "^bot_[0-9a-f-]{36}$"
             }
           },
           "required": [
@@ -8299,6 +12446,17 @@
                     "full-access"
                   ]
                 },
+                "notifications": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "muted": { "type": "boolean" },
+                    "needs_permission": { "type": "boolean" },
+                    "task_complete": { "type": "boolean" },
+                    "could_not_finish": { "type": "boolean" }
+                  },
+                  "required": ["needs_permission", "task_complete", "could_not_finish"]
+                },
                 "memory_upkeep": {
                   "type": "object",
                   "additionalProperties": false,
@@ -8316,6 +12474,36 @@
                   "required": [
                     "enabled",
                     "every"
+                  ]
+                },
+                "look_around": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "enabled": {
+                      "type": "boolean"
+                    },
+                    "every": {
+                      "enum": [
+                        "every-4h",
+                        "every-2h",
+                        "twice-daily",
+                        "mornings"
+                      ]
+                    },
+                    "weekdays_only": {
+                      "type": "boolean"
+                    },
+                    "focus": {
+                      "type": "string",
+                      "maxLength": 500
+                    }
+                  },
+                  "required": [
+                    "enabled",
+                    "every",
+                    "weekdays_only",
+                    "focus"
                   ]
                 }
               },
@@ -9826,6 +14014,1407 @@
             "expected_home_revision",
             "changes",
             "operation_key"
+          ]
+        }
+      ]
+    },
+    "bot_items": {
+      "type": "object",
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "method": {
+              "const": "items_list"
+            },
+            "bot_id": {
+              "type": "string",
+              "pattern": "^bot_[0-9a-f-]{36}$"
+            },
+            "offset": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 10000
+            },
+            "limit": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            },
+            "expected_catalog_revision": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            },
+            "at_ms": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "seen_event_id": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": [
+            "method",
+            "bot_id"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "method": {
+              "const": "items_get"
+            },
+            "bot_id": {
+              "type": "string",
+              "pattern": "^bot_[0-9a-f-]{36}$"
+            },
+            "item_id": {
+              "type": "string",
+              "pattern": "^botitem_[0-9a-f-]{36}$"
+            }
+          },
+          "required": [
+            "method",
+            "bot_id",
+            "item_id"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "method": {
+              "const": "items_events"
+            },
+            "bot_id": {
+              "type": "string",
+              "pattern": "^bot_[0-9a-f-]{36}$"
+            },
+            "expected_item_ref": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "bot_id": {
+                  "type": "string",
+                  "pattern": "^bot_[0-9a-f-]{36}$"
+                },
+                "item_id": {
+                  "type": "string",
+                  "pattern": "^botitem_[0-9a-f-]{36}$"
+                },
+                "revision": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 9007199254740991
+                },
+                "sha256": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{64}$"
+                }
+              },
+              "required": [
+                "bot_id",
+                "item_id",
+                "revision",
+                "sha256"
+              ]
+            },
+            "offset": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 10000
+            },
+            "limit": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          },
+          "required": [
+            "method",
+            "bot_id",
+            "expected_item_ref"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "method": {
+              "const": "items_text"
+            },
+            "bot_id": {
+              "type": "string",
+              "pattern": "^bot_[0-9a-f-]{36}$"
+            },
+            "expected_item_ref": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "bot_id": {
+                  "type": "string",
+                  "pattern": "^bot_[0-9a-f-]{36}$"
+                },
+                "item_id": {
+                  "type": "string",
+                  "pattern": "^botitem_[0-9a-f-]{36}$"
+                },
+                "revision": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 9007199254740991
+                },
+                "sha256": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{64}$"
+                }
+              },
+              "required": [
+                "bot_id",
+                "item_id",
+                "revision",
+                "sha256"
+              ]
+            },
+            "field": {
+              "enum": [
+                "description",
+                "done_means",
+                "question",
+                "close_note",
+                "event"
+              ]
+            },
+            "event_id": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            },
+            "offset": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "limit": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 4000
+            }
+          },
+          "required": [
+            "method",
+            "bot_id",
+            "expected_item_ref",
+            "field"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "method": {
+              "const": "items_set"
+            },
+            "bot_id": {
+              "type": "string",
+              "pattern": "^bot_[0-9a-f-]{36}$"
+            },
+            "expected_item_ref": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "bot_id": {
+                  "type": "string",
+                  "pattern": "^bot_[0-9a-f-]{36}$"
+                },
+                "item_id": {
+                  "type": "string",
+                  "pattern": "^botitem_[0-9a-f-]{36}$"
+                },
+                "revision": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 9007199254740991
+                },
+                "sha256": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{64}$"
+                }
+              },
+              "required": [
+                "bot_id",
+                "item_id",
+                "revision",
+                "sha256"
+              ]
+            },
+            "patch": {
+              "type": "object",
+              "additionalProperties": false,
+              "minProperties": 1,
+              "properties": {
+                "title": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                },
+                "description": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 0,
+                      "maxLength": 20000
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "done_means": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 0,
+                      "maxLength": 2000
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "status": {
+                  "enum": [
+                    "planned",
+                    "working",
+                    "waiting",
+                    "needs_you",
+                    "done",
+                    "canceled"
+                  ]
+                },
+                "wait": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 0,
+                      "maxLength": 200
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "question": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 0,
+                      "maxLength": 8000
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "close_note": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 0,
+                      "maxLength": 8000
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "links": {
+                  "type": "array",
+                  "maxItems": 1000,
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "kind": {
+                        "const": "url"
+                      },
+                      "ref": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 2048
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "ref"
+                    ]
+                  }
+                },
+                "ask": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "context": {
+                          "type": "string",
+                          "maxLength": 8000
+                        },
+                        "questions": {
+                          "type": "array",
+                          "minItems": 1,
+                          "maxItems": 5,
+                          "items": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "properties": {
+                              "prompt": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 500
+                              },
+                              "options": {
+                                "type": "array",
+                                "maxItems": 8,
+                                "items": {
+                                  "type": "object",
+                                  "additionalProperties": false,
+                                  "properties": {
+                                    "label": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 150
+                                    },
+                                    "detail": {
+                                      "type": "string",
+                                      "maxLength": 500
+                                    }
+                                  },
+                                  "required": [
+                                    "label"
+                                  ]
+                                }
+                              },
+                              "recommended": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 7
+                              },
+                              "multi": {
+                                "type": "boolean"
+                              }
+                            },
+                            "required": [
+                              "prompt",
+                              "options"
+                            ]
+                          }
+                        }
+                      },
+                      "required": [
+                        "questions"
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              }
+            },
+            "operation_key": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160,
+              "pattern": "^[^\\u0000-\\u001f\\u007f]+$"
+            }
+          },
+          "required": [
+            "method",
+            "bot_id",
+            "expected_item_ref",
+            "patch",
+            "operation_key"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "method": {
+              "const": "items_set_many"
+            },
+            "bot_id": {
+              "type": "string",
+              "pattern": "^bot_[0-9a-f-]{36}$"
+            },
+            "patch": {
+              "type": "object",
+              "additionalProperties": false,
+              "minProperties": 1,
+              "properties": {
+                "status": {
+                  "enum": [
+                    "planned",
+                    "working",
+                    "waiting",
+                    "needs_you",
+                    "done",
+                    "canceled"
+                  ]
+                },
+                "wait": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 0,
+                      "maxLength": 200
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "question": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 0,
+                      "maxLength": 8000
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "close_note": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 0,
+                      "maxLength": 8000
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "ask": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "context": {
+                          "type": "string",
+                          "maxLength": 8000
+                        },
+                        "questions": {
+                          "type": "array",
+                          "minItems": 1,
+                          "maxItems": 5,
+                          "items": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "properties": {
+                              "prompt": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 500
+                              },
+                              "options": {
+                                "type": "array",
+                                "maxItems": 8,
+                                "items": {
+                                  "type": "object",
+                                  "additionalProperties": false,
+                                  "properties": {
+                                    "label": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 150
+                                    },
+                                    "detail": {
+                                      "type": "string",
+                                      "maxLength": 500
+                                    }
+                                  },
+                                  "required": [
+                                    "label"
+                                  ]
+                                }
+                              },
+                              "recommended": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 7
+                              },
+                              "multi": {
+                                "type": "boolean"
+                              }
+                            },
+                            "required": [
+                              "prompt",
+                              "options"
+                            ]
+                          }
+                        }
+                      },
+                      "required": [
+                        "questions"
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "status"
+              ]
+            },
+            "operation_key": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160,
+              "pattern": "^[^\\u0000-\\u001f\\u007f]+$"
+            },
+            "expected_item_refs": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 100,
+              "uniqueItems": true,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "bot_id": {
+                    "type": "string",
+                    "pattern": "^bot_[0-9a-f-]{36}$"
+                  },
+                  "item_id": {
+                    "type": "string",
+                    "pattern": "^botitem_[0-9a-f-]{36}$"
+                  },
+                  "revision": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9007199254740991
+                  },
+                  "sha256": {
+                    "type": "string",
+                    "pattern": "^[a-f0-9]{64}$"
+                  }
+                },
+                "required": [
+                  "bot_id",
+                  "item_id",
+                  "revision",
+                  "sha256"
+                ]
+              }
+            }
+          },
+          "required": [
+            "method",
+            "bot_id",
+            "expected_item_refs",
+            "patch",
+            "operation_key"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "method": {
+              "const": "items_comment"
+            },
+            "bot_id": {
+              "type": "string",
+              "pattern": "^bot_[0-9a-f-]{36}$"
+            },
+            "expected_item_ref": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "bot_id": {
+                  "type": "string",
+                  "pattern": "^bot_[0-9a-f-]{36}$"
+                },
+                "item_id": {
+                  "type": "string",
+                  "pattern": "^botitem_[0-9a-f-]{36}$"
+                },
+                "revision": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 9007199254740991
+                },
+                "sha256": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{64}$"
+                }
+              },
+              "required": [
+                "bot_id",
+                "item_id",
+                "revision",
+                "sha256"
+              ]
+            },
+            "text": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 8000
+            },
+            "operation_key": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160,
+              "pattern": "^[^\\u0000-\\u001f\\u007f]+$"
+            }
+          },
+          "required": [
+            "method",
+            "bot_id",
+            "expected_item_ref",
+            "text",
+            "operation_key"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "method": {
+              "const": "items_reply"
+            },
+            "bot_id": {
+              "type": "string",
+              "pattern": "^bot_[0-9a-f-]{36}$"
+            },
+            "expected_item_ref": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "bot_id": {
+                  "type": "string",
+                  "pattern": "^bot_[0-9a-f-]{36}$"
+                },
+                "item_id": {
+                  "type": "string",
+                  "pattern": "^botitem_[0-9a-f-]{36}$"
+                },
+                "revision": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 9007199254740991
+                },
+                "sha256": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{64}$"
+                }
+              },
+              "required": [
+                "bot_id",
+                "item_id",
+                "revision",
+                "sha256"
+              ]
+            },
+            "text": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 8000
+            },
+            "operation_key": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160,
+              "pattern": "^[^\\u0000-\\u001f\\u007f]+$"
+            },
+            "reply_to": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "question_event_id": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 9007199254740991
+                },
+                "answers": {
+                  "type": "array",
+                  "minItems": 1,
+                  "maxItems": 5,
+                  "items": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 8000
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "skipped": {
+                  "type": "array",
+                  "maxItems": 5,
+                  "uniqueItems": true,
+                  "items": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 4
+                  }
+                },
+                "attachment_ids": {
+                  "type": "array",
+                  "maxItems": 5,
+                  "items": {
+                    "type": "array",
+                    "maxItems": 30,
+                    "uniqueItems": true,
+                    "items": {
+                      "type": "string",
+                      "pattern": "^attachment_[a-f0-9]{64}$"
+                    }
+                  }
+                }
+              },
+              "required": [
+                "question_event_id",
+                "answers",
+                "skipped"
+              ]
+            },
+            "draft_text": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 8000
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "attachments": {
+              "type": "array",
+              "maxItems": 30,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "attachment_id": {
+                    "type": "string",
+                    "pattern": "^attachment_[a-f0-9]{64}$"
+                  },
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "mime_type": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 120,
+                    "pattern": "^[-\\w.+]+/[-\\w.+]+$"
+                  },
+                  "byte_length": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 52428800
+                  },
+                  "sha256": {
+                    "type": "string",
+                    "pattern": "^[a-f0-9]{64}$"
+                  }
+                },
+                "required": [
+                  "attachment_id",
+                  "name",
+                  "mime_type",
+                  "byte_length",
+                  "sha256"
+                ]
+              }
+            },
+            "draft_attachments": {
+              "type": "array",
+              "maxItems": 30,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "attachment_id": {
+                    "type": "string",
+                    "pattern": "^attachment_[a-f0-9]{64}$"
+                  },
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "mime_type": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 120,
+                    "pattern": "^[-\\w.+]+/[-\\w.+]+$"
+                  },
+                  "byte_length": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 52428800
+                  },
+                  "sha256": {
+                    "type": "string",
+                    "pattern": "^[a-f0-9]{64}$"
+                  }
+                },
+                "required": [
+                  "attachment_id",
+                  "name",
+                  "mime_type",
+                  "byte_length",
+                  "sha256"
+                ]
+              }
+            }
+          },
+          "required": [
+            "method",
+            "bot_id",
+            "expected_item_ref",
+            "text",
+            "operation_key"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "method": {
+              "const": "items_snooze"
+            },
+            "bot_id": {
+              "type": "string",
+              "pattern": "^bot_[0-9a-f-]{36}$"
+            },
+            "expected_item_ref": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "bot_id": {
+                  "type": "string",
+                  "pattern": "^bot_[0-9a-f-]{36}$"
+                },
+                "item_id": {
+                  "type": "string",
+                  "pattern": "^botitem_[0-9a-f-]{36}$"
+                },
+                "revision": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 9007199254740991
+                },
+                "sha256": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{64}$"
+                }
+              },
+              "required": [
+                "bot_id",
+                "item_id",
+                "revision",
+                "sha256"
+              ]
+            },
+            "until_ms": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "operation_key": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160,
+              "pattern": "^[^\\u0000-\\u001f\\u007f]+$"
+            }
+          },
+          "required": [
+            "method",
+            "bot_id",
+            "expected_item_ref",
+            "until_ms",
+            "operation_key"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "method": {
+              "const": "items_snooze_many"
+            },
+            "bot_id": {
+              "type": "string",
+              "pattern": "^bot_[0-9a-f-]{36}$"
+            },
+            "until_ms": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "operation_key": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160,
+              "pattern": "^[^\\u0000-\\u001f\\u007f]+$"
+            },
+            "expected_item_refs": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 100,
+              "uniqueItems": true,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "bot_id": {
+                    "type": "string",
+                    "pattern": "^bot_[0-9a-f-]{36}$"
+                  },
+                  "item_id": {
+                    "type": "string",
+                    "pattern": "^botitem_[0-9a-f-]{36}$"
+                  },
+                  "revision": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9007199254740991
+                  },
+                  "sha256": {
+                    "type": "string",
+                    "pattern": "^[a-f0-9]{64}$"
+                  }
+                },
+                "required": [
+                  "bot_id",
+                  "item_id",
+                  "revision",
+                  "sha256"
+                ]
+              }
+            }
+          },
+          "required": [
+            "method",
+            "bot_id",
+            "expected_item_refs",
+            "until_ms",
+            "operation_key"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "method": {
+              "const": "items_seen"
+            },
+            "bot_id": {
+              "type": "string",
+              "pattern": "^bot_[0-9a-f-]{36}$"
+            },
+            "through_event_id": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "expected_catalog_revision": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            },
+            "operation_key": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160,
+              "pattern": "^[^\\u0000-\\u001f\\u007f]+$"
+            }
+          },
+          "required": [
+            "method",
+            "bot_id",
+            "through_event_id",
+            "expected_catalog_revision",
+            "operation_key"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "method": {
+              "const": "operation"
+            },
+            "bot_id": {
+              "type": "string",
+              "pattern": "^bot_[0-9a-f-]{36}$"
+            },
+            "operation_key": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160,
+              "pattern": "^[^\\u0000-\\u001f\\u007f]+$"
+            }
+          },
+          "required": [
+            "method",
+            "bot_id",
+            "operation_key"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "method": {
+              "const": "items_links"
+            },
+            "bot_id": {
+              "type": "string",
+              "pattern": "^bot_[0-9a-f-]{36}$"
+            },
+            "expected_item_ref": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "bot_id": {
+                  "type": "string",
+                  "pattern": "^bot_[0-9a-f-]{36}$"
+                },
+                "item_id": {
+                  "type": "string",
+                  "pattern": "^botitem_[0-9a-f-]{36}$"
+                },
+                "revision": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 9007199254740991
+                },
+                "sha256": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{64}$"
+                }
+              },
+              "required": [
+                "bot_id",
+                "item_id",
+                "revision",
+                "sha256"
+              ]
+            },
+            "offset": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 10000
+            },
+            "limit": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 20
+            }
+          },
+          "required": [
+            "method",
+            "bot_id",
+            "expected_item_ref"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "method": {
+              "const": "items_attachment_begin"
+            },
+            "bot_id": {
+              "type": "string",
+              "pattern": "^bot_[0-9a-f-]{36}$"
+            },
+            "item_id": {
+              "type": "string",
+              "pattern": "^botitem_[0-9a-f-]{36}$"
+            },
+            "name": {
+              "type": "string",
+              "maxLength": 4096
+            },
+            "mime_type": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120,
+              "pattern": "^[-\\w.+]+/[-\\w.+]+$"
+            },
+            "byte_length": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 52428800
+            },
+            "sha256": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            "operation_key": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160,
+              "pattern": "^[^\\u0000-\\u001f\\u007f]+$"
+            }
+          },
+          "required": [
+            "method",
+            "bot_id",
+            "item_id",
+            "name",
+            "mime_type",
+            "byte_length",
+            "sha256",
+            "operation_key"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "method": {
+              "const": "items_attachment_append"
+            },
+            "bot_id": {
+              "type": "string",
+              "pattern": "^bot_[0-9a-f-]{36}$"
+            },
+            "item_id": {
+              "type": "string",
+              "pattern": "^botitem_[0-9a-f-]{36}$"
+            },
+            "attachment_id": {
+              "type": "string",
+              "pattern": "^attachment_[a-f0-9]{64}$"
+            },
+            "offset": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 52428800
+            },
+            "data": {
+              "type": "string",
+              "maxLength": 524288
+            },
+            "operation_key": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160,
+              "pattern": "^[^\\u0000-\\u001f\\u007f]+$"
+            }
+          },
+          "required": [
+            "method",
+            "bot_id",
+            "item_id",
+            "attachment_id",
+            "offset",
+            "data",
+            "operation_key"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "method": {
+              "const": "items_attachment_commit"
+            },
+            "bot_id": {
+              "type": "string",
+              "pattern": "^bot_[0-9a-f-]{36}$"
+            },
+            "item_id": {
+              "type": "string",
+              "pattern": "^botitem_[0-9a-f-]{36}$"
+            },
+            "attachment_id": {
+              "type": "string",
+              "pattern": "^attachment_[a-f0-9]{64}$"
+            },
+            "operation_key": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160,
+              "pattern": "^[^\\u0000-\\u001f\\u007f]+$"
+            }
+          },
+          "required": [
+            "method",
+            "bot_id",
+            "item_id",
+            "attachment_id",
+            "operation_key"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "method": {
+              "const": "items_attachment_retain"
+            },
+            "bot_id": {
+              "type": "string",
+              "pattern": "^bot_[0-9a-f-]{36}$"
+            },
+            "item_id": {
+              "type": "string",
+              "pattern": "^botitem_[0-9a-f-]{36}$"
+            },
+            "attachments": {
+              "type": "array",
+              "maxItems": 30,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "attachment_id": {
+                    "type": "string",
+                    "pattern": "^attachment_[a-f0-9]{64}$"
+                  },
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "mime_type": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 120,
+                    "pattern": "^[-\\w.+]+/[-\\w.+]+$"
+                  },
+                  "byte_length": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 52428800
+                  },
+                  "sha256": {
+                    "type": "string",
+                    "pattern": "^[a-f0-9]{64}$"
+                  }
+                },
+                "required": [
+                  "attachment_id",
+                  "name",
+                  "mime_type",
+                  "byte_length",
+                  "sha256"
+                ]
+              }
+            }
+          },
+          "required": [
+            "method",
+            "bot_id",
+            "item_id",
+            "attachments"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "method": {
+              "const": "items_attachment_status"
+            },
+            "bot_id": {
+              "type": "string",
+              "pattern": "^bot_[0-9a-f-]{36}$"
+            },
+            "item_id": {
+              "type": "string",
+              "pattern": "^botitem_[0-9a-f-]{36}$"
+            },
+            "attachment_id": {
+              "type": "string",
+              "pattern": "^attachment_[a-f0-9]{64}$"
+            }
+          },
+          "required": [
+            "method",
+            "bot_id",
+            "item_id",
+            "attachment_id"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "method": {
+              "const": "items_attachment_read"
+            },
+            "bot_id": {
+              "type": "string",
+              "pattern": "^bot_[0-9a-f-]{36}$"
+            },
+            "item_id": {
+              "type": "string",
+              "pattern": "^botitem_[0-9a-f-]{36}$"
+            },
+            "attachment_id": {
+              "type": "string",
+              "pattern": "^attachment_[a-f0-9]{64}$"
+            },
+            "offset": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 52428800
+            },
+            "limit": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 393216
+            }
+          },
+          "required": [
+            "method",
+            "bot_id",
+            "item_id",
+            "attachment_id",
+            "offset",
+            "limit"
           ]
         }
       ]

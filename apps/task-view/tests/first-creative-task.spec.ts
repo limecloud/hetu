@@ -129,7 +129,17 @@ for (const transport of ["stdio", "codex"] as const) {
         task_ref, request_sha256: prepared.request_sha256, candidates: [revision], complete: true, missing_items: [],
         feedback_refs: [feedback.feedback_ref], provenance, operation_key: "demo-follow-up",
       });
-      await view.getByRole("button", { name: "读取最新结果", exact: true }).click();
+      const laterComment = view.getByLabel("补充要求或意见");
+      await laterComment.fill("暂存的另一条意见");
+      await view.locator("body").evaluate(() => window.dispatchEvent(new Event("focus")));
+      const resultLink = view.getByRole("button", { name: "查看改动", exact: true });
+      await expect(resultLink).toHaveCount(1);
+      await expect(laterComment).toHaveValue("暂存的另一条意见");
+      await expect(laterComment).toBeFocused();
+      await view.locator("body").evaluate(() => window.dispatchEvent(new Event("focus")));
+      await expect(resultLink).toHaveCount(1);
+      await expect(view.getByRole("region", { name: "候选 安静的清点" })).toBeVisible();
+      await view.getByRole("button", { name: "放弃未保存选择并读取最新结果", exact: true }).click();
       await expect(view.getByRole("region", { name: `候选 ${revision.title}` })).toContainText(revision.content);
       await expect(view.getByText("已收到针对这条意见的新方案，请核对修改。", { exact: true })).toBeVisible();
       for (const [index, candidate_ref] of first.candidate_refs.entries()) {
@@ -139,9 +149,41 @@ for (const transport of ["stdio", "codex"] as const) {
       const currentNovel = await action("hetu.novels.get", { management_ref });
       expect(currentNovel.novel.metadata.title).toBe(title);
       expect(currentNovel.novel.chapters).toEqual([]);
+
+      await host.close();
+      let failFirstRefresh = true;
+      host = await openWorkbenchHost(transport, page, env, async (method, args, run) => {
+        if (method === "library" && args[0] === "refresh" && failFirstRefresh) {
+          failFirstRefresh = false;
+          throw new Error("创作库暂时无法读取");
+        }
+        return run();
+      }, undefined, {task_locator});
+      const retry = host.view.getByRole("alert").getByRole("button", {name: "重新读取创作库"});
+      await expect(retry).toBeVisible();
+      const laterOption = candidate("窗边的交接", "药师请邻居在窗边登记每一份药。🌿");
+      const later = await action("hetu.creative_tasks.submit_result", {
+        task_ref, request_sha256: prepared.request_sha256, candidates: [laterOption], complete: true,
+        missing_items: [], feedback_refs: [feedback.feedback_ref], provenance, operation_key: "demo-later-option",
+      });
+      const beforeRetry = await action("hetu.task_feedback.list", {task_ref});
+      expect(beforeRetry.feedback.map((item: any) => item.feedback_ref)).toEqual([feedback.feedback_ref]);
+      await retry.press("Enter");
+      await expect(host.view.getByRole("combobox", {name: "当前审阅任务", exact: true})).toHaveValue(task_ref.task_id);
+      const resumed = host.view.frameLocator('iframe[title="任务候选审阅"]');
+      await expect(resumed.getByRole("region", {name: `候选 ${revision.title}`})).toContainText(revision.content);
+      await expect(resumed.getByRole("region", {name: `候选 ${laterOption.title}`})).toHaveCount(0);
+      await host.view.getByRole("button", {name: "查看最新成果", exact: true}).press("Enter");
+      await expect(resumed.getByRole("region", {name: `候选 ${laterOption.title}`})).toContainText(laterOption.content);
+      const current = await action("hetu.creative_tasks.get", {task_ref});
+      expect(current.submission_ref.submission_id).toBe(later.candidate_refs[0].submission_id);
+      const afterRetry = await action("hetu.collaboration.open", {task_locator});
+      expect(afterRetry.task_ref).toEqual(task_ref);
+      expect((await action("hetu.task_feedback.list", {task_ref})).feedback).toEqual(beforeRetry.feedback);
       await info.attach("first-creative-task-receipt", {
         body: JSON.stringify({ transport, runtime_version: diagnosis.runtime_version, task_locator,
           first_candidates: first.candidate_refs, feedback_ref: feedback.feedback_ref, revised_candidates: revised.candidate_refs,
+          resumed_submission_id: revised.candidate_refs[0].submission_id, latest_submission_ref: current.submission_ref,
           manuscript_chapters: currentNovel.novel.chapters.length, model_turns: 0 }, null, 2),
         contentType: "application/json",
       });

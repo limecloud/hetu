@@ -167,3 +167,41 @@ test("历史意见继续只读核对原请求和确切引用，任务关闭、�
  hold=true;const pending=review.continuation(task_ref,{feedback_ref});
  await new Promise<void>(resolve=>setImmediate(resolve));active=false;release();await assert.rejects(pending,/上下文已结束/);
 });
+
+test("原文意见从后续目录页定位原改稿任务，并核对固定选区", async () => {
+  const task_ref = {scope_ref: {kind: "workspace", id: work.workspace_id}, task_id: "task-revision", request_revision: 1 as const};
+  const quote = "江岚。🌿";
+  const range = {byte_start: 0, byte_end: Buffer.byteLength(quote), quote};
+  const reference = {kind: "document", document_id: "doc-fixed", revision_id: "revision-fixed"};
+  const request_sha256 = "a".repeat(64), sourceSha256 = "b".repeat(64);
+  const cursors: unknown[] = [];
+  let active = true, interrupt = false, repeatCursor = false;
+  const review = new TaskReview(work, "/unused-revision-journal", new RecoveryStore(), async (action, input: any) => {
+    if (action === "hetu.creative_tasks.list") {
+      assert.equal(input.target_document_id, reference.document_id);
+      cursors.push(input.cursor);
+      if (interrupt) active = false;
+      if (!input.cursor || repeatCursor) return {status: "succeeded", data: {tasks: [], next_cursor: "second"}};
+      return {status: "succeeded", data: {tasks: [{work_ref: work, task_ref, task_kind: "revision", request_sha256}], next_cursor: null}};
+    }
+    if (action === "hetu.creative_tasks.get") return {status: "succeeded", data: {request_sha256, request: {
+      ...task_ref, edit_scope: {...reference, ranges: [range]},
+      input_snapshot: {scope_context: {work_ref: work}, sources: [{reference, sha256: sourceSha256}]},
+    }}};
+    assert.equal(action, "hetu.task_context.read");
+    assert.deepEqual(input.range, {byte_start: 0, byte_end: range.byte_end});
+    return {status: "succeeded", data: {complete: true, content: quote}};
+  }, () => active);
+  const input = {document_id: reference.document_id, revision_id: reference.revision_id, range};
+  const result = await review.revisionTarget(input);
+  assert.deepEqual(cursors.splice(0), [undefined, "second"]);
+  assert.deepEqual(result.task_ref, task_ref);
+  assert.deepEqual(result.target, {kind: "context", context_ref: {context_id: "context_0", sha256: sourceSha256}, range});
+
+  repeatCursor = true;
+  await assert.rejects(review.revisionTarget(input), /分页重复/);
+  assert.deepEqual(cursors.splice(0), [undefined, "second"]);
+  interrupt = true;
+  await assert.rejects(review.revisionTarget(input), /上下文已结束/);
+  assert.deepEqual(cursors, [undefined]);
+});

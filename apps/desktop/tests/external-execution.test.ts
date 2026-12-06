@@ -1,9 +1,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {mkdtemp,mkdir,readFile,writeFile,symlink,open,link} from "node:fs/promises";
+import {mkdtemp,mkdir,readFile,writeFile,symlink,open,link,realpath,readdir,rm} from "node:fs/promises";
+import {spawnSync} from "node:child_process";
+import {DatabaseSync} from "node:sqlite";
 import os from "node:os";
 import path from "node:path";
-import {SessionMachine,readMachineRecord} from "../src/main/agent/agent-machine-service.ts";
+import {SessionMachine} from "../src/main/agent/agent-machine-service.ts";
+import {readMachineRecord} from "../src/main/agent/machine-record.ts";
 import {ProcessSession} from "../src/main/agent/process-session.ts";
 import {ExternalAgentSession} from "../src/main/agent/external-agent-session.ts";
 import {ExternalExecutionJournal} from "../src/main/external-execution.ts";
@@ -11,7 +14,590 @@ import {acp,acpEffort} from "./fixtures/external-protocol-fixture.ts";
 import {TerminalWriteQueue} from "../src/renderer/external-terminal-write-queue.ts";
 import {readSessionToolReceipts} from "../src/main/agent/session-tool-receipts.ts";
 import {recordPath,atomicJson} from "../src/main/agent/session-storage.ts";
-import {createHash} from "node:crypto";
+import {SessionLease} from "../src/main/agent/session-lease.ts";
+import {createHash,randomUUID} from "node:crypto";
+import {prepareCodexModelEngine} from "./fixtures/codex-model-engine.ts";
+import type {CrewMessage} from "../src/shared/crew.ts";
+import {readOpenCodeCrewPrompt} from "../src/main/agent/opencode-crew-history.ts";
+import {machineRuntimeActivity,reclaimMachineRuntimes,terminalReleases} from "../src/main/agent/machine-runtime-recovery.ts";
+import {ptyEndpointPath} from "../src/main/agent/pty-host-protocol.ts";
+
+test("无窗口宿主须收到启动许可并持有自己的租约", async () => {
+ const dir = await mkdtemp(path.join(os.tmpdir(), "hetu-broker-start-"));
+ try {
+  const service = path.resolve(import.meta.dirname, "../dist/agent-machine-service.mjs");
+  const env = {
+   ...process.env,
+   HETU_AGENT_SERVICE: "1",
+   HETU_AGENT_SERVICE_DIR: dir,
+   HETU_AGENT_PROFILE: path.join(dir, "profile"),
+   HETU_AGENT_BIN_DIR: dir,
+   HETU_AGENT_CLIENT: "generic",
+   HETU_AGENT_SERVICE_INSTANCE: randomUUID(),
+  };
+  const lease = path.join(dir, "lease.json");
+  const other = {pid: process.pid, instance: randomUUID()};
+  await atomicJson(lease, other);
+  const run = (input: string) => spawnSync(process.execPath, [service], {
+   input, env, encoding: "utf8", timeout: 5000,
+  });
+  const withoutPermission = run("");
+  assert.equal(withoutPermission.status, 0, withoutPermission.stderr);
+  const wrongOwner = run("1");
+  assert.equal(wrongOwner.status, 1, wrongOwner.stderr);
+  assert.match(wrongOwner.stderr, /原宿主租约已变化/);
+  assert.deepEqual(JSON.parse(await readFile(lease, "utf8")), other);
+  assert.deepEqual(await readdir(dir), ["lease.json"]);
+ } finally { await rm(dir, {recursive: true}); }
+});
+
+test("无窗口运行时在并发使用前持久撤销空闲证明，全部结清后恢复", async () => {
+ const dir = await mkdtemp(path.join(os.tmpdir(), "hetu-broker-activity-"));
+ const receipt = () => readFile(path.join(dir, "broker-owner.json"), "utf8").then(JSON.parse);
+ let quiescent = true;
+ const activity = machineRuntimeActivity(dir, async () => quiescent ? [] : undefined);
+ const running = Promise.withResolvers<void>();
+ try {
+  await activity.run(async () => {});
+  assert.equal((await receipt()).idle, true);
+  const pending = activity.run(() => running.promise);
+  await activity.run(async () => { assert.equal((await receipt()).idle, false); });
+  assert.equal((await receipt()).idle, false);
+  quiescent = false;
+  running.resolve();
+  await pending;
+  assert.equal((await receipt()).idle, false);
+  quiescent = true;
+  await activity.run(async () => {});
+  assert.deepEqual(await receipt(), {version: 1, pid: process.pid, idle: true});
+  await activity.drain();
+  await assert.rejects(activity.run(async () => {}), /正在退出/);
+ } finally { running.resolve(); await activity.drain(); await rm(dir, {recursive: true}); }
+});
+
+test("原宿主已退出且每个受管终端均已释放后才回收运行时", async () => {
+ const dir = await mkdtemp(path.join(os.tmpdir(), "hetu-broker-reclaim-"));
+ const dead = spawnSync(process.execPath, ["-e", ""]).pid;
+ assert(dead >= 2);
+ const stage = async (record?: object) => {
+  const name = "runtime-" + randomUUID();
+  await mkdir(path.join(dir, name));
+  if (record) await atomicJson(path.join(dir, name, "broker-owner.json"), record);
+  return name;
+ };
+ try {
+  const idle = await stage({version: 1, pid: dead, idle: true});
+  const active = await stage({version: 1, pid: process.pid, idle: true});
+  const unknown = await stage({version: 1, pid: dead, idle: false});
+  const releaseIds = ["a".repeat(64), "b".repeat(64)];
+  const terminals = await stage({version: 1, pid: dead, idle: false, terminals: releaseIds});
+  const released = path.join(dir, terminals, "pty-released");
+  await atomicJson(path.join(released, releaseIds[0]), true);
+  const untracked = await stage();
+  const current = await stage({version: 1, pid: dead, idle: true});
+  await mkdir(path.join(dir, "profile"));
+  await reclaimMachineRuntimes(dir, current);
+  const kept = await readdir(dir);
+  assert(!kept.includes(idle));
+  assert.deepEqual(kept.sort(), [active, unknown, terminals, untracked, current, "profile"].sort());
+  await atomicJson(path.join(released, releaseIds[1]), true);
+  await reclaimMachineRuntimes(dir, current);
+  assert.equal((await readdir(dir)).includes(terminals), process.platform === "win32");
+ } finally { await rm(dir, {recursive: true}); }
+});
+
+test("仅从当前租约和终端端点记录本次机器运行时的使用者", async () => {
+ const profile = await mkdtemp(path.join(os.tmpdir(), "hetu-broker-terminals-"));
+ const record = recordPath(profile);
+ const lease = new SessionLease(profile, record + ":pty");
+ const unrelated = new SessionLease(profile, "other-execution");
+ const name = "runtime-" + randomUUID();
+ const id = "a".repeat(64);
+ try {
+  const endpoint = ptyEndpointPath({profile, record});
+  await atomicJson(endpoint, {version: 1, port: 1234, secret: "b".repeat(64), hostPid: process.pid,
+    enginePid: process.pid, runtimeRelease: {name, id}});
+  assert.equal(await terminalReleases(profile, name, [record]), undefined);
+  await lease.acquire();
+  assert.deepEqual(await terminalReleases(profile, name, [record]), [id]);
+  assert.deepEqual(await terminalReleases(profile, "runtime-" + randomUUID(), [record]), []);
+  await unrelated.acquire();
+  assert.equal(await terminalReleases(profile, name, [record]), undefined);
+ } finally {
+  await unrelated.release();
+  await lease.release();
+  await rm(profile, {recursive: true});
+ }
+});
+
+test("OpenCode Crew 只按原目录、线程、完整输入及原生结束记录恢复", async () => {
+ const directory = await realpath(await mkdtemp(path.join(os.tmpdir(), "hetu-opencode-crew-history-")));
+ const file = path.join(directory, "opencode.db");
+ const database = new DatabaseSync(file);
+ const input = "核对原章节。\n河图 Crew 投递标识 acp-turn-fixed";
+ const digest = (text: string) => createHash("sha256").update(text).digest("hex");
+ try {
+  database.exec(`
+    CREATE TABLE session_v2 (id TEXT PRIMARY KEY, directory TEXT);
+    CREATE TABLE session_message (id TEXT PRIMARY KEY, session_id TEXT, type TEXT, seq INTEGER, data TEXT);
+  `);
+  database.prepare("INSERT INTO session_v2 VALUES (?, ?)").run("session-original", directory);
+  database.prepare("INSERT INTO session_v2 VALUES (?, ?)").run("session-other", directory);
+  const insert = database.prepare("INSERT INTO session_message VALUES (?, ?, ?, ?, ?)");
+  const add = (seq: number, type: string, data: object, session = "session-original") =>
+    insert.run(session + ":" + seq, session, type, seq, JSON.stringify(data));
+  const read = (text = input, session = "session-original", cwd = directory) =>
+    readOpenCodeCrewPrompt(file, cwd, session, digest(text));
+  const reply = { finish: "stop", time: { completed: 2000 },
+    content: [{ type: "text", text: '{"outcome":"succeeded","summary":"核对完成"}' }] };
+  add(1, "user", { text: input });
+  add(2, "assistant", reply);
+  add(3, "idle", { outcome: "succeeded" }, "session-other");
+  assert.deepEqual(await read(), {});
+  assert.equal(await read(input + "附加内容"), undefined);
+  assert.equal(await read(input, "session-other"), undefined);
+  assert.equal(await read(input, "session-original", path.dirname(directory)), undefined);
+  add(3, "idle", { outcome: "succeeded" });
+  assert.deepEqual(await read(), { completed: true, report: {
+    item_id: "session-original:2", outcome: "succeeded", summary: "核对完成",
+  } });
+  assert.deepEqual(await read(), await read());
+  add(4, "user", { text: "另一个任务" });
+  add(5, "user", { text: "紧接着的新任务" });
+  add(6, "assistant", reply);
+  add(7, "idle", { outcome: "succeeded" });
+  assert.deepEqual(await read("另一个任务"), {});
+  add(8, "user", { text: input });
+  assert.equal(await read(), undefined);
+ } finally { database.close(); }
+});
+
+test("无窗口 Crew 复用本作品派发、送达、分页与原键账本", {skip: process.platform === "win32", timeout: 30000}, async () => {
+ const folder = await mkdtemp(path.join(os.tmpdir(), "hetu-machine-crew-"));
+ const profile = path.join(folder, "profile");
+ const engine = await prepareCodexModelEngine(folder);
+ const control = path.join(folder, "control.json");
+ const fixtureState = {unique_native_thread: true, persist_native_turns: true};
+ await atomicJson(control, fixtureState);
+ const previous = process.env.HETU_CODEX_BIN;
+ process.env.HETU_CODEX_BIN = engine.binary;
+ const {SessionMachine: BundledMachine} = await import("../dist/agent-machine-service.mjs");
+ const options = {profile, bin: path.join(root, "target/debug"), directory: folder, client: "generic"};
+ let machine = new BundledMachine(options);
+ const work_ref = {workspace_id: "workspace_10000000-0000-4000-8000-000000000001", kind: "novel", object_id: "novel-crew"};
+ const start = async (label: string) => {
+  const created = await machine.request({method: "create", work_ref, launch: {client: "codex", surface: "gui"}, operation_key: "create-" + label});
+  const {session_id, thread_id, generation} = await machine.request({method: "start", session_id: created.session_id, operation_key: "start-" + label});
+  return {session_id, thread_id, generation};
+ };
+ try {
+  const coordinator = await start("coordinator");
+  const worker = await start("worker");
+  const scope = {...coordinator, work_ref};
+  const deck = await machine.request({method: "crew_view", ...scope});
+  assert.equal(deck.workers[0].session_id, worker.session_id);
+  const dispatch = {method: "crew_dispatch", ...scope, worker, operation_key: "crew-native-once", title: "任务", task: "核对固定章节"};
+  const read = {method: "crew_operation", ...scope, operation_key: dispatch.operation_key};
+  await assert.rejects(machine.request({...dispatch, work_ref: {...work_ref, object_id: "other"}}), /不属于/);
+  await assert.rejects(machine.request({...dispatch, worker: {...worker, generation: worker.generation + 1}}), /输入权已变化/);
+  const first = await machine.request(dispatch);
+  assert.equal(first.state, "running");
+  await assert.rejects(machine.request({ ...read, method: "crew_release" }), /无法核对原派发的执行资源/);
+  assert.deepEqual((await machine.request(dispatch)).assignment, first.assignment);
+  assert.deepEqual((await machine.request(read)).assignment, first.assignment);
+  await assert.rejects(machine.request({...read, ...worker}), /不属于当前协调会话/);
+  await assert.rejects(machine.request({...dispatch, title: "不同任务"}), /另一项任务/);
+  const native = (await readFile(engine.wire, "utf8")).trim().split("\n").map(row => JSON.parse(row));
+  const turns = native.filter(row => row.method === "turn/start");
+  assert.equal(turns.length, 1);
+  assert.equal(turns[0].threadId, worker.thread_id);
+  const inbox = { method: "crew_messages", ...scope };
+  assert.deepEqual(await machine.request(inbox), { messages: [], next_before: null });
+  const finish = (summary: string) => atomicJson(control, {
+   ...fixtureState,
+   action: "complete", action_thread_id: worker.thread_id, crew_steer: true,
+   answer_phase: "final_answer", answer_text: JSON.stringify({ outcome: "succeeded", summary }),
+  });
+  const waitForInbox = async (query: typeof inbox, ready: (messages: CrewMessage[]) => boolean) => {
+   for (let attempt = 0; attempt < 100; ++attempt) {
+    const page = await machine.request(query);
+    if (ready(page.messages)) return page.messages as CrewMessage[];
+    await new Promise(resolve => setTimeout(resolve, 25));
+   }
+   throw Error("原收件线程未确认消息送达");
+  };
+  const accepted = (count: number) => (messages: CrewMessage[]) =>
+   messages.length === count && messages.every(message => message.delivery === "accepted");
+  await finish("第一次核对完成");
+  await waitForInbox(inbox, accepted(1));
+  await machine.request({ ...dispatch, operation_key: "crew-native-second", title: "再核对" });
+  await finish("第二次核对完成");
+  const [earlier, latest] = await waitForInbox(inbox, accepted(2));
+  assert.equal(earlier.text, "第一次核对完成");
+  assert.equal(latest.text, "第二次核对完成");
+  assert.equal(latest.delivery_turn_id, earlier.delivery_turn_id);
+  assert.ok(latest.delivery_turn_id);
+  assert.equal((await machine.request({ ...inbox, ...worker })).messages.length, 0);
+  await assert.rejects(machine.request({ ...inbox, ...worker, message_id: latest.id }), /没有该消息/);
+  await assert.rejects(machine.request({ ...inbox, thread_id: worker.thread_id }), /代次已变化/);
+  await assert.rejects(machine.request({ ...inbox, generation: scope.generation + 1 }), /代次已变化/);
+  await machine.close();
+  machine = new BundledMachine(options);
+  const current = await machine.request({method: "describe", session_id: coordinator.session_id});
+  const coldInbox = { ...inbox, generation: current.generation };
+  const before = await readFile(engine.wire, "utf8");
+  assert.deepEqual(await machine.request({ ...coldInbox, limit: 1 }), { messages: [latest], next_before: latest.id });
+  assert.deepEqual(await machine.request({ ...coldInbox, before: latest.id, limit: 1 }), { messages: [earlier], next_before: null });
+  assert.deepEqual(await machine.request({ ...coldInbox, message_id: latest.id }), { messages: [latest], next_before: null });
+  assert.equal(await readFile(engine.wire, "utf8"), before);
+  assert.equal(machine.connected, false);
+  const reopened = await machine.request({...read, generation: current.generation});
+  assert.equal(reopened.assignment.turn_id, first.assignment.turn_id);
+  assert.equal(reopened.assignment.dispatch_id, first.assignment.dispatch_id);
+  const workerRecord = await machine.request({ method: "describe", session_id: worker.session_id });
+  const resumeWorker = await machine.request({ method: "start", session_id: worker.session_id,
+   generation: workerRecord.generation, operation_key: "resume-original-crew-worker" });
+  const currentWorker = { ...worker, generation: resumeWorker.generation };
+  assert.equal(resumeWorker.thread_id, worker.thread_id);
+  const followup = { ...dispatch, generation: current.generation, worker: currentWorker };
+  const thirdDispatch = await machine.request({ ...followup, operation_key: "crew-native-third" });
+  assert.notEqual(thirdDispatch.assignment.turn_id, first.assignment.turn_id);
+  await finish("离线收件，体检已完成");
+  const thirdInbox = await waitForInbox(coldInbox, rows => rows.some(row => row.operation_key === "crew-native-third"));
+  const third = thirdInbox.find(row => row.operation_key === "crew-native-third")!;
+  assert.equal(third.delivery, "queued");
+  const ack = { ...coldInbox, method: "crew_acknowledge", operation_key: third.id };
+  await assert.rejects(machine.request({ ...ack, ...currentWorker }), /没有该消息/);
+  const receipt = await machine.request(ack);
+  assert.ok(receipt.message.acknowledged_at);
+  assert.deepEqual(await machine.request(ack), receipt);
+  assert.deepEqual((await machine.request({ ...coldInbox, message_id: third.id })).messages, [receipt.message]);
+  const resumed = await machine.request({ method: "start", session_id: coordinator.session_id,
+   generation: current.generation, operation_key: "resume-original-crew-coordinator" });
+  assert.equal(resumed.thread_id, coordinator.thread_id);
+  const activeInbox = { ...coldInbox, generation: resumed.generation };
+  await machine.request({ ...followup, generation: resumed.generation, operation_key: "crew-native-fourth" });
+  await finish("再次核对完成");
+  await waitForInbox(activeInbox, rows => rows.some(row => row.operation_key === "crew-native-fourth" && row.delivery === "accepted"));
+  const wire = await readFile(engine.wire, "utf8");
+  assert.ok(wire.includes("再次核对完成"));
+  assert.ok(!wire.includes("离线收件，体检已完成"));
+ } finally {
+  await machine.close();
+  if (previous === undefined) delete process.env.HETU_CODEX_BIN;
+  else process.env.HETU_CODEX_BIN = previous;
+ }
+});
+
+test("无窗口 Crew 创建专属会话并按原派发保留或关闭，重开可读历史", {
+ skip: process.platform === "win32", timeout: 30000,
+}, async () => {
+ const folder = await mkdtemp(path.join(os.tmpdir(), "hetu-machine-crew-resource-"));
+ const engine = await prepareCodexModelEngine(folder);
+ const previous = process.env.HETU_CODEX_BIN;
+ process.env.HETU_CODEX_BIN = engine.binary;
+ const {SessionMachine: BundledMachine} = await import("../dist/agent-machine-service.mjs");
+ const options = {
+  profile: path.join(folder, "profile"), bin: path.join(root, "target/debug"), directory: folder, client: "generic",
+ };
+ let machine = new BundledMachine(options);
+ const work_ref = {workspace_id: "workspace_10000000-0000-4000-8000-000000000001", kind: "novel", object_id: "novel-crew"};
+ try {
+  const created = await machine.request({method: "create", work_ref, launch: {client: "codex", surface: "gui"}, operation_key: "create-coordinator"});
+  const {session_id, thread_id, generation} = await machine.request({method: "start", session_id: created.session_id, operation_key: "start-coordinator"});
+  const scope = {work_ref, session_id, thread_id, generation, operation_key: "crew-machine-owned"};
+  const launch = {method: "crew_launch", ...scope, title: "核对原章", task: "核对已经登记的原章节。"};
+  const {assignment: first} = await machine.request(launch);
+  assert.equal(first.state, "running");
+  assert.equal(first.worker_created, true);
+  assert.ok(first.worker_runtime);
+  assert.notEqual(first.worker.thread_id, thread_id);
+  assert.equal((await machine.request(launch)).assignment.turn_id, first.turn_id);
+  await assert.rejects(machine.request({...launch, task: "换一篇稿件"}), /另一项派发/);
+  const keep = {method: "crew_keep_open", ...scope};
+  const release = {method: "crew_release", ...scope};
+  const status = {method: "crew_resource_status", ...scope};
+  await assert.rejects(machine.request({...release, generation: generation + 1}), /输入权已变化/);
+  await assert.rejects(machine.request({...release, ...first.worker}), /无法核对原派发/);
+  assert.equal((await machine.request(keep)).assignment.resource_kept_open, true);
+  assert.equal((await machine.request(keep)).assignment.resource_kept_open, true);
+  const crewDirectory = createHash("sha256").update(JSON.stringify([
+   work_ref.workspace_id, work_ref.kind, work_ref.object_id,
+  ])).digest("hex");
+  const closingLease = new SessionLease(options.profile, path.join(options.profile, "crew", crewDirectory) + ":crew-dispatch");
+  await closingLease.acquire();
+  try {
+   const observed = (await machine.request(status)).assignment;
+   assert.equal(observed.dispatch_id, first.dispatch_id);
+   assert.equal(observed.resource_kept_open, true);
+   assert.equal(observed.resource_release, undefined);
+  } finally { await closingLease.release(); }
+  await assert.rejects(machine.request(release), /请等原执行轮次/);
+  await atomicJson(path.join(folder, "control.json"), {
+   action: "complete", action_thread_id: first.worker.thread_id,
+   answer_phase: "final_answer", answer_text: JSON.stringify({outcome: "succeeded", summary: "原章节已核对。"}),
+  });
+  const operation = {method: "crew_operation", ...scope};
+  for (let attempt = 0; attempt < 100; attempt++) {
+   if ((await machine.request(operation)).assignment.report) break;
+   await new Promise(resolve => setTimeout(resolve, 25));
+  }
+  assert.equal((await machine.request(operation)).assignment.report?.summary, "原章节已核对。");
+  const closed = (await machine.request(release)).assignment.resource_release;
+  assert.equal(closed.state, "released");
+  assert.equal((await machine.request(status)).assignment.resource_kept_open, undefined);
+  assert.deepEqual((await machine.request(release)).assignment.resource_release, closed);
+  await machine.close();
+  machine = new BundledMachine(options);
+  const current = await machine.request({method: "describe", session_id});
+  const wire = await readFile(engine.wire, "utf8");
+  assert.deepEqual((await machine.request({...status, generation: current.generation})).assignment.resource_release, closed);
+  assert.equal((await machine.request({...operation, generation: current.generation})).assignment.report.summary, "原章节已核对。");
+  const saved = await machine.request({method: "describe", session_id: first.worker.session_id});
+  assert.equal(saved.thread_id, first.worker.thread_id);
+  assert.equal(machine.connected, false);
+  assert.equal(await readFile(engine.wire, "utf8"), wire);
+  const sent = wire.trim().split("\n").map(line => JSON.parse(line));
+  assert.equal(sent.filter(row => row.method === "turn/start" && row.threadId === first.worker.thread_id).length, 1);
+ } finally {
+  await machine.close();
+  if (previous === undefined) delete process.env.HETU_CODEX_BIN;
+  else process.env.HETU_CODEX_BIN = previous;
+ }
+});
+
+test("无窗口会话固定字节分块和原键恢复独立于模型操作账本，读回引用后只发送一次",{skip:process.platform==="win32",timeout:20000},async()=>{
+ const folder=await mkdtemp(path.join(os.tmpdir(),"hetu-machine-attachment-")),profile=path.join(folder,"profile"),engine=await prepareCodexModelEngine(folder),before=process.env.HETU_CODEX_BIN;process.env.HETU_CODEX_BIN=engine.binary;
+ // 与真实无窗口宿主使用相同ESM产物，解析随包relay与guard的位置。
+ const {SessionMachine:BundledMachine}=await import("../dist/agent-machine-service.mjs");
+ const options={profile,bin:path.join(root,"target/debug"),directory:folder,client:"generic"};let machine=new BundledMachine(options);
+ try{
+  const created=await machine.request({method:"create",launch:{client:"codex",surface:"gui"},operation_key:"create"}),target={session_id:created.session_id,generation:created.generation},bytes=Buffer.from("公开机器固定字节🌿"),begin={method:"attachment_begin",...target,name:"公开参考.txt",mime_type:"text/plain",byte_length:bytes.length,sha256:createHash("sha256").update(bytes).digest("hex"),operation_key:"file-begin"};
+  const upload=await machine.request(begin);await machine.close();machine=new BundledMachine(options);await assert.rejects(machine.request(begin),/代次已变化/);target.generation=(await machine.request({method:"describe",session_id:created.session_id})).generation;assert.equal((await machine.request({...begin,generation:target.generation})).attachment_id,upload.attachment_id);
+  const append={method:"attachment_append",...target,attachment_id:upload.attachment_id,offset:0,data:bytes.toString("base64"),operation_key:"file-append"};await machine.request(append);await machine.request(append);
+  const result=await machine.request({method:"attachment_commit",...target,attachment_id:upload.attachment_id,operation_key:"file-commit"});assert.equal((await machine.request({method:"attachment_read",...target,attachment_id:upload.attachment_id,offset:0,limit:384*1024})).data,bytes.toString("base64"));
+  const started=await machine.request({method:"start",...target,operation_key:"start"}),send={method:"send",session_id:started.session_id,generation:started.generation,data:"读取这份固定参考",attachments:[result.attachment],operation_key:"send-once"};
+  await machine.request(send);await machine.request(send);const frames=(await readFile(engine.wire,"utf8")).split("\n").filter(Boolean).map(line=>JSON.parse(line));assert.equal(frames.filter(row=>row.method==="turn/start").length,1);
+  const read=await machine.request({method:"read",session_id:started.session_id,format:"conversation"});assert.deepEqual(read.conversation.messages.find((row:any)=>row.role==="user").attachments,[result.attachment]);
+  await assert.rejects(machine.request({...send,attachments:[]}),/不能更换输入/);
+ }finally{await machine.close();if(before===undefined)delete process.env.HETU_CODEX_BIN;else process.env.HETU_CODEX_BIN=before;}
+});
+
+test("原意图先于宿主回执时查询保持未知，原键随后只创建一次且损坏回执不被吞掉",async()=>{
+ const folder=await mkdtemp(path.join(os.tmpdir(),"hetu-operation-before-receipt-")),profile=path.join(folder,"profile"),machine=new SessionMachine({profile,bin:folder,directory:folder,client:"generic"});
+ const query={method:"operation",operation_key:"original-create"},file=path.join(profile,"machine-operations",createHash("sha256").update(JSON.stringify(query.operation_key)).digest("hex")+".json");
+ try{
+  assert.deepEqual(await machine.request(query),{state:"unknown",operation_key:query.operation_key,recorded:false});
+  assert.deepEqual(await machine.request(query),{state:"unknown",operation_key:query.operation_key,recorded:false});
+  await assert.rejects(readFile(file),{code:"ENOENT"});assert.equal((await machine.request({method:"list"})).total,0);
+  const create={method:"create",launch:{client:"codex",surface:"gui",model:"fixed"},operation_key:query.operation_key},created=await machine.request(create);
+  const receipt=await machine.request(query);assert.equal(receipt.state,"succeeded");assert.equal(receipt.result.session_id,created.session_id);
+  assert.deepEqual(await machine.request(create),receipt.result);assert.equal((await machine.request({method:"list"})).total,1);
+  await assert.rejects(machine.request({...create,launch:{...create.launch,model:"other"}}),/同一operation_key/);
+  await writeFile(file,"{broken");await assert.rejects(machine.request(query),SyntaxError);
+  await assert.rejects(machine.request({...query,operation_key:""}),/operation_key无效/);
+ }finally{await machine.close();}
+});
+
+test("ACP Crew 收件经原轮次唤醒，保留任务回报、草稿与未知回执", {
+ skip: process.platform === "win32", timeout: 40000,
+}, async () => {
+ const folder = await mkdtemp(path.join(os.tmpdir(), "hetu-machine-crew-acp-"));
+ const engine = await prepareCodexModelEngine(folder);
+ const binary = path.join(folder, "opencode");
+ const wire = path.join(folder, "acp-wire.jsonl");
+ const env = { HETU_CODEX_BIN: engine.binary, HETU_OPENCODE_BIN: binary, TEST_PROTOCOL_LOG: wire };
+ const savedEnv = Object.fromEntries(Object.keys(env).map(key => [key, process.env[key]]));
+ const report = JSON.stringify({ outcome: "succeeded", summary: "已核对原章节" });
+ const fixture = acp.replace("NODE", process.execPath).replace("FIXTURE_VERSION", "2.0.18")
+  .replace("ACP运行完成🌿", report)
+  .replace("prompt=v.id;return", "prompt=v.id;if(v.params.prompt[0].text.includes('回执中断'))return process.exit(1);return");
+ await writeFile(wire, "");
+ await writeFile(binary, fixture, { mode: 0o700 });
+ Object.assign(process.env, env);
+ const { SessionMachine: BundledMachine } = await import("../dist/agent-machine-service.mjs");
+ const options = { profile: path.join(folder, "profile"), bin: path.join(root, "target/debug"), directory: folder, client: "generic" };
+ const work_ref = { workspace_id: "workspace_10000000-0000-4000-8000-000000000001", kind: "novel", object_id: "novel-crew" };
+ let machine = new BundledMachine(options);
+ const prompts = async () => (await readFile(wire, "utf8")).split("\n").filter(Boolean)
+  .map(line => JSON.parse(line)).filter(row => row.method === "session/prompt");
+ try {
+  const created = await machine.request({ method: "create", work_ref, launch: { client: "codex", surface: "gui" }, operation_key: "create-coordinator" });
+  const { session_id, thread_id, generation } = await machine.request({
+   method: "start", session_id: created.session_id, operation_key: "start-coordinator",
+  });
+  const scope = { work_ref, session_id, thread_id, generation };
+  const input = { ...scope, method: "crew_launch", operation_key: "crew-launch-acp", worker_client: "opencode",
+   title: "原章节复核", task: "核对原章节。" };
+  const view = await machine.request({ ...scope, method: "crew_view" });
+  assert(view.acp_workers.some(row => row.client === "opencode"));
+  const { assignment: first } = await machine.request(input);
+  assert.equal(first.worker_client, "opencode");
+  assert(first.worker_runtime);
+  assert.notEqual(first.worker.thread_id, thread_id);
+  assert.equal(first.report, undefined);
+  const poll = async (read, ready) => {
+   const deadline = Date.now() + 5000;
+   for (;;) {
+    const value = await machine.request(read);
+    if (ready(value)) return value;
+    assert(Date.now() < deadline, JSON.stringify(value));
+    await new Promise(resolve => setTimeout(resolve, 40));
+   }
+  };
+  const query = { ...scope, method: "crew_operation", operation_key: input.operation_key };
+  const running = (await poll(query, row => row.assignment?.state === "running")).assignment;
+  assert(running.turn_id);
+  assert.equal((await machine.request(input)).assignment.dispatch_id, first.dispatch_id);
+  await assert.rejects(machine.request({ ...input, task: "替换原任务" }), /另一项派发/);
+  const workerScope = { work_ref, ...first.worker };
+  const approvalScope = { work_ref, session_id: first.worker.session_id, generation: first.worker.generation };
+  const noteInput = { ...scope, method: "crew_note_send", dispatch_key: input.operation_key,
+   operation_key: "crew-acp-note-original", text: "沿原任务核对引用。" };
+  const note = (await machine.request(noteInput)).message;
+  assert.equal(note.delivery, "queued");
+  assert.equal((await machine.request(noteInput)).message.id, note.id);
+  await assert.rejects(machine.request({ ...noteInput, text: "覆盖原消息" }), /其他内容/);
+  const inbox = { ...workerScope, method: "crew_messages", message_id: note.id };
+  assert.equal((await machine.request(inbox)).messages[0].delivery, "queued");
+  await assert.rejects(machine.request({ ...inbox, generation: workerScope.generation - 1 }), /代次/);
+  const acknowledged = (await machine.request({ ...noteInput, operation_key: "crew-acp-note-confirmed", text: "作者已人工确认" })).message;
+  assert((await machine.request({ ...workerScope, method: "crew_acknowledge", operation_key: acknowledged.id })).message.acknowledged_at);
+  assert.equal((await prompts()).length, 1);
+  await machine.request({ ...workerScope, method: "draft", data: "保留作者草稿", operation_key: "crew-acp-author-draft" });
+  await machine.request({ ...approvalScope, method: "approve", approval_id: "permission-fixed",
+   option_id: "allow-once", operation_key: "approve-crew-acp" });
+  const finished = (await poll(query, row => row.assignment?.state === "finished")).assignment;
+  assert.equal(finished.turn_id, running.turn_id);
+  assert.equal(finished.report?.summary, "已核对原章节");
+  assert.equal((await machine.request(inbox)).messages[0].delivery, "queued");
+  assert.equal((await prompts()).length, 1);
+  await machine.request({ ...workerScope, method: "draft", data: "", operation_key: "crew-acp-clear-draft" });
+  const accepted = (await poll(inbox, row => row.messages[0].delivery === "accepted")).messages[0];
+  assert(accepted.delivery_turn_id && accepted.delivery_turn_id !== finished.turn_id);
+  const notePrompts = await prompts();
+  assert.equal(notePrompts.length, 2);
+  assert.equal(notePrompts[1].params.sessionId, first.worker.thread_id);
+  assert.match(notePrompts[1].params.prompt[0].text, /沿原任务核对引用/);
+  assert.equal((await machine.request({ ...noteInput, method: "crew_note_status" })).message.delivery, "accepted");
+  await machine.request({ ...approvalScope, method: "approve", approval_id: "permission-fixed",
+   option_id: "allow-once", operation_key: "approve-crew-acp-note" });
+  const lostNote = (await machine.request({ ...noteInput, operation_key: "crew-acp-note-unknown", text: "回执中断" })).message;
+  const lostInbox = { ...inbox, message_id: lostNote.id };
+  await poll(lostInbox, row => row.messages[0].delivery === "checking");
+  await assert.rejects(machine.request({ ...workerScope, method: "crew_acknowledge", operation_key: lostNote.id }), /待核对/);
+  const failed = { ...input, operation_key: "crew-acp-disconnected", task: "回执中断" };
+  await machine.request(failed);
+  const lost = { ...query, operation_key: failed.operation_key };
+  await poll(lost, row => row.assignment?.state === "unknown");
+  assert.equal((await machine.request(failed)).assignment.state, "unknown");
+  await machine.close();
+  machine = new BundledMachine(options);
+  const current = await machine.request({ method: "describe", session_id });
+  const originalWorker = await machine.request({ method: "describe", session_id: workerScope.session_id });
+  assert.equal((await machine.request({ ...lostInbox, generation: originalWorker.generation })).messages[0].delivery, "checking");
+  assert.equal((await machine.request({ ...query, generation: current.generation })).assignment.report.summary, "已核对原章节");
+  assert.equal((await machine.request({ ...lost, generation: current.generation })).assignment.state, "unknown");
+  assert.equal((await prompts()).length, 4);
+ } finally {
+  await machine.close();
+  for (const [key, value] of Object.entries(savedEnv)) {
+   if (value === undefined) delete process.env[key];
+   else process.env[key] = value;
+  }
+ }
+});
+
+test("ACP Crew 的保留、关闭和同键重开保持原生线程及旧派发回报", {
+ skip: process.platform === "win32", timeout: 30000,
+}, async () => {
+ const folder = await mkdtemp(path.join(os.tmpdir(), "hetu-acp-crew-resource-"));
+ const engine = await prepareCodexModelEngine(folder);
+ const binary = path.join(folder, "opencode");
+ const wire = path.join(folder, "acp-wire.jsonl");
+ const env = { HETU_CODEX_BIN: engine.binary, HETU_OPENCODE_BIN: binary, TEST_PROTOCOL_LOG: wire };
+ const previous = Object.fromEntries(Object.keys(env).map(key => [key, process.env[key]]));
+ const fixture = acp.replace("NODE", process.execPath).replace("FIXTURE_VERSION", "2.0.18")
+  .replace("ACP运行完成🌿", JSON.stringify({ outcome: "succeeded", summary: "保留原回报" }));
+ await writeFile(wire, "");
+ await writeFile(binary, fixture, { mode: 0o700 });
+ Object.assign(process.env, env);
+ const { SessionMachine: BundledMachine } = await import("../dist/agent-machine-service.mjs");
+ const profile = path.join(folder, "profile");
+ const options = { profile, bin: path.join(root, "target/debug"), directory: folder, client: "generic" };
+ const machine = new BundledMachine(options);
+ const work_ref = { workspace_id: "workspace_10000000-0000-4000-8000-000000000001", kind: "novel", object_id: "novel-crew" };
+ try {
+  const created = await machine.request({ method: "create", work_ref, launch: { client: "codex", surface: "gui" }, operation_key: "resource-acp-coordinator" });
+  const coordinator = await machine.request({ method: "start", session_id: created.session_id, operation_key: "resource-acp-start" });
+  const scope = { work_ref, session_id: coordinator.session_id, thread_id: coordinator.thread_id,
+   generation: coordinator.generation, operation_key: "resource-acp-launch" };
+  const { assignment } = await machine.request({ ...scope, method: "crew_launch", worker_client: "opencode",
+   title: "原章节复核", task: "核对原章节。" });
+  const worker = { session_id: assignment.worker.session_id, generation: assignment.worker.generation };
+  const sessionFile = recordPath(profile, work_ref, worker.session_id);
+  const saved = () => readFile(sessionFile, "utf8").then(JSON.parse);
+  const originalPid = (await saved()).external_state.process_id;
+  assert(Number.isSafeInteger(originalPid));
+  await machine.request({ ...worker, method: "draft", data: "作者草稿", operation_key: "resource-acp-draft" });
+  await machine.request({ ...worker, method: "approve", approval_id: "permission-fixed",
+   option_id: "allow-once", operation_key: "resource-acp-approval" });
+  const deadline = Date.now() + 5000;
+  let finished;
+  do {
+   finished = (await machine.request({ ...scope, method: "crew_operation" })).assignment;
+   if (finished.state !== "finished") await new Promise(resolve => setTimeout(resolve, 20));
+  } while (finished.state !== "finished" && Date.now() < deadline);
+  assert.equal(finished.state, "finished");
+  assert.equal((await machine.request({ ...scope, method: "crew_keep_open" })).assignment.resource_kept_open, true);
+  await assert.rejects(machine.request({ ...scope, method: "crew_release" }), /草稿|输入/);
+  assert.equal((await saved()).gui_draft, "作者草稿");
+  assert.doesNotThrow(() => process.kill(originalPid, 0));
+  await machine.request({ ...worker, method: "draft", data: "", operation_key: "resource-acp-clear-draft" });
+  const releaseInput = { ...scope, method: "crew_release" };
+  const released = (await machine.request(releaseInput)).assignment;
+  assert.equal(released.resource_release.state, "released");
+  assert.equal(released.report.summary, "保留原回报");
+  assert.deepEqual((await machine.request(releaseInput)).assignment.resource_release, released.resource_release);
+  assert.throws(() => process.kill(originalPid, 0), { code: "ESRCH" });
+  const sessionRecord = await saved();
+  delete sessionRecord.crew_resource_receipt;
+  const dispatchFile = path.join(profile, "crew", createHash("sha256")
+    .update(JSON.stringify([work_ref.workspace_id, work_ref.kind, work_ref.object_id])).digest("hex"),
+    "dispatch-" + createHash("sha256").update(JSON.stringify(scope.operation_key)).digest("hex") + ".json");
+  const pending = { ...released, resource_release: { state: "requested", requested_at: released.resource_release.requested_at } };
+  await atomicJson(dispatchFile, { version: 1, assignment: pending,
+   sha256: createHash("sha256").update(JSON.stringify(pending)).digest("hex") }, true);
+  const intent = { runtime: assignment.worker_runtime, dispatch_id: assignment.dispatch_id,
+   thread_id: assignment.worker.thread_id, pid: process.pid };
+  await atomicJson(sessionFile, { ...sessionRecord, crew_close_intent: intent });
+  const observe = { ...scope, method: "crew_resource_status" };
+  assert.equal((await machine.request(observe)).assignment.resource_release.state, "requested");
+  await atomicJson(sessionFile, { ...sessionRecord, crew_close_intent: { ...intent, pid: originalPid } });
+  const recovered = (await machine.request(observe)).assignment;
+  assert.equal(recovered.resource_release.state, "released");
+  const stopped = await machine.request({ method: "describe", session_id: worker.session_id });
+  const restore = { session_id: worker.session_id, generation: stopped.generation,
+   method: "restore", operation_key: "resource-acp-restore" };
+  const reopened = await machine.request(restore);
+  assert.equal((await machine.request(restore)).generation, reopened.generation);
+  assert.equal(reopened.thread_id, assignment.worker.thread_id);
+  const newPid = (await saved()).external_state.process_id;
+  assert.notEqual(newPid, originalPid);
+  assert.deepEqual((await machine.request(releaseInput)).assignment.resource_release, recovered.resource_release);
+  assert.doesNotThrow(() => process.kill(newPid, 0));
+  const events = (await readFile(wire, "utf8")).trim().split("\n").map(line => JSON.parse(line));
+  assert.equal(events.filter(row => row.method === "session/new").length, 1);
+  assert.equal(events.filter(row => row.method === "session/load").length, 1);
+  assert.equal(events.filter(row => row.method === "session/prompt").length, 1);
+ } finally {
+  await machine.close();
+  for (const [key, value] of Object.entries(previous)) {
+   if (value === undefined) delete process.env[key];
+   else process.env[key] = value;
+  }
+ }
+});
 
 test("即时ACP完成后发布持久受理快照，下一条请求可继续且不重复发送",{skip:process.platform==="win32",timeout:30000},async()=>{
  const folder=await mkdtemp(path.join(os.tmpdir(),"hetu-acp-delivery-")),binary=path.join(folder,"opencode"),log=path.join(folder,"wire.jsonl");
@@ -19,10 +605,19 @@ test("即时ACP完成后发布持久受理快照，下一条请求可继续且�
  await writeFile(log,"");await writeFile(binary,fixture,{mode:0o700});
  const previousBinary=process.env.HETU_OPENCODE_BIN,previousLog=process.env.TEST_PROTOCOL_LOG;
  process.env.HETU_OPENCODE_BIN=binary;process.env.TEST_PROTOCOL_LOG=log;
- const events:any[]=[],session=new ExternalAgentSession({id:"terminal-11111111-1111-4111-8111-111111111111",launch:{client:"opencode",surface:"gui",model:"test-model"},cwd:folder,profile:path.join(folder,"profile"),machineMcpBinary:path.join(folder,"hetu-mcp"),emit:event=>events.push(event)});
+ const events:any[]=[],waiters=new Set<()=>void>(),session=new ExternalAgentSession({id:"terminal-11111111-1111-4111-8111-111111111111",launch:{client:"opencode",surface:"gui",model:"test-model"},cwd:folder,profile:path.join(folder,"profile"),machineMcpBinary:path.join(folder,"hetu-mcp"),emit:event=>{events.push(event);for(const check of waiters)check();}});
+ const ready=(from:number)=>new Promise<void>((resolve,reject)=>{
+  const check=()=>{if(events.slice(from).some(event=>event.type==="snapshot"&&event.snapshot.state==="ready"&&event.snapshot.draft==="")){clearTimeout(timer);waiters.delete(check);resolve();}};
+  const timer=setTimeout(()=>{waiters.delete(check);reject(Error("ACP原轮次完成后未发布已受理的空草稿快照。"));},10000);waiters.add(check);check();
+ });
  try{
   await session.start();
-  for(const text of ["第一条","第二条"]){await session.updateDraft(text);const result=await session.send(text);assert.equal(result.state,"ready");assert.equal(events.at(-1).snapshot.state,"ready");assert.equal(events.at(-1).snapshot.draft,"");}
+  for(const text of ["第一条","第二条"]){
+   await session.updateDraft(text);const from=events.length;await session.send(text);
+   // 发送受理与整轮完成分开；等待公开事件，不依赖子进程恰好在落盘前完成。
+   await ready(from);assert.equal(events.at(-1).snapshot.state,"ready");assert.equal(events.at(-1).snapshot.draft,"");
+   const saved=JSON.parse(await readFile(recordPath(path.join(folder,"profile"),undefined,session.snapshot().session_id),"utf8"));assert.equal(saved.draft,"");assert(saved.delivery_records.every((record:any)=>record.state==="accepted"));
+  }
   const wire=(await readFile(log,"utf8")).split("\n").filter(Boolean).map(line=>JSON.parse(line));assert.equal(wire.filter(row=>row.method==="session/prompt").length,2);
  }finally{await session.stop();if(previousBinary===undefined)delete process.env.HETU_OPENCODE_BIN;else process.env.HETU_OPENCODE_BIN=previousBinary;if(previousLog===undefined)delete process.env.TEST_PROTOCOL_LOG;else process.env.TEST_PROTOCOL_LOG=previousLog;}
 });
@@ -47,8 +642,27 @@ test("后台固定结果按摘要分页，不回显原输入，普通会话目�
   const ordinary=await machine.request({method:"create",launch:{client:"codex",surface:"gui",model:"gpt-6.1-sol",bot_context:ordinaryContext},operation_key:"ordinary"});await machine.close();
   const ordinaryFile=recordPath(profile,undefined,ordinary.session_id),original=JSON.parse(await readFile(ordinaryFile,"utf8"));original.messages=[{id:"unknown-author-input",role:"user",text:"原请求",delivery:"unknown",at:new Date().toISOString()}];await writeFile(ordinaryFile,JSON.stringify(original));
   machine=new SessionMachine({profile,bin:folder,directory:folder,client:"generic"});await machine.request({method:"read",session_id:ordinary.session_id});
-  await assert.rejects(machine.request({method:"start",session_id:created.session_id,operation_key:"blocked-background-start"}),/原Bot聊天仍忙碌/);
+  assert.deepEqual(await machine.request({method:"start",session_id:created.session_id,operation_key:"blocked-background-start"}),
+    {foreground_busy:true});
   assert.equal((await machine.request({method:"list"})).total,1);
+ }finally{await machine.close();}
+});
+
+for(const [client,surface] of [["codex","gui"],["claude-code","gui"],["shell","tui"]] as const)test(client+" 建议草稿核对原版本，拒绝并发旧稿且冷启动保留作者新输入",async()=>{
+ const folder=await mkdtemp(path.join(os.tmpdir(),"hetu-suggestion-draft-")),profile=path.join(folder,"profile"),options={profile,bin:folder,directory:folder,client:"generic"};
+ let machine=new SessionMachine(options);
+ try{
+  const created=await machine.request({method:"create",launch:{client,surface,...(client==="shell"?{}:{model:"fixed"})},operation_key:"create"});
+  await machine.request({method:"draft",session_id:created.session_id,generation:created.generation,data:"原未发送稿",operation_key:"original"});
+  const before=await machine.request({method:"read",session_id:created.session_id,format:"conversation"});
+  await machine.request({method:"draft",session_id:created.session_id,generation:before.generation,data:"作者后来输入🌿",operation_key:"author-edit"});
+  const current=await machine.request({method:"read",session_id:created.session_id,format:"conversation"});
+  await assert.rejects(machine.request({method:"draft",session_id:created.session_id,generation:current.generation,expected_draft_version:before.draft_version,data:"旧建议不得覆盖",operation_key:"stale-suggestion"}),/草稿已变化/);
+  assert.equal((await machine.request({method:"read",session_id:created.session_id,format:"conversation"})).draft,"作者后来输入🌿");
+  await machine.close();machine=new SessionMachine(options);const reopened=await machine.request({method:"read",session_id:created.session_id,format:"conversation"});
+  assert.equal(reopened.draft,"作者后来输入🌿");assert.equal(reopened.draft_version,current.draft_version);
+  await machine.request({method:"draft",session_id:created.session_id,generation:reopened.generation,expected_draft_version:reopened.draft_version,data:reopened.draft+"\n\n请核对原资料",operation_key:"fixed-suggestion"});
+  const final=await machine.request({method:"read",session_id:created.session_id,format:"conversation"});assert.equal(final.draft,"作者后来输入🌿\n\n请核对原资料");assert.deepEqual(final.conversation.messages,[]);
  }finally{await machine.close();}
 });
 
@@ -194,6 +808,12 @@ test("无窗口PTY保持原身份与代次；restore不以新Shell冒充线程�
     const input={method:"input",session_id:started.session_id,generation:started.generation,data:"printf 'HETU-MACHINE-RESTORE-OK\\n'\r",operation_key:"input"};
     const delivered=await machine.request(input);assert.equal(delivered.delivery,"written");
     await until(async()=>String((await machine.request({method:"read",session_id:started.session_id})).output).includes("HETU-MACHINE-RESTORE-OK"));
+    const first=await machine.request({method:"read",session_id:started.session_id,limit:8});
+    assert.equal(first.terminal_output_end,first.total_units);
+    assert.equal(first.terminal_replay_sizes[0].offset,0);
+    const next=await machine.request({method:"read",session_id:started.session_id,offset:first.next_offset,limit:8,expected_generation:first.generation,expected_sequence:first.terminal_sequence});
+    assert.equal(next.terminal_output_end,first.terminal_output_end);
+    assert.equal(next.terminal_replay_sizes,undefined);
     await machine.request({method:"stop",session_id:started.session_id,generation:started.generation,operation_key:"stop"});
     assert.deepEqual(await machine.request(input),JSON.parse(JSON.stringify(delivered)),"原键回读不受新输入代次影响");
     await assert.rejects(machine.request({...input,operation_key:"stale"}),/代次/);
@@ -230,6 +850,35 @@ test("Hermes旧终端固定原profile，新活动选择不改写旧会话",{skip
     await writeFile(path.join(home,"active_profile"),"second\n");await session.start();
     assert.equal(session.snapshot().storage_binding?.profile?.name,"first");
   }finally{await session.stop();if(priorBinary===undefined)delete process.env.HETU_HERMES_BIN;else process.env.HETU_HERMES_BIN=priorBinary;if(priorHome===undefined)delete process.env.HERMES_HOME;else process.env.HERMES_HOME=priorHome;}
+});
+
+test("CodeBuddy 终端配置漂移时保留原会话并拒绝替代启动", {skip:process.platform==="win32",timeout:15000}, async()=>{
+  const folder=await mkdtemp(path.join(os.tmpdir(),"hetu-codebuddy-tui-config-"));
+  const binary=path.join(folder,"codebuddy"), log=path.join(folder,"cwd.txt"), cwd=path.join(folder,"sandbox");
+  await writeFile(binary,`#!${process.execPath}\nimport {writeFileSync} from 'node:fs';writeFileSync(${JSON.stringify(log)},process.cwd());setInterval(()=>{},1000);\n`,{mode:0o700});
+  const override="CODEBUDDY_PROJECT_CONFIG_DIR";
+  const priorBinary=process.env.HETU_CODEBUDDY_BIN, priorConfig=process.env[override];
+  process.env.HETU_CODEBUDDY_BIN=binary;
+  process.env[override]="nested/profile";
+  const options={id:"terminal-12345678-1234-4234-8234-afbcde123456",launch:{client:"codebuddy",surface:"tui" as const},
+    profile:path.join(folder,"profile"),cwd,emit:()=>{}};
+  let session=new ProcessSession(options);
+  try {
+    await session.start();
+    await until(async()=>{try{return !!await readFile(log,"utf8");}catch{return false;}});
+    const actualCwd=await readFile(log,"utf8");
+    assert.equal(session.snapshot().storage_binding?.directories.find(row=>row.name===override)?.canonical,path.join(actualCwd,"nested/profile"));
+    await session.stop();
+    session=new ProcessSession(options);
+    process.env[override]="other-profile";
+    await assert.rejects(session.start(),/存储目录已变化/);
+    process.env[override]="nested/profile";
+    await session.start();
+  } finally {
+    await session.stop();
+    if(priorBinary===undefined)delete process.env.HETU_CODEBUDDY_BIN;else process.env.HETU_CODEBUDDY_BIN=priorBinary;
+    if(priorConfig===undefined)delete process.env[override];else process.env[override]=priorConfig;
+  }
 });
 
 test("桌面原键与接管会话持久恢复，不缓存像素或把not_found当作成功",async()=>{
@@ -269,6 +918,35 @@ test("状态轮询完成前不投递待答写入，读取失败后原操作仍�
  const recovered=await new ExternalExecutionJournal(folder).read();assert.equal(recovered.length,1);assert.equal(recovered[0].operation_key,"answer");assert.equal(recovered[0].state,"succeeded");
 });
 
+test("Bot目录共享同一在途读取，写入后的新读取仍等待原写入",async()=>{
+ const folder=await mkdtemp(path.join(os.tmpdir(),"hetu-catalog-dispatch-")),journal=new ExternalExecutionJournal(folder),gate=Promise.withResolvers<void>(),started=Promise.withResolvers<void>(),order:string[]=[];
+ const input={method:"list",limit:128},read=()=>journal.dispatch(undefined,"bots",input,async()=>{order.push("catalog");started.resolve();await gate.promise;return {revision:1};});
+ const first=read();await started.promise;const shared=read();
+ const write=journal.dispatch(undefined,"bots",{method:"update",operation_key:"fixed-update"},async()=>{order.push("write");return {revision:2};});
+ const after=journal.dispatch(undefined,"bots",input,async()=>{order.push("after");return {revision:2};});
+ try{assert.equal(first,shared);assert.deepEqual(order,["catalog"]);}finally{gate.resolve();await Promise.all([first,shared,write,after]);}
+ assert.deepEqual(order,["catalog","write","after"]);
+ assert.deepEqual(await after,{revision:2});
+});
+
+test("Bot纯能力发现不等待轮询，原会话读取和写入顺序保持",async()=>{
+ const folder=await mkdtemp(path.join(os.tmpdir(),"hetu-discovery-dispatch-")),journal=new ExternalExecutionJournal(folder),gate=Promise.withResolvers<void>(),started=Promise.withResolvers<void>(),order:string[]=[];
+ const read=journal.dispatch(undefined,"bots",{method:"session_get",session_id:"original"},async()=>{order.push("session");started.resolve();await gate.promise;});await started.promise;
+ const catalogs=["capabilities","providers","templates"].map(method=>journal.dispatch(undefined,"bots",{method},async()=>{order.push(method);return {method};}));
+ const write=journal.dispatch(undefined,"bots",{method:"session_respond",operation_key:"original-answer"},async()=>{order.push("answer");});
+ await new Promise<void>(resolve=>setImmediate(resolve));
+ try{assert.deepEqual(order,["session","capabilities","providers","templates"]);}finally{gate.resolve();await Promise.all([read,write,...catalogs]);}
+ assert.equal(order.at(-1),"answer");
+});
+
+test("原键查询隔开目录快照，不能让恢复后的读取复用较早目录",async()=>{
+ const folder=await mkdtemp(path.join(os.tmpdir(),"hetu-recovered-catalog-")),journal=new ExternalExecutionJournal(folder),gate=Promise.withResolvers<void>(),started=Promise.withResolvers<void>(),order:string[]=[];
+ const input={method:"list",limit:128},first=journal.dispatch(undefined,"bots",input,async()=>{order.push("before");started.resolve();await gate.promise;return 1;});await started.promise;
+ const operation=journal.dispatch(undefined,"bots",{method:"operation",operation_key:"original-create"},async()=>{order.push("recover");return {state:"succeeded"};});
+ const after=journal.dispatch(undefined,"bots",input,async()=>{order.push("after");return 2;});
+ gate.resolve();await Promise.all([first,operation,after]);assert.equal(await after,2);assert.deepEqual(order,["before","recover","after"]);
+});
+
 test("MCP原登录链接读取保留原操作键，不能误入写入账本或改变原结果",async()=>{
  const {externalRequestWrites}=await import("../src/main/external-execution.ts");
  for(const method of ["operation","mcp_login","session_mcp_login"])assert.equal(externalRequestWrites({method,operation_key:"original"}),false);
@@ -286,4 +964,26 @@ test("明确未派发的尺寸变化不冻结离开，未知尺寸和真实输�
    await queue.flush();assert.equal(errors.length,0);await queue.enqueue({method:"session_input",...target,data:"继续原聊天"});await queue.flush();assert.equal(calls.length,2);assert.notEqual(calls[0].operation_key,calls[1].operation_key);
   }else{await assert.rejects(queue.flush(),/未完成/);await assert.rejects(queue.enqueue({method:"session_input",...target,data:"不能自动重发"}),/未完成/);assert.equal(calls.length,1);assert.equal(errors.length,1);}
  }
+});
+
+test("读取资料只等待原输入，单独的尺寸请求可在后台完成",async()=>{
+ const resize=Promise.withResolvers<{state:string}>(),input=Promise.withResolvers<{state:string}>();
+ const started=Promise.withResolvers<void>();
+ const queue=new TerminalWriteQueue(async request=>{
+  if(request.method==="session_resize")return resize.promise;
+  started.resolve();
+  return input.promise;
+ },()=>{});
+ const target={session_id:"original",generation:1};
+ const resizing=queue.enqueue({method:"session_resize",...target,cols:82,rows:25});
+ await queue.flush("input");
+ const typing=queue.enqueue({method:"session_input",...target,data:"保留原输入"});
+ let ready=false;
+ const opening=queue.flush("input").then(()=>{ready=true;});
+ resize.resolve({state:"succeeded"});
+ await started.promise;
+ assert.equal(ready,false);
+ input.resolve({state:"succeeded"});
+ await Promise.all([resizing,typing,opening]);
+ await queue.flush("input");
 });

@@ -7,12 +7,14 @@ export function MediaPreview({
   asset,
   sha256,
   onPosition,
+  seekTo,
   captionTracks = [],
   exportCaption,
 }: {
   asset: any;
   sha256: string;
   onPosition?: (seconds: number) => void;
+  seekTo?: {seconds: number};
   captionTracks?: CaptionTrack[];
   exportCaption?: CaptionExport;
 }) {
@@ -23,24 +25,21 @@ export function MediaPreview({
   const element = useRef<HTMLMediaElement | null>(null);
   const captions = useMediaCaptions(asset.work_ref, captionTracks, element, exportCaption);
   useEffect(() => {
-    let active = true,
-      address = "";
+    const reading = new AbortController();
+    let address = "";
     setUrl("");
     setError("");
     setReady(false);
-    desktop
-      .media("open", {
-        asset_id: asset.asset_id,
-        revision: asset.revision,
-        sha256,
-      })
+    const input = {asset_id: asset.asset_id, revision: asset.revision, sha256};
+    const opening = desktop.openMediaPreview?.(input, reading.signal) ?? desktop.media("open", input);
+    opening
       .then((value) => {
         address = value.url;
-        if (active) setUrl(address);
+        if (!reading.signal.aborted) setUrl(address);
         else void desktop.media("release", { url: address }).catch(() => {});
       })
       .catch((e) => {
-        if (active)
+        if (!reading.signal.aborted)
           setError(
             "无法预览此素材。" +
               String(e.message).replace(
@@ -50,7 +49,7 @@ export function MediaPreview({
           );
       });
     return () => {
-      active = false;
+      reading.abort();
       const player = element.current;
       if (player) {
         player.pause();
@@ -63,6 +62,14 @@ export function MediaPreview({
   }, [asset.asset_id, asset.revision, sha256, reload]);
   const image = asset.blob.media_type.startsWith("image/"),
     audio = asset.kind === "music";
+  useEffect(() => {
+    const player = element.current;
+    if (!ready || !seekTo || !player || player.readyState < 1 || !Number.isFinite(player.duration) ||
+        seekTo.seconds < 0 || seekTo.seconds >= player.duration) return;
+    player.currentTime = seekTo.seconds;
+    player.scrollIntoView({block: "nearest"});
+    player.focus({preventScroll: true});
+  }, [ready, seekTo]);
   function failed() {
     setError("无法预览此素材。文件可能不完整，或当前系统不支持其编码。");
   }

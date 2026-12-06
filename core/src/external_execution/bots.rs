@@ -19,8 +19,18 @@ fn providers() -> Value {
     ))
     .expect("external provider catalog")
 }
+pub(super) fn bot_skill_resource_status(provider: &str, surface: &str) -> Option<&'static str> {
+    let catalog = providers();
+    let row = catalog.as_array()?.iter().find(|row| {
+        row["id"] == provider
+            && (surface == "gui" && row["structured"]["protocol"] == "acp" && row["botSkillListing"] == true
+                || surface == "tui" && row["botSkillNative"] == "opencode-paths")
+    })?;
+    Some(if row["botSkillNative"].is_string() { "provider-managed" } else { "instruction-list" })
+}
 pub(super) fn check_execution(config: &Config) -> Result<()> {
     ensure(config.memory_upkeep.as_ref().is_none_or(|setting|!setting.enabled)||config.execution.provider_id=="codex","unsupported_capability","此引擎尚无记忆计划运行适配。")?;
+    ensure(config.look_around.as_ref().is_none_or(|setting|!setting.enabled)||config.execution.provider_id=="codex","unsupported_capability","此引擎尚无巡视运行适配。")?;
     ensure(config.execution.service_tier.is_none() || config.execution.provider_id == "codex", "unsupported_capability", "此Bot引擎尚无固定速度的启动适配。")?;
     ensure(config.execution.reasoning_effort.is_none() || config.execution.provider_id == "codex" || config.execution.surface == "gui", "unsupported_capability", "此原生终端尚无固定推理强度的启动适配。")?;
     let catalog = providers();
@@ -137,7 +147,8 @@ pub(super) fn configure(client: &str, store: &Store, input: &Value, revision: u6
     let timestamp=std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_err(|_|Error::new("invalid_input","本机计划时间无效。"))?.as_millis() as u64;
     let bot = if method == "create" {
         ensure(input["config"]["memory_upkeep"].get("since_ms").is_none(),"invalid_input","计划起点由Core固定，不能从输入声明。")?;
-        let mut config = Config::parse(input["config"].clone())?;config.stamp_memory_upkeep(None,timestamp);
+        ensure(input["config"]["look_around"].get("since_ms").is_none(),"invalid_input","巡视起点由Core固定。")?;
+        let mut config = Config::parse(input["config"].clone())?;config.stamp_memory_upkeep(None,timestamp);config.stamp_look(None,timestamp);
         check_execution(&config)?;
         ensure(catalog["ids"].as_array().unwrap().len() < 10000, "hetu.budget_exceeded", "Bot目录达到预算。")?;
         let bot = Bot {bot_id: id("bot"), revision: 1, status: "active".into(), work_ref: input["work_ref"].clone(), config};
@@ -151,6 +162,7 @@ pub(super) fn configure(client: &str, store: &Store, input: &Value, revision: u6
         if method == "update" {
             ensure(bot.status != "archived", "revision_conflict", "归档Bot需先恢复。")?;
             ensure(input["patch"]["memory_upkeep"].get("since_ms").is_none(),"invalid_input","计划起点由Core固定，不能从输入声明。")?;
+            ensure(input["patch"]["look_around"].get("since_ms").is_none(),"invalid_input","巡视起点由Core固定。")?;
             let previous=bot.config.clone();let mut config = serde_json::to_value(&bot.config)?;
             for (key, value) in input["patch"].as_object().unwrap() { config[key] = value.clone(); }
             bot.config = Config::parse(config)?;
@@ -158,6 +170,10 @@ pub(super) fn configure(client: &str, store: &Store, input: &Value, revision: u6
                 if let Some(setting)=&mut bot.config.memory_upkeep{setting.enabled=false;}
             }
             bot.config.stamp_memory_upkeep(Some(&previous),timestamp);
+            if input["patch"].get("execution").is_some()&&input["patch"].get("look_around").is_none()&&bot.config.execution.provider_id!="codex" {
+                if let Some(setting)=&mut bot.config.look_around {setting.enabled=false;}
+            }
+            bot.config.stamp_look(Some(&previous),timestamp);
             check_execution(&bot.config)?;
         } else { bot.transition(method)?; }
         bot.revision = bot.revision.checked_add(1).ok_or_else(|| Error::new("hetu.budget_exceeded", "Bot修订已达上限。"))?;
@@ -176,7 +192,8 @@ pub(super) fn configure(client: &str, store: &Store, input: &Value, revision: u6
 
 pub(crate) fn request(client: &str, directory: &Path, input: Value) -> Result<Value> {
     let method = input["method"].as_str().unwrap_or("");
-    if matches!(method,"memory_upkeep_read"|"memory_upkeep_prepare"|"memory_run_prepare"|"memory_run_advance"|"memory_run_read"|"memory_run_stop"){
+    if matches!(method,"memory_upkeep_read"|"memory_upkeep_prepare"|"memory_run_prepare"|"memory_run_advance"|"memory_run_read"|"memory_run_stop"
+        |"look_read"|"look_prepare"|"look_run_read"|"look_run_advance"|"look_run_stop"|"look_decide"){
         return super::bot_memory_runs::request(client,directory,input);
     }
     if method == "capabilities" {
@@ -195,6 +212,9 @@ pub(crate) fn request(client: &str, directory: &Path, input: Value) -> Result<Va
     }
     let store = open(directory)?;
     let hub = CollaborationHub::open(directory, client)?;
+    if method.starts_with("items_") {
+        return super::bot_items::request(client,directory,&input,false);
+    }
     if matches!(method,"home_list"|"home_get"|"home_history"|"memory_facts"){
         let bot=read_bot(&store,input["bot_id"].as_str().unwrap_or(""))?;check_scope(&hub,&bot,&input)?;
         return bot_home::read(&store,&bot,&input);
@@ -378,10 +398,19 @@ fn session_request(
         matches!(
             mapped,
             "read"
+                | "attachment_begin"
+                | "attachment_append"
+                | "attachment_commit"
+                | "attachment_status"
+                | "attachment_read"
                 | "draft_read"
                 | "models"
                 | "interaction"
                 | "history"
+                | "worker_history"
+                | "worker_requests"
+                | "background_commands"
+                | "account_usage"
                 | "commands"
                 | "mcp"
                 | "mcp_login"
@@ -392,11 +421,16 @@ fn session_request(
                 | "command"
                 | "draft"
                 | "interrupt"
+                | "worker_interrupt"
+                | "background_command_stop"
                 | "stop"
                 | "approve"
                 | "answer"
                 | "respond"
+                | "worker_respond"
                 | "resize"
+                | "terminal_clear"
+                | "terminal_reset"
                 | "input"
                 | "paste"
         ),
@@ -407,9 +441,16 @@ fn session_request(
     request["method"] = json!(mapped);
     request["work_ref"] = bot.work_ref.clone();
     request["expected_bot_context"] = bot_chats::fixed_context(&descriptor)?;
+    if mapped.starts_with("attachment_") {
+        if matches!(mapped,"attachment_status"|"attachment_read") { return broker.exchange(request); }
+        return LocalSettings::open_default()?.with_execution_policy(|mode,_|{
+            ensure(mode=="auto","hetu.execution_confirmation_required","附件写入需要当前执行模式允许的固定操作。")?;
+            broker.exchange(request)
+        });
+    }
     if matches!(
         mapped,
-        "read" | "draft_read" | "models" | "interaction" | "history" | "commands" | "mcp" | "mcp_login"
+        "read" | "draft_read" | "models" | "interaction" | "history" | "worker_history" | "worker_requests" | "background_commands" | "account_usage" | "commands" | "mcp" | "mcp_login"
     ) {
         if mapped == "mcp_login" {
             let original = store.json(&operation_path(client, input["operation_key"].as_str().unwrap())?)?;
@@ -428,6 +469,9 @@ fn session_request(
             }
         }
         if mapped == "read" {
+            if input["format"] == "terminal_continuation" {
+                check_scope(hub, &bot, input)?;
+            }
             bot_chats::annotate(store, client, &descriptor, &mut result)?;
         }
         return Ok(result);
@@ -440,8 +484,8 @@ fn session_request(
         if let Some(record) = replay(store, &file, input)? {
             return Ok(record);
         }
-        ensure(enabled || matches!(mapped, "stop" | "interrupt" | "draft"), "bots_disabled", "Bots已在本机设置中停用，原聊天仍可读取、保存草稿和停止。")?;
-        if !matches!(mapped, "stop" | "interrupt" | "draft") {
+        ensure(enabled || matches!(mapped, "stop" | "interrupt" | "worker_interrupt" | "background_command_stop" | "draft"), "bots_disabled", "Bots已在本机设置中停用，原聊天仍可读取、保存草稿和停止。")?;
+        if !matches!(mapped, "stop" | "interrupt" | "worker_interrupt" | "background_command_stop" | "draft") {
             ensure(descriptor.get("publication").is_none() || descriptor["publication"] == "published", "hetu.outcome_unknown", "原Bot聊天尚未发布，请查询原新建操作；没有启动或发送输入。")?;
             let current = read_bot(store, &bot.bot_id)?;
             current.check_session_continuation(&bot)?;

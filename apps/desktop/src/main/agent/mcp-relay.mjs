@@ -5,8 +5,12 @@ import {randomUUID} from "node:crypto";
 
 // 透传真实MCP响应；投影只是待核验引用，不能代替Core保存事实。
 import {toolOutput} from "./tool-output.ts";
+import {machineEnvironment} from "./machine-environment.ts";
 const config=JSON.parse(await readFile(process.argv[2],"utf8"));
-const child=spawn(config.binary,config.args,{stdio:["pipe","pipe","inherit"],windowsHide:true});
+const child=spawn(config.binary,config.args,{
+  env: {...process.env, ...machineEnvironment(config.env ?? {})},
+  stdio:["pipe","pipe","inherit"],windowsHide:true,
+});
 child.on("error",()=>{process.stderr.write("河图MCP未能启动。\n");process.exitCode=1;});
 for(const signal of ["SIGTERM","SIGINT"])process.on(signal,()=>child.kill(signal));
 process.on("exit",()=>child.kill());

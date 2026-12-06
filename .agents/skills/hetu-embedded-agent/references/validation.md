@@ -17,7 +17,11 @@ npm run test:e2e:headless --workspace @hetu/desktop
 
 无头入口使用`tests/headless`的实际组件和样式，控制宿主回执以验证焦点、延迟、拒绝及浅暗窄窗；不打开Electron或调用系统键鼠，不能用`--headed`、`--ui`或调试模式改变其边界。组件事件测试不代替真实引擎与Core回读、原生输入法或窗口验收。
 
+MCP App的iframe及多页面旅程优先使用与当前Playwright匹配的浏览器，外部Chrome另记版本。曾在Chrome158关闭子页面后，点击回执成功但原iframe未收到指针事件；匹配的Chromium156收到相同事件并完成导航。先用真实事件和对应版本对照定位，不放宽断言、不用强制点击或键盘替换完整指针旅程；原失败与对照归[源码更新证据](../../../../docs/research/evidence/orca-source-update-2026-12-01.json)。
+
 Bot设置与目录使用`tests/headless/bot-settings.spec.ts`及`bot-resources.spec.ts`，分别验证根页／内页、原行焦点和滚动、加载中切Bot、固定分页、真实Core及GUI／TUI、旧宿主能力与停止后零线程恢复。`bot-continuation.spec.ts`固定注入明确未派发的尺寸拒绝，再从侧栏重开原线程；未知尺寸及输入失败的冻结由`external-execution.test.ts`单独核对。源码、真实引擎目录、随包及安装位置分别取证，不能将目录只读当作Bot专属配置已完成。
+
+记忆计划使用`bot-upkeep-schedule.test.ts`、`bot-upkeep-service.test.ts`及`headless/bot-upkeep.spec.ts`核对本地夜晚、夏令时、首次启用、新作者输入锚点、原运行、无新聊天零调用及两设置宿主。原生`willRetry:true`只能表示原轮次仍在重试，不能提前计失败或停止；协议用例须先读到该运行状态，再发完成通知，避免快回复掩盖竞态。完成的固定候选与模型截止分别处理，应用沿原Core引用。撤权后只回读同客户端已固定运行并停止，不能返回当前新配置；新运行仍拒绝。发送成功后再写入非空草稿，才能证明后台整理保留了真正未发送的内容。
 
 只读收集桌面用例，不启动窗口：
 
@@ -44,6 +48,10 @@ Node单元测试与Playwright E2E分别收集，后者使用`*.spec.ts`，避免
 隔离桌面与测试辅助Core都须使用各自profile的本机设置。辅助`AppServer`复用`tests/fixtures/execution-workspace.ts`的`openExecutionCore`，不能继承作者的默认设置目录；也不能把一份全局`HETU_LOCAL_SETTINGS_DIR`传给整组Electron用例。前者会提前迁移真实设置，后者会让前项的Enter／主题偏好污染后项。新设置Schema变更前后核对原字节备份、偏好及执行策略，拒读文件保留权限并明确未核验。
 
 共享React页面或样式变更时，冻结本轮源码后依次构建`npm run build:task-view`、嵌入资源的Rust消费者及用例所需fixture、桌面，再运行验收。只构建桌面不能证明独立MCP App资源已同步；也不能在MCP回归期间替换HTML或manifest，使旧二进制与新版磁盘资源混用。包内验收使用同一资源及源码摘要，旧包通过不覆盖后续增量。
+
+冻结或迁移源码根目录后，须在当前冻结路径重新构建所需Rust示例，不能仅复制旧`target/debug/examples`作为当前夹具。示例可能通过`CARGO_MANIFEST_DIR`嵌入视频等素材的绝对路径；旧目录被清理后，会在页面启动前以`hetu.unsafe_path`拒绝。先核对示例依赖文件、原编译路径和素材是否存在，再重编夹具；不改产品路径校验、不跳过媒体业务，也不以相同源码摘要推断二进制已绑定新目录。
+
+真实引擎路径复用宿主发现结果，并实际执行`--version`核对。`command -v`、文件存在和执行位均不能证明脚本能启动：旧Homebrew入口可能指向已移除的绝对解释器，宿主会继续选择其他有效安装。验证脚本不能绕过`runnableCommand`后把这类`spawn ENOENT`记作产品协议失败；改用实际发现的同一引擎，保留原前置失败和补验范围。
 
 桌面装配前复用Task View类型与资源复现检查；源码摘要同时覆盖其原始源码、构建脚本和本地页面制品，不能只登记最终HTML。主题验证同时覆盖继承宿主浅暗与显式白纸；以共享语义色板确定预期颜色，不从主题名称猜色值。
 

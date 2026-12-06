@@ -3,20 +3,23 @@ import {accessSync,constants,statSync,openSync,readSync,closeSync} from "node:fs
 import {mkdir,writeFile} from "node:fs/promises";
 import {externalProviders,externalProvider,type ExternalProviderAvailability,type ExternalSessionMode} from "../../shared/external-ai.ts";
 import type {TerminalBinding} from "../../shared/codex-terminal.ts";
-import type {ExternalInstallation} from "../../shared/external-installation.ts";
+import {compareExternalVersions,type ExternalInstallation} from "../../shared/external-installation.ts";
 import {probeExternalVersion} from "./external-cli-version.ts";
-import {prepareAcpLaunch,type AcpLaunchPreparation} from "./acp-launch-preparation.ts";
+import {prepareNativeBotSkillMount,prepareAcpLaunch,type AcpLaunchPreparation} from "./acp-launch-preparation.ts";
 import {resolveExternalStorageBinding} from "./external-storage-binding.ts";
 import {sameExternalStorageBinding,canBindExternalStorage,type ExternalStorageBinding} from "../../shared/external-storage-binding.ts";
 import {hermesProfileArgs} from "./hermes-profile.ts";
 import {prepareExternalMachineBridge} from "./external-machine-bridge.ts";
+import {machineEnvironment} from "./machine-environment.ts";
 import {hasExternalProtocol} from "./external-conversation-registry.ts";
 import {creativeParticipation} from "../../creative-request.ts";
 import type {AgentBotContext} from "../../agent-session-contract.ts";
 import {botContextInstructions} from "./bot-context.ts";
 import {externalPermissionArgs,validateBotPermission} from "../../shared/agent-permissions.ts";
+import {isCrewAcpClient} from "../../shared/crew.ts";
+import {botExtraSkillRoots,botSkillListing,claudeBotSkillRoot,prepareClaudeBotSkillMount,readBotSkillConfiguration} from "./bot-skills.ts";
 
-export type ExternalLaunch={binary:string;args:string[];env:NodeJS.ProcessEnv;label:string;mcpServer:{command:string;args:string[]};instructions?:string;acp?:AcpLaunchPreparation};
+export type ExternalLaunch={binary:string;args:string[];env:NodeJS.ProcessEnv;label:string;mcpServer:{command:string;args:string[]};instructions?:string;acp?:AcpLaunchPreparation;openCodeTerminalVersion?:string;refreshClaudeSkills?:Awaited<ReturnType<typeof prepareClaudeBotSkillMount>>["refresh"];reportPiSkills?:true};
 
 export function externalCommand(commands:readonly string[],env:NodeJS.ProcessEnv=process.env):string|undefined {
   const pathValue=env.PATH??env.Path??"";
@@ -53,11 +56,13 @@ export async function prepareExternalLaunch(options:{providerId:string;mode:Exte
   if(provider.pendingReason)throw Error(provider.pendingReason);
   if(options.mode!=="tui"&&!hasExternalProtocol(provider.structured?.protocol))throw Error("此提供方的结构化会话适配尚未接通。");
   const env=externalEnvironment(options.env);
+  // OpenCode 优先用 PWD 定位项目技能，子进程已有明确的工作目录。
+  if (provider.context === "opencode") delete env.PWD;
   const binary=externalCommand(options.binary?[options.binary]:provider.id==="codex"?[options.codexBinary,...provider.commands]:provider.commands,env);
   if(!binary||provider.requiredCommands?.some(command=>!externalCommand([command],env)))throw Error("未发现 "+provider.label+" 的本机CLI或必需命令。");
   if(options.resume&&!provider.historyArgs)throw Error(provider.label+" 尚无经过核验的范围历史选择器，请在原生终端中选择历史。");
   if(options.reconnectId&&options.mode==="tui"&&provider.id!=="codex")throw Error("当前提供方尚不能验证原会话身份，没有另开会话。");
-  const storage=await resolveExternalStorageBinding(provider.id,binary,env,options.expectedStorage?.profile);
+  const storage=await resolveExternalStorageBinding(provider.id,binary,env,options.directory,options.expectedStorage?.profile);
   if(options.expectedStorage&&!canBindExternalStorage(options.expectedStorage,storage))throw Error("此会话使用的外部AI程序或配置目录已变化。请恢复原来的配置目录后继续；使用其他目录请新建标签。本次没有启动外部会话。");
   await options.bindStorage?.(storage);
   const profileArgs=storage.profile?hermesProfileArgs(storage.profile):[];
@@ -69,13 +74,26 @@ export async function prepareExternalLaunch(options:{providerId:string;mode:Exte
     if(check.status==="missing")throw Error("无法启动 "+provider.label+" 的版本检查，请核对本机安装。");
     if(check.status==="too_old")throw Error(provider.label+" CLI 当前为 "+check.installed_version+"，结构化会话需要 "+check.minimum_version+" 或更高版本。请更新CLI后重试；本次未创建提供方会话。");
   }
+  const openCodeTerminal=provider.context==="opencode"&&options.mode==="tui";
+  if(openCodeTerminal){
+    const check=await probeExternalVersion({binary,cwd:options.binding.workspace,env,minimumVersions:[]});
+    if(!check.installed_version)throw Error("无法核对 OpenCode 的终端启动模式，请检查 CLI 版本后重试。");
+    version=check.installed_version;
+  }
   await mkdir(options.directory,{recursive:true,mode:0o700});
   const client=provider.id==="codex"?"codex":provider.context==="claude"?"claude-code":"generic";
   const mcpArgs=["--client",client,"--collaboration-dir",options.binding.accessDirectory,...(options.binding.workRef?["--work-ref",JSON.stringify(options.binding.workRef)]:[])];
   let server={command:options.mcp,args:mcpArgs},cliCommand:unknown=options.cli;
   if(options.node&&options.relay){
     const config=path.join(options.directory,"hetu-mcp.json");
-    await writeFile(config,JSON.stringify({binary:options.mcp,args:mcpArgs,receipts:path.join(options.directory,"receipts.json")}),{mode:0o600});
+    const relayEnvironment = machineEnvironment({
+      ...(options.env ?? process.env),
+      HETU_COLLABORATION_DIR: options.binding.accessDirectory,
+      HETU_PLUGIN_NODE: options.node,
+    });
+    await writeFile(config,JSON.stringify({
+      binary: options.mcp, args: mcpArgs, env: relayEnvironment, receipts: path.join(options.directory,"receipts.json"),
+    }),{mode:0o600});
     server={command:options.node,args:[options.relay,config]};
   }
   if(provider.id==="hermes"){
@@ -93,13 +111,31 @@ export async function prepareExternalLaunch(options:{providerId:string;mode:Exte
     botContextInstructions(options.botContext);
   await writeFile(path.join(options.directory,"AGENTS.md"),instructions,{mode:0o600});
   let args=options.mode==="structured"?[]:[...(provider.args??[])];
+  let refreshClaudeSkills: ExternalLaunch["refreshClaudeSkills"];
   args.push(...externalPermissionArgs(provider.id,options.botContext?.permission_mode));
   if(provider.context==="codex")args.push("-c","mcp_servers.hetu.command="+JSON.stringify(server.command),"-c","mcp_servers.hetu.args="+JSON.stringify(server.args),"-c","mcp_servers.hetu.enabled=true");
   if(provider.context==="claude"){
     await writeFile(path.join(options.directory,"CLAUDE.md"),instructions,{mode:0o600});
     args.push("--strict-mcp-config","--mcp-config",JSON.stringify({mcpServers:{hetu:server}}));
+    if (provider.id === "claude-code" && options.botContext && !options.botContext.background_run) {
+      const { accessDirectory, workRef } = options.binding;
+      if (["darwin", "linux"].includes(process.platform)) {
+        const mount = await prepareClaudeBotSkillMount(options.directory, accessDirectory, options.botContext, workRef);
+        args.push("--add-dir", mount.root);
+        refreshClaudeSkills = mount.refresh;
+      } else {
+        const skills = await claudeBotSkillRoot(accessDirectory, options.botContext, workRef);
+        if (skills) args.push("--add-dir", skills);
+      }
+    }
   }
-  if(provider.context==="opencode"&&options.mode==="tui"){
+  const piBot = provider.id === "pi" && options.botContext && !options.botContext.background_run;
+  if (piBot) {
+    const configuration = await readBotSkillConfiguration(options.binding.accessDirectory, options.botContext, options.binding.workRef);
+    for (const root of (await botExtraSkillRoots(configuration!)).roots) args.push("--skill", root);
+  }
+  if(openCodeTerminal){
+    if(version&&compareExternalVersions(version,"2.0.0")>=0&&!args.includes("--standalone"))args.unshift("--standalone");
     let own:Record<string,any>={};try{if(env.OPENCODE_CONFIG_CONTENT)own=JSON.parse(env.OPENCODE_CONFIG_CONTENT);}catch{throw Error("提供方原有配置无效，未启动终端。");}
     if(!own||typeof own!=="object"||Array.isArray(own)||own.mcp!==undefined&&(!own.mcp||typeof own.mcp!=="object"||Array.isArray(own.mcp))||own.instructions!==undefined&&(!Array.isArray(own.instructions)||own.instructions.some((value:unknown)=>typeof value!=="string")))throw Error("提供方原有配置无效，未覆盖用户配置。");
     env.OPENCODE_CONFIG_CONTENT=JSON.stringify({...own,mcp:{...own.mcp,hetu:{type:"local",command:[server.command,...server.args],enabled:true}},instructions:[...(own.instructions??[]),path.join(options.directory,"AGENTS.md")]});
@@ -116,12 +152,31 @@ export async function prepareExternalLaunch(options:{providerId:string;mode:Exte
   let acp:AcpLaunchPreparation|undefined;
   if(options.mode==="structured"&&provider.structured?.protocol==="acp"){
     acp=await prepareAcpLaunch({providerId:provider.id,directory:options.directory,instructions,env,version});args.push(...acp.args);
+    const {botContext,binding}=options;
+    if (provider.botSkillListing && botContext && !botContext.background_run)
+      acp.readBotSkillListing=async()=>botSkillListing((await readBotSkillConfiguration(binding.accessDirectory,botContext,binding.workRef))!);
+    if(isCrewAcpClient(provider.id)){
+      const data=storage.directories.find(directory=>directory.name==="XDG_DATA_HOME")?.canonical;
+      const explicit=storage.directories.find(directory=>directory.name==="OPENCODE_DB");
+      acp.crewHistory={...(provider.context==="opencode"&&data&&version&&compareExternalVersions(version,"2.0.0")>=0
+        ?{openCodeDatabase:explicit?.canonical??path.join(data,"opencode","opencode.db")}:{})};
+    }
     if(["opencode","opencode2"].includes(provider.id)){env.OPENCODE_CLIENT="acp";env.OPENCODE_ENABLE_QUESTION_TOOL="false";}
     if(provider.id==="omp")env.PI_NO_PTY="1";
     if(provider.id==="kimi")env.KIMI_CODE_NO_AUTO_UPDATE="1";
     if(provider.id==="antigravity"){delete env.GEMINI_API_KEY;delete env.GOOGLE_API_KEY;}
   }
-  const currentStorage=await resolveExternalStorageBinding(provider.id,binary,externalEnvironment(options.env),storage.profile);
+  const {botContext,binding}=options;
+  if (botContext && !botContext.background_run && (openCodeTerminal || (acp && provider.botSkillListing))) {
+    args.push(...await prepareNativeBotSkillMount(provider.botSkillNative,env,version,async()=>{
+      const configuration = (await readBotSkillConfiguration(binding.accessDirectory,botContext,binding.workRef))!;
+      const {roots,loaded}=await botExtraSkillRoots(configuration);
+      if(acp&&provider.botSkillNative==="opencode-paths")acp.mountedSkillInventory=loaded.inventory_sha256;
+      return roots;
+    }));
+  }
+  const currentStorage=await resolveExternalStorageBinding(provider.id,binary,externalEnvironment(options.env),options.directory,storage.profile);
   if(!sameExternalStorageBinding(storage,currentStorage))throw Error("启动准备期间外部AI配置目录已变化，请恢复原目录后核对。本次没有启动外部会话。");
-  return {binary,args,env,label:provider.label,mcpServer:server,...(options.mode==="structured"?{instructions}:{}),...(acp?{acp}:{})};
+  return {binary,args,env,label:provider.label,mcpServer:server,...(options.mode==="structured"?{instructions}:{}),...(acp?{acp}:{}),...(refreshClaudeSkills?{refreshClaudeSkills}:{}),
+    ...(openCodeTerminal?{openCodeTerminalVersion:version}:{}),...(piBot&&options.mode==="structured"?{reportPiSkills:true as const}:{})};
 }

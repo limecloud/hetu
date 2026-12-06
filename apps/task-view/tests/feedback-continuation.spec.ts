@@ -9,6 +9,7 @@ import {sampleImage} from "../../desktop/tests/fixtures/media.ts";
 import {PluginPackage} from "../../../packages/plugin-host/src/package.ts";
 import {AppServer} from "../../desktop/src/main/rpc.ts";
 import {navigate} from "../../desktop/tests/navigation.ts";
+import {fixtureBinary,machineBinary} from "../../desktop/tests/acceptance-paths.ts";
 import {openWorkbenchHost,type WorkbenchSurface} from "./workbench-host.ts";
 import {defaultSessionId,recordPath} from "../../desktop/src/main/agent/session-storage.ts";
 import {agentSessionSandbox} from "../../desktop/src/main/agent/context.ts";
@@ -17,7 +18,7 @@ for(const surface of ["desktop","stdio","codex"] as WorkbenchSurface[])test(`${s
  test.skip(surface==="codex"&&!process.env.HETU_ACCEPT_CODEX_BINARY,"需指定官方Codex CLI");test.setTimeout(180000);
  const root=path.resolve("../.."),folder=await mkdtemp(path.join(tmpdir(),"hetu-feedback-continuation-")),workspace=path.join(folder,"work"),profile=path.join(folder,"profile"),collaboration=path.join(folder,"collaboration"),access=path.join(folder,"access"),source=path.join(folder,"source.png");
  const image=sampleImage(),pkg=await PluginPackage.inspect(path.join(root,"plugins/relationships/dist"));await writeFile(source,image);
- const seeded=spawnSync(path.join(root,"target/debug/examples/plugin_fixture"),[workspace,access,path.join(pkg.source,"plugin.json"),pkg.sha256,"0","--artwork",source,createHash("sha256").update(image).digest("hex")],{encoding:"utf8"});expect(seeded.status,seeded.error?.message??seeded.stderr).toBe(0);
+ const seeded=spawnSync(fixtureBinary("plugin_fixture"),[workspace,access,path.join(pkg.source,"plugin.json"),pkg.sha256,"0","--artwork",source,createHash("sha256").update(image).digest("hex")],{encoding:"utf8"});expect(seeded.status,seeded.error?.message??seeded.stderr).toBe(0);
  const refs=JSON.parse(seeded.stdout),task=refs.artwork.task_ref,batch=refs.artwork.submission_id;
  await mkdir(profile);await writeFile(path.join(profile,"creative-library.json"),JSON.stringify({schema_version:1,roots:[{path:workspace,workspace_id:refs.work_ref.workspace_id,works:[{work_ref:refs.work_ref,title:"意见接续验收"}]}]}));
  const env={...process.env,HETU_DESKTOP_PROFILE:profile,HETU_LOCAL_SETTINGS_DIR:path.join(profile,"local-settings"),HETU_PLUGIN_STATE_DIR:profile,HETU_PLUGIN_ACCESS_DIR:access,HETU_COLLABORATION_DIR:collaboration,...(!process.env.HETU_PACKAGED_APP?{HETU_PLUGIN_NODE:process.execPath}:{})};
@@ -29,21 +30,20 @@ for(const surface of ["desktop","stdio","codex"] as WorkbenchSurface[])test(`${s
   const record=recordPath(profile,refs.work_ref);await mkdir(path.dirname(record),{recursive:true});
   await writeFile(record,JSON.stringify({schema_version:1,session_id:defaultSessionId(refs.work_ref),title:"意见接续",cwd:agentSessionSandbox(profile,refs.work_ref),work_ref:refs.work_ref,surface:"gui",messages:[],updated_at:"2026-11-26T00:00:00Z"}));
  }
- const core=await AppServer.open(process.env.HETU_PACKAGED_APP?path.resolve(process.env.HETU_PACKAGED_APP,"../../Resources/bin/hetu-app-server"):path.join(root,"target/debug/hetu-app-server"),workspace);
+ const core=await AppServer.open(machineBinary("hetu-app-server"),workspace);
  const call=async(action:string,input:any)=>{const result=await core.request("workspace/request",{action,input,contract_revision:"1"});expect(result.status,JSON.stringify(result)).toBe("succeeded");return result.data;};
  const original=await call("hetu.interactions.get",{task_ref:task,submission_id:batch}),candidate=original.submission.candidates[0];
  let head:any=null;
  async function save(comment:string,x:number){const result=await call("hetu.task_feedback.save",{task_ref:task,target_refs:[{kind:"candidate",candidate_ref:{task_ref:task,submission_id:batch,candidate_id:candidate.candidate_id},image_region:{x,y:9,width:20,height:30}}],expected_feedback_head:head,intent:"request_changes",public_comment:comment,selected_refs:[],operation_key:`continuation-${x}`});head=result.feedback_ref;return head;}
  const first=await save("第一条原图意见，保留衣领。",4);await save("后来的意见，不替换第一条。",7);
  const revised=structuredClone(refs.artwork.submit_input);revised.operation_key="continuation-new-batch";revised.candidates[0].title="新版接续人物";await call("hetu.creative_tasks.submit_result",revised);
- await page.addInitScript(value=>Object.assign(window,value),{testMessages:surface==="codex",testExtensions:surface==="codex"});
  let failRead=false,copied="",continuations=0;
  const host=await openWorkbenchHost(surface,page,env,async(method,args,run)=>{
   if(method==="copy"){copied=args[0];return {content:[],structuredContent:{value:null,events:[]}};}
   if(method==="tasks"&&args[0]==="continuation")continuations++;
   if(method==="tasks"&&args[0]==="call"&&args[2]?.name==="hetu_open_task_view"&&failRead){failRead=false;throw Error("隔离验收：当前批次读取中断。");}
   return run();
- });page=host.page;const view=host.view;
+ }, surface === "codex" ? "openai" : undefined);page=host.page;const view=host.view;
  try{
   if(host.app)await host.app.evaluate(({ipcMain})=>{const handlers=(ipcMain as any)._invokeHandlers,original=handlers.get("desktop:tasks"),state=globalThis as any;state.__continuations=0;handlers.set("desktop:tasks",async(event:any,method:string,...args:any[])=>{
    if(method==="continuation")state.__continuations++;
@@ -70,7 +70,9 @@ for(const surface of ["desktop","stdio","codex"] as WorkbenchSurface[])test(`${s
   if(surface==="stdio"){
    await expect(old.getByRole("button",{name:"放入当前草稿",exact:true})).toHaveCount(0);await old.getByRole("button",{name:"复制继续提示词",exact:true}).click();await expect(detail.getByRole("status").filter({hasText:"已复制继续提示词"})).toBeVisible();expect(copied).toContain(first.feedback_id);expect(copied).not.toContain(saved.feedback_head.feedback_id);expect(await page.evaluate(()=>window.harness.messages)).toHaveLength(0);
   }else{
-   await old.getByRole("button",{name:"放入当前草稿",exact:true}).click();
+   const draft = old.getByRole("button", {name: "放入当前草稿", exact: true});
+   await expect(draft).toBeEnabled();
+   await draft.click();
    if(host.app){
     await expect(detail).toHaveCount(0,{timeout:45000});const session=await page.evaluate(work=>window.hetuDesktop.agentSession("get",{work_ref:work}),refs.work_ref);expect(session.draft).toContain(first.feedback_id);expect(session.draft).not.toContain(saved.feedback_head.feedback_id);expect(session.messages).toHaveLength(0);expect(session.send_attempt).toBeUndefined();expect(session.requests??[]).toHaveLength(0);
    }else{

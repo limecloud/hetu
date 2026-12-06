@@ -1,0 +1,8 @@
+.agent-context-picker.quick-command-editor form { display:grid; gap:12px; position:static; padding:0; }
+.quick-command-editor form > label { display:grid; gap:6px; }
+.quick-command-editor form > .quick-command-option { display:flex; align-items:center; gap:8px; }
+.quick-command-editor textarea { resize:vertical; min-height:4em; }
+.quick-command-editor footer { display:flex; justify-content:flex-end; gap:8px; }
+.quick-command-row > span { display:grid; flex:1; min-width:0; gap:4px; overflow-wrap:anywhere; }
+.quick-command-row small, .quick-command-empty { color:var(--agent-workbench-muted-foreground); }
+.quick-command-empty { margin:0; padding:12px 16px; }

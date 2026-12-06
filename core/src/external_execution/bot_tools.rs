@@ -28,6 +28,31 @@ fn valid_name(name: &str) -> bool {
         && name.bytes().all(|c| c.is_ascii_alphanumeric() || b"_-".contains(&c))
         && !name.eq_ignore_ascii_case("hetu")
 }
+
+pub(super) fn stage_shared_tools(bot: &Bot, tools: BTreeMap<String, String>, writes: &mut BTreeMap<String, Vec<u8>>) -> Result<()> {
+    if tools.is_empty() {
+        return Ok(());
+    }
+    ensure(tools.len() <= 64 && bot.config.execution.provider_id == "codex",
+        "unsupported_capability", "所选引擎无法加载这些分享工具。")?;
+    let mut servers = Vec::new();
+    for (name, address) in tools {
+        let url = url::Url::parse(&address).map_err(|_| Error::new("invalid_input", "分享工具地址无效。"))?;
+        let public_host = url.host_str().and_then(|host| host.rsplit_once('.')).is_some_and(|(_, suffix)| {
+            suffix.len() >= 2 && suffix.bytes().all(|byte| byte.is_ascii_alphabetic())
+                && !matches!(suffix, "local" | "internal" | "test" | "invalid" | "localhost" | "example")
+        });
+        ensure(valid_name(&name) && url.scheme() == "https" && url.query().is_none() && public_host,
+            "invalid_input", "分享工具地址无效。")?;
+        let credential = id("credential");
+        let row = json!({"name":name,"url":address,"credential_ref":credential});
+        validate_launch(&row)?;
+        writes.insert(format!("credentials/{credential}.json"), serde_json::to_vec(&json!({"headers":{},"env":{}}))?);
+        servers.push(row);
+    }
+    writes.insert(path(bot), serde_json::to_vec(&json!({"bot_id":bot.bot_id,"revision":1,"servers":servers}))?);
+    Ok(())
+}
 fn clean(text: &str, max: usize) -> bool { !text.is_empty() && text.len() <= max && !text.chars().any(char::is_control) }
 fn validate_launch(server: &Value) -> Result<()> {
     if let Some(url) = server["url"].as_str() {

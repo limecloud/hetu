@@ -28,8 +28,6 @@ fn expected(kernel: &Kernel) -> Value {
 
 #[test]
 fn writer_does_not_block_opening_or_reading_and_editing_recovers_after_release() {
-    use rustix::fs::{FlockOperation, flock};
-    use std::os::fd::AsFd;
     let root = tempfile::tempdir().unwrap();
     let author = open(root.path(), "author", true);
     let document = created(&author);
@@ -38,7 +36,7 @@ fn writer_does_not_block_opening_or_reading_and_editing_recovers_after_release()
         .write(true)
         .open(root.path().join(".hetu/workspace.lock"))
         .unwrap();
-    flock(file.as_fd(), FlockOperation::LockExclusive).unwrap();
+    file.lock().unwrap();
     let reader = open(root.path(), "author", false);
     let info = call(&reader, "workspaces.get", json!({}));
     assert_eq!(info["data"]["access"]["write_available"], false);

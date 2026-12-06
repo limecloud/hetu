@@ -1,7 +1,8 @@
 type Target = {session_id?:string;generation?:number};
 export type TerminalMutation = Target & (
   {method:"session_input";data:string} |
-  {method:"session_resize";cols:number;rows:number}
+  {method:"session_resize";cols:number;rows:number} |
+  {method:"session_terminal_clear" | "session_terminal_reset"}
 );
 type Waiter = {resolve(value:unknown):void;reject(error:Error):void};
 type Entry = {input:TerminalMutation;key:string;bytes:number;waiters:Waiter[]};
@@ -14,6 +15,7 @@ export class TerminalWriteQueue {
   #bytes=0;
   #count=0;
   #error?:Error;
+  #inputReceipt?:Promise<unknown>;
   private dispatch:(input:TerminalMutation & {operation_key:string})=>Promise<any>;
   private failed:(error:Error)=>void;
   constructor(dispatch:(input:TerminalMutation & {operation_key:string})=>Promise<any>,failed:(error:Error)=>void){this.dispatch=dispatch;this.failed=failed;}
@@ -37,6 +39,12 @@ export class TerminalWriteQueue {
       entry={input:{...input},key:crypto.randomUUID(),bytes,waiters:[]};this.#entries.push(entry);
     }
     const result=new Promise((resolve,reject)=>entry.waiters.push({resolve,reject}));
+    if(input.method==="session_input"){
+      this.#inputReceipt=result;
+      void result.then(()=>{
+        if(this.#inputReceipt===result)this.#inputReceipt=undefined;
+      },()=>{});
+    }
     this.#schedule();return result;
   }
 
@@ -58,7 +66,7 @@ export class TerminalWriteQueue {
         for(const waiter of entry.waiters)waiter.resolve(receipt);
       }catch(cause){
         // 明确未派发的尺寸变化没有待恢复输入；保留拒绝回执，允许离开或重新测量。
-        if(entry.input.method==="session_resize"&&(cause as Error&{notSent?:boolean}).notSent===true){
+        if(entry.input.method!=="session_input"&&(cause as Error&{notSent?:boolean}).notSent===true){
           for(const waiter of entry.waiters)waiter.reject(cause as Error);
           this.#bytes-=entry.bytes;this.#count-=entry.waiters.length;continue;
         }
@@ -69,7 +77,12 @@ export class TerminalWriteQueue {
       this.#bytes-=entry.bytes;this.#count-=entry.waiters.length;
     }
   }
-  async flush(){
+  async flush(scope?:"input"){
+    if(scope==="input"){
+      // The queue is ordered, so the last input also waits for every earlier input.
+      while(this.#inputReceipt)await this.#inputReceipt;
+      return;
+    }
     while(this.#running||this.#entries.length){this.#start();await this.#running;}
     if(this.#error)throw this.#error;
   }

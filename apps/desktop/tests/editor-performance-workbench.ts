@@ -1,0 +1,118 @@
+import {expect, type FrameLocator, type Page} from "@playwright/test";
+import {mkdir, mkdtemp, writeFile} from "node:fs/promises";
+import {cpus, release, tmpdir, totalmem} from "node:os";
+import path from "node:path";
+import {spawnSync} from "node:child_process";
+import {AppServer} from "../src/main/rpc.ts";
+import {fixtureBinary, machineBinary} from "./acceptance-paths.ts";
+import {documentAction, navigate} from "./navigation.ts";
+import {manuscriptFormat, manuscriptVisibleText} from "../../../packages/workbench-ui/src/manuscript-format.ts";
+
+export async function prepareEditorPerformance() {
+  const directory = await mkdtemp(path.join(tmpdir(), "hetu-editor-performance-"));
+  const workspace = path.join(directory, "work");
+  const profile = path.join(directory, "profile");
+  const collaboration = path.join(directory, "collaboration");
+  await mkdir(profile);
+  const made = spawnSync(fixtureBinary("baseline_fixture"), [workspace, collaboration], {encoding: "utf8"});
+  expect(made.status, made.error?.message ?? made.stderr).toBe(0);
+  const refs = JSON.parse(made.stdout);
+  const documentId = refs.document.document.document_id;
+  const paragraph = "江岚把旧日记放回书袋沿着海岸寻找灯塔每一封信都有自己的来处".repeat(4).slice(0, 100);
+  const source = Array.from({length: 1000}, () => paragraph).join("\n\n");
+  expect((source.match(/\p{Script=Han}/gu) ?? []).length).toBe(100000);
+  const core = await AppServer.open(machineBinary("hetu-app-server"), workspace);
+  try {
+    const saved = await core.request("workspace/request", {action: "hetu.documents.save", input: {
+      document_id: documentId, base_revision_id: refs.document.revision.revision_id,
+      source_format: "markdown", content: source, operation_key: "performance-source",
+    }, contract_revision: "1"});
+    expect(saved.status).toBe("succeeded");
+  } finally {
+    await core.close();
+  }
+  await writeFile(path.join(profile, "creative-library.json"), JSON.stringify({schema_version: 1, roots: [{
+    path: workspace, workspace_id: refs.novel.workspace_id,
+    works: [{work_ref: refs.novel, title: "默认小说"}],
+  }]}));
+  return {documentId, source, workspace, profile, collaboration};
+}
+
+export async function measureEditorInput(page: Page, view: Page | FrameLocator, source: string) {
+  const viewport = {width: 1440, height: 940};
+  await page.setViewportSize(viewport);
+  const start = performance.now();
+  await view.getByRole("button", {name: "打开作品 默认小说", exact: true}).click();
+  await navigate(view, "小说");
+  const editor = view.getByRole("textbox", {name: "文稿编辑", exact: true});
+  await expect(editor).toBeVisible({timeout: 30_000});
+  const openedMs = performance.now() - start;
+  await view.locator("#root").evaluate(async () => {
+    const preferences = await window.hetuDesktop.settings("preferences");
+    await window.hetuDesktop.settings("update", {expected_revision: preferences.revision, patch: {autosave: false}});
+  });
+  await documentAction(view, "编辑");
+  await editor.press(process.platform === "darwin" ? "Meta+ArrowDown" : "Control+End");
+  await editor.evaluate(node => {
+    const root = node.ownerDocument.documentElement;
+    root.dataset.editorPaintSamples = "[]";
+    node.addEventListener("beforeinput", () => {
+      const started = performance.now();
+      requestAnimationFrame(() => requestAnimationFrame(() => {
+        const samples = JSON.parse(root.dataset.editorPaintSamples!);
+        samples.push(performance.now() - started);
+        root.dataset.editorPaintSamples = JSON.stringify(samples);
+      }));
+    });
+  });
+  const browserRoot = view.locator("html");
+  const readSamples = async (): Promise<number[]> =>
+    JSON.parse((await browserRoot.getAttribute("data-editor-paint-samples"))!);
+  const warmup = 5;
+  const sampleInput = async () => {
+    await browserRoot.evaluate(node => {node.dataset.editorPaintSamples = "[]";});
+    for (let index = 1; index <= 35; index++) {
+      await page.keyboard.insertText("续");
+      await expect.poll(async () => (await readSamples()).length).toBe(index);
+    }
+    const samples = await readSamples();
+    const sorted = samples.slice(warmup).sort((left, right) => left - right);
+    const percentile = (fraction: number) => sorted[Math.ceil(sorted.length * fraction) - 1];
+    return {samples_ms: samples, p50_ms: percentile(0.5), p95_ms: percentile(0.95)};
+  };
+  const plain = await sampleInput();
+  await editor.press("ControlOrMeta+b");
+  const bold = await sampleInput();
+  await view.locator('summary[aria-label="文字操作"]').click();
+  const panel = view.locator(".editor-command-menu");
+  await panel.getByRole("button", {name: "红色", exact: true}).click();
+  await panel.getByRole("button", {name: "等宽字体", exact: true}).click();
+  await editor.press("Escape");
+  await editor.focus();
+  const styled = await sampleInput();
+  return {
+    platform: process.platform, os_release: release(), arch: process.arch, cpu: cpus()[0]?.model,
+    logical_cpus: cpus().length, memory_bytes: totalmem(), viewport, han_characters: 100000,
+    source_utf8_bytes: Buffer.byteLength(source), paragraphs: 1000, opened_ms: openedMs,
+    warmup_samples: warmup, plain, bold, styled, rendered_lines: await view.locator(".cm-line").count(),
+    method: "Chromium 文本输入，计时起点为 beforeinput，终点为第二次 requestAnimationFrame",
+  };
+}
+
+export async function assertEditorSaved(
+  view: Page | FrameLocator, documentId: string, source: string, readCopied: () => string | Promise<string>,
+) {
+  await documentAction(view, "复制原稿");
+  await expect(view.locator(".notice")).toContainText("已复制完整原稿", {timeout: 15_000});
+  const draft = await readCopied();
+  expect(draft.startsWith(source + "续".repeat(35))).toBe(true);
+  expect(manuscriptVisibleText(draft)).toBe(source + "续".repeat(105));
+  const colored = manuscriptFormat(draft).lines.flatMap(line => line.runs)
+    .filter(run => run.attributes?.color === "red" && run.attributes.font === "mono");
+  expect(colored.map(run => draft.slice(run.from, run.to)).join("")).toBe("续".repeat(35));
+  await view.getByRole("button", {name: "保存修订", exact: true}).click();
+  await expect(view.locator(".notice")).toContainText("已保存新修订");
+  const saved = await view.locator("#root").evaluate(async (_, id) =>
+    (await window.hetuDesktop.read("hetu.documents.get", {document_id: id})).data.content, documentId);
+  expect(saved).toBe(draft);
+}

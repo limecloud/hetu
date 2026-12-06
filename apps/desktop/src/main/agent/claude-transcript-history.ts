@@ -3,13 +3,15 @@ import os from "node:os";
 import {constants,type Stats} from "node:fs";
 import {open,lstat,realpath,readdir,type FileHandle} from "node:fs/promises";
 import {createHash} from "node:crypto";
-import {boundedExternalHistory} from "./external-history.ts";
+import {boundedExternalHistory, terminalContinuationBudget, terminalContinuationMessage, terminalContinuationText} from "./external-history.ts";
 import type {ExternalMessage,ExternalHistoryPage} from "../../shared/external-session.ts";
+import type {SessionAttachment} from "../../shared/session-attachments.ts";
 
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MAX_FILE=512*1024*1024,MAX_LINE=2*1024*1024,MAX_ROWS=100000;
 type Entry={id:string;parent?:string;offset:number;bytes:number;contentSha:string;prompt:boolean;caveat:boolean;conversation:boolean};
 type Index={file:string;stamp:string;sha:string;contextSha:string;entries:Entry[]};
+type TerminalObservation={resolved:Set<string>;interrupted:boolean;completed:Map<string,number>;taskNotifications:Set<string>;waitingForBackground?:string};
 export type ClaudeHistoryCheckpoint={sha:string;context_sha:string;through:string|null;prefix:[string,string][];excluded:string[]};
 const stamp=(s:{dev:number;ino:number;size:number;mtimeMs:number;ctimeMs:number})=>[s.dev,s.ino,s.size,s.mtimeMs,s.ctimeMs].join(":");
 const stableValue=(value:any):any=>Array.isArray(value)?value.map(stableValue):value&&typeof value==="object"?Object.keys(value).sort().map(key=>[key,stableValue(value[key])]):value;
@@ -17,6 +19,22 @@ const stableValue=(value:any):any=>Array.isArray(value)?value.map(stableValue):v
 const contentSha=(row:any)=>createHash("sha256").update(JSON.stringify(stableValue(Object.fromEntries(["type","subtype","message","attachment","rendered","isMeta"].filter(key=>Object.hasOwn(row,key)).map(key=>[key,row[key]]))))).digest("hex");
 const caveat=(row:any)=>row.type==="user"&&row.isMeta===true&&typeof row.message?.content==="string"&&row.message.content.startsWith("<local-command-caveat>");
 const prompt=(row:any)=>row.type==="user"&&row.isMeta!==true&&row.parent_tool_use_id==null&&(typeof row.message?.content==="string"||Array.isArray(row.message?.content)&&row.message.content.length>0&&row.message.content.every((part:any)=>part?.type==="text"||part?.type==="image"));
+const taskNotification = (row: any) => row.origin?.kind === "task-notification" && row.turnOrigin === "task_notification";
+const taskHeader = /^<task-notification>\s*<task-id>([a-zA-Z0-9_-]{1,128})<\/task-id>\s*<tool-use-id>([a-zA-Z0-9_-]{1,128})<\/tool-use-id>/;
+type IdleTeammates = ReadonlyMap<string, ReadonlyMap<string, number>>;
+
+function teammateIdleMessage(row: any) {
+  const content = row.message?.content;
+  if (row.rowSource !== "recorded" || row.origin !== undefined || typeof content !== "string" ||
+      !content.startsWith("Another Claude session sent a message:\n")) return;
+  const match = /\n<teammate-message teammate_id="([a-zA-Z0-9_-]+)"[^\n>]*>\n([^\n]+)\n<\/teammate-message>/.exec(content);
+  if (!match) return;
+  try {
+    const notice = JSON.parse(match[2]);
+    if (notice?.type === "idle_notification" && notice.from === match[1] && notice.idleReason === "available")
+      return match[1];
+  } catch { /* 只认 CLI 自身转录中可解析的原生收件事件。 */ }
+}
 const textContent=(content:any):string=>typeof content==="string"?content:Array.isArray(content)?content.map(part=>{
   if(part?.type==="text")return typeof part.text==="string"?part.text:"";
   if(part?.type==="image")return "[图片]";
@@ -29,6 +47,7 @@ const textContent=(content:any):string=>typeof content==="string"?content:Array.
 /** 只读取固定UUID的提供方日志；文件仍由Claude持有，宿主不复制第二份会话正文。 */
 export class ClaudeTranscriptHistory {
   #index?:Index;
+  #terminalObservation?: {revision:string; value:TerminalObservation};
   private cwd:string;private configRoot:string;private sessionId:string;
   constructor(cwd:string,env:NodeJS.ProcessEnv,sessionId:string){
     if(!uuid.test(sessionId)||!path.isAbsolute(cwd)||env.CLAUDE_CONFIG_DIR!==undefined&&!path.isAbsolute(env.CLAUDE_CONFIG_DIR))throw Error("Claude历史范围或会话身份无效。");
@@ -36,6 +55,33 @@ export class ClaudeTranscriptHistory {
   }
   get revision(){return this.#index?.sha;}
   get contextRevision(){return this.#index?.contextSha;}
+  async confirmManagedInput(id:string,textDigest:string,attachments:SessionAttachment[]){
+    if(!uuid.test(id))return false;
+    const file=await this.#resolve();
+    if(!file)return false;
+    const {handle,stat}=await this.#open(file);
+    try{
+      const index=this.#index?.file===file&&this.#index.stamp===stamp(stat)?this.#index:await this.#scan(file,handle,stat);
+      const entry=index.entries.find(row=>row.id===id&&row.prompt);
+      if(!entry)return false;
+      const bytes=Buffer.alloc(entry.bytes);
+      const {bytesRead}=await handle.read(bytes,0,bytes.length,entry.offset);
+      if(bytesRead!==bytes.length||stamp(await handle.stat())!==index.stamp)return false;
+      const row=JSON.parse(bytes.toString("utf8"));
+      if(row.uuid!==id||row.sessionId!==this.sessionId||!prompt(row)||!Array.isArray(row.message.content))return false;
+      const blocks=row.message.content;
+      const hasText=blocks[0]?.type==="text";
+      const text=hasText?blocks[0].text:"";
+      const images=hasText?blocks.slice(1):blocks;
+      if(typeof text!=="string"||createHash("sha256").update(text).digest("hex")!==textDigest||images.length!==attachments.length)return false;
+      return attachments.every((ref,i)=>{
+        const image=images[i];
+        if(image.type!=="image"||image.source?.type!=="base64"||image.source.media_type!==ref.mime_type||typeof image.source.data!=="string")return false;
+        const data=Buffer.from(image.source.data,"base64");
+        return data.length===ref.byte_length&&data.toString("base64")===image.source.data&&createHash("sha256").update(data).digest("hex")===ref.sha256;
+      });
+    }finally{await handle.close();}
+  }
   async beforePrompt(before:string,expectedContext?:string):Promise<ClaudeHistoryCheckpoint>{
     if(!uuid.test(before))throw Error("Claude回退请求身份无效。");
     await this.page();const index=this.#index;
@@ -67,6 +113,173 @@ export class ClaudeTranscriptHistory {
     if(!entries||position===undefined||position<0||JSON.stringify(entries.slice(position).map(entry=>[entry.id,entry.contentSha]))!==JSON.stringify(checkpoint.prefix)||entries.some(entry=>excluded.has(entry.id)))throw Error("Claude原生分支未保留指定消息内容、父链或截断位置，请核对原操作。");
   }
   async exists(){return !!await this.#resolve();}
+  async terminalContinuation() {
+    const file = await this.#resolve();
+    if (!file) return terminalContinuationText([]);
+    const {handle, stat} = await this.#open(file);
+    try {
+      const index = this.#index?.file === file && this.#index.stamp === stamp(stat)
+        ? this.#index : await this.#scan(file, handle, stat);
+      this.#index = index;
+      const messages: string[] = [];
+      let size = 0;
+      for (const entry of index.entries) {
+        if (!entry.conversation) continue;
+        const bytes = Buffer.alloc(entry.bytes);
+        const {bytesRead} = await handle.read(bytes, 0, bytes.length, entry.offset);
+        if (bytesRead !== bytes.length) throw Error("Claude 历史条目已变化。");
+        const row = JSON.parse(bytes.toString("utf8"));
+        if (row.uuid !== entry.id || row.sessionId !== this.sessionId) throw Error("Claude 历史条目身份已变化。");
+        if (row.isMeta === true || row.isApiErrorMessage || taskNotification(row)) continue;
+        const content = row.message?.content;
+        const text = typeof content === "string" ? content : Array.isArray(content) ?
+          content.filter(part => part?.type === "text" && typeof part.text === "string").map(part => part.text).join("\n") : "";
+        const message = terminalContinuationMessage(entry.prompt ? "user" : "assistant", text);
+        if (!message) continue;
+        size += Buffer.byteLength(message) + (messages.length ? 2 : 0);
+        messages.push(message);
+        if (size > terminalContinuationBudget) break;
+      }
+      if (stamp(await handle.stat()) !== index.stamp || await this.#resolve() !== file ||
+          stamp(await lstat(file)) !== index.stamp) throw Error("Claude 历史在读取期间已变化，请重新打开接续。");
+      return terminalContinuationText(messages.reverse());
+    } finally { await handle.close(); }
+  }
+  async terminalTurns(promptId: string | undefined, stopped: string[], idleTeammates?: IdleTeammates) {
+    if (promptId !== undefined && !uuid.test(promptId) || !promptId && !stopped.length) return;
+    const file = await this.#resolve();
+    if (!file) return;
+    const { handle, stat } = await this.#open(file);
+    try {
+      const idleIdentity = idleTeammates && [...idleTeammates].map(([id, names]) => [id, [...names]]);
+      const revision = JSON.stringify([file, stamp(stat), promptId, stopped, idleIdentity]);
+      if (this.#terminalObservation?.revision === revision) return this.#terminalObservation.value;
+      const candidates = new Set(stopped);
+      let observation = await this.#observeTerminalTail(handle, stat.size, 512 * 1024, promptId, candidates, idleTeammates);
+      if (observation.needsEarlier && observation.completed.size < candidates.size) {
+        // MCP 与长上下文的原生快照可能将同一轮父链推到常规读取范围外。
+        observation = await this.#observeTerminalTail(handle, stat.size, 8 * 1024 * 1024, promptId, candidates, idleTeammates);
+      }
+      const { resolved, interrupted, completed, taskNotifications, waitingForBackground } = observation;
+      const value = { resolved, interrupted, completed, taskNotifications, waitingForBackground };
+      if (stamp(await handle.stat()) === stamp(stat)) this.#terminalObservation = { revision, value };
+      return value;
+    } finally { await handle.close(); }
+  }
+  async #observeTerminalTail(handle: FileHandle, size: number, budget: number, promptId: string | undefined,
+    candidates: Set<string>, idleTeammates?: IdleTeammates) {
+    const start = Math.max(0, size - budget);
+    const buffer = Buffer.alloc(size - start);
+    const { bytesRead } = await handle.read(buffer, 0, buffer.length, start);
+    const lines = buffer.subarray(0, bytesRead).toString("utf8").split("\n");
+    lines.pop();
+    if (start) lines.shift();
+    const history = new Map<string, any>();
+    const resolved = new Set<string>();
+    let interrupted = false;
+    let needsEarlier = false;
+    const completed = new Map<string, number>();
+    const taskNotifications = new Set<string>();
+    const backgroundCounts = new Map<string, number>();
+    const backgroundLaunches = new Map<string, Map<string, string>>();
+    const backgroundReceipts = new Map<string, { tool: string; finished: number }>();
+    const teammateReceipts = new Map<string, Set<string>>();
+    for (const line of lines) {
+      let row: any;
+      try { row = JSON.parse(line); } catch { continue; }
+      if (row?.sessionId !== this.sessionId || row.isSidechain === true || !uuid.test(String(row.uuid))) continue;
+      history.set(row.uuid, row);
+      if (row.type === "user" && candidates.size) {
+        const result = row.toolUseResult;
+        if (result?.isAsync === true && result.status === "async_launched" && typeof result.agentId === "string" &&
+            candidates.has(row.promptId) && Array.isArray(row.message?.content)) {
+          const tool = row.message.content.find((part: any) => part?.type === "tool_result")?.tool_use_id;
+          if (typeof tool === "string") {
+            const launches = backgroundLaunches.get(row.promptId) ?? new Map<string, string>();
+            launches.set(result.agentId, tool);
+            backgroundLaunches.set(row.promptId, launches);
+          }
+        }
+        if (taskNotification(row) && typeof row.message?.content === "string") {
+          const header = row.message.content.slice(0, 2048).split("<summary>", 1)[0];
+          const task = taskHeader.exec(header);
+          const finished = Date.parse(row.timestamp);
+          if (task && /<status>(?:completed|failed|stopped)<\/status>/.test(header) && Number.isFinite(finished))
+            backgroundReceipts.set(task[1], { tool: task[2], finished });
+        }
+      }
+      if (row.type === "user" && row.promptId === promptId) {
+        if (row.rowSource === "harness" && typeof row.interruptedMessageId === "string") interrupted = true;
+        if (Array.isArray(row.message?.content)) for (const part of row.message.content) {
+          if (part.type !== "tool_result" || typeof part.tool_use_id !== "string") continue;
+          resolved.add(part.tool_use_id);
+          if (row.toolDenialKind === "user-rejected") interrupted = true;
+        }
+      }
+      if (!candidates.size || row.type !== "system") continue;
+      const teammateStop = !!idleTeammates?.size && row.subtype === "stop_hook_summary" && row.preventedContinuation === false;
+      if (row.subtype !== "turn_duration" && !teammateStop) continue;
+      const summary = teammateStop ? row : history.get(row.parentUuid);
+      if (!summary && start > 0 && uuid.test(String(row.parentUuid))) needsEarlier = true;
+      if (summary?.subtype !== "stop_hook_summary") continue;
+      let parent = summary.parentUuid;
+      // 汇总与轮次标识之间的父链可能经过原生附件和工具结果。
+      let success = false;
+      for (let depth = 0; parent && depth < 1024; depth++) {
+        const previous = history.get(parent);
+        if (!previous) {
+          if (start > 0 && uuid.test(String(parent))) needsEarlier = true;
+          break;
+        }
+        if (previous.uuid === row.uuid) break;
+        if (previous.type === "assistant" && previous.message?.stop_reason === "end_turn" &&
+            !previous.isApiErrorMessage && !previous.isAbortedMidStream) success = true;
+        if (prompt(previous) && previous.promptId) {
+          const ended = Date.parse(row.timestamp);
+          if (success && candidates.has(previous.promptId) && Number.isFinite(ended)) {
+            const expected = idleTeammates?.get(previous.promptId);
+            if (teammateStop) {
+              const name = expected?.size ? teammateIdleMessage(previous) : undefined;
+              const idleAt = name ? expected?.get(name) : undefined;
+              const receivedAt = Date.parse(previous.timestamp);
+              if (!name || idleAt === undefined || !Number.isFinite(receivedAt) || receivedAt < idleAt) break;
+              const receipts = teammateReceipts.get(previous.promptId) ?? new Set<string>();
+              receipts.add(name);
+              teammateReceipts.set(previous.promptId, receipts);
+              // 命名队友处理空闲消息的父轮没有 turn_duration。按原轮的每位队友确认收件后结算。
+              if (receipts.size === expected?.size) completed.set(previous.promptId, ended);
+              break;
+            }
+            if (expected?.size) break;
+            completed.set(previous.promptId, ended);
+            if (taskNotification(previous)) taskNotifications.add(previous.promptId);
+            if (Number.isSafeInteger(row.pendingBackgroundAgentCount) && row.pendingBackgroundAgentCount > 0)
+              backgroundCounts.set(previous.promptId, row.pendingBackgroundAgentCount);
+            else backgroundCounts.delete(previous.promptId);
+          }
+          break;
+        }
+        parent = previous.parentUuid;
+      }
+    }
+    let waitingForBackground: string | undefined;
+    for (const [id, count] of backgroundCounts) {
+      const ended = completed.get(id)!;
+      const launches = [...(backgroundLaunches.get(id) ?? [])];
+      const receipts = launches.flatMap(([agent, tool]) => {
+        const receipt = backgroundReceipts.get(agent);
+        return receipt?.tool === tool ? [receipt.finished] : [];
+      });
+      if (receipts.length === launches.length && receipts.filter(finished => finished >= ended).length >= count) {
+        completed.set(id, Math.max(ended, ...receipts));
+      } else {
+        completed.delete(id);
+        waitingForBackground = id;
+        if (start > 0 && launches.length < count) needsEarlier = true;
+      }
+    }
+    return { resolved, interrupted, completed, taskNotifications, waitingForBackground, needsEarlier };
+  }
   async #resolve(){
     const root=await realpath(this.configRoot).catch(error=>{if(error.code==="ENOENT")return undefined;throw error;});if(!root)return undefined;
     const projects=path.join(root,"projects");let info;
@@ -78,7 +291,7 @@ export class ClaudeTranscriptHistory {
       try{
         const parent=await lstat(directory);if(!parent.isDirectory()||parent.isSymbolicLink())throw Error("Claude历史项目不是固定普通目录。");
         const stat=await lstat(file);if(!stat.isFile()||stat.isSymbolicLink())throw Error("Claude固定历史不是普通文件。");return file;
-      }catch(error){if((error as NodeJS.ErrnoException).code==="ENOENT")return undefined;throw error;}
+      }catch(error){if(["ENOENT","ENAMETOOLONG"].includes((error as NodeJS.ErrnoException).code??""))return undefined;throw error;}
     };
     for(const key of keys){const file=await candidate(key);if(file)return file;}
     // 不枚举会话内容；较长目录的提供方编码可变，只按本次UUID查普通项目目录。

@@ -7,12 +7,14 @@ import path from "node:path";
 import {codexWorkbench} from "./codex-workbench.ts";
 import {closeApplication} from "../../desktop/tests/navigation.ts";
 import {machineBinary} from "../../desktop/tests/acceptance-paths.ts";
+import {desktopTestSessionEnabled} from "../../desktop/scripts/desktop-test-policy.mjs";
 
 export type WorkbenchSurface="desktop"|"stdio"|"codex";
 export type WorkbenchObserver=(method:string,args:any[],run:()=>Promise<any>)=>Promise<any>;
 
 /** 分别装配桌面与MCP的真实工作面，观察器只控制测试边界，不替代业务执行。 */
-export async function openWorkbenchHost(surface:WorkbenchSurface,page:Page,environment:NodeJS.ProcessEnv,observe:WorkbenchObserver=(_method,_args,run)=>run()) {
+export async function openWorkbenchHost(surface:WorkbenchSurface,page:Page,environment:NodeJS.ProcessEnv,observe:WorkbenchObserver=(_method,_args,run)=>run(),messages?:"send"|"draft"|"openai",openArguments:Record<string,unknown>={}) {
+  requireDesktopWorkbench(surface);
   const root=path.resolve("../..");
   const env=Object.fromEntries(Object.entries(environment).filter((entry):entry is [string,string]=>entry[1]!==undefined));
   let app:ElectronApplication|undefined,client:any,server:Server|undefined,view:Page|FrameLocator;
@@ -58,7 +60,7 @@ export async function openWorkbenchHost(surface:WorkbenchSurface,page:Page,envir
         transport.stderr?.on("data",()=>{});
         await client.connect(transport);
       }
-      const initial=await client.callTool({name:"hetu_open_app",arguments:{}}),tools=await client.listTools();
+      const initial=await client.callTool({name:"hetu_open_app",arguments:openArguments}),tools=await client.listTools();
       const uri=tools.tools.find((item:any)=>item.name==="hetu_open_app")._meta.ui.resourceUri;
       const resource=await client.readResource({uri});
       const host=await build({entryPoints:["tests/host.ts"],bundle:true,write:false,format:"esm",target:"es2022"});
@@ -76,10 +78,19 @@ export async function openWorkbenchHost(surface:WorkbenchSurface,page:Page,envir
         } catch(error) {response.writeHead(500);response.end(String(error));}
       });
       await new Promise<void>(resolve=>server!.listen(0,"127.0.0.1",resolve));
-      await page.addInitScript(value=>Object.assign(window,value),{viewHtml:resource.contents[0].text,initialTask:initial,realTask:true,workbenchMode:true});
+      await page.addInitScript(value => Object.assign(window, value), {
+        viewHtml: resource.contents[0].text, initialTask: initial, realTask: true, workbenchMode: true,
+        testMessages: messages !== undefined,
+        testLocalDrafts: messages === "draft",
+        testExtensions: messages === "openai",
+      });
       await page.goto("http://127.0.0.1:"+(server.address() as {port:number}).port);view=page.frameLocator("iframe");
       await expect(view.locator("#root")).toBeVisible();
     }
     return {app,page,view,close};
   } catch(error) {await close();throw error;}
+}
+
+export function requireDesktopWorkbench(surface: WorkbenchSurface) {
+  test.skip(surface === "desktop" && !desktopTestSessionEnabled(), "本机真实桌面验收须由作者明确安排。");
 }

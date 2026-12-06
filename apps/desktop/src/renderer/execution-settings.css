@@ -58,7 +58,7 @@
 .bots-settings-row strong { display:block; font-weight:500; font-size:13px; }
 .bots-settings-row small { display:flex; align-items:center; flex-wrap:wrap; column-gap:12px; color:var(--muted); font-size:12px; }
 .bots-settings-row > svg { flex:none; color:var(--muted); }
-.bots-settings-detail .bot-settings-content { max-width:100%; }
+.bots-settings-detail .bot-settings-content { width:100%; max-width:680px; margin:0 auto; }
 .bots-settings-detail .bot-settings-screen { padding:8px 0 24px; }
 .bots-settings-detail .bot-setting-row { min-height:36px; }
 .bots-settings-detail .bot-settings-path { padding:0 0 16px; }

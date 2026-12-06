@@ -6,7 +6,7 @@ import {closeHistory} from "@tiptap/pm/history";
 import {Slice,type Node as DocumentNode} from "@tiptap/pm/model";
 import {Plugin,TextSelection} from "@tiptap/pm/state";
 import type {EditorView} from "@tiptap/pm/view";
-import {contextText,Icon,useContextMenu,type ContextKey} from "@hetu/workbench-ui";
+import {contextText,Icon,useContextMenu,type ContextKey,type ContextMenuItem} from "@hetu/workbench-ui";
 import {validateSkillRefs,type AgentSkillRef} from "../shared/agent-skills.ts";
 import type {AgentPromptInput} from "./agent-prompt-input.ts";
 import {promptContent,promptLeafText,promptSkillRefs,promptText,promptTextOffset,promptTextPosition,skillLabel,SKILL_NODE} from "./agent-prompt-document.ts";
@@ -52,9 +52,9 @@ function select(editor:Editor,from:number,to=from){
  const doc=editor.state.doc;editor.view.dispatch(editor.state.tr.setSelection(TextSelection.create(doc,promptTextPosition(doc,from),promptTextPosition(doc,to,from===to?"before":"after"))));
 }
 const sameRefs=(a:readonly AgentSkillRef[],b:readonly AgentSkillRef[])=>a.length===b.length&&a.every(skill=>b.some(other=>skill.name===other.name&&skill.path===other.path));
-type Props={scope:string;value:string;skills?:readonly AgentSkillRef[];label:string;placeholder:string;onChange(text:string,skills:AgentSkillRef[]):void;onSelect():void;onFocus():void;onBlur():void;onKeyDown(event:React.KeyboardEvent):void;onCompositionStart():void;onCompositionEnd():void;onError(message:string):void;"aria-autocomplete"?:"list";"aria-controls"?:string;"aria-activedescendant"?:string};
+type Props={quickCommandItems?():ContextMenuItem[];scope:string;value:string;skills?:readonly AgentSkillRef[];label:string;placeholder:string;onChange(text:string,skills:AgentSkillRef[]):void;onSelect():void;onFocus():void;onBlur():void;onKeyDown(event:React.KeyboardEvent):void;onCompositionStart():void;onCompositionEnd():void;onError(message:string):void;"aria-autocomplete"?:"list";"aria-controls"?:string;"aria-activedescendant"?:string};
 
-/** 与Orca共用Tiptap纯文字模型；私有草稿仍只保存原文及确切技能路径。 */
+/** 使用 Tiptap 纯文字模型；私有草稿仍只保存原文及确切技能路径。 */
 export const AgentPromptEditor=forwardRef<AgentPromptInput,Props>(function AgentPromptEditor(props,inputRef){
  const live=useRef(props);live.current=props;
  const showMenu=useContextMenu();
@@ -128,6 +128,7 @@ export const AgentPromptEditor=forwardRef<AgentPromptInput,Props>(function Agent
   const {doc,selection}=editor.state,text=promptText(doc,selection.from,selection.to),t=(key:string)=>contextText("context."+key as ContextKey);
   const current=()=>mounted()&&!editor.view.composing&&editor.state.doc.eq(doc)&&editor.state.selection.eq(selection);
   const requireCurrent=()=>{if(!current())throw Error("输入已变化，请重新打开菜单。");editor.view.focus();};
+  const commands=live.current.quickCommandItems?.()??[];
   showMenu(event,t("input"),[
    {id:"undo",label:t("undo"),shortcut:contextShortcut("Z"),disabled:!editor.can().undo(),action:()=>{requireCurrent();editor.commands.undo();}},
    {id:"redo",label:t("redo"),shortcut:contextShortcut("Z",true),disabled:!editor.can().redo(),action:()=>{requireCurrent();editor.commands.redo();}},
@@ -138,6 +139,8 @@ export const AgentPromptEditor=forwardRef<AgentPromptInput,Props>(function Agent
    {id:"delete",label:t("delete"),disabled:selection.empty,action:()=>{requireCurrent();editor.commands.deleteSelection();}},
    {id:"clipboard",separator:true},
    {id:"select-all",label:t("select_all"),shortcut:contextShortcut("A"),action:()=>{requireCurrent();editor.commands.selectAll();}},
+   ...(commands.length ? [{id:"quick-command-separator",separator:true} as const,
+     {id:"quick-commands",label:"快捷命令",icon:"zap",children:commands} as const] : []),
   ],{onDismiss:()=>{if(current())editor.view.focus();},onError:error=>live.current.onError(error.message)});
  }
  return <><AgentPromptView owned={owned}/><EditorContent editor={editor} className="agent-prompt-host" onContextMenu={openMenu} onKeyDownCapture={event=>{props.onKeyDown(event);if(contextKey(event))openMenu(event);}} onCompositionStart={props.onCompositionStart} onCompositionEnd={()=>{props.onCompositionEnd();setComposition(value=>value+1);}}/></>;

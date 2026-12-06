@@ -3,24 +3,24 @@
   "generated_by": "tools/sync-capability-map.py",
   "meaning": "source_wired仅表示源码合同和入口已连线；不证明安装、运行、跨平台或端到端通过。执行时先inspect实际能力。",
   "sources": {
-    "contracts/actions.json": "5e6e146a51b8b5af760fe3fb7a5e719920a008d8cbc93201743e7c415b830e64",
+    "contracts/actions.json": "cd41327b29f60ef341ec95b0a000a55af92dd97c7e3091b1eeefd4e6b28ab87c",
     "contracts/tools/catalog.json": "a1100dc64123b433d7dd69019d245264abab3027be25db639ef5cbaf90066dd6",
     "core/src/application/agent_operations.rs": "21cceeca50ce1e332223649a66fcbe971b3ad2a5ea7d27051655b723978ba247",
-    "core/src/application/creative_tasks.rs": "101bbc0730f7947b04b9d923e8763e3d7d265fa4603140f31a90cc5c7af9970e",
+    "core/src/application/creative_tasks.rs": "0035a2be6ce98b6a437c5ebde4d5227c5349fb271211e03eed77b80086c08b5b",
     "core/src/application/mod.rs": "6a8bde3196c0231089bbbcb2fd5f8a6087739e4f8b9787c188f91fb4cf61ba57",
-    "core/src/application/work_scope.rs": "4184101402f5ebb61719c7ae437222e30f24cee89a1e49f38f7b1b71738d257e",
+    "core/src/application/work_scope.rs": "a0a15b05b5cd24e28e399244992abbe3f0483765f3624e7185284e284a0d1736",
     "core/src/collaboration/authoring.rs": "914bcf0652ea0b2fa5a4d79b4dc443c36ab1ced6e7f4621be83132d83f47ce18",
     "core/src/execution.rs": "92c0f3f9b0f5b8bd20f233e7330b8159a441a9cb21bc3f8eda2054e41dca6a3e",
-    "core/src/local_settings.rs": "1bfc55591cbd1c44618c55588f643d752a6ec975f3cf81a711b5eb1bc45a4650",
+    "core/src/local_settings.rs": "5b035c2f6b3063bfca76afae55d0e0ab9c2b404b3626fefa93d4d07413699e9d",
     "integrations/catalog.json": "c3b605b329f352f881a7acbc84e12f1b548830e0b912ba0e1628924401f130af",
     "tools/hetu-skills/base/skills/hetu-artwork/SKILL.md": "c36083101e25c4d79945075920ed5b53b40a63c9d4fe731186f57ede831b5a2c",
     "tools/hetu-skills/base/skills/hetu-book-create/SKILL.md": "7458c3f3b4a25c671e235a7c81f00ca6d61856c04b70adced108ed16f5c16f01",
     "tools/hetu-skills/base/skills/hetu-book-profile/SKILL.md": "f8cd6765f34f775e1c55679a8a29f44b76ed7a356b6e7d5c09b27f361d911020",
     "tools/hetu-skills/base/skills/hetu-cover/SKILL.md": "47ac69faa6573aec77b6bf3ac2c50039a11ecba54ba78a084db33f9f29da5b25",
     "tools/hetu-skills/base/skills/hetu-draft/SKILL.md": "5512787ab6d8c5adcf3198ab9b86ac62dfa87f8493d975125040bc8743366bc6",
-    "tools/hetu-skills/base/skills/hetu-drama/SKILL.md": "4b6e9e54da4ad340135ed13be517592cff32e2618d6d4f2665f60761bf7d1227",
+    "tools/hetu-skills/base/skills/hetu-drama/SKILL.md": "a0b53fdd9dd526f8fbb5d3246f4f86a91e0e19385359c00bc2befbba74251663",
     "tools/hetu-skills/base/skills/hetu-import/SKILL.md": "06b645d541d52c16ae0bbb3a3ba8e3502e54d015d0fdefb964ce777e7bd60cfd",
-    "tools/hetu-skills/base/skills/hetu-manage/SKILL.md": "a77dfa62fc50633389e39778fa69e49c092c71f1bc0ec9bf838b00111777d1a2",
+    "tools/hetu-skills/base/skills/hetu-manage/SKILL.md": "e53f20572f2d58fc7e1688e84e4a9317726c7dc7fbe837d9b77a6ff54c3f2001",
     "tools/hetu-skills/base/skills/hetu-outline/SKILL.md": "bcbc5c66aee7ec6db81e99fb1c71ff3aeb3e63783ba326238666b2744fd05ecc",
     "tools/hetu-skills/base/skills/hetu-resources/SKILL.md": "fe17742a95a99b45874f510609d41fdf83689070473e63489aba26447d1e2fde",
     "tools/hetu-skills/base/skills/hetu-revise/SKILL.md": "8ff54e108036c68d84eed37c342268810828d2091ec1f46ebd1522738fa9a5e1",
@@ -423,6 +423,18 @@
         "全剧→分集→场次；专业规划按实际插件能力保存",
         "固定Fountain任务起草、意见及同任务返工",
         "分集入口回读正文与来源；采纳后增量更新，完整范围单独验收"
+      ]
+    },
+    {
+      "goal": "比较短剧跨集改动与镜头复用",
+      "skill": "hetu-drama",
+      "entry": "hetu.creative_tasks.preview_prompt",
+      "path": [
+        "用 drama_change_impact 固定起始分集、作者选段及获权来源",
+        "沿原任务回读起始范围，核对制作映射、片段范围与缺项",
+        "同一批次提交两份 Markdown 大纲候选",
+        "回读确切批次、剧本当前性与所选方案",
+        "沿已保存意见及获权范围准备返工，按原键恢复"
       ]
     },
     {
@@ -7311,6 +7323,30 @@
                   "sha256"
                 ]
               },
+              "video_feedback_ref": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "feedback_id": {
+                    "type": "string",
+                    "pattern": "^vfeedback_[0-9a-f-]{36}$"
+                  },
+                  "revision": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9007199254740991
+                  },
+                  "sha256": {
+                    "type": "string",
+                    "pattern": "^[a-f0-9]{64}$"
+                  }
+                },
+                "required": [
+                  "feedback_id",
+                  "revision",
+                  "sha256"
+                ]
+              },
               "outline_id": {
                 "type": "string",
                 "pattern": "^outline_[0-9a-f-]{36}$"
@@ -7326,6 +7362,9 @@
               }
             },
             "dependentRequired": {
+              "video_feedback_ref": [
+                "media_ref"
+              ],
               "outline_revision": [
                 "outline_id"
               ],
@@ -7940,12 +7979,18 @@
                   "chat_font_size": {
                     "type": "integer",
                     "minimum": 12,
-                    "maximum": 20
+                    "maximum": 28
                   },
                   "code_font_size": {
                     "type": "integer",
                     "minimum": 10,
-                    "maximum": 18
+                    "maximum": 24
+                  },
+                  "chat_line_height": {
+                    "type": "number",
+                    "minimum": 1.2,
+                    "maximum": 2.2,
+                    "multipleOf": 0.01
                   },
                   "chat_width": {
                     "type": "string",
@@ -12487,7 +12532,7 @@
     },
     {
       "action": "hetu.video.media.save",
-      "purpose": "登记分集固定媒体与声明时基，接收不代表选用",
+      "purpose": "登记分集固定媒体、流时基及可选场次与复用依据",
       "group": "视频工程",
       "effect": "submit",
       "routes": [
@@ -12712,7 +12757,7 @@
     },
     {
       "action": "hetu.video.delivery.preview",
-      "purpose": "核对选择的固定媒体并准备基础文件交付清单",
+      "purpose": "核对固定媒体与复用来源并准备基础文件交付清单",
       "group": "视频工程",
       "effect": "read",
       "routes": [

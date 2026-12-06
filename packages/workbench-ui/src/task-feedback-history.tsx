@@ -8,14 +8,22 @@ export type TaskFeedbackTarget=
  |{kind:"working_copy";working_copy_ref:Record<string,unknown>;range?:MappedSelection}
  |{kind:"context";context_ref:{context_id:string;sha256:string};range?:MappedSelection};
 import type {FeedbackRef} from "./task-reference.ts";
-export type TaskFeedbackEntry={feedback:{task_ref:FeedbackTaskRef;feedback_id:string;sequence:number;intent:"preference"|"request_changes";public_comment:string;target_refs:TaskFeedbackTarget[]};feedback_ref:FeedbackRef;reported_result_refs:unknown[];author_acceptance:"not_implied"};
+type FeedbackClip = {
+ kind:"video_clip";
+ work_ref:{workspace_id:string;kind:string;object_id:string};
+ media_ref:{media_id:string;revision:number;sha256:string};
+ start_tick:number;
+ end_tick:number;
+};
+export type TaskFeedbackEntry={feedback:{task_ref:FeedbackTaskRef;feedback_id:string;sequence:number;intent:"preference"|"request_changes";public_comment:string;target_refs:TaskFeedbackTarget[];reuse_clips?:FeedbackClip[]};feedback_ref:FeedbackRef;reported_result_refs:unknown[];author_acceptance:"not_implied"};
 export type TaskFeedbackPage={feedback:TaskFeedbackEntry[];feedback_head:FeedbackRef|null;next_cursor:string|null};
 const taskKey=(task:FeedbackTaskRef)=>JSON.stringify([task.scope_ref.kind,task.scope_ref.id,task.task_id,task.request_revision,task.sha256]);
 const refKey=(ref:FeedbackRef|null)=>JSON.stringify(ref&&[ref.feedback_id,ref.sha256]);
 
 /** 只读原任务意见；分页与返稿事实来自Core，不在页面增加处理决定。 */
-export function TaskFeedbackHistory({task,read,filter,onPosition,onContinue,onCopy,continueLabel,revision,available=true,disabled=false,language="zh-CN"}:{
+export function TaskFeedbackHistory({task,read,filter,renderDetails,onPosition,onContinue,onCopy,continueLabel,revision,available=true,disabled=false,language="zh-CN"}:{
  task:FeedbackTaskRef;read(after?:string,signal?:AbortSignal):Promise<TaskFeedbackPage>;filter?(target:TaskFeedbackTarget):boolean;
+ renderDetails?(entry:TaskFeedbackEntry):React.ReactNode;
  onPosition?(target:TaskFeedbackTarget):void;revision?:string;available?:boolean;disabled?:boolean;language?:string;
  onContinue?(entry:TaskFeedbackEntry):void;onCopy?(entry:TaskFeedbackEntry):void;continueLabel?:string;
 }){
@@ -76,6 +84,7 @@ export function TaskFeedbackHistory({task,read,filter,onPosition,onContinue,onCo
    <div className="feedback-history-list">{entries.map(entry=><article aria-label={`${english?"Feedback":"意见"} ${entry.feedback.sequence}`} key={entry.feedback_ref.feedback_id}>
     <header><h4>{english?"Feedback":"意见"} {entry.feedback.sequence}</h4><span className="muted">{labels[state(entry)]}</span></header>
     <p className="feedback-history-comment">{entry.feedback.public_comment}</p>
+    {renderDetails?.(entry)}
     {entry.feedback.target_refs.filter(target=>!filter||filter(target)).map((target,index)=>{
      const region=target.kind==="candidate"?target.image_region:undefined;
      return <div className="feedback-history-target" key={index}>

@@ -67,8 +67,9 @@ test("作品插件按小说、剧本和视频筛选，管理保留全集，错�
     }
     await check("novel");
     const pluginHint = page.locator(".profile-plugins");
-    await pluginHint.locator("summary").click();
-    await pluginHint.getByRole("button", { name: "小说专用", exact: true }).click();
+    await pluginHint.locator("summary").press("Enter");
+    const novelPlugin = pluginHint.getByRole("button", { name: "小说专用", exact: true });
+    await novelPlugin.press("Enter");
     await expect.poll(() => application.windows().some(p => p.url().startsWith("hetu-plugin://"))).toBe(true);
     const pluginPage = application.windows().find(p => p.url().startsWith("hetu-plugin://"))!;
     await expect(pluginPage.getByRole("heading", { name: "小说专用", exact: true })).toBeVisible();
@@ -85,7 +86,8 @@ test("作品插件按小说、剧本和视频筛选，管理保留全集，错�
     })).toContain("此插件不适用于当前作品");
     expect(pluginPage.url()).toBe(originalURL);
     await expect(pluginPage.getByRole("heading", { name: "小说专用", exact: true })).toBeVisible();
-    await page.getByRole("button", { name: "返回工作台", exact: true }).click();
+    await page.getByRole("button", { name: "返回工作台", exact: true }).press("Enter");
+    await expect(novelPlugin).toBeFocused();
     await select("独立剧本");
     await check("drama");
     await select("独立视频");

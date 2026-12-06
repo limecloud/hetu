@@ -7,12 +7,15 @@ import {manuscriptFormat, manuscriptVisibleText} from "./manuscript-format.ts";
 import {readingProfile, readingStyle, type ReadingKind} from "./reading.ts";
 
 function compactRows(rows: ManuscriptDifference[]) {
+  const contextChunkSize = 16 * 1024;
   const compact: ManuscriptDifference[] = [];
   for (const row of rows) {
     const previous = compact.at(-1);
     const canMerge = previous && previous.kind === row.kind
       && (!previous.before || !row.before || previous.before.to === row.before.from)
-      && (!previous.after || !row.after || previous.after.to === row.after.from);
+      && (!previous.after || !row.after || previous.after.to === row.after.from)
+      && (previous.before?.text.length ?? 0) + (row.before?.text.length ?? 0) <= contextChunkSize
+      && (previous.after?.text.length ?? 0) + (row.after?.text.length ?? 0) <= contextChunkSize;
     if (!canMerge) { compact.push(row); continue; }
     compact[compact.length - 1] = {
       kind: row.kind,
@@ -34,6 +37,7 @@ export function ManuscriptComparison({before, after, beforeLabel = "前稿", aft
   }, [before, after, format, title]);
   const large = before.length + after.length > 512 * 1024 || result.rows.length > 2000;
   const rows = useMemo(() => large ? compactRows(result.rows) : result.rows, [large, result.rows]);
+  const paired = useMemo(() => result.rows.filter(row => row.before && row.after), [result.rows]);
   const [full, setFull] = useState(false), [sync, setSync] = useState(true), [expanded, setExpanded] = useState<Set<number>>(() => new Set());
   const [side, setSide] = useState<"before" | "after">("before");
   const first = useRef<ManuscriptReadingHandle>(null), second = useRef<ManuscriptReadingHandle>(null), syncing = useRef(false);
@@ -58,18 +62,18 @@ export function ManuscriptComparison({before, after, beforeLabel = "前稿", aft
     if (!node || Number(node.dataset.sourceFrom) >= block.to) return;
     return node.getBoundingClientRect().top - handle.scroll.getBoundingClientRect().top + handle.scroll.scrollTop;
   }
-  function synchronize(side: "before" | "after") {
+  function synchronize(side: "before" | "after", switchingSide = false) {
     if (!sync || syncing.current) return;
     const source = (side === "before" ? first : second).current, target = (side === "before" ? second : first).current;
     if (!source?.scroll?.clientHeight || !target?.scroll?.clientHeight || !source.reader || !target.reader) return;
+    if (!switchingSide && getComputedStyle(target.scroll).visibility === "hidden") return;
     const other = side === "before" ? "after" : "before";
     // 场次／段落的实际顶端随当前字体重新度量，绝不按全文高度比例映射。
     const sourceSpans = source.reader.querySelectorAll<HTMLElement>("[data-source-from]"), targetSpans = target.reader.querySelectorAll<HTMLElement>("[data-source-from]");
-    const paired = rows.filter(row => row[side] && row[other]);
     let low = 0, high = paired.length;
     while (low < high) {
       const mid = (low + high) >> 1, top = blockTop(source, paired[mid][side]!, sourceSpans);
-      if (top === undefined || top <= source.scroll.scrollTop + 24) low = mid + 1; else high = mid;
+      if (top === undefined || top <= source.scroll.scrollTop) low = mid + 1; else high = mid;
     }
     const position = (index: number) => {
       const row = paired[index]; if (!row) return;
@@ -80,14 +84,19 @@ export function ManuscriptComparison({before, after, beforeLabel = "前稿", aft
     anchor ??= next;
     if (!anchor) return;
     const fraction = next && next.from > anchor.from ? Math.max(0, Math.min(1, (source.scroll.scrollTop - anchor.from) / (next.from - anchor.from))) : 0;
-    const top = anchor.to + (next ? fraction * (next.to - anchor.to) : Math.max(0, source.scroll.scrollTop - anchor.from));
+    const top = source.scroll.scrollTop === 0 ? 0
+      : anchor.to + (next ? fraction * (next.to - anchor.to) : Math.max(0, source.scroll.scrollTop - anchor.from));
     syncing.current = true; target.scroll.scrollTop = top;
     requestAnimationFrame(() => {syncing.current = false;});
+  }
+  function switchSide(next: "before" | "after") {
+    if (next === side) return;
+    synchronize(side, true);
+    setSide(next);
   }
   function passage(block: DiffBlock | undefined, label: string) {
     if (!block) return <p className="muted">{en ? "No text" : "此处无内容"}</p>;
     const text = block.text.replace(/(?:\r\n|\r|\n)+$/, "");
-    if (large) return <pre className="comparison-plain-passage" aria-label={label}>{text}</pre>;
     return format === "fountain" ? <ScreenplayText text={text} title=""/> : <ManuscriptText text={text} title={block.from === 0 ? title : undefined} format={format === "markdown" ? "markdown" : "plain"} novel={kind === "novel"} aria-label={label}/>;
   }
   const groups: React.ReactNode[] = [];
@@ -108,17 +117,17 @@ export function ManuscriptComparison({before, after, beforeLabel = "前稿", aft
     <div className="comparison-tools"><span role="status">{count ? en ? `${count} changed passages` : `${count} 组改动` : en ? "Text is identical" : "正文相同"}</span>
       <button type="button" aria-pressed={!full} onClick={() => setFull(false)}>{en ? "Changes and context" : "改动与上下文"}</button>
       <button type="button" aria-pressed={full} onClick={() => setFull(true)}>{en ? "Full text" : "全部正文"}</button>
-      {full && !large && <label><input type="checkbox" checked={sync} onChange={event => setSync(event.target.checked)}/>{en ? "Sync scrolling" : "同步滚动"}</label>}
+      {full && <label><input type="checkbox" checked={sync} onChange={event => setSync(event.target.checked)}/>{en ? "Sync scrolling" : "同步滚动"}</label>}
     </div>
     {result.coarse && <p role="status" className="muted">{en ? "Large changes are shown as full passages. Review both texts." : "大段改动按整段展示，请核对两侧完整内容。"}</p>}
     {full && <div className="comparison-side-switch" role="group" aria-label={en ? "Displayed text" : "全文显示"}>
-      <button type="button" aria-pressed={side === "before"} onClick={() => setSide("before")}>{beforeLabel}</button>
-      <button type="button" aria-pressed={side === "after"} onClick={() => setSide("after")}>{afterLabel}</button>
+      <button type="button" aria-pressed={side === "before"} onClick={() => switchSide("before")}>{beforeLabel}</button>
+      <button type="button" aria-pressed={side === "after"} onClick={() => switchSide("after")}>{afterLabel}</button>
     </div>}
     <div className="comparison-labels"><h3>{beforeLabel}</h3><h3>{afterLabel}</h3></div>
     {full ? <div className="comparison-full">
-      <div data-side="before">{large ? <pre className="comparison-plain-passage" aria-label={beforeLabel}>{before}</pre> : <ManuscriptReading ref={first} text={before} title={title} label={beforeLabel} format={format} kind={kind} preferences={preferences} changes={marks.before} changeKind="delete" onScroll={() => synchronize("before")}/>}</div>
-      <div data-side="after">{large ? <pre className="comparison-plain-passage" aria-label={afterLabel}>{after}</pre> : <ManuscriptReading ref={second} text={after} title={title} label={afterLabel} format={format} kind={kind} preferences={preferences} changes={marks.after} changeKind="insert" onScroll={() => synchronize("after")}/>}</div>
+      <div data-side="before"><ManuscriptReading ref={first} text={before} title={title} label={beforeLabel} format={format} kind={kind} preferences={preferences} changes={marks.before} changeKind="delete" onScroll={() => synchronize("before")}/></div>
+      <div data-side="after"><ManuscriptReading ref={second} text={after} title={title} label={afterLabel} format={format} kind={kind} preferences={preferences} changes={marks.after} changeKind="insert" onScroll={() => synchronize("after")}/></div>
     </div> : null}<div className="comparison-changes">{groups}</div>
   </section>;
 }

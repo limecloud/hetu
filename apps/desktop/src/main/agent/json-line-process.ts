@@ -3,6 +3,12 @@ import {StringDecoder} from "node:string_decoder";
 import {terminateExternalChild} from "./external-child-lifecycle.ts";
 
 type Pending={resolve(value:any):void;reject(error:Error):void;timer:NodeJS.Timeout;received?(value:any):void};
+export class JsonRpcResponseError extends Error {
+  constructor() {
+    super("提供方拒绝协议请求。");
+  }
+}
+
 /** 有界JSONL传输。请求超时不重发；进程退出与请求失败分别反馈给应用层。 */
 export class JsonLineProcess {
   #child:ChildProcessWithoutNullStreams;#pending=new Map<string,Pending>();#next=0;#buffer="";#decoder=new StringDecoder("utf8");#exit:Promise<void>;#closed=false;#failure?:Error;
@@ -19,7 +25,17 @@ export class JsonLineProcess {
           if(value.type==="control_response"&&value.response){const key=String(value.response.request_id),pending=this.#pending.get(key);if(pending){this.#pending.delete(key);clearTimeout(pending.timer);value.response.subtype==="error"?pending.reject(Error("提供方拒绝控制请求。")):this.#resolve(pending,value.response.response??{});continue;}}
           const key=String(value.id),pending=this.#pending.get(key);
           if(pending&&value.method===undefined&&(Object.hasOwn(value,"result")||Object.hasOwn(value,"error")||value.type==="response")){
-            this.#pending.delete(key);clearTimeout(pending.timer);value.error||value.success===false?pending.reject(Error("提供方拒绝协议请求。")):this.#resolve(pending,value.result??value.data??value);
+            this.#pending.delete(key);
+            clearTimeout(pending.timer);
+            if (value.error || value.success === false || value.jsonrpc === "2.0" && Object.hasOwn(value, "error")) {
+              const error = value.error;
+              const valid = value.jsonrpc === "2.0" && value.id === key && !Object.hasOwn(value, "result")
+                && error && typeof error === "object" && !Array.isArray(error)
+                && Number.isSafeInteger(error.code) && typeof error.message === "string";
+              pending.reject(valid ? new JsonRpcResponseError() : Error("提供方拒绝协议请求。"));
+            } else {
+              this.#resolve(pending, value.result ?? value.data ?? value);
+            }
           }else options.message(value);
         }
         if(Buffer.byteLength(this.#buffer)>1024*1024)throw Error("外部协议未闭合帧超过1MiB。");

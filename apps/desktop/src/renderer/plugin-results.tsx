@@ -8,16 +8,17 @@ type Summary = { object_id: string; title: string; revision: number; sha256: str
 export function PluginResults({ owner, title, enabled, back, selection }: { owner: string; title: string; enabled: boolean; back(): void; selection?:PluginResultReference }) {
   const [query, setQuery] = useState(""), [items, setItems] = useState<Summary[]>(),
     [cursor, setCursor] = useState<string>(), [busy, setBusy] = useState(false),
-    [error, setError] = useState(""), [notice, setNotice] = useState(""),
+    [error, setError] = useState<{message: string; version?: Summary}>(), [notice, setNotice] = useState(""),
     [preview, setPreview] = useState<{ object: Summary; content: string }>();
   const generation = useRef(0);
+  const previewHeading = useRef<HTMLHeadingElement>(null);
   function invalidate() {
     generation.current++; setItems(undefined); setCursor(undefined); setPreview(undefined);
-    setBusy(false); setError(""); setNotice("");
+    setBusy(false); setError(undefined); setNotice("");
   }
   async function load(more = false, term = query, fixed?:PluginResultReference) {
     const request = ++generation.current;
-    setBusy(true); setError(""); setNotice("");
+    setBusy(true); setError(undefined); setNotice("");
     if (!more) { setItems(undefined); setCursor(undefined); setPreview(undefined); }
     try {
       if(fixed){
@@ -34,15 +35,16 @@ export function PluginResults({ owner, title, enabled, back, selection }: { owne
       setCursor(result.next_cursor ?? undefined);
     } catch (e) {
       if (request !== generation.current) return;
-      setCursor(undefined); setError((e as Error).message);
+      setCursor(undefined); setError({message: (e as Error).message});
     } finally { if (request === generation.current) setBusy(false); }
   }
   useEffect(() => { void load(false,"",selection); return () => { generation.current++; }; }, [owner,selection?.object_id,selection?.revision,selection?.sha256]);
-  async function act(action: () => Promise<void>) {
+  useEffect(() => { if (preview) previewHeading.current?.focus(); }, [preview]);
+  async function act(action: () => Promise<void>, version?: Summary) {
     const request = ++generation.current;
-    setBusy(true); setError(""); setNotice("");
+    setBusy(true); setError(undefined); setNotice("");
     try { await action(); }
-    catch (e) { if (request === generation.current) setError((e as Error).message); }
+    catch (e) { if (request === generation.current) setError({message: (e as Error).message, version}); }
     finally { if (request === generation.current) setBusy(false); }
   }
   async function readExport(object: Pick<Summary,"object_id"|"revision"|"sha256">) {
@@ -52,11 +54,13 @@ export function PluginResults({ owner, title, enabled, back, selection }: { owne
     if (result.sha256 !== object.sha256||result.object?.object_id!==object.object_id||result.object?.revision!==object.revision||result.object?.owner_plugin_id!==owner) throw new Error("成果归属或版本不一致，请重新读取原成果。");
     return {object:{...object,title:result.object.title},content:result.content};
   }
-  async function show(object: Summary) {
-    setPreview(undefined);
-    const request = generation.current;
-    const original=await readExport(object);
-    if (request === generation.current) setPreview(original);
+  function openVersion(object: Summary) {
+    void act(async () => {
+      setPreview(undefined);
+      const request = generation.current;
+      const original = await readExport(object);
+      if (request === generation.current) setPreview(original);
+    }, object);
   }
   async function handoff() {
     const request = generation.current;
@@ -65,30 +69,39 @@ export function PluginResults({ owner, title, enabled, back, selection }: { owne
     } : {});
     if (request === generation.current) setNotice(desktop.agentSessionHost ? "已放入当前会话草稿，请核对后发送。" : "已复制插件成果的协作请求。");
   }
+  const failedVersion = error?.version;
   return <section className="plugin-results" aria-label="插件成果">
     <div className="surface-heading"><h1>{title}成果</h1><div className="actions">
       <button onClick={back}>返回创作插件</button>
       <IconButton icon="refresh" label="刷新插件成果" disabled={busy} onClick={() => void load()}/>
-      <button disabled={busy || !enabled} onClick={() => void act(handoff)}>让 AI 处理</button>
+      <button disabled={busy || !enabled || !!failedVersion} onClick={() => void act(handoff)}>让 AI 处理</button>
     </div></div>
     {!enabled && <p className="muted">插件未启用，仍可读取和导出成果。启用兼容插件后可交给 AI 接续。</p>}
-    <form className="plugin-results-search" onSubmit={event => { event.preventDefault(); void load(); }}>
+    <div className="plugin-results-search" role="search" aria-label="插件成果搜索">
       <input aria-label="搜索插件成果" placeholder="搜索成果标题" maxLength={120} value={query}
-        onChange={event => { invalidate(); setQuery(event.target.value); }}/>
-      <button disabled={busy} type="submit">搜索</button>
+        onChange={event => { invalidate(); setQuery(event.target.value); }}
+        onKeyDown={event => {
+          if (event.key !== "Enter" || event.nativeEvent.isComposing || event.repeat) return;
+          event.preventDefault();
+          if (!busy) void load();
+        }}/>
+      <button disabled={busy} type="button" onClick={() => void load()}>搜索</button>
       {query && <button type="button" onClick={() => { invalidate(); setQuery(""); void load(false, ""); }}>清除搜索</button>}
-    </form>
+    </div>
     {busy && <p role="status">正在读取插件成果…</p>}
-    {error && <div role="alert"><p>{error}</p><button disabled={busy} onClick={() => void load(false,query,preview?{owner_plugin_id:owner,...preview.object}:selection)}>重新读取成果</button></div>}
+    {error && <div role="alert"><p>{error.message}</p>{failedVersion
+      ? <button onClick={() => openVersion(failedVersion)}>重试打开此版本</button>
+      : <button onClick={() => void load(false,query,preview?{owner_plugin_id:owner,...preview.object}:selection)}>重新读取成果</button>}
+    </div>}
     {!busy && !error && items === undefined && <p className="muted">输入标题后搜索，或刷新读取全部成果。</p>}
     {items?.length === 0 && <p className="muted">{query ? "没有匹配的成果。" : "还没有保存的插件成果。"}</p>}
     {!!items?.length && <div aria-label="插件成果列表">{items.map(object => <div className="row" key={object.object_id}>
       <div><strong>{object.title}</strong><p className="muted">第{object.revision}版</p></div>
-      <button disabled={busy} onClick={() => void act(() => show(object))}>查看导出</button>
+      <button disabled={busy} onClick={() => openVersion(object)}>查看导出</button>
     </div>)}</div>}
     {cursor && <button disabled={busy} onClick={() => void load(true)}>继续读取成果</button>}
     {preview && <section aria-label="固定插件成果导出">
-      <div className="row"><h2>{preview.object.title} 第{preview.object.revision}版</h2>
+      <div className="row"><h2 ref={previewHeading} tabIndex={-1}>{preview.object.title} 第{preview.object.revision}版</h2>
         <button disabled={busy} onClick={() => void act(async () => {
           const request = generation.current;
           await desktop.copy(preview.content);

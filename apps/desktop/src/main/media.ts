@@ -37,7 +37,7 @@ export class MediaAccess {
     )
       throw new Error("媒体预览已关闭或作品已切换，请重新加载。");
   }
-  async open(input: Record<string, unknown>) {
+  async open(input: Record<string, unknown>, work = this.work) {
     this.#check();
     if (
       !input ||
@@ -48,7 +48,7 @@ export class MediaAccess {
       throw new Error("请提供固定素材版本。");
     const value = await this.server.request("media/open", {
       ...input,
-      work_ref: this.work,
+      work_ref: work,
     });
     try {
       this.#check();

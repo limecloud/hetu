@@ -432,8 +432,23 @@
         },
         {
           "$ref": "#/$defs/outline_ref"
+        },
+        {
+          "$ref": "#/$defs/impact_clip_ref"
         }
       ]
+    },
+    "impact_clip_ref": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "kind": { "const": "video_clip" },
+        "work_ref": { "$ref": "https://hetu.limeai.run/schemas/work.schema.json#/$defs/work_ref" },
+        "media_ref": { "$ref": "https://hetu.limeai.run/schemas/video-review.schema.json#/$defs/media_ref" },
+        "start_tick": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+        "end_tick": { "type": "integer", "minimum": 1, "maximum": 9007199254740991 }
+      },
+      "required": ["kind", "work_ref", "media_ref", "start_tick", "end_tick"]
     },
     "range": {
       "type": "object",
@@ -533,6 +548,7 @@
             "chapter_draft",
             "revision",
             "drama_draft",
+            "drama_change_impact",
             "resource_organize"
           ]
         },
@@ -577,6 +593,10 @@
         "target_ref": {
           "$ref": "#/$defs/target_ref"
         },
+        "focus_range": {
+          "$ref": "#/$defs/range",
+          "description": "仅用于剧本改动影响任务。固定目标分集的非空 UTF-8 字节范围与原句。"
+        },
         "work_ref": {
           "$ref": "https://hetu.limeai.run/schemas/work.schema.json#/$defs/work_ref"
         }
@@ -607,6 +627,7 @@
             "chapter_draft",
             "revision",
             "drama_draft",
+            "drama_change_impact",
             "resource_organize"
           ]
         },
@@ -667,6 +688,10 @@
         },
         "target_ref": {
           "$ref": "#/$defs/target_ref"
+        },
+        "focus_range": {
+          "$ref": "#/$defs/range",
+          "description": "仅用于剧本改动影响任务。固定目标分集的非空 UTF-8 字节范围与原句。"
         },
         "work_ref": {
           "$ref": "https://hetu.limeai.run/schemas/work.schema.json#/$defs/work_ref"
@@ -765,6 +790,7 @@
         },
         "target_document_id": {
           "type": "string",
+          "description": "起始文稿，或已有跨集补丁参考稿的分集文稿。后者返回固定 episode_revision。",
           "pattern": "^doc_[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
         },
         "work_ref": {
@@ -772,6 +798,26 @@
         }
       },
       "required": []
+    },
+    "impact_cost_entry": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "amount": {"type":"string","pattern":"^(0|[1-9][0-9]{0,11})(\\.[0-9]{1,6})?$"},
+        "currency": {"type":"string","pattern":"^[A-Z]{3}$"},
+        "basis": {"type":"string","minLength":1,"maxLength":400},
+        "source_ref_index": {"type":"integer","minimum":0,"maximum":99}
+      },
+      "required": ["amount", "currency", "basis", "source_ref_index"]
+    },
+    "impact_costs": {
+      "type": "object",
+      "additionalProperties": false,
+      "minProperties": 1,
+      "properties": {
+        "estimated": {"$ref":"#/$defs/impact_cost_entry"},
+        "incurred": {"$ref":"#/$defs/impact_cost_entry"}
+      }
     },
     "candidate_input": {
       "type": "object",
@@ -810,6 +856,7 @@
           },
           "maxItems": 100
         },
+        "impact_costs": {"$ref":"#/$defs/impact_costs"},
         "content": {
           "type": "string",
           "minLength": 0,
@@ -969,7 +1016,7 @@
             "$ref": "#/$defs/candidate_input"
           },
           "minItems": 1,
-          "maxItems": 4
+          "maxItems": 16
         },
         "complete": {
           "type": "boolean"
@@ -1415,6 +1462,7 @@
             "chapter_draft",
             "revision",
             "drama_draft",
+            "drama_change_impact",
             "resource_organize"
           ]
         },
@@ -1609,6 +1657,9 @@
         },
         "target_ref": {
           "$ref": "#/$defs/target_ref"
+        },
+        "focus_range": {
+          "$ref": "#/$defs/range"
         }
       },
       "required": [
@@ -1818,6 +1869,7 @@
           },
           "maxItems": 100
         },
+        "impact_costs": {"$ref":"#/$defs/impact_costs"},
         "relative_path": {
           "type": "string",
           "maxLength": 300
@@ -1942,7 +1994,7 @@
           "items": {
             "$ref": "#/$defs/candidate_record"
           },
-          "maxItems": 4
+          "maxItems": 16
         },
         "complete": {
           "type": "boolean"
@@ -2789,6 +2841,21 @@
         "created_at"
       ]
     },
+    "future_constraint": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "scope": {"type":"string","minLength":1,"maxLength":1000},
+        "rule": {"type":"string","minLength":1,"maxLength":4000}
+      },
+      "required": ["scope", "rule"]
+    },
+    "reuse_clips": {
+      "type": "array",
+      "items": {"$ref": "#/$defs/impact_clip_ref"},
+      "maxItems": 8,
+      "uniqueItems": true
+    },
     "feedback_save_input": {
       "type": "object",
       "additionalProperties": false,
@@ -2820,6 +2887,12 @@
             "preference",
             "request_changes"
           ]
+        },
+        "future_constraint": {
+          "$ref": "#/$defs/future_constraint"
+        },
+        "reuse_clips": {
+          "$ref": "#/$defs/reuse_clips"
         },
         "public_comment": {
           "type": "string",
@@ -2914,7 +2987,9 @@
           "enum": [
             "1.0.0",
             "1.1.0",
-            "1.2.0"
+            "1.2.0",
+            "1.3.0",
+            "1.4.0"
           ]
         },
         "feedback_id": {
@@ -2982,6 +3057,22 @@
             }
           ]
         },
+        "future_constraint": {
+          "$ref": "#/$defs/future_constraint"
+        },
+        "reuse_clips": {
+          "$ref": "#/$defs/reuse_clips"
+        },
+        "future_resource_ref": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "resource_id": {"type":"string","pattern":"^resource_[0-9a-f-]{36}$"},
+            "revision": {"const":1},
+            "sha256": {"type":"string","pattern":"^[0-9a-f]{64}$"}
+          },
+          "required": ["resource_id", "revision", "sha256"]
+        },
         "origin": {
           "enum": [
             "native_author",
@@ -3010,6 +3101,11 @@
         "created_at"
       ],
       "allOf": [
+        {
+          "if": {"properties": {"schema_version": {"const": "1.4.0"}}},
+          "then": {"required": ["reuse_clips"], "properties": {"intent": {"const": "request_changes"}}},
+          "else": {"not": {"required": ["reuse_clips"]}}
+        },
         {
           "if": {
             "properties": {
@@ -3117,7 +3213,8 @@
             "blueprint",
             "resource",
             "plugin_object",
-            "outline"
+            "outline",
+            "video_clip"
           ]
         }
       },
@@ -3276,7 +3373,8 @@
                   "blueprint",
                   "resource",
                   "plugin_object",
-                  "outline"
+                  "outline",
+                  "video_clip"
                 ]
               },
               "fixed_ref": {

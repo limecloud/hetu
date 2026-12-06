@@ -345,14 +345,17 @@ fn import_rejects_symlinks_and_invalid_utf8_without_creating_documents() {
         call(&k, "documents.preview_import", request.clone())["error"]["code"],
         "hetu.encoding_confirmation_required"
     );
-    let link = root.path().join("link.txt");
-    std::os::unix::fs::symlink(&source, &link).unwrap();
-    let mut request = request;
-    request["file_path"] = json!(link);
-    assert_ne!(
-        call(&k, "documents.preview_import", request)["status"],
-        "succeeded"
-    );
+    #[cfg(unix)]
+    {
+        let link = root.path().join("link.txt");
+        std::os::unix::fs::symlink(&source, &link).unwrap();
+        let mut request = request;
+        request["file_path"] = json!(link);
+        assert_ne!(
+            call(&k, "documents.preview_import", request)["status"],
+            "succeeded"
+        );
+    }
     assert!(
         data(call(&k, "documents.list", json!({})))["documents"]
             .as_array()

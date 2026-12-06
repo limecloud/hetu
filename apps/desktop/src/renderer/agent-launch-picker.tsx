@@ -3,7 +3,7 @@ import {Icon} from "@hetu/workbench-ui";
 import type {AgentEngine,AgentModel} from "../agent-session-contract.ts";
 import {externalProviders} from "../shared/external-ai.ts";
 import {AgentProviderIcon} from "./agent-provider-icons.tsx";
-import {AgentSpeedControl} from "./agent-speed-control.tsx";
+import {AgentEffortSlider,AgentSpeedControl} from "./agent-speed-control.tsx";
 
 export type AgentPickerValue={client:string;model?:string;reasoning_effort?:string;service_tier?:string|null};
 export type AgentModelPickerRequest={id:string;consume():void};
@@ -11,7 +11,7 @@ export const AgentModelPickerRequests=createContext<AgentModelPickerRequest|unde
 const effortName:Record<string,string>={none:"无",minimal:"最低",low:"Low",medium:"Med",high:"High",xhigh:"XHigh",max:"Max",ultra:"极致"};
 export const engineTitle=(client:string)=>client==="shell"?"终端":externalProviders.find(provider=>provider.id===client)?.label??"Agent";
 
-/** 创建、Bot配置与会话模型共用Orca的图标标签、搜索、模型和强度选择。 */
+/** 创建、Bot配置与会话模型共用引擎图标、标签、搜索、模型和强度选择。 */
 export function AgentLaunchPicker({value,onChange,engines,models,loading=false,label="智能体",disabled=false,showEngine=true,allowDefault=true,customModelLabel,footer,onDefaultAction,onOpen,dismissKey,speed}:{value:AgentPickerValue;onChange(value:AgentPickerValue):void;engines:AgentEngine[];models:AgentModel[];loading?:boolean;label?:string;disabled?:boolean;showEngine?:boolean;allowDefault?:boolean;customModelLabel?:string;footer?:React.ReactNode;onDefaultAction?():void;onOpen?():void;dismissKey?:number;speed?:{value?:string|null;onChange(value:string|null):void};}){
  const root=useRef<HTMLDivElement>(null),popover=useRef<HTMLDivElement>(null),trigger=useRef<HTMLButtonElement>(null),search=useRef<HTMLInputElement>(null),drafts=useRef(new Map<string,AgentPickerValue>()),restoreFocus=useRef(false);
  const id=useId(),panelId=id+"-models";
@@ -30,11 +30,15 @@ export function AgentLaunchPicker({value,onChange,engines,models,loading=false,l
  useEffect(()=>{setQuery("");setMore(false);},[value.client]);
  useLayoutEffect(()=>{
   if(open){restoreFocus.current=false;(search.current??popover.current?.querySelector<HTMLElement>('[role="option"]'))?.focus();}
-  else if(restoreFocus.current){restoreFocus.current=false;trigger.current?.focus();}
  },[open,value.client]);
  useLayoutEffect(()=>{
   // 异步保存会临时停用当前按钮；失败后恢复弹层焦点，Escape仍归当前选择器。
-  if(open&&!disabled&&document.activeElement===document.body)(search.current??popover.current?.querySelector<HTMLElement>('[role="option"]:not(:disabled)'))?.focus();
+  if(disabled)return;
+  if(open&&document.activeElement===document.body)(search.current??popover.current?.querySelector<HTMLElement>('[role="option"]:not(:disabled)'))?.focus();
+  if(!open&&restoreFocus.current){
+    restoreFocus.current=false;
+    if(document.activeElement===document.body||root.current?.contains(document.activeElement))trigger.current?.focus();
+  }
  },[open,disabled]);
  useLayoutEffect(()=>{
   if(!open)return;
@@ -71,8 +75,10 @@ export function AgentLaunchPicker({value,onChange,engines,models,loading=false,l
     {value.client!=="shell"&&<div className="agent-model-search"><Icon name="search" size={14}/><input ref={search} type="search" aria-label="搜索模型" placeholder={showEngine?"搜索 "+engineTitle(value.client)+" 模型…":"搜索模型…"} value={query} onChange={event=>setQuery(event.target.value)}/></div>}
     <div className="agent-model-options"><div className="agent-model-list" role="listbox" aria-label="可用模型" aria-busy={loading||disabled}>{allowDefault&&<button type="button" role="option" tabIndex={!value.model?0:-1} aria-selected={!value.model} disabled={disabled} onClick={()=>onChange({client:value.client})}><span className="agent-model-body"><span>{value.client==="shell"?"系统默认 Shell":"使用已配置的默认模型"}</span></span><span className="agent-model-check" aria-hidden>{!value.model&&<Icon name="checkmark" size={14}/>}</span></button>}{visible.map(item=><button type="button" role="option" aria-label={item.name} aria-describedby={item.description?id+"-description-"+item.id:undefined} tabIndex={item.id===value.model?0:-1} aria-selected={item.id===value.model} disabled={disabled} key={item.id} onMouseDown={event=>event.preventDefault()} onClick={()=>{search.current?.focus();if(item.id!==value.model)onChange({client:value.client,model:item.id,...(item.default_effort?{reasoning_effort:item.default_effort}:{})});}}><span className="agent-model-body"><span>{item.name}</span>{item.description&&<small id={id+"-description-"+item.id}>{item.description}</small>}</span><span className="agent-model-check" aria-hidden>{item.id===value.model&&<Icon name="checkmark" size={14}/>}</span></button>)}</div>{loading&&<p role="status">正在读取模型…</p>}{engine&&!engine.available&&<p role="status">当前引擎未安装</p>}{showEngine&&!query&&filtered.length>5&&<button className="agent-model-more" type="button" onClick={()=>setMore(!more)}>{more?"收起更多模型":"更多模型（"+(filtered.length-5)+"）"}<Icon name="chevron" size={12}/></button>}{query&&!filtered.length&&!loading&&<p role="status">没有匹配的模型</p>}</div>
     {customModelLabel&&(!models.length||value.model&&!chosen)&&<label className="agent-custom-model">模型<input aria-label={customModelLabel} maxLength={255} value={value.model??""} placeholder="原生引擎的模型名称" onChange={event=>onChange({...value,model:event.target.value})}/></label>}
-    {!!chosen?.efforts.length&&<div className="agent-efforts" role="group" aria-label="推理强度"><span>推理强度</span><div>{chosen.efforts.map(effort=><button type="button" key={effort} disabled={disabled} title={chosen.effort_descriptions?.[effort]} aria-pressed={effort===(value.reasoning_effort??chosen.default_effort)} onMouseDown={event=>event.preventDefault()} onClick={()=>{search.current?.focus();onChange({...value,reasoning_effort:effort});}}>{effortName[effort]??effort}</button>)}</div></div>}
-    {speed&&!!chosen?.service_tiers?.length&&<AgentSpeedControl tiers={chosen.service_tiers} value={speed.value===undefined?chosen.default_service_tier:speed.value} disabled={disabled} onChange={tier=>{search.current?.focus();speed.onChange(tier);}}/>}
+    {chosen&&<div className="agent-efforts" role="group" aria-label="模型选项">
+      <AgentEffortSlider key={value.client+":"+chosen.id} model={chosen} value={value.reasoning_effort??chosen.default_effort} disabled={disabled} onChange={effort=>onChange({...value,reasoning_effort:effort})}/>
+      {speed&&!!chosen.service_tiers?.length&&<AgentSpeedControl tiers={chosen.service_tiers} value={speed.value===undefined?chosen.default_service_tier:speed.value} disabled={disabled} onChange={tier=>{search.current?.focus();speed.onChange(tier);}}/>}
+    </div>}
     {footer&&<footer>{footer}</footer>}
    </div>
   </div>}

@@ -5,17 +5,20 @@ import path from "node:path";
 import {spawnSync} from "node:child_process";
 import {createHash} from "node:crypto";
 import {AppServer} from "../../desktop/src/main/rpc.ts";
+import {fixtureBinary,machineBinary} from "../../desktop/tests/acceptance-paths.ts";
 import {navigate} from "../../desktop/tests/navigation.ts";
-import {openWorkbenchHost,type WorkbenchSurface} from "./workbench-host.ts";
+import {openWorkbenchHost,requireDesktopWorkbench,type WorkbenchSurface} from "./workbench-host.ts";
+import {writeNativeDialogFixture} from "./native-dialog-fixture.ts";
 
 for(const surface of ["desktop","stdio","codex"] as WorkbenchSurface[])test(`${surface} 字幕按当前轨导出原字节，取消与撤权保持文件和意见`,async({page},info)=>{
+ requireDesktopWorkbench(surface);
  test.skip(surface==="codex"&&!process.env.HETU_ACCEPT_CODEX_BINARY,"需指定官方Codex CLI");
  test.skip(surface!=="desktop"&&process.platform==="win32","Windows独立MCP原生保存选择需另行实机验证");
  test.setTimeout(180000);
- const root=path.resolve("../.."),folder=await mkdtemp(path.join(tmpdir(),"hetu-caption-export-")),workspace=path.join(folder,"work"),profile=path.join(folder,"profile"),collaboration=path.join(folder,"collaboration");
- const seeded=spawnSync(path.join(root,"target/debug/examples/baseline_fixture"),[workspace,collaboration,"--captions"],{encoding:"utf8"});expect(seeded.status,seeded.stderr).toBe(0);const refs=JSON.parse(seeded.stdout);
+ const folder=await mkdtemp(path.join(tmpdir(),"hetu-caption-export-")),workspace=path.join(folder,"work"),profile=path.join(folder,"profile"),collaboration=path.join(folder,"collaboration");
+ const seeded=spawnSync(fixtureBinary("baseline_fixture"),[workspace,collaboration,"--captions"],{encoding:"utf8"});expect(seeded.status,seeded.error?.message??seeded.stderr).toBe(0);const refs=JSON.parse(seeded.stdout);
  await mkdir(profile);await writeFile(path.join(profile,"creative-library.json"),JSON.stringify({schema_version:1,roots:[{path:workspace,workspace_id:refs.video.workspace_id,works:[{work_ref:refs.video,title:"默认视频"}]}]}));
- const core=await AppServer.open(path.join(root,"target/debug/hetu-app-server"),workspace);
+ const core=await AppServer.open(machineBinary("hetu-app-server"),workspace);
  const call=async(action:string,input:any)=>{const value=await core.request("workspace/request",{action,contract_revision:"1",input});expect(value.status,JSON.stringify(value)).toBe("succeeded");return value.data;};
  let host:Awaited<ReturnType<typeof openWorkbenchHost>>|undefined;
  try{
@@ -25,7 +28,7 @@ for(const surface of ["desktop","stdio","codex"] as WorkbenchSurface[])test(`${s
  const target=path.join(folder,"本版字幕.vtt"),choice=path.join(folder,"choice.json"),requests=path.join(folder,"dialogs.jsonl"),fixture=path.join(folder,"native-save.cjs");
  await writeFile(target,"原目标文件");await writeFile(choice,JSON.stringify({path:null}));await writeFile(requests,"");
  // 仅代替原生保存路径选择，不替代文件流、Core权利核验或实际落盘。
- await writeFile(fixture,`#!${process.execPath}\nconst fs=require("node:fs");let bytes="";process.stdin.on("data",value=>bytes+=value);process.stdin.on("end",()=>{const request=JSON.parse(bytes);if(request.kind!=="save_file"||request.options?.title!=="导出本版字幕"){process.stdout.write(JSON.stringify({ok:false,message:"非预期原生交互"}));return;}fs.appendFileSync(${JSON.stringify(requests)},JSON.stringify(request.options)+"\\n");process.stdout.write(JSON.stringify({ok:true,value:JSON.parse(fs.readFileSync(${JSON.stringify(choice)},"utf8")).path}));});\n`,{mode:0o700});
+ await writeNativeDialogFixture(fixture,`const fs=require("node:fs");let bytes="";process.stdin.on("data",value=>bytes+=value);process.stdin.on("end",()=>{const request=JSON.parse(bytes);if(request.kind!=="save_file"||request.options?.title!=="导出本版字幕"){process.stdout.write(JSON.stringify({ok:false,message:"非预期原生交互"}));return;}fs.appendFileSync(${JSON.stringify(requests)},JSON.stringify(request.options)+"\\n");process.stdout.write(JSON.stringify({ok:true,value:JSON.parse(fs.readFileSync(${JSON.stringify(choice)},"utf8")).path}));});\n`);
  const env={...process.env,HETU_DESKTOP_PROFILE:profile,HETU_LOCAL_SETTINGS_DIR:path.join(profile,"local-settings"),HETU_PLUGIN_STATE_DIR:profile,HETU_PLUGIN_NODE:process.execPath,HETU_COLLABORATION_DIR:collaboration,HETU_CODEX_BIN:path.join(folder,"no-agent"),HETU_DESKTOP_EXECUTABLE:fixture};
  host=await openWorkbenchHost(surface,page,env);const {app,view}=host;page=host.page;
  let choices=0;

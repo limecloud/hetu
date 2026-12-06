@@ -32,6 +32,7 @@ export interface AgentStatus {
   message?: string;
   taskId?: string;
   submissionId?:string;
+  submissionSha256?: string;
 }
 
 export const Workbench = createContext<{

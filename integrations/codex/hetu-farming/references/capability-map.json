@@ -66,6 +66,18 @@
       ]
     },
     {
+      "goal": "比较短剧跨集改动与镜头复用",
+      "skill": "hetu-drama",
+      "entry": "hetu.creative_tasks.preview_prompt",
+      "path": [
+        "用 drama_change_impact 固定起始分集、作者选段及获权来源",
+        "沿原任务回读起始范围，核对制作映射、片段范围与缺项",
+        "同一批次提交两份 Markdown 大纲候选",
+        "回读确切批次、剧本当前性与所选方案",
+        "沿已保存意见及获权范围准备返工，按原键恢复"
+      ]
+    },
+    {
       "goal": "短剧视频全季规划、制作与返工交付",
       "skill": "hetu-video",
       "entry": "hetu.video.projects.get",

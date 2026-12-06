@@ -4,6 +4,7 @@ import { usePopoverMenus,SurfaceErrorBoundary } from "@hetu/workbench-ui";
 import { documentSelectionKey, viewStorage } from "./view-storage.ts";
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
+import {nextInterfaceScale} from "../interface-scale.ts";
 import { desktop, requestAgent } from "./bridge.ts";
 import { AgentWorkspace } from "./agent-workspace.tsx";
 import {useAuthoringState} from "./authoring-state.ts";
@@ -11,6 +12,7 @@ import { surfaces } from "./contributions.tsx";
 import "./desktop-contributions.tsx";
 import { Preferences, applyPreferences, useEffectiveAppearance, watchPreferences } from "./preferences.tsx";
 import { DesktopSettings } from "./desktop-settings.tsx";
+import { playNotificationAudio } from "./notification-audio.ts";
 import { Icon, IconButton, Workbench, PageActionsTarget, type DocumentTools, type IconName, type AgentStatus } from "./workbench.tsx";
 import { WorkCover } from "./work-cover.tsx";
 import { LibraryHeader, LibraryNavigation, LibraryContent, WorkspaceNavigation, NavigationGroup, WorkspaceHeader, DocumentTabs, WorkSidebar, NavigationResize, navigationWidth, clampNavigationWidth, type SidebarLayer, type SidebarPanel, type LibraryAssets, type LibraryViewState, type DocumentTab } from "@hetu/workbench-ui";
@@ -25,6 +27,10 @@ import { PluginResults } from "./plugin-results.tsx";
 import {ProfessionalToolsDialog} from "./professional-tools.tsx";
 import { AuditStatus } from "./audit-status.tsx";
 import { sameWork, type WorkRef } from "@hetu/plugin-sdk";
+import type { AgentSessionEvent } from "../agent-session-contract.ts";
+import type { SessionReveal } from "./execution-pane-workspace.tsx";
+import { ActivityInboxButton, ActivityInboxProvider, ActivityInboxSidebar } from "./activity-inbox.tsx";
+import type { ActivityItemRequest, BotActivity, BotAccessActivity } from "../shared/activity-inbox.ts";
 import type {SessionResult,DocumentResultReference,VideoResultReference,PluginResultReference} from "../session-results.ts";
 
 /** 作品入口固定先到资料页；正文、分集及视频成果由资料页明确进入。 */
@@ -45,7 +51,7 @@ function App() {
   useEffect(()=>{const listener=(event:Event)=>setSettingsOpen((event as CustomEvent).detail==="open");window.addEventListener("hetu:settings-window",listener);return()=>window.removeEventListener("hetu:settings-window",listener);},[]);
   const [active, setActive] = useState("library");
   const [agentStatus, setAgentStatus] = useState<AgentStatus>({state: "idle"});
-  const {state, setState, works, setWorks, notice, setNotice, initializing, busy, run, refresh} = useAuthoringState(route => {
+  const {state, setState, works, setWorks, notice, setNotice, libraryError, refreshLibrary, initializing, busy, run, refresh} = useAuthoringState(route => {
     setActive(route.task_id ? "work.tasks" : workEntrySurface());
     setSidebarLayer("project");
     if (route.task_id) setAgentStatus({state: "waiting_for_audit", taskId: route.task_id});
@@ -53,6 +59,11 @@ function App() {
   const dismissAgentNotice=useCallback((message:string)=>setNotice(current=>current.trim()===message.trim()?"":current),[]);
   const [agentOpen,setAgentOpen]=useState(false),[agentExpanded,setAgentExpanded]=useState(true);
   const [agentScope,setAgentScope]=useState<WorkRef>();
+  const beforeAgentWorkspaceLeave=useRef<() => Promise<boolean>>();
+  const [revealSession,setRevealSession]=useState<SessionReveal>();
+  const [botSessionReveal,setBotSessionReveal]=useState<import("../shared/bot-notifications.ts").BotSessionReveal>();
+  const [activityItem,setActivityItem]=useState<ActivityItemRequest>();
+  const [activityOpen,setActivityOpen]=useState(false);
   const [agentMaximized,setAgentMaximized]=useState(false),[agentMaximizedNavigation,setAgentMaximizedNavigation]=useState(false);
   const [agentRuntime,setAgentRuntime]=useState(false);
   const [windowFullscreen,setWindowFullscreen]=useState(false);
@@ -118,6 +129,7 @@ function App() {
   const surface = useRef<HTMLDivElement>(null);
   const pluginReturn = useRef("plugins");
   const pluginReturning = useRef(false);
+  const [profilePluginFocus, setProfilePluginFocus] = useState<{key: string; epoch: number}>();
   const pluginView = state.views.find((view: any) => view.key === active);
   const pluginActive = !!pluginView;
   useEffect(() => desktop.onPluginsChanged(value => {
@@ -147,6 +159,7 @@ function App() {
     const unifiedDocument=agentWorkspaceAvailable&&state.work&&["novel.reader","drama.reader"].includes(id);
     if (documentTools?.dirty && id !== active && !unifiedDocument && !(id==="library"&&agentVisible)) throw new Error("请先保存当前修改，再切换工作面。");
     await desktop.closeSurface();
+    setProfilePluginFocus(undefined);
     if(unifiedDocument){
       setAgentScope(state.work);
       setAgentDocumentRequest({request_id:crypto.randomUUID(),work_ref:state.work,document_id:documentId??viewStorage.getItem(documentSelectionKey(state.work))??undefined,reference:result?.kind==="document"?result.reference as DocumentResultReference:undefined});
@@ -205,9 +218,21 @@ function App() {
       await desktop.view(view.owner, view.id);
     } catch (error) {
       await desktop.closeSurface();
+      if (previous === "work.profile") setProfilePluginFocus({key: view.key, epoch: state.epoch});
       setActive(previous);
       throw error;
     }
+  };
+  const returnFromPlugin = async () => {
+    if (pluginReturning.current) return;
+    pluginReturning.current = true;
+    await run(async () => {
+      try {
+        const target = pluginReturn.current;
+        await navigate(target);
+        if (target === "work.profile" && pluginView) setProfilePluginFocus({key: pluginView.key, epoch: state.epoch});
+      } finally { pluginReturning.current = false; }
+    });
   };
   async function selectLibraryWork(item: {work_ref: import("@hetu/plugin-sdk").WorkRef}, target?: string) {
     if (documentTools?.dirty) throw new Error("请先保存当前修改，再切换作品。");
@@ -226,20 +251,88 @@ function App() {
     if(target&&!works.some(item=>!item.unavailable&&!item.archived&&sameWork(item.work_ref,target)))throw new Error("作品未在当前创作库中，请刷新后重试。");
     let next=state;
     if(target){await desktop.library("open",{work_ref:target});next=await desktop.select(target);}
-    try{if(launch)await desktop.agentSession("new",{...(target?{work_ref:target}:{scope:"library"}),launch});}
+    try{
+      if(launch){
+        const created=await desktop.agentSession("new",{...(target?{work_ref:target}:{scope:"library"}),launch,register_only:launch.surface==="gui"});
+        if(launch.surface==="gui"){
+          const reveal:SessionReveal={session_id:created.session_id,connect:true,handled:()=>setRevealSession(current=>current===reveal?undefined:current)};
+          setRevealSession(reveal);
+        }
+      }
+    }
     finally{setState(next);setAgentScope(target);setActive(target?"work.agent":"codex.library");setAgentOpen(true);setAgentExpanded(true);}
   }
   useEffect(()=>desktop.onAgentSession(event=>{
     if(event.type!=="bots/open-file")return;
     void (async()=>{await selectAgentWork(event.work_ref);setBotFileRequest(event);})().catch(error=>setNotice(error.message));
   }),[state,documentTools?.dirty,works]);
-  useEffect(() => desktop.onClosePlugin(value => {
-    if (!pluginView || value.owner !== pluginView.owner || value.view !== pluginView.id || value.epoch !== state.epoch || pluginReturning.current) return;
-    pluginReturning.current = true;
-    void run(async () => {
-      try { await navigate(pluginReturn.current); }
-      finally { pluginReturning.current = false; }
+  async function openActivitySession(target: import("../agent-session-contract.ts").AgentAttentionTarget) {
+    if (documentTools?.dirty) throw Error("请先保存当前文稿，再打开活动中的会话。");
+    if (beforeAgentWorkspaceLeave.current && !await beforeAgentWorkspaceLeave.current()) return false;
+    await desktop.closeSurface();
+    await selectAgentWork(target.work_ref);
+    if (target.bot_id) {
+      const reveal = {
+        bot_id: target.bot_id, session_id: target.session_id, work_ref: target.work_ref,
+        handled: () => setBotSessionReveal(current => current === reveal ? undefined : current),
+      };
+      setBotSessionReveal(reveal);
+      return true;
+    }
+    return new Promise<boolean>(resolve => {
+      const request: SessionReveal = {
+        session_id: target.session_id,
+        handled: opened => {
+          setRevealSession(current => current === request ? undefined : current);
+          resolve(opened);
+        },
+      };
+      setRevealSession(request);
     });
+  }
+  async function openActivityItem(target: BotActivity["target"], id: string) {
+    if (documentTools?.dirty) throw Error("请先保存当前文稿，再打开活动中的事项。");
+    if (beforeAgentWorkspaceLeave.current && !await beforeAgentWorkspaceLeave.current()) return false;
+    await desktop.closeSurface();
+    await selectAgentWork(target.work_ref);
+    setActivityItem({
+      id,
+      item_ref: target.item_ref,
+      opened: () => {
+        setActivityItem(current => current?.id === id ? undefined : current);
+        void desktop.agentSession("activity_item_seen", { id }).catch(error => setNotice(error.message));
+      },
+    });
+    return true;
+  }
+  async function openActivityAccess(target: BotAccessActivity["target"]) {
+    if (documentTools?.dirty) throw Error("请先保存当前文稿，再查看访问申请。");
+    if (beforeAgentWorkspaceLeave.current && !await beforeAgentWorkspaceLeave.current()) return false;
+    await desktop.closeSurface();
+    await selectAgentWork(target.work_ref);
+    const reveal = {bot_id:target.bot_id,access:{request_id:target.request_id},work_ref:target.work_ref,
+      handled:()=>setBotSessionReveal(current=>current===reveal?undefined:current)};
+    setBotSessionReveal(reveal);
+    return true;
+  }
+  useEffect(()=>{
+    if(!agentWorkspaceAvailable)return;
+    return desktop.onAgentSession((event:AgentSessionEvent)=>{
+      if(event.type==="agent_attention_open")void run(() => openActivitySession(event.target));
+      if(event.type==="bot_run_notice_open")void run(async () => {
+        if (documentTools?.dirty) throw Error("请先保存当前文稿，再查看 Bot 运行。");
+        if (beforeAgentWorkspaceLeave.current && !await beforeAgentWorkspaceLeave.current()) return;
+        await desktop.closeSurface();
+        await selectAgentWork(event.work_ref);
+        const reveal = {bot_id:event.run.bot_id,run:event.run,work_ref:event.work_ref,
+          handled:()=>setBotSessionReveal(current=>current===reveal?undefined:current)};
+        setBotSessionReveal(reveal);
+      });
+    });
+  },[agentWorkspaceAvailable,state,documentTools?.dirty,works,run]);
+  useEffect(() => desktop.onClosePlugin(value => {
+    if (!pluginView || value.owner !== pluginView.owner || value.view !== pluginView.id || value.epoch !== state.epoch) return;
+    void returnFromPlugin();
   }), [active, state.epoch]);
   useEffect(() => desktop.onOpenWork(value => {
     if (!pluginActive || value.epoch !== state.epoch || !state.work || !sameWork(value.work_ref, state.work)) return;
@@ -264,7 +357,12 @@ function App() {
         if(result.kind==="work"){await selectLibraryWork({work_ref:result.work_ref});const next=await desktop.library("refresh");setState(next);setWorks(next.works??[]);}
         else if(result.kind==="document")await openDocument(result.reference.document_id,result);
         else if(result.kind==="resource"){await navigate("work.resources");setAttachment({resource_id:result.reference.resource_id,revision:result.reference.revision,title:result.title});}
-        else if(result.kind==="submission"){await navigate("work.tasks");setAgentStatus({state:"waiting_for_audit",taskId:result.reference.task_ref.task_id,submissionId:result.reference.submission_ref.submission_id});}
+        else if(result.kind==="submission"){
+          await navigate("work.tasks");
+          const {task_ref, submission_ref} = result.reference;
+          setAgentStatus({state:"waiting_for_audit", taskId:task_ref.task_id,
+            submissionId:submission_ref.submission_id, submissionSha256:submission_ref.sha256});
+        }
         else if(result.kind==="bundle")await navigate("work.delivery");
         else if(result.kind==="video")await navigate("video.review",undefined,result);
         else if(result.kind==="plugin")await navigate("fallback:"+result.reference.owner_plugin_id,undefined,result);
@@ -307,7 +405,8 @@ function App() {
   const agentAvailable=windowWidth-(navigationVisible&&!focus?sidebarWidth+8:0);
   const agentFull=agentVisible && (agentRuntime || agentRoute || agentExpanded || agentAvailable<960);
   const shellNavigationVisible=agentFull&&agentMaximized?agentMaximizedNavigation:navigationVisible;
-  const shellFocus=focus&&!agentFull;
+  const shellFocus=focus&&!agentFull&&!activityOpen;
+  const showShellNavigation=shellNavigationVisible || activityOpen;
   useEffect(()=>{if(agentFull&&windowWidth<760){setNavigationVisible(false);setAgentMaximizedNavigation(false);}},[agentFull,windowWidth]);
   const toggleAgentNavigation=(visible?:boolean)=>{
     const previous=document.activeElement;
@@ -352,8 +451,8 @@ function App() {
     if(!state.work||!sameWork(state.work,target)){await desktop.library("open",{work_ref:target});setState(await desktop.select(target));}
     await desktop.closeSurface();setAgentScope(target);setActive("work.agent");setAgentOpen(true);setAgentExpanded(true);
   });};
-  const openWorkspace = () => run(async () => {
-    const next = await desktop.open();
+  const openWorkspace = (expected?: WorkRef) => run(async () => {
+    const next = await desktop.open(expected);
     if (next) { setState(next); setWorks(next.works); setAgentOpen(false); setActive("library"); }
   });
   const createWork = (type: string, name: string) => run(async () => {
@@ -362,11 +461,12 @@ function App() {
     setNotice(desktop.agentSessionHost?"新建"+name+"请求已放入当前会话草稿，核对后发送；作品尚未创建。":"已准备新建" + name + "请求，请在所选 Agent 中继续；作品尚未创建。Agent 完成后刷新创作库。其间可以继续处理其他作品。");
   });
   return (
+    <ActivityInboxProvider enabled={agentWorkspaceAvailable} open={activityOpen && !pluginActive} setOpen={setActivityOpen} onOpen={openActivitySession} onItem={openActivityItem} onAccess={openActivityAccess}>
     <Preferences.Provider value={state.preferences ?? {}}>
     <PageActionsTarget.Provider value={pageActionsTarget}>
     <Workbench.Provider value={{ sidebarLayer, setSidebarLayer, sidebarPanel, setSidebarPanel, directoryTarget, searchTarget, navigationVisible, setNavigationVisible, directoryVisible, setDirectoryVisible, inspector, setInspector, focus, setFocus, setDocumentTools, setDocumentTab: registerDocumentTab, pinDocumentTab, agentStatus, setAgentStatus }}>
       {pluginActive && desktop.windowControls?.titlebarInset && <div className="plugin-window-chrome" aria-hidden="true"/>}
-      {!pluginActive && !agentFull && !workMode && <LibraryHeader assets={libraryAssets} busy={busy} onOpen={() => void openWorkspace()} onCreate={(type, title) => void createWork(type, title)} onSettings={() => void desktop.settingsWindow("open")} onPlugins={() => void run(() => navigate("plugins"))} onToggleNavigation={() => setNavigationVisible(!navigationVisible)} onAIWorkspace={agentWorkspaceAvailable&&(!shellNavigationVisible||shellFocus)?openAIWorkspace:undefined} menu={<>{agentWorkspaceAvailable && <button onClick={openAIWorkspace}>打开终端工作区</button>}{agentWorkspaceAvailable&&<label>
+      {!pluginActive && !agentFull && !workMode && <LibraryHeader actions={agentWorkspaceAvailable && <ActivityInboxButton/>} assets={libraryAssets} busy={busy} onOpen={() => void openWorkspace()} onCreate={(type, title) => void createWork(type, title)} onSettings={() => void desktop.settingsWindow("open")} onPlugins={() => void run(() => navigate("plugins"))} onToggleNavigation={() => setNavigationVisible(!navigationVisible)} onAIWorkspace={agentWorkspaceAvailable&&(!shellNavigationVisible||shellFocus)?openAIWorkspace:undefined} menu={<>{agentWorkspaceAvailable && <button onClick={openAIWorkspace}>打开终端工作区</button>}{agentWorkspaceAvailable&&<label>
                     外部 Agent{" "}
                     <select
                       aria-label="创作库协作客户端"
@@ -406,6 +506,7 @@ function App() {
           {readerActive && !agentFull && <IconButton icon="list" label={state.work.kind === "drama" ? "分集目录" : "卷章目录"} aria-pressed={sidebarLayer === "document" && sidebarPanel === "directory" && navigationVisible && !focus} onClick={() => { const open = sidebarLayer !== "document" || sidebarPanel !== "directory" || !navigationVisible || focus; setSidebarLayer("document"); setSidebarPanel("directory"); setDirectoryVisible(true); setNavigationVisible(open); setFocus(false); }}/ >}
           {readerActive && !agentFull && <DocumentTabs tabs={documentTabs} activeId={activeDocumentId} onSelect={id => void run(() => openDocument(id))} onPin={pinDocumentTab} onClose={id => void run(() => closeDocumentTab(id))}/>}
         <div className="topbar-actions">
+          {agentWorkspaceAvailable && <ActivityInboxButton/>}
           {agentWorkspaceAvailable && !agentRoute && <IconButton icon="sparkles" label={agentOpen?"收起终端会话":"打开终端会话"} aria-pressed={agentOpen} onClick={()=>{setAgentScope(state.work);setAgentOpen(value=>!value);setAgentExpanded(true);}}/>}
           {workMode && !agentFull && !attachment && !active.startsWith("fallback:") && (readerActive || !Component) &&
             <button className="ai-button" disabled={busy || readerActive && !!documentTools?.composing} aria-label="让 AI 处理" onClick={() => void run(async () => { if (readerActive && documentTools) documentTools.ai(); else await ai(); })}>
@@ -430,9 +531,11 @@ function App() {
           </div></details>
         </div>
       </WorkspaceHeader>}
-      <div style={{"--navigation-width": `${sidebarWidth}px`} as React.CSSProperties} className={"layout" + (workMode ? " workspace-layout" : " library-layout") + (!shellNavigationVisible || shellFocus ? " navigation-hidden" : "") + (shellFocus ? " focus-mode" : "") + (agentVisible?" agent-open":"") + (agentFull?" agent-full":"")+(agentFull&&agentMaximized?" agent-immersive":"")}>
-        {!pluginActive && !agentFull && shellNavigationVisible && !shellFocus && <button className="navigation-backdrop" aria-label="关闭导航浮层" onClick={()=>setNavigationVisible(false)}/>}
+      <div style={{"--navigation-width": `${sidebarWidth}px`} as React.CSSProperties} className={"layout" + (workMode ? " workspace-layout" : " library-layout") + (!showShellNavigation || shellFocus ? " navigation-hidden" : "") + (shellFocus ? " focus-mode" : "") + (agentVisible?" agent-open":"") + (agentFull?" agent-full":"")+(agentFull&&agentMaximized?" agent-immersive":"")}>
+        {!pluginActive && !agentFull && showShellNavigation && !shellFocus && <button className="navigation-backdrop" aria-label="关闭导航浮层" onClick={()=>{setActivityOpen(false);setNavigationVisible(false);}}/>}
         {!pluginActive && <aside className="project-navigation" hidden={agentFull} aria-label={workMode ? "项目导航" : "创作库导航"}>
+          {activityOpen && !agentFull && <ActivityInboxSidebar/>}
+          <div className="activity-other-navigation" hidden={activityOpen}>
           {workMode ? <><WorkSidebar layer={sidebarLayer} panel={sidebarPanel} onLayer={setSidebarLayer} onPanel={panel => {setAttachment(undefined); setSidebarPanel(panel); setDirectoryVisible(true);}}
             title={selected?.title ?? "当前作品"} updatedAt={selected?.updated_at} subtitle={{novel:"小说",drama:"剧本",video:"视频"}[state.work.kind as "novel"]}
             cover={<WorkCover work={state.work} title={selected?.title ?? "当前作品"} compact/>} onProfile={() => void run(() => navigate("work.profile"))} profileActive={active === "work.profile"} project={<>
@@ -464,6 +567,7 @@ function App() {
             </div>
           </WorkSidebar></> : <LibraryNavigation kind={kind} active={active} busy={busy} onKind={id => { setKind(id); void run(() => navigate("library")); }} onPlugins={() => void run(() => navigate("plugins"))} onAIWorkspace={agentWorkspaceAvailable?openAIWorkspace:undefined}/>
           }
+          </div>
         </aside>}
         {!pluginActive && !agentFull && shellNavigationVisible && !shellFocus && <NavigationResize width={sidebarWidth} onWidth={setSidebarWidth} onCollapse={() => {
           if(agentFull&&agentMaximized){setAgentMaximizedNavigation(false);return;}
@@ -477,7 +581,7 @@ function App() {
           aria-label={pluginActive ? "插件工作区" : readerActive ? "文稿工作区" : active === "library" ? undefined : "工作台内容"}
           aria-busy={busy || initializing ? "true" : undefined}
         >
-          {pluginActive && pluginView.navigation !== "integrated" && <nav className="plugin-page-navigation" aria-label="插件页面导航"><button disabled={busy} aria-label="返回工作台" onClick={() => void run(() => navigate(pluginReturn.current))}><Icon name="back" size={14}/>返回</button></nav>}
+          {pluginActive && pluginView.navigation !== "integrated" && <nav className="plugin-page-navigation" aria-label="插件页面导航"><button disabled={busy} aria-label="返回工作台" onClick={() => void returnFromPlugin()}><Icon name="back" size={14}/>返回</button></nav>}
           {!pluginActive && active !== "library" && !readerActive && !Component && !active.startsWith("fallback:") && <div className="toolbar"><div><h1>{title}</h1></div>{active === "plugins" && <button disabled={busy} onClick={() => void run(async () => setState(await desktop.install()))}>安装插件包</button>}</div>}
           {!pluginActive && active !== "work.tasks" && <AuditStatus
             state={agentStatus.state}
@@ -485,7 +589,14 @@ function App() {
             onReview={() => void run(() => navigate("work.tasks"))}
           />}
           {active === "codex.library" || active === "work.agent" ? null : active === "library" ? (
-            <LibraryContent works={works} assets={libraryAssets} appearance={appearance} kind={kind} busy={busy} loading={initializing} initialListMode={state.preferences?.library_list ?? false} view={{value:libraryView,onChange:setLibraryView}} onKind={setKind} onOpen={() => void openWorkspace()} onCreate={(type,title) => void createWork(type,title)} onRefresh={() => void run(async () => { const next=await desktop.library("refresh"); setState(next); setWorks(next.works ?? []); })} onSelect={item => void run(() => selectLibraryWork(item))} onContextError={error => setNotice(error.message)} contextItems={item => [
+            <LibraryContent works={works} assets={libraryAssets} appearance={appearance} kind={kind} busy={busy} loading={initializing} error={libraryError} initialListMode={state.preferences?.library_list ?? false} view={{value:libraryView,onChange:setLibraryView}} onKind={setKind} onOpen={() => void openWorkspace()} onRelocate={item => void openWorkspace(item.work_ref)} onReview={(item, review) => void run(async () => {
+              await selectLibraryWork(item, "work.tasks");
+              setAgentStatus({state:"waiting_for_audit", taskId:review.taskId, submissionId:review.submissionId,
+                submissionSha256:review.submissionSha256});
+            })} onRemoveRegistration={item => run(async () => {
+                const next = await desktop.library("remove_registration", {work_ref: item.work_ref, location_missing: item.location_missing === true});
+                setState(next); setWorks(next.works ?? []);
+              })} onCreate={(type,title) => void createWork(type,title)} onRefresh={() => void run(refreshLibrary)} onSelect={item => void run(() => selectLibraryWork(item))} onContextError={error => setNotice(error.message)} contextItems={item => [
               {id: "open", label: "打开", disabled: busy || item.unavailable, action: () => run(() => selectLibraryWork(item))},
               {id: "profile", label: "作品资料", disabled: busy || item.unavailable, action: () => run(() => selectLibraryWork(item, "work.profile"))},
               {id: "copy-title", label: "复制名称", action: () => desktop.copy(item.title)},
@@ -521,6 +632,7 @@ function App() {
                 openContent={() => void run(() => navigate(state.work.kind === "novel" ? "novel.reader" : state.work.kind === "drama" ? "drama.reader" : "video.review"))}
                 plugins={state.views}
                 openPlugin={view => void run(() => openPlugin(view))}
+                pluginReturnFocus={profilePluginFocus && profilePluginFocus.epoch === state.epoch ? {key: profilePluginFocus.key, handled: () => setProfilePluginFocus(undefined)} : undefined}
               /></SurfaceErrorBoundary>
             </div>
           ) : (
@@ -530,14 +642,15 @@ function App() {
         {attachment && <main className="attachment-main" aria-label="附件工作区" onKeyDown={event => {
           if (event.key === "Escape" && !event.defaultPrevented && !event.nativeEvent.isComposing && !document.querySelector("dialog[open]")) {event.preventDefault(); event.stopPropagation(); closeAttachment();}
         }}><ResourceReading key={attachment.resource_id + ":" + attachment.revision} selection={attachment} onClose={closeAttachment} onManage={() => void run(() => navigate("work.resources"))} onAI={() => void run(() => requestAgent("work.resources", {resource_id: attachment.resource_id, revision: attachment.revision}))}/></main>}
-        {agentWorkspaceAvailable && <AgentWorkspace botFileRequest={botFileRequest&&(agentScope?botFileRequest.work_ref&&sameWork(botFileRequest.work_ref,agentScope):!botFileRequest.work_ref)?botFileRequest:undefined} onHandledNotice={dismissAgentNotice} onRuntimeChange={setAgentRuntime} works={works} onScope={target=>selectAgentWork(target)} onLaunch={async(launch,target)=>{try{await selectAgentWork(target,launch);return true;}catch(error){setNotice((error as Error).message);return false;}}} key={agentScope?JSON.stringify(agentScope):"library"} work={agentScope} documentRequest={agentDocumentRequest&&agentScope&&sameWork(agentDocumentRequest.work_ref,agentScope)?agentDocumentRequest:undefined} visible={agentVisible} full={agentFull} width={agentDockWidth} maxWidth={agentMaximum} onWidth={setAgentWidth} onClose={closeAgent} onExpand={expandAgent} notify={setNotice} maximized={agentMaximized&&agentFull} fullscreen={windowFullscreen} onMaximize={()=>{setAgentExpanded(true);setAgentMaximized(value=>!value);}} onFullscreen={desktop.fullscreen?()=>{void desktop.fullscreen!("set",!windowFullscreen).catch(error=>setNotice(error.message));}:undefined} navigationVisible={shellNavigationVisible&&!shellFocus} onNavigation={toggleAgentNavigation} navigationWidth={sidebarWidth} onNavigationWidth={setSidebarWidth} onLibrary={()=>void run(()=>navigate("library"))} onWorkSurface={page=>navigate(page)}/ >}
+        {agentWorkspaceAvailable && <AgentWorkspace botSessionReveal={botSessionReveal && (agentScope ? botSessionReveal.work_ref && sameWork(botSessionReveal.work_ref, agentScope) : !botSessionReveal.work_ref) ? botSessionReveal : undefined} activityItem={activityItem} activity={agentFull && !showShellNavigation && <ActivityInboxButton/>} revealSession={revealSession} beforeLeaveRef={beforeAgentWorkspaceLeave} botFileRequest={botFileRequest&&(agentScope?botFileRequest.work_ref&&sameWork(botFileRequest.work_ref,agentScope):!botFileRequest.work_ref)?botFileRequest:undefined} onHandledNotice={dismissAgentNotice} onRuntimeChange={setAgentRuntime} works={works} onScope={target=>selectAgentWork(target)} onLaunch={async(launch,target)=>{try{await selectAgentWork(target,launch);return true;}catch(error){setNotice((error as Error).message);return false;}}} key={agentScope?JSON.stringify(agentScope):"library"} work={agentScope} documentRequest={agentDocumentRequest&&agentScope&&sameWork(agentDocumentRequest.work_ref,agentScope)?agentDocumentRequest:undefined} visible={agentVisible} full={agentFull} width={agentDockWidth} maxWidth={agentMaximum} onWidth={setAgentWidth} onClose={closeAgent} onExpand={expandAgent} notify={setNotice} maximized={agentMaximized&&agentFull} fullscreen={windowFullscreen} onMaximize={()=>{setAgentExpanded(true);setAgentMaximized(value=>!value);}} onFullscreen={desktop.fullscreen?()=>{void desktop.fullscreen!("set",!windowFullscreen).catch(error=>setNotice(error.message));}:undefined} navigationVisible={shellNavigationVisible&&!shellFocus} onNavigation={toggleAgentNavigation} navigationWidth={sidebarWidth} onNavigationWidth={setSidebarWidth} onLibrary={()=>void run(()=>navigate("library"))} onWorkSurface={page=>navigate(page)}/ >}
       </div>
       {settingsOpen && <dialog ref={embeddedSettings} className="embedded-settings" aria-label="设置" onCancel={event=>{if(event.target!==event.currentTarget)return;event.preventDefault();window.dispatchEvent(new Event("hetu:settings-close-request"));}}><SettingsApp embedded/></dialog>}
       {professional&&state.work&&<ProfessionalToolsDialog key={JSON.stringify(state.work)} work={state.work} target={{page:["work.profile","work.canon","novel.outlines","work.resources","work.tasks","work.images","work.media"].includes(active)?active:"work.profile",object:{}}} onClose={()=>setProfessional(false)}/>}
-      {notice && <div className="notice" role="status">{notice}<IconButton icon="close" label="关闭提示" onClick={()=>setNotice("")}/></div>}
+      {notice && <div className="notice workbench-notice" role="status">{notice}<IconButton icon="close" label="关闭提示" onClick={()=>setNotice("")}/></div>}
     </Workbench.Provider>
     </PageActionsTarget.Provider>
     </Preferences.Provider>
+    </ActivityInboxProvider>
   );
 }
 function SettingsApp({embedded=false}:{embedded?:boolean}) {
@@ -556,6 +669,18 @@ function SettingsApp({embedded=false}:{embedded?:boolean}) {
 }
 function WorkbenchRoot() {
   usePopoverMenus();
+  useEffect(() => desktop.onZoomCommand?.(direction => {
+    const active = document.activeElement;
+    if (document.hasFocus() && active?.closest(".agent-chat") &&
+        !active.dispatchEvent(new CustomEvent("hetu:chat-zoom", {bubbles:true, cancelable:true, detail:direction}))) return;
+    void desktop.interfaceScale("get").then(current => desktop.interfaceScale("set", {
+      value: direction === 0 ? 100 : nextInterfaceScale(current, direction),
+    })).catch(console.error);
+  }), []);
+  useEffect(() => {
+    if (!desktop.agentSessionHost) return;
+    return desktop.onNotificationAudio?.(audio => { void playNotificationAudio(audio).catch(() => {}); });
+  }, []);
   useEffect(() => {
     if (!desktop.windowControls?.titlebarInset) return;
     const update = ({inset, scale}: {inset: boolean; scale: number}) => {

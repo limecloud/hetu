@@ -2,7 +2,9 @@ export type ExternalCommand={name:string;description:string;argument_hint?:strin
 export type ExternalCommandCatalog={revision:number;reported:boolean;commands:ExternalCommand[]};
 
 const object=(value:unknown):value is Record<string,unknown>=>!!value&&typeof value==="object"&&!Array.isArray(value);
-export function validExternalCommandName(value:unknown):value is string{return typeof value==="string"&&value.length>0&&value.length<=255&&!value.startsWith("/")&&!/[\s\x00-\x1f\x7f]/u.test(value);}
+export function validExternalCommandName(value:unknown):value is string{
+ return typeof value==="string"&&value.length<=255&&value.split(" ").every(part=>part.length>0&&!part.startsWith("/")&&!/[\s\x00-\x1f\x7f]/u.test(part));
+}
 /** 原命令是提供方数据；不猜测内置命令，不裁掉未知输入约束后继续调用。 */
 export function boundedExternalCommands(value:unknown):ExternalCommand[]{
  if(!Array.isArray(value)||value.length>128)throw Error("提供方命令目录无效或超过预算。");

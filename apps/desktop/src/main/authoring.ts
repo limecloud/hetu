@@ -4,6 +4,7 @@ import { isDeepStrictEqual } from "node:util";
 import type { WorkRef } from "@hetu/plugin-sdk";
 import { RecoveryStore } from "./recovery.ts";
 import type { TaskRef } from "./task-review.ts";
+import type { WritingPromptRequest } from "../writing-prompts.ts";
 
 type Call = (action: string, input: any) => Promise<any>;
 type Decision = {
@@ -75,6 +76,7 @@ const range = (quote: string) => ({
   byte_end: Buffer.byteLength(quote),
   quote,
 });
+const adoptionNeedsSavedText = "目标正文有未保存的修改或待确认的保存。请返回正文处理后再采纳。";
 
 /** 第一方作者用例：作品范围、固定预览与恢复记录不依赖 renderer 自报批准。 */
 export class Authoring {
@@ -90,13 +92,13 @@ export class Authoring {
     private active: () => boolean,
     private documentBuffer?: (id: string) => Promise<any>,
   ) {}
-  async #cleanDocuments(ids: string[]) {
+  async #cleanDocuments(ids: string[], message = "移动涉及的文稿存在未保存恢复稿，请先保存或比较。") {
     if (!this.documentBuffer) return;
     for (const id of ids) {
       const buffer = await this.documentBuffer(id);
       if (!buffer) continue;
       const current = data(await this.#call("hetu.documents.get", {document_id: id}));
-      if (buffer.pending || buffer.content !== current.content) throw new Error("移动涉及的文稿存在未保存恢复稿，请先保存或比较。");
+      if (buffer.pending || buffer.content !== current.content) throw new Error(message);
     }
   }
   #check() {
@@ -294,6 +296,53 @@ export class Authoring {
     return this.#prepare({document_id: id, action: "hetu.documents.restore_move", title: "撤销本次跨文稿移动",
       input: {work_ref: this.work, move_ref, operation_key: randomUUID()}}, {move_ref});
   }
+  async prepareImpactComparison(input: WritingPromptRequest & {impact_task_id: string}, client: string, directory?: string) {
+    const {document_id, revision_id, byte_start, byte_end, quote} = input.object_ref;
+    const focusRange = quote === undefined ? undefined : {byte_start, byte_end, quote};
+    await this.#document(document_id);
+    const manuscript = data(await this.#call("hetu.documents.get", {document_id, revision_id}));
+    const target = reference(manuscript);
+    const task_ref = {scope_ref:{kind:"workspace", id:this.work.workspace_id}, task_id:input.impact_task_id, request_revision:1};
+    const brief = input.change_goal!.trim();
+    const input_refs = [
+      {kind:"document", document_id, revision_id},
+      ...(input.impact_episodes ?? []).map(episode => ({kind:"document", ...episode})),
+      ...(input.impact_clips ?? (input.impact_clip ? [input.impact_clip] : [])),
+    ];
+    const taskClient = ["codex", "claude-code", "workbuddy"].includes(client) ? client : "other";
+    const found = await this.#call("hetu.creative_tasks.get", {task_ref, detail:"review"});
+    if (found.status === "succeeded") {
+      const request = found.data.request;
+      if (request.task_kind !== "drama_change_impact" || request.brief !== brief ||
+          !isDeepStrictEqual(request.input_snapshot.scope_context.work_ref, this.work) ||
+          request.client_adapter !== taskClient || !isDeepStrictEqual(request.target_ref, target) ||
+          !isDeepStrictEqual(request.focus_range, focusRange) ||
+          !isDeepStrictEqual(request.input_refs, input_refs) || found.data.observation.state === "closed")
+        throw Error("本次请求与已经保存的比较任务不一致。");
+    } else {
+      if (found.error?.code !== "not_found") data(found);
+      for (const episode of input.impact_episodes ?? []) {
+        await this.#document(episode.document_id);
+      }
+      const preview = await this.#call("hetu.creative_tasks.preview_prompt", {
+        scope_ref:task_ref.scope_ref, work_ref:this.work, task_kind:"drama_change_impact", brief,
+        target_ref:target, input_refs, client_adapter:taskClient, language_tag:"zh-CN",
+        ...(focusRange ? {focus_range:focusRange} : {}),
+      });
+      if (preview.error?.code === "revision_conflict") return null;
+      const prepared = await this.#call("hetu.creative_tasks.prepare", {
+        ...data(preview).prepare_input, task_id:task_ref.task_id,
+        prompt: `沿河图任务 ${task_ref.task_id} 比较两个方向。从固定任务读取改动意图、起始分集或选段和所选来源。`,
+        operation_key: `impact-prepare-${task_ref.task_id}`,
+      });
+      if (prepared.error?.code === "revision_conflict") return null;
+      data(prepared);
+    }
+    return data(await this.#call("hetu.collaboration.authorize", {
+      task_ref, client_adapter:taskClient === "other" ? "generic" : taskClient,
+      operation_key:`impact-authorize-${task_ref.task_id}`, ...(directory ? {collaboration_path:directory} : {}),
+    })).task_locator;
+  }
   async handoff(view_kind: string, object: Record<string, unknown> = {}) {
     if (
       Object.keys(object).some(
@@ -301,6 +350,7 @@ export class Authoring {
           ![
             "video_episode_id",
             "media_ref",
+            "video_feedback_ref",
             "document_id",
             "snapshot_id",
             "git_path",
@@ -437,6 +487,8 @@ export class Authoring {
             !isDeepStrictEqual(prior.input, decision.input))
         )
           throw new Error("原作者操作结果尚未确认，请先恢复。");
+        if (decision.action === "hetu.drafts.adopt" && decision.document_id)
+          await this.#cleanDocuments([decision.document_id], adoptionNeedsSavedText);
         const journal = { ...decision, work_ref: this.work, status: "pending" };
         await this.recovery.write(this.#file(scope), journal, 8 * 1024 * 1024);
         const result = await this.#call(decision.action, decision.input);
@@ -462,9 +514,11 @@ export class Authoring {
     )
       await this.recovery.write(this.#file(id), null, 8 * 1024 * 1024);
   }
-  async recover(id: Scope) {
+  async recover(id: Scope, expectedKey?: string) {
     const journal = await this.journal(id);
     if (!journal) throw new Error("没有待恢复的作者操作。");
+    if (expectedKey !== undefined && journal.input.operation_key !== expectedKey)
+      throw new Error("待恢复的作者操作已变化，请重新读取。");
     const original = await this.#call("hetu.operations.get", {
       action: journal.action,
       key: journal.input.operation_key,
@@ -605,6 +659,8 @@ export class Authoring {
     source: TextRange,
     target: TextRange,
   ) {
+    if (context.document_id)
+      await this.#cleanDocuments([context.document_id], adoptionNeedsSavedText);
     const planned = data(
       await this.#call("hetu.drafts.preview_adoption", {
         ...context.request,
@@ -645,6 +701,7 @@ export class Authoring {
         : undefined;
     return {
       is_new: !context.document_id,
+      document_id: context.document_id,
       kind: this.work.kind,
       title: context.title,
       volumes: novel?.novel.volumes ?? [],

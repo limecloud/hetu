@@ -26,9 +26,10 @@
 | 接收预演、片段或成片候选 | `hetu.video.media.save` | 固定work_ref、分集、asset_ref、用途、流索引、有理数time_base与实际工具报告的duration_ticks；有前版时带previous_media_ref。auto在当前工作区直接保存，confirm经集中固定方案确认后执行；保存不表示正式选用 |
 | 查询成果与前版 | `hetu.video.media.list`、`hetu.video.media.get` | 返回固定media_ref；分页沿原游标，目录变化重新读取；不能以文件名或最新顺序猜前版 |
 | 保存公开意见 | `hetu.video.feedback.save` | 固定media_ref和原话；局部范围按同一流时基传start_tick/end_tick半开区间，整版意见无需区间。作者确切意见经固定方案执行 |
-| 继续返工 | `hetu.video.feedback.list` | 回读固定旧成果及意见，修改后登记新成果和前版；不把旧意见坐标套到新版 |
+| 继续返工 | `hetu.video.feedback.list`、`hetu.video.media.save`、`hetu.video.media.list` | 用原 `media_ref` 与 `feedback_ref` 精确读取意见。交回时将原版填入 `previous_media_ref`，将同一意见填入 `revision_source.feedback_ref`。已核对本版落点时，用本版流时基填写 `revision_source.output_range`。沿 `feedback_ref` 筛选成果并核对前后区间，沿原操作键恢复未知结果 |
 | 认可、选用或确认成片 | `hetu.video.decisions.get`、`hetu.video.decisions.preview`、`hetu.video.decisions.save` | 先读取本集用途当前决定，按作者确切原话固定media_ref、purpose、confirmed／withdrawn及expected_decision_ref；预览后通过固定方案保存同一版本，unknown查原键，不因auto或生成成功自作认可 |
 | 查看认可历史 | `hetu.video.decisions.history` | 固定作品、分集、用途，按原游标读取；旧媒体认可与被替换决定保留，不能撤回另一当前媒体 |
+| 剧本改动的制作交接 | `hetu.video.media.save` | 在已连接整个工作区时，附原候选和继续意见的 `impact_handoff`。只改剧本时用 `script_scene` 固定原稿场次和所改选区。复用镜头时用 `clip_mappings` 固定原片与本版区间 |
 | 基础文件交付 | `hetu.video.delivery.preview` | 明确选择media_refs，核对清单及当前权利；`hetu.assets.read_blob`按固定asset_ref连续读取，重组后核对完整blob_sha256 |
 
 Core核验固定字节与引用；提交方声明的流时基、技术解码、实际观看和作者认可分别取证。默认工作面能播放、查看前版、保存意见、读取认可历史和分别导出本版视频与字幕原文件。认可按previsualization／clip／final分开，分别对应预演认可、片段选用和成片确认；一个分集用途只有一个当前头，新版不继承旧决定，当前权利仍独立核对。完整剪辑工程、分镜规划和提供方适配继续使用专业插件或外部工具，不为基础审阅要求作者先安装插件。

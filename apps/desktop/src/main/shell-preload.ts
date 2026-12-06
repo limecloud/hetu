@@ -41,6 +41,11 @@ contextBridge.exposeInMainWorld(
     readingState: invoke("desktop:reading-state"),
     fonts: invoke("desktop:fonts"),
     interfaceScale: invoke("desktop:interface-scale"),
+    onZoomCommand: (listener: (direction: -1 | 0 | 1) => void) => {
+      const handler = (_event: unknown, direction: -1 | 0 | 1) => listener(direction);
+      ipcRenderer.on("desktop:zoom-command", handler);
+      return () => ipcRenderer.removeListener("desktop:zoom-command", handler);
+    },
     onInterfaceScale: (listener: (value: number) => void) => {
       const handler = (_event: unknown, value: number) => listener(value);
       ipcRenderer.on("desktop:interface-scale", handler);
@@ -75,6 +80,11 @@ contextBridge.exposeInMainWorld(
       ipcRenderer.on("desktop:preferences", handler);
       return () => ipcRenderer.removeListener("desktop:preferences", handler);
     },
+    onNotificationAudio: (listener: (value: unknown) => void) => {
+      const handler = (_event: unknown, value: unknown) => listener(value);
+      ipcRenderer.on("desktop:notification-audio", handler);
+      return () => ipcRenderer.removeListener("desktop:notification-audio", handler);
+    },
     onOpenDocument: (listener: (value: unknown) => void) => {
       const handler = (_event: unknown, value: unknown) => listener(value);
       ipcRenderer.on("desktop:open-document", handler);
@@ -104,6 +114,9 @@ contextBridge.exposeInMainWorld(
     installConnection: invoke("desktop:install-connection"),
     installSuite: invoke("desktop:install-suite"),
     copy: invoke("desktop:copy"),
+    copyAttachmentText: invoke("desktop:copy-attachment-text"),
+    copyAttachmentPng: invoke("desktop:copy-attachment-png"),
+    saveAttachmentCopy: invoke("desktop:save-attachment-copy"),
     paste: invoke("desktop:paste"),
     handoff: invoke("desktop:handoff"),
     writingPrompt: invoke("desktop:writing-prompt"),

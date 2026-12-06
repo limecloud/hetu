@@ -1,8 +1,25 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import xterm from "@xterm/headless";
+import {readTerminalContext} from "../src/renderer/terminal-renderer.ts";
 import {TerminalStream} from "../src/renderer/terminal-stream.ts";
 import type {SessionSnapshot} from "../src/agent-session-contract.ts";
+import {replayTerminal} from "../src/shared/terminal-replay.ts";
 const initial:SessionSnapshot={session_id:"session-one",generation:1,state:"ready",client:"codex",messages:[],updated_at:"",terminal_connected:true,terminal_sequence:1,terminal_replay:"A"};
+test("终端复制上下文限制长度并保留最近的完整字符", async () => {
+  const terminal = new xterm.Terminal({cols: 90, rows: 10, scrollback: 1000, allowProposedApi: true});
+  try {
+    assert.equal(readTerminalContext(terminal), "");
+    await new Promise<void>(resolve => terminal.write("旧行\r\n" + "🌊".repeat(18_050) + "\r\n最新输出", resolve));
+    const context = readTerminalContext(terminal);
+    assert.match(context, /^［已省略较早的终端输出］\n\n🌊/u);
+    assert.ok(context.length <= 36_000);
+    assert.ok(context.endsWith("\n最新输出"));
+    assert.doesNotMatch(context, /[\ud800-\udfff]/u);
+  } finally {
+    terminal.dispose();
+  }
+});
 test("回放期间实时输出仅呈现一次，缺段回读原宿主，旧代次不能污染新屏幕",async()=>{
   let output="",reads=0,release=()=>{};const gate=new Promise<void>(resolve=>{release=resolve;});let snapshot={...initial};
   const stream=new TerminalStream({read:async()=>{reads++;return {...snapshot};},reset:async replay=>{output=replay;if(reads===1)await gate;},write:data=>{output+=data;},error:error=>{throw error;}});
@@ -47,3 +64,96 @@ test("轮询快照与推送共用原字节游标，内容改写仍关闭输入�
   stream.receive({type:"terminal_snapshot",snapshot:{...initial,terminal_sequence:5,terminal_replay:"CHANGED"}});assert(!stream.acceptsInput);
   release();await stream.sync();assert.equal(reads,2);assert.equal(output,"VERIFIED");assert(stream.acceptsInput);stream.dispose();
 });
+
+test("尺寸边界按原输出偏移恢复，等待每段解析后才调整尺寸",async()=>{
+  const actions:string[]=[];
+  let finish=()=>{};
+  const parsed=new Promise<void>(resolve=>{finish=resolve;});
+  const terminal={resize:(cols:number,rows:number)=>{actions.push(`${cols}x${rows}`);},write:async(text:string)=>{actions.push(text);if(text==="甲🙂")await parsed;}};
+  const replay=replayTerminal("甲🙂乙",[{offset:0,cols:100,rows:30},{offset:3,cols:80,rows:24},{offset:4,cols:90,rows:24}],terminal);
+  assert.deepEqual(actions,["100x30","甲🙂"]);
+  finish();
+  await replay;
+  assert.deepEqual(actions,["100x30","甲🙂","80x24","乙","90x24"]);
+  actions.length=0;
+  await assert.rejects(replayTerminal("甲🙂乙",[{offset:0,cols:100,rows:30},{offset:5,cols:80,rows:24}],terminal),/尺寸记录/);
+  assert.deepEqual(actions,[]);
+});
+
+test("确认等待中的输出已经解析后才恢复输入",async()=>{
+  const callbacks:Array<()=>void>=[];
+  const written:string[]=[];
+  const stream=new TerminalStream({read:async()=>initial,reset:async()=>{},write:data=>{written.push(data);},flush:()=>new Promise<void>(resolve=>callbacks.push(resolve)),error:error=>{throw error;}});
+  const syncing=stream.sync();
+  stream.receive({type:"terminal",session_id:initial.session_id!,generation:1,sequence:2,data:"B"});
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.deepEqual(written,["B"]);assert(!stream.acceptsInput);
+  stream.receive({type:"terminal",session_id:initial.session_id!,generation:1,sequence:3,data:"C"});
+  callbacks.shift()!();
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.deepEqual(written,["B","C"]);assert(!stream.acceptsInput);
+  callbacks.shift()!();
+  await syncing;assert(stream.acceptsInput);
+});
+
+test("轮询保留窗口前移后按绝对位置续接，重叠不符时查原宿主",async()=>{
+  let snapshot={...initial,terminal_replay:"AAB",terminal_output_end:100};
+  let resets=0,output="";
+  const stream=new TerminalStream({read:async()=>snapshot,reset:async text=>{resets++;output=text;},write:data=>{output+=data;},error:error=>{throw error;}});
+  await stream.sync();
+  snapshot={...snapshot,terminal_replay:"ABC",terminal_output_end:101,terminal_sequence:3};
+  stream.receive({type:"terminal_snapshot",snapshot});
+  assert.equal(output,"AABC");assert.equal(resets,1);assert(stream.acceptsInput);
+  snapshot={...snapshot,terminal_replay:"AXD",terminal_output_end:102,terminal_sequence:4};
+  stream.receive({type:"terminal_snapshot",snapshot});
+  assert(!stream.acceptsInput);
+  await stream.sync();
+  assert.equal(output,"AXD");assert.equal(resets,2);
+  snapshot={...snapshot,terminal_replay:"Z",terminal_output_end:107,terminal_sequence:7};
+  stream.receive({type:"terminal_snapshot",snapshot});
+  await stream.sync();
+  assert.equal(output,"Z");assert.equal(resets,3);
+});
+
+test("检查点读取期间到达同序号短尾部时保留恢复结果",async()=>{
+  const full={...initial,terminal_replay:"ABCDEF",terminal_output_end:10};
+  let reads=0;
+  let release=()=>{};
+  const stream=new TerminalStream({
+    read:async()=>{reads++;return full;},
+    reset:()=>new Promise<void>(resolve=>{release=resolve;}),
+    write:()=>assert.fail("同一序号没有新增输出"),
+    error:error=>{throw error;},
+  });
+  const settled=stream.sync();
+  await new Promise(resolve=>setImmediate(resolve));
+  stream.receive({type:"terminal_snapshot",snapshot:{...full,terminal_replay:"EF"}});
+  release();
+  await settled;
+  assert.equal(reads,1);
+  assert(stream.acceptsInput);
+});
+
+for (const transport of ["push", "poll"]) {
+  test("清屏后从原检查点恢复：" + transport, async () => {
+    let snapshot = {...initial, terminal_output_end: 1};
+    let output = "";
+    const stream = new TerminalStream({
+      read: async () => snapshot,
+      reset: async text => { output = text; },
+      write: data => { output += data; },
+      error: error => { throw error; },
+    });
+    await stream.sync();
+    snapshot = {...snapshot, terminal_sequence: 3, terminal_clear_sequence: 2, terminal_output_end: 2, terminal_replay: "B"};
+    stream.receive(transport === "push"
+      ? {type: "terminal", session_id: "session-one", generation: 1, sequence: 2, data: "", cleared: true}
+      : {type: "terminal_snapshot", snapshot});
+    stream.receive({type: "terminal", session_id: "session-one", generation: 1, sequence: 4, data: "C"});
+    assert(!stream.acceptsInput);
+    await stream.sync();
+    assert.equal(output, "BC");
+    assert(stream.acceptsInput);
+    stream.dispose();
+  });
+}

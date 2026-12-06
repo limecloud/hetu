@@ -4,12 +4,13 @@ import {tmpdir} from "node:os";
 import path from "node:path";
 import {spawnSync} from "node:child_process";
 import {navigate} from "../../desktop/tests/navigation.ts";
+import {fixtureBinary} from "../../desktop/tests/acceptance-paths.ts";
 import {openWorkbenchHost,type WorkbenchSurface} from "./workbench-host.ts";
 
 for(const surface of ["desktop","stdio","codex"] as WorkbenchSurface[])test(`${surface} 固定视频选用、撤回及历史，丢回执只恢复原决定且意见与播放器保持`,async({page},info)=>{
  test.skip(surface==="codex"&&!process.env.HETU_ACCEPT_CODEX_BINARY,"需指定官方Codex CLI");test.setTimeout(180000);
- const root=path.resolve("../.."),folder=await mkdtemp(path.join(tmpdir(),"hetu-video-decisions-")),workspace=path.join(folder,"work"),profile=path.join(folder,"profile"),collaboration=path.join(folder,"collaboration");
- const seeded=spawnSync(path.join(root,"target/debug/examples/baseline_fixture"),[workspace,collaboration],{encoding:"utf8"});expect(seeded.status,seeded.stderr).toBe(0);const refs=JSON.parse(seeded.stdout);
+ const folder=await mkdtemp(path.join(tmpdir(),"hetu-video-decisions-")),workspace=path.join(folder,"work"),profile=path.join(folder,"profile"),collaboration=path.join(folder,"collaboration");
+ const seeded=spawnSync(fixtureBinary("baseline_fixture"),[workspace,collaboration],{encoding:"utf8"});expect(seeded.status,seeded.stderr).toBe(0);const refs=JSON.parse(seeded.stdout);
  await mkdir(profile);await writeFile(path.join(profile,"creative-library.json"),JSON.stringify({schema_version:1,roots:[{path:workspace,workspace_id:refs.video.workspace_id,works:[{work_ref:refs.video,title:"默认视频"}]}]}));
  const env={...process.env,HETU_DESKTOP_PROFILE:profile,HETU_LOCAL_SETTINGS_DIR:path.join(profile,"settings"),HETU_PLUGIN_STATE_DIR:profile,HETU_PLUGIN_NODE:process.execPath,HETU_COLLABORATION_DIR:collaboration,HETU_CODEX_BIN:path.join(folder,"no-agent")};
  let lose=false,lost=0;
@@ -35,7 +36,27 @@ for(const surface of ["desktop","stdio","codex"] as WorkbenchSurface[])test(`${s
   await expect(field).toHaveValue("选用与撤回期间保持本条意见。🌿");expect(await player.evaluate((video:any)=>video.__decisionIdentity)).toBe("original");expect(await player.evaluate((video:HTMLVideoElement)=>video.currentTime)).toBeCloseTo(position,2);
   for(const [width,appearance]of [[1200,"light"],[800,"dark"]]as const){await page.setViewportSize({width,height:900});await view.locator("#root").evaluate(async(_root,appearance)=>{const current=await window.hetuDesktop.settings("preferences");await window.hetuDesktop.settings("update",{expected_revision:current.revision,patch:{appearance}});},appearance);await expect(view.locator("html")).toHaveAttribute("data-appearance",appearance);await decision.scrollIntoViewIfNeeded();expect(await review.evaluate(element=>element.scrollWidth<=element.clientWidth)).toBe(true);await page.screenshot({path:info.outputPath(`video-decision-${appearance}-${width}.png`)});}
   await review.getByRole("button",{name:"清除草稿",exact:true}).click();await view.getByRole("combobox",{name:"视频成果版本",exact:true}).selectOption(refs.first.media_id);await expect(decision).toContainText("认可记录属于本集另一版本");
+  const openApproved = decision.getByRole("button", {name: "查看已认可版本", exact: true});
+  await expect(openApproved).toHaveCount(0);
   await navigate(view,"作品资料");await navigate(view,"视频");await expect(decision).toContainText("本版片段选用已撤回");expect((await history()).total).toBe(2);
-  await writeFile(info.outputPath("video-decisions.json"),JSON.stringify({surface,model_turns:0,real_core:true,cancel_no_write:true,confirmed_fixed_media:true,withdrawn_fixed_media:true,lost_receipt_recovered_original:true,history_count:2,old_decision_unchanged:true,other_media_not_approved:true,video_identity_and_position_preserved:true,unsaved_feedback_preserved:true,return_state_preserved:true,dark_narrow:true},null,2));
+  await decision.getByRole("button", {name: "选用片段", exact: true}).click();
+  await confirm.getByRole("button", {name: "确认本版", exact: true}).click();
+  await expect(decision).toContainText("本版片段已选用");
+  const approvedHistory = await history();
+  const approvedVersion = approvedHistory.items[0].decision.media_ref;
+  const versions = review.getByRole("combobox", {name: "视频成果版本", exact: true});
+  await versions.selectOption(refs.first.media_id);
+  await field.fill("从比较版保留这条未保存意见。");
+  await openApproved.press("Enter");
+  await expect(review.getByRole("alert")).toContainText("请先保存意见或清除草稿，再切换成果。");
+  await expect(field).toHaveValue("从比较版保留这条未保存意见。");
+  await expect(versions).toHaveValue(refs.first.media_id);
+  await review.getByRole("button", {name: "清除草稿", exact: true}).click();
+  await openApproved.press("Enter");
+  await expect(versions).toHaveValue(approvedVersion.media_id);
+  await expect(versions).toBeFocused();
+  await expect(decision).toContainText("本版片段已选用");
+  expect(await history()).toEqual(approvedHistory);
+  await writeFile(info.outputPath("video-decisions.json"),JSON.stringify({surface,model_turns:0,real_core:true,cancel_no_write:true,confirmed_fixed_media:true,withdrawn_fixed_media:true,lost_receipt_recovered_original:true,history_count:approvedHistory.total,old_decision_unchanged:true,other_media_not_approved:true,video_identity_and_position_preserved:true,unsaved_feedback_preserved:true,return_state_preserved:true,opened_fixed_approval:true,dark_narrow:true},null,2));
  }finally{await host.close();}
 });

@@ -11,6 +11,9 @@ use tokio::{
 #[path = "support/mentions.rs"]
 mod mention_tests;
 
+#[path = "support/read_only.rs"]
+mod read_only_tests;
+
 #[test]
 fn tool_catalog_has_unique_names_across_connection_profiles() {
     let catalog: Value =

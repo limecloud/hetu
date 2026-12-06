@@ -3,12 +3,72 @@ import {homedir} from "node:os";
 import {randomUUID} from "node:crypto";
 import {mkdir,writeFile,readFile,readdir,lstat,stat,symlink,link} from "node:fs/promises";
 import {compareExternalVersions} from "../../shared/external-installation.ts";
+import type {NativeBotSkillMount} from "../../shared/external-ai.ts";
 
-export type AcpLaunchPreparation={args:string[];sessionMetadata?(initialized:any,resume:boolean):Record<string,unknown>|undefined;clientMetadata?:Record<string,unknown>};
+export type AcpLaunchPreparation={
+ args:string[];
+ dropsPromptImages?:true;
+ sessionMetadata?(initialized:any,resume:boolean):Record<string,unknown>|undefined;
+ clientMetadata?:Record<string,unknown>;
+ crewHistory?:{openCodeDatabase?:string};
+ readBotSkillListing?():Promise<{listing:string;inventorySha256:string}>;
+ mountedSkillInventory?:string;
+ reportSkillCommands?:true;
+ rememberBotSkillPrompt?(original:string,wireText:string):Promise<void>;
+};
 const files=new Map([
  ["codebuddy","CODEBUDDY.local.md"],["qwen-code","QWEN.md"],["goose",".goosehints"],
  ["hermes",".hermes.md"],["kimi",".kimi-code/AGENTS.md"],["cline",".cline/rules/hetu.md"],["devin","AGENTS.local.md"],
 ]);
+
+/** OpenCode 2.0.14+ merges these paths with its configured locations. */
+export function mergeOpenCodeSkillPaths(content: string | undefined, roots: string[]): string | undefined {
+ let config: unknown = {};
+ try { if (content) config = JSON.parse(content); } catch { return; }
+ if (!config || typeof config !== "object" || Array.isArray(config)) return;
+ const skills = (config as Record<string, unknown>).skills;
+ if (Array.isArray(skills)) {
+  if (skills.every(entry => typeof entry === "string"))
+   return JSON.stringify({...config,skills:[...skills,...roots.filter(root=>!skills.includes(root))]});
+  return;
+ }
+ if (skills !== undefined && (!skills || typeof skills !== "object")) return;
+ const settings = (skills ?? {}) as Record<string, unknown>;
+ const paths = settings.paths === undefined ? [] : settings.paths;
+ if (!Array.isArray(paths) || paths.some(entry=>typeof entry!=="string")) return;
+ return JSON.stringify({...config,skills:{...settings,paths:[...paths,...roots.filter(root=>!paths.includes(root))]}});
+}
+
+export async function prepareNativeBotSkillMount(
+ mount: NativeBotSkillMount | undefined,
+ env: NodeJS.ProcessEnv,
+ version: string | undefined,
+ readRoots: () => Promise<string[]>,
+): Promise<string[]> {
+ if (!mount) return [];
+ if (mount === "opencode-paths" && (!version || compareExternalVersions(version,"2.0.14")<0 ||
+     mergeOpenCodeSkillPaths(env.OPENCODE_CONFIG_CONTENT,[]) === undefined)) return [];
+ // These OMP releases accept plugin directories but skip their skills.
+ if (mount === "omp-plugin" && (!version || (compareExternalVersions(version,"18.1.5")>=0 &&
+     compareExternalVersions(version,"18.1.9")<0))) return [];
+ const roots = await readRoots();
+ if (!roots.length) return [];
+ switch (mount) {
+  case "opencode-paths":
+   env.OPENCODE_CONFIG_CONTENT = mergeOpenCodeSkillPaths(env.OPENCODE_CONFIG_CONTENT,roots);
+   return [];
+  case "skill-argument":
+   return roots.flatMap(root=>["--skill",root]);
+  case "copilot-directories": {
+   const safeRoots = roots.filter(root=>!root.includes(","));
+   if (safeRoots.length)
+    env.COPILOT_SKILLS_DIRS = [...new Set([...(env.COPILOT_SKILLS_DIRS?.split(",")??[]),...safeRoots])].join(",");
+   return [];
+  }
+  case "omp-plugin":
+   return roots.flatMap(root=>["--plugin-dir",path.dirname(root)]);
+ }
+}
 
 function inlineInstructions(env:NodeJS.ProcessEnv,variable:string,file:string){
  let prior:Record<string,unknown>={};
@@ -57,5 +117,5 @@ export async function prepareAcpLaunch(input:{providerId:string;directory:string
    if(initialized.agentCapabilities?._meta?.antigravity?.systemPrompt?.append!==true)throw Error("提供方未声明接收固定范围说明的能力，没有创建会话。");
    return {antigravity:{systemPrompt:{append:instructions}}};
  }};
- return {args};
+ return {args,...(id==="cline"?{dropsPromptImages:true as const}:{}),...(id==="omp"?{reportSkillCommands:true as const}:{})};
 }

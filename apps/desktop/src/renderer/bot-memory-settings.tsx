@@ -30,7 +30,7 @@ export function BotMemorySettings({botId,revision,onEditing,initialTab="facts",o
   try{const value=await desktop.settings("bots",{method:"home_history",bot_id:botId,path:"MEMORY.md",limit:16,...(more?{offset:current.historyNext,expected_home_revision:current.historyRevision}:{})});if(live.current&&epoch===ticket.current)update(state=>({...state,history:more?[...state.history,...value.history]:value.history,historyRevision:value.home_revision,historyNext:value.next_offset,reading:false,error:""}));}
   catch(error){if(live.current&&epoch===ticket.current)update(value=>({...value,reading:false,error:(error as Error).message}));}
  },[botId,update]);
- useEffect(()=>{live.current=true;void load();if(initialTab==="history")void history();return()=>{live.current=false;ticket.current++;};},[load,revision]);
+ useEffect(()=>{live.current=true;void load().then(()=>{if(initialTab==="history"&&live.current)return history();});return()=>{live.current=false;ticket.current++;};},[load,history,initialTab,revision]);
  const mutate=useCallback(async(input:Record<string,any>|(()=>Promise<Record<string,any>>),after?:()=>void)=>{
   if(working.current)return working.current;
   const promise=(async()=>{try{let fixed=input;if(typeof fixed==="function"){update(value=>({...value,reading:true}));fixed=await fixed();if(!live.current)throw Error("已离开原Bot，没有继续写入。");}await client.write(fixed,()=>{if(live.current)after?.();});await load();}

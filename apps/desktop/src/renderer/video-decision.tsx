@@ -1,4 +1,5 @@
 import React,{useEffect,useRef,useState} from "react";
+import type {VideoResultReference} from "../session-results.ts";
 import {desktop} from "./bridge.ts";
 
 const labels:Record<string,{action:string;confirmed:string;withdrawn:string}>= {
@@ -8,12 +9,15 @@ const labels:Record<string,{action:string;confirmed:string;withdrawn:string}>= {
 };
 
 /** 仅呈现Core的固定决定；播放完成和模型评价均不产生作者认可。 */
-export function VideoDecision({view,changed,locked}:{view:any;changed():Promise<void>;locked:boolean}){
+export function VideoDecision({view,changed,locked,openApproved}:{
+ view:any;changed():Promise<void>;locked:boolean;openApproved(reference:VideoResultReference["media_ref"]):void;
+}){
  const [journal,setJournal]=useState<any>(),[ready,setReady]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState("");
  const [decision,setDecision]=useState<"confirmed"|"withdrawn">(),[statement,setStatement]=useState("");
  const [history,setHistory]=useState<any>(),[historyOpen,setHistoryOpen]=useState(false),[historyLoading,setHistoryLoading]=useState(false),[historyError,setHistoryError]=useState("");
  const modal=useRef<HTMLDialogElement>(null),trigger=useRef<HTMLButtonElement>(null),hadDialog=useRef(false),active=useRef(true),historyEpoch=useRef(0);
  const label=labels[view.media.purpose],current=view.author_decision;
+ const approvedMedia = current?.state === "other_media" && current.decision?.decision === "confirmed" ? current.decision.media_ref : undefined;
  const pending=journal?.status==="pending"||journal?.status==="succeeded"&&journal.acknowledged!==true,disabled=locked||busy||!ready||pending;
  useEffect(()=>{void desktop.video("decision_journal").then(value=>{if(active.current){setJournal(value);setReady(true);}}).catch(error=>{if(active.current)setError(error.message);});return()=>{active.current=false;historyEpoch.current++;};},[]);
  useEffect(()=>{if(decision){hadDialog.current=true;if(!modal.current?.open)modal.current?.showModal();}else if(hadDialog.current&&!busy){hadDialog.current=false;trigger.current?.focus();}},[decision,busy]);
@@ -50,6 +54,7 @@ export function VideoDecision({view,changed,locked}:{view:any;changed():Promise<
  return <section className="video-decision" aria-label="视频认可" aria-busy={busy||!ready&&!error}>
   <div className="surface-filters">
    <span>{current?.state==="confirmed"?label.confirmed:current?.state==="withdrawn"?label.withdrawn:current?.state==="other_media"?"认可记录属于本集另一版本":"本版尚未认可"}</span>
+   {approvedMedia && <button type="button" disabled={locked || busy} onClick={() => openApproved(approvedMedia)}>查看已认可版本</button>}
    <button ref={trigger} disabled={disabled} onClick={()=>open(current?.state==="confirmed"?"withdrawn":"confirmed")}>{current?.state==="confirmed"?"撤回本版认可":label.action}</button>
    <button disabled={busy} aria-expanded={historyOpen} onClick={()=>{historyEpoch.current++;setHistoryOpen(!historyOpen);setHistoryLoading(false);if(!historyOpen)void loadHistory();}}>{historyOpen?"收起认可历史":"认可历史"}</button>
   </div>

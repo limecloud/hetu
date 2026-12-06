@@ -28,7 +28,7 @@ import { AgentConnectionInstall } from "./agent-connection-install.ts";
 import {assertMcpAppMethod} from "../shared/mcp-app-methods.ts";
 import { scopedCli } from "./cli.ts";
 import { sameWork, supportsWork, type WorkRef } from "@hetu/plugin-sdk";
-import { PluginInstallations, PluginPackage, BackendSupervisor, PluginHost, pluginSummaries, type InstallationState } from "@hetu/plugin-host";
+import { PluginInstallations, PluginPackage, BackendSupervisor, PluginHost, installedPackageIdentity, pluginSummaries, type InstallationState } from "@hetu/plugin-host";
 
 const bin = process.env.HETU_WORKBENCH_BIN!;
 const profile = process.env.HETU_WORKBENCH_PROFILE!;
@@ -49,7 +49,6 @@ let localState=await settings.get();
 function agentClient(){const value=workAssociation(localState,selected).client;return ({claudeCode:"claude-code",other:"generic",none:"generic"} as Record<string,string>)[value]??value;}
 const agentSettings=async(action:string,input:any,adapter=agentClient())=>unwrap(await local.request("local_settings/request",{client_adapter:adapter,request:{action,contract_revision:"1",input}}));
 const library=new CreativeLibrary(path.join(profile,"creative-library.json"),recovery,async directory=>{const server=await AppServer.open(binary,directory,path.join(profile,"git-authorizations"));try{return await readWorks(server);}finally{await server.close();}});
-await library.load();
 let selected:WorkRef|undefined,server:AppServer|undefined,session:WorkSession|undefined,epoch=0,dirty=false;
 let copied:string|undefined;
 let events:any[]=[];
@@ -159,11 +158,11 @@ async function pluginCall(channel:string,method:string,args:any[]){
  });
  throw new Error("未知插件视图用例。");
 }
-async function applyPlugin(input:any){
+async function applyPlugin(input:any,expectedSha?:string){
  if(pluginError)throw new Error(pluginError+" 请保留插件状态记录并修复。");
- const previous=await installations.read();
+ const sha256=expectedSha??(await installations.read()).sha256;
  await closePlugin();
- await installations.apply({...input,client_adapter:"desktop",expected_sha256:previous.sha256,operation_key:randomUUID(),authorization_note:"作者在河图工作台选择此固定插件操作"},async pkg=>{const connection=server??local;await connection.request("extensions/disable",{plugin_id:pkg.manifest.id,package_sha256:pkg.sha256});});
+ await installations.apply({...input,client_adapter:"desktop",expected_sha256:sha256,operation_key:randomUUID(),authorization_note:"作者在河图工作台选择此固定插件操作"},async pkg=>{const connection=server??local;await connection.request("extensions/disable",{plugin_id:pkg.manifest.id,package_sha256:pkg.sha256});});
  return overview();
 }
 async function dispatch(method:string,args:any[]){
@@ -179,6 +178,9 @@ async function dispatch(method:string,args:any[]){
  if(method==="library") {const [kind,input={}]=args;if(kind==="refresh"){
   if(input.work_ref){check();if(!sameWork(input.work_ref,selected!))throw new Error("作品已切换，请重新读取当前作品。");await library.refresh([],selected);return overview();}
   const discovered:any[]=[];let cursor;do{const value=unwrap(await scopedCli(cli,agentClient(),collaboration,"hetu.collaboration.created_works",{limit:100,...(cursor?{cursor}:{})}));discovered.push(...value.works);cursor=value.next_cursor;}while(cursor);await library.refresh(discovered);return overview();
+ }if(kind==="remove_registration"){
+  await library.remove(input.work_ref,input.location_missing===true,value=>ask("confirm",value));
+  return overview();
  }if(kind==="archive"){
   const directory=library.resolve(input.work_ref),connection=await AppServer.open(binary,directory,path.join(profile,"git-authorizations"));
   try{await archiveWork(connection,input.work_ref,input.archived===true,value=>ask("confirm",value));return overview();}
@@ -200,7 +202,20 @@ async function dispatch(method:string,args:any[]){
  if(method==="fallback"){check();return server!.request("extensions/host",{method:"read",params:{plugin_id:args[0],work_ref:selected,request:{action:args[1],contract_revision:"1",input:{...args[2],work_ref:selected}}}});}
  if(method==="migrations"){const [action,input]=args;if(action==="preview")return migrations.preview(input.owner,input.migration_id,input.plan_sha256);if(action==="approve")return migrations.approve(input.token);if(action==="continue"){const fixed=await migrations.handoff(input.owner,input.migration_id,input.plan_sha256);copied=migrationText(fixed,pluginConnection(input.owner,fixed.work_ref),agentClient());return {copied:true};}}
  if(method==="install"){const directory=await ask("choose_file",{options:{title:"选择河图插件包",properties:["openDirectory"]}});if(!directory)return overview();const pkg=await PluginPackage.inspect(directory);if(!await ask("confirm",{message:(pluginHost.has(pkg.manifest.id)?"替换":"安装")+pkg.manifest.display["zh-CN"]+" "+pkg.manifest.version+"？",detail:pkg.manifest.description["zh-CN"]+"\n许可："+pkg.manifest.license+"\n"+(pkg.manifest.runtime?"包含Node后端代码，仅安装可信来源。":"使用隔离Web界面。")+"\n启用后可使用宿主核心能力；现有成果和历史继续保留。"}))return overview();return applyPlugin({action:"install",package_directory:directory,package_sha256:pkg.sha256});}
- if(method==="toggle"||method==="uninstall"){const pkg=pluginHost.package(args[0]);if(method==="uninstall"&&!await ask("confirm",{message:"卸载"+pkg.manifest.display["zh-CN"]+"？",detail:"作品成果、历史修订和通用导出将继续保留。插件运行将停止，依赖插件会停用。"}))return overview();return applyPlugin({action:method==="uninstall"?"uninstall":args[1]?"enable":"disable",plugin_id:args[0],package_sha256:pkg.sha256});}
+ if(method==="toggle"){
+  const [id,enabled]=args,pkg=pluginHost.package(id);
+  return applyPlugin({action:enabled?"enable":"disable",plugin_id:id,package_sha256:pkg.sha256});
+ }
+ if(method==="uninstall"){
+  const [id]=args,pkg=installedPackageIdentity(pluginState,id);
+  const expectedSha=installationSha;
+  const confirmed=await ask("confirm",{
+   message:"卸载"+pkg.manifest.display["zh-CN"]+"？",
+   detail:"作品成果、历史修订和通用导出将继续保留。插件运行将停止，依赖插件会停用。",
+  });
+  if(!confirmed)return overview();
+  return applyPlugin({action:"uninstall",plugin_id:id,package_sha256:pkg.sha256},expectedSha);
+ }
  if(method==="paste"){return ask("paste",{format:args[0]});}
  if(method==="copy"){await ask("copy",{text:args[0],html:args[1]});return null;}
  if(method==="installConnection")return install("agent_connection");
@@ -231,16 +246,31 @@ async function dispatch(method:string,args:any[]){
   return writingPrompt(input,{work,authoring,environment:{...handoffEnvironment(),client},workspacePath:library.resolve(work),executionPolicy:()=>settings.get(),summary:async()=>unwrap(await currentServer.request("workspace/request",{action:"hetu.works.get",contract_revision:"1",input:{work_ref:work}})).summary,check:access.check,managementRef:access.management_ref});
  }
  if(method==="handoff"){
-  check();const [page,object={}]=args;
+  check();const [page,object={},delivery]=args;
+  if (delivery === "draft" && page === "video.review" && object.video_feedback_ref) {
+    const work = selected!, authoring = session!.authoring, currentServer = server!;
+    const access = await machineAccess();
+    const prompt = await workHandoff(page, object, {work,authoring,environment:handoffEnvironment(),
+      workspacePath:library.resolve(work),executionPolicy:()=>settings.get(),
+      summary:async()=>unwrap(await currentServer.request("workspace/request",{action:"hetu.works.get",contract_revision:"1",input:{work_ref:work}})).summary,
+      check:access.check,managementRef:access.management_ref});
+    return {prompt,work_ref:work};
+  }
   if(page.startsWith("fallback:")){const owner=page.slice(9),ctx=await pluginContext(owner);const fixed=await pluginResultHandoff(ctx,owner,object);ctx.check();copied=pluginResultText(fixed,pluginConnection(owner,ctx.work),agentClient());}
   else {const access=await machineAccess();copied=await workHandoff(page,object,{work:selected!,authoring:session!.authoring,environment:handoffEnvironment(),workspacePath:library.resolve(selected!),executionPolicy:()=>settings.get(),summary:async()=>unwrap(await server!.request("workspace/request",{action:"hetu.works.get",contract_revision:"1",input:{work_ref:selected}})).summary,check:access.check,managementRef:access.management_ref,pluginConnection:pluginView?pluginConnection(pluginView.owner,selected!):undefined});}
   return {copied:true};
  }
  if(method==="mediaChunk"){check();const [url,offset,length]=args;if(!Number.isSafeInteger(offset)||!Number.isSafeInteger(length)||length<1||length>512*1024)throw new Error("媒体读取预算无效。");const response=await session!.media.handle(new Request(url,{headers:{range:`bytes=${offset}-${offset+length-1}`}}));if(response.status!==206)throw new Error("固定媒体读取失败。");return {base64:Buffer.from(await response.arrayBuffer()).toString("base64")};}
  if(method==="open"){
+  const [expected] = args as [WorkRef?];
+  if (expected !== undefined) library.resolve(expected);
   if(dirty&&!await ask("confirm",{message:"当前修改尚未保存。",accept:"保留恢复稿并打开"}))return null;
-  const directory=await ask("choose_file",{options:{properties:["openDirectory"],title:"打开河图作品目录"}});if(!directory)return null;
-  const connection=await AppServer.open(binary,directory,path.join(profile,"git-authorizations"));try{await library.register(directory,await readWorks(connection));}finally{await connection.close();}
+  const directory=await ask("choose_file",{options:{properties:["openDirectory"],title:expected?"重新定位河图作品目录":"打开河图作品目录"}});if(!directory)return null;
+  const connection=await AppServer.open(binary,directory,path.join(profile,"git-authorizations"));
+  try {
+    const works=await readWorks(connection);
+    await library.registerOpenedDirectory(directory, works, expected);
+  } finally {await connection.close();}
   await closePlugin();await session?.dispose();await server?.close();session=undefined;server=undefined;selected=undefined;epoch++;dirty=false;return overview();
  }
  check();return session!.call(method,args);

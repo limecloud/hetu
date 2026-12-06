@@ -1,5 +1,5 @@
 //! 计划只占用固定时段并维护成功聊天锚点；模型与资料仍沿原运行Owner。
-use super::{bots, record_digest};
+use super::{bots, record_digest, bot_memory_runs::{ScheduleSettlement, record_failure}};
 use crate::{Result, Error, domain::{bots::Bot, ensure}, infrastructure::store::Store};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value,json};
@@ -14,6 +14,8 @@ pub(super) struct State {
  pub version:u32,pub client:String,pub bot_id:String,pub since_ms:u64,
  pub checked_slot:Option<u64>,pub through_ms:Option<u64>,pub active_run_id:Option<String>,pub last_run_id:Option<String>,
  pub cursors:BTreeMap<String,Cursor>,pub failures:u32,pub last_error:Option<String>,
+ #[serde(default)]
+ pub failure_notified: bool,
 }
 #[derive(Clone,Serialize,Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -24,8 +26,8 @@ pub(super) fn load(store:&Store,client:&str,bot:&Bot)->Result<State>{
  let mut state=if store.exists(&file)?{
   let state:State=serde_json::from_slice(&store.read(&file)?)?;
   ensure(state.version==1&&state.client==client&&state.bot_id==bot.bot_id&&state.failures<=10&&state.cursors.len()<=128,"hetu.integrity_failure","原计划状态无法核对。")?;state
- }else{State{version:1,client:client.into(),bot_id:bot.bot_id.clone(),since_ms:since,checked_slot:None,through_ms:None,active_run_id:None,last_run_id:None,cursors:BTreeMap::new(),failures:0,last_error:None}};
- if state.since_ms!=since{state.since_ms=since;state.checked_slot=None;state.through_ms=None;state.cursors.clear();state.failures=0;state.last_error=None;}
+ }else{State{version:1,client:client.into(),bot_id:bot.bot_id.clone(),since_ms:since,checked_slot:None,through_ms:None,active_run_id:None,last_run_id:None,cursors:BTreeMap::new(),failures:0,last_error:None,failure_notified:false}};
+ if state.since_ms!=since{state.since_ms=since;state.checked_slot=None;state.through_ms=None;state.cursors.clear();state.failures=0;state.failure_notified=false;state.last_error=None;}
  Ok(state)
 }
 pub(super) fn view(bot:&Bot,state:&State)->Value{
@@ -43,7 +45,7 @@ pub(super) fn check_claim(bot:&Bot,state:&State,claim:&Claim,now:u64)->Result<()
  }
  Ok(())
 }
-fn timestamp(value:&Value)->Option<u64>{
+pub(super) fn timestamp(value:&Value)->Option<u64>{
  let text=value.as_str()?;let at=time::OffsetDateTime::parse(text,&time::format_description::well_known::Rfc3339).ok()?.unix_timestamp_nanos()/1_000_000;u64::try_from(at).ok()
 }
 /// 新输入由已受理用户项及其原身份确定，不使用改名、resize或记录保存时间。
@@ -73,16 +75,17 @@ pub(super) fn session_ids(store:&Store,client:&str,bot:&Bot)->Result<Vec<String>
  }
  ensure(result.len()<=128,"hetu.budget_exceeded","Bot聊天目录超出计划读取范围，没有省略来源。")?;Ok(result)
 }
-pub(super) fn completed(store:&Store,client:&str,bot:&Bot,claim:&Claim,run_id:&str,phase:&str,failure:Option<&str>,sources:&[Value],interruption:Option<&str>)->Result<Option<(String,Vec<u8>)>>{
+pub(super) fn completed(store:&Store,client:&str,bot:&Bot,claim:&Claim,run_id:&str,phase:&str,failure:Option<&str>,sources:&[Value],interruption:Option<&str>,native_failed:bool)->Result<Option<ScheduleSettlement>>{
  let current=bots::read_bot(store,&bot.bot_id)?;let mut state=load(store,client,&current)?;
  if state.active_run_id.as_deref()!=Some(run_id){return Ok(None);}
  state.active_run_id=None;state.last_run_id=Some(run_id.into());
+ let mut notice = None;
  if state.since_ms==claim.since_ms{
   if phase=="succeeded"{
-   state.through_ms=Some(claim.slot_ms);state.failures=0;state.last_error=None;
+   state.through_ms=Some(claim.slot_ms);state.failures=0;state.failure_notified=false;state.last_error=None;
    for source in sources{if let Some(cursor)=source.get("cursor"){let cursor:Cursor=serde_json::from_value(cursor.clone())?;state.cursors.insert(source["session_id"].as_str().unwrap().into(),cursor);}}
-  }else if phase=="failed"&&interruption.is_none(){state.failures=(state.failures+1).min(10);state.last_error=Some(failure.unwrap_or("原记忆运行失败，没有应用资料。").into());}
+  }else if phase=="failed"&&interruption.is_none(){notice = record_failure(&mut state.failures, &mut state.failure_notified, native_failed);state.last_error=Some(failure.unwrap_or("原记忆运行失败，没有应用资料。").into());}
   else{state.last_error=failure.map(str::to_owned);}
  }
- Ok(Some((path(client,&bot.bot_id)?,serde_json::to_vec(&state)?)))
+ Ok(Some((path(client,&bot.bot_id)?,serde_json::to_vec(&state)?,notice)))
 }

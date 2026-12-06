@@ -61,6 +61,7 @@
   },
   {
     "id": "codebuddy",
+    "botSkillListing": true,
     "label": "CodeBuddy",
     "commands": [
       "codebuddy",
@@ -95,6 +96,8 @@
   },
   {
     "id": "opencode",
+    "botSkillListing": true,
+    "botSkillNative": "opencode-paths",
     "label": "OpenCode",
     "commands": [
       "opencode"
@@ -116,6 +119,8 @@
   },
   {
     "id": "opencode2",
+    "botSkillListing": true,
+    "botSkillNative": "opencode-paths",
     "label": "OpenCode 2",
     "commands": [
       "opencode2"
@@ -139,6 +144,7 @@
   },
   {
     "id": "mimo-code",
+    "botSkillListing": true,
     "label": "MiMo Code",
     "commands": [
       "mimo"
@@ -171,6 +177,8 @@
   },
   {
     "id": "omp",
+    "botSkillListing": true,
+    "botSkillNative": "omp-plugin",
     "label": "OMP",
     "commands": [
       "omp"
@@ -211,12 +219,22 @@
       "gemini"
     ],
     "context": "gemini",
+    "structured": {
+      "protocol": "acp",
+      "args": [
+        "--acp"
+      ],
+      "minimumVersions": [
+        "0.68.0"
+      ]
+    },
     "modelArgs": [
       "--model"
     ]
   },
   {
     "id": "antigravity",
+    "botSkillListing": true,
     "label": "Antigravity",
     "commands": [
       "agy"
@@ -239,6 +257,7 @@
   },
   {
     "id": "goose",
+    "botSkillListing": true,
     "label": "Goose",
     "commands": [
       "goose"
@@ -264,6 +283,7 @@
   },
   {
     "id": "kilo",
+    "botSkillListing": true,
     "label": "Kilocode",
     "commands": [
       "kilo"
@@ -278,6 +298,7 @@
   },
   {
     "id": "kiro",
+    "botSkillListing": true,
     "label": "Kiro",
     "commands": [
       "kiro-cli"
@@ -311,6 +332,8 @@
   },
   {
     "id": "aug",
+    "botSkillListing": true,
+    "botSkillNative": "skill-argument",
     "label": "Auggie",
     "commands": [
       "auggie"
@@ -328,6 +351,7 @@
   },
   {
     "id": "cline",
+    "botSkillListing": true,
     "label": "Cline",
     "commands": [
       "cline"
@@ -377,6 +401,7 @@
   },
   {
     "id": "cursor",
+    "botSkillListing": true,
     "label": "Cursor",
     "commands": [
       "cursor-agent"
@@ -395,6 +420,7 @@
   },
   {
     "id": "droid",
+    "botSkillListing": true,
     "label": "Droid",
     "commands": [
       "droid"
@@ -414,6 +440,7 @@
   },
   {
     "id": "kimi",
+    "botSkillListing": true,
     "label": "Kimi",
     "commands": [
       "kimi",
@@ -441,6 +468,7 @@
   },
   {
     "id": "qwen-code",
+    "botSkillListing": true,
     "label": "Qwen Code",
     "commands": [
       "qwen"
@@ -470,6 +498,7 @@
   },
   {
     "id": "hermes",
+    "botSkillListing": true,
     "label": "Hermes",
     "commands": [
       "hermes"
@@ -502,6 +531,8 @@
   },
   {
     "id": "copilot",
+    "botSkillListing": true,
+    "botSkillNative": "copilot-directories",
     "label": "GitHub Copilot",
     "commands": [
       "copilot"
@@ -519,6 +550,7 @@
   },
   {
     "id": "grok",
+    "botSkillListing": true,
     "label": "Grok",
     "commands": [
       "grok"
@@ -534,6 +566,7 @@
   },
   {
     "id": "devin",
+    "botSkillListing": true,
     "label": "Devin",
     "commands": [
       "devin"

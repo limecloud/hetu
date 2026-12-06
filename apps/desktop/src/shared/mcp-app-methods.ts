@@ -1,4 +1,4 @@
-const privateSettings = new Set(["computer", "computer_skill", "bots", "runtime_catalog", "runtime_models"]);
+const privateSettings = new Set(["computer", "computer_skill", "bots", "bot_items", "runtime_catalog", "runtime_models", "notification_test"]);
 
 /** App的宿主提供Agent；私有桌面执行能力不进入App桥接。 */
 export function assertMcpAppMethod(method: string, args: readonly unknown[] = []) {

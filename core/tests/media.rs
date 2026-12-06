@@ -103,7 +103,6 @@ fn media_import_preserves_exact_bytes_provenance_and_original_key_after_reopen()
 
 #[test]
 fn local_import_cannot_be_used_by_agents_or_with_unsafe_files_or_changed_preview() {
-    use std::os::unix::fs::{PermissionsExt, symlink};
     let (root, kernel, workspace) = setup();
     let file = image(root.path());
     let input = import_input(&kernel, &file, "import");
@@ -116,12 +115,15 @@ fn local_import_cannot_be_used_by_agents_or_with_unsafe_files_or_changed_preview
         };
         assert_eq!(call(&agent, action, fields)["error"]["code"], "forbidden");
     }
-    let linked = root.path().join("linked.png");
-    symlink(&file, &linked).unwrap();
-    assert_eq!(
-        call(&kernel, "assets.inspect", json!({"file_path":linked}))["error"]["code"],
-        "hetu.unsafe_path"
-    );
+    #[cfg(unix)]
+    {
+        let linked = root.path().join("linked.png");
+        std::os::unix::fs::symlink(&file, &linked).unwrap();
+        assert_eq!(
+            call(&kernel, "assets.inspect", json!({"file_path":linked}))["error"]["code"],
+            "hetu.unsafe_path"
+        );
+    }
     let hard = root.path().join("hard.png");
     fs::hard_link(&file, &hard).unwrap();
     assert_eq!(
@@ -129,12 +131,17 @@ fn local_import_cannot_be_used_by_agents_or_with_unsafe_files_or_changed_preview
         "hetu.unsafe_path"
     );
     fs::remove_file(hard).unwrap();
-    fs::set_permissions(&file, fs::Permissions::from_mode(0o700)).unwrap();
-    assert_eq!(
-        call(&kernel, "assets.inspect", json!({"file_path":file}))["error"]["code"],
-        "hetu.unsafe_path"
-    );
-    fs::set_permissions(&file, fs::Permissions::from_mode(0o600)).unwrap();
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+
+        fs::set_permissions(&file, fs::Permissions::from_mode(0o700)).unwrap();
+        assert_eq!(
+            call(&kernel, "assets.inspect", json!({"file_path":file}))["error"]["code"],
+            "hetu.unsafe_path"
+        );
+        fs::set_permissions(&file, fs::Permissions::from_mode(0o600)).unwrap();
+    }
     fs::write(&file, b"<svg onload='unsafe'></svg>").unwrap();
     assert_eq!(
         call(&kernel, "assets.inspect", json!({"file_path":file}))["error"]["code"],

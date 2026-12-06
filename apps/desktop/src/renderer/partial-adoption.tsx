@@ -9,29 +9,31 @@ type Span = {byte_start: number; byte_end: number; quote: string};
 export function PartialAdoption({
   task_ref,
   candidate_id,
+  submissionId,
   kind,
   busy,
-  notify,
   preview,
 }: {
   task_ref: any;
   candidate_id: string;
+  submissionId?: string;
   kind?: string;
   busy: boolean;
-  notify: (text: string) => void;
   preview: (value: any) => void;
 }) {
   const preferences = usePreferences();
   const [context, setContext] = useState<any>(),
     [source, setSource] = useState<Span>(),
     [target, setTarget] = useState<Span>(),
-    [loading, setLoading] = useState(false);
+    [loading, setLoading] = useState(false),
+    [error, setError] = useState("");
   async function run(action: () => Promise<void>) {
     setLoading(true);
+    setError("");
     try {
       await action();
     } catch (error) {
-      notify((error as Error).message);
+      setError((error as Error).message);
     } finally {
       setLoading(false);
     }
@@ -49,6 +51,7 @@ export function PartialAdoption({
             const fixed = await desktop.author("adoption_context", {
               task_ref,
               candidate_id,
+              ...(submissionId ? {submission_id: submissionId} : {}),
             });
             setContext(fixed);
             setSource(undefined);
@@ -106,6 +109,7 @@ export function PartialAdoption({
           </button>
         </>
       )}
+      {error && <p role="alert">{error}</p>}
     </details>
   );
 }

@@ -21,7 +21,7 @@ for (const appearance of ["light", "dark"] as const) test(`stdio ${appearance} �
   expect(before.status).toBe("succeeded");
   const failures: unknown[] = [], privateCalls: unknown[] = [];
   const host = await openWorkbenchHost("stdio", page, {...process.env, HETU_DESKTOP_PROFILE: profile, HETU_LOCAL_SETTINGS_DIR: path.join(profile, "LocalSettings"), HETU_PLUGIN_STATE_DIR: profile, HETU_COLLABORATION_DIR: collaboration, HETU_PLUGIN_NODE: process.execPath, HETU_APP_SERVER: path.join(bin, "hetu-app-server" + suffix), HETU_CLI: path.join(bin, "hetu" + suffix), ...(!process.env.HETU_PACKAGED_APP ? {HETU_INTEGRATIONS_DIR: path.join(root, "integrations")} : {})}, async (method, args, run) => {
-    if(method==="agentSession"||method==="settings"&&["computer","computer_skill","bots","runtime_catalog","runtime_models"].includes(args[0]))privateCalls.push({method,action:args[0]});
+    if(method==="agentSession"||method==="settings"&&["computer","computer_skill","bots","bot_items","runtime_catalog","runtime_models"].includes(args[0]))privateCalls.push({method,action:args[0]});
     try {const result = await run(); if (result.isError || result.structuredContent?.error) failures.push({method, action: typeof args[0] === "string" ? args[0] : undefined, error: result.structuredContent?.error}); return result;}
     catch (error) {failures.push({method, action: typeof args[0] === "string" ? args[0] : undefined, error: String(error)}); throw error;}
   });
@@ -51,10 +51,10 @@ for (const appearance of ["light", "dark"] as const) test(`stdio ${appearance} �
     await expect(view.locator("html")).toHaveAttribute("data-application-host", "mcp-app");
     const rejected = await view.locator("#root").evaluate(async () => {
       const bridge = window.hetuDesktop;
-      const attempts = [() => bridge.agentSession("start"), () => bridge.execution({action: "hetu.computer.request", contract_revision: "1", input: {method: "observe"}}), ...(["computer", "computer_skill", "bots", "runtime_catalog", "runtime_models"] as const).map(method => () => bridge.settings(method))];
+      const attempts = [() => bridge.agentSession("start"), () => bridge.execution({action: "hetu.computer.request", contract_revision: "1", input: {method: "observe"}}), ...(["computer", "computer_skill", "bots", "bot_items", "runtime_catalog", "runtime_models"] as const).map(method => () => bridge.settings(method))];
       return Promise.all(attempts.map(async attempt => {try {await attempt(); return "accepted";} catch (error) {return (error as Error).message;}}));
     });
-    expect(rejected).toHaveLength(7);
+    expect(rejected).toHaveLength(8);
     for (const message of rejected) expect(message).toContain("当前宿主对话");
     expect(privateCalls).toEqual([]);
     await expect(view.getByRole("button",{name:"AI 工作区",exact:true})).toHaveCount(0);
@@ -67,6 +67,38 @@ for (const appearance of ["light", "dark"] as const) test(`stdio ${appearance} �
     await view.locator("#root").evaluate(async (_element, appearance) => {const state = await window.hetuDesktop.settings("preferences"); await window.hetuDesktop.settings("update", {expected_revision: state.revision, patch: {appearance}});}, appearance);
     await expect(view.locator("html")).toHaveAttribute("data-appearance", appearance);
     for (const width of [480, 320]) await measure("library", width);
+    const library = view.locator(".library-content");
+    const statusFilter = library.getByRole("combobox", {name: "创作状态筛选"});
+    const searchWorks = library.getByRole("textbox", {name: "搜索作品"});
+    const listView = library.getByRole("button", {name: "列表视图"});
+    const coverView = library.getByRole("button", {name: "封面视图"});
+    await coverView.click();
+    const cards = library.getByRole("button", {name: /^打开作品 /});
+    await expect(cards).toHaveCount(3);
+    const [firstCard, secondCard, filter, searchBounds, toggle] = await Promise.all([
+      cards.nth(0).boundingBox(), cards.nth(1).boundingBox(), statusFilter.boundingBox(),
+      searchWorks.boundingBox(), listView.boundingBox(),
+    ]);
+    expect(firstCard!.y).toBeCloseTo(secondCard!.y, 0);
+    expect(secondCard!.x).toBeGreaterThan(firstCard!.x + firstCard!.width);
+    expect(filter!.x + filter!.width).toBeLessThan(searchBounds!.x);
+    expect(searchBounds!.x + searchBounds!.width).toBeLessThan(toggle!.x);
+    for (const control of [filter!, toggle!]) {
+      expect(control.y + control.height / 2).toBeCloseTo(searchBounds!.y + searchBounds!.height / 2, 0);
+    }
+    expect(await searchWorks.evaluate((node: HTMLInputElement) => {
+      const context = document.createElement("canvas").getContext("2d")!;
+      const {fontSize, fontFamily} = getComputedStyle(node, "::placeholder");
+      context.font = `${fontSize} ${fontFamily}`;
+      return context.measureText(node.placeholder).width <= node.clientWidth;
+    })).toBe(true);
+    await statusFilter.focus();
+    await page.keyboard.press("Tab"); await expect(searchWorks).toBeFocused();
+    await page.keyboard.press("Tab"); await expect(listView).toBeFocused();
+    await measure("library-cover", 320);
+    await listView.press("Enter"); await expect(listView).toHaveAttribute("aria-pressed", "true");
+    await expect(library.locator(".library-grid")).toHaveCount(0);
+    await coverView.click();
     await page.setViewportSize({width: 1280, height: 900}); await view.getByRole("button", {name: "打开作品 默认小说", exact: true}).click();
     await navigate(view, "小说"); await expect(view.getByRole("textbox", {name: "文稿编辑", exact: true})).toContainText(before.data.content.split(/\r?\n/)[0]);
     await expect(view.getByRole("button",{name:"Agent 协作",exact:true})).toHaveCount(0);
@@ -133,6 +165,37 @@ for (const appearance of ["light", "dark"] as const) test(`stdio ${appearance} �
     await expect(settings.getByRole("dialog", {name: "添加渠道", exact: true})).toBeVisible(); await measure("settings-model-dialog", 320);
     await page.keyboard.press("Escape"); await expect(settings.getByRole("dialog", {name: "添加渠道", exact: true})).toHaveCount(0);
     await expect(settings).toBeVisible(); await expect(settings.getByRole("button", {name: "添加渠道", exact: true})).toBeFocused();
+    await settings.getByRole("button", {name: "添加渠道", exact: true}).press("Enter");
+    await expect(settings.getByRole("dialog", {name: "添加渠道", exact: true})).toBeVisible();
+    const channel = view.locator(".model-channel-dialog");
+    const channelName = channel.getByLabel("渠道名称", {exact: true});
+    const saveChannel = channel.getByRole("button", {name: "保存渠道", exact: true});
+    const readModels = () => view.locator("#root").evaluate(() => window.hetuDesktop.models("inspect"));
+    await channelName.fill("隔离模型渠道");
+    await saveChannel.click();
+    await expect(channel).toBeVisible();
+    const channelNames = async () => Object.values((await readModels()).custom_channels ?? {});
+    expect(await channelNames()).toEqual([]);
+    const serviceUrl = channel.getByLabel("服务地址", {exact: true});
+    await expect(serviceUrl).toBeFocused({timeout: 4000});
+    await serviceUrl.fill("https://provider.test/v1");
+    await channel.getByLabel("API Key", {exact: true}).fill("isolated-fixture-key");
+    const textModels = channel.getByRole("textbox", {name: "文字模型", exact: true});
+    await textModels.fill("text-one");
+    await page.keyboard.press("Enter");
+    await page.keyboard.press("t");
+    await expect(textModels).toHaveValue("text-one\nt");
+    await textModels.fill("text-one\ntext-two");
+    await channelName.dispatchEvent("keydown", {key: "Enter", keyCode: 229, isComposing: true});
+    await expect(channel).toBeVisible();
+    expect(await channelNames()).toEqual([]);
+    if (appearance === "light") await saveChannel.click();
+    else await channelName.press("Enter");
+    await expect(channel).toHaveCount(0, {timeout: 10000});
+    await expect(settings.getByRole("button", {name: "添加渠道", exact: true})).toBeFocused();
+    const savedChannels = await channelNames();
+    expect(savedChannels).toMatchObject([{name: "隔离模型渠道", base_url: "https://provider.test/v1", models: {text: ["text-one", "text-two"]}}]);
+    expect(JSON.stringify(savedChannels)).not.toContain("isolated-fixture-key");
     await settings.getByRole("button", {name: "关闭设置", exact: true}).click(); await expect(settings).toHaveCount(0);
     const after = await core.request("workspace/request", {action: "hetu.documents.get", input: {document_id: refs.document.document.document_id}, contract_revision: "1"});
     expect(after.status).toBe("succeeded"); expect(after.data).toEqual(before.data);

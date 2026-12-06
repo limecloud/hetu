@@ -24,6 +24,7 @@ test.beforeEach(async({page})=>{
     const hostCalls:string[]=[];(window as any).botHostCalls=hostCalls;
     window.hetuDesktop={
       onBeforeClose:handler=>{closeHandlers.add(handler);return()=>closeHandlers.delete(handler);},
+      onAgentSession:()=>()=>{},
       agentSession:async method=>{hostCalls.push(method);if(method!=="model_options")throw Error("未授权的夹具调用："+method);return [{id:"gpt-6.1-sol",name:"GPT-6.1 Sol",efforts:["high","xhigh"]}];},
       settings:async(method,input)=>{if(method!=="bots")throw Error("未授权的设置调用");if(input.method==="tools_pending"||input.method==="skills_pending")return null;if(input.method==="skills_view")return (window as any).botFixture.skillSources(input);if(input.method==="tools_list")return {bot_ref:{bot_id:input.bot_id,revision:1},tools_ref:{bot_id:input.bot_id,revision:1},tools:[],supported:true,read_only:false};if(input.method!=="resources")throw Error("未授权的设置调用");return (window as any).botFixture.resources(input);},
     } as typeof window.hetuDesktop;
@@ -202,6 +203,17 @@ test("Bot主页使用原活动状态和待答，异常不落成无事项且不�
     expect(metrics).toEqual({overflow:0,avatar:36,mark:14});await expect(page.locator(".bot-activity-mark")).toHaveCSS("color",theme==="light"?"lab(57.1026 64.2584 89.8886)":"lab(64.272 57.1788 90.3583)");await page.locator(".bot-inspector").screenshot({path:info.outputPath(`activity-${theme}-${width}.png`)});
   }}
   expect(await page.evaluate(()=>(window as any).botFixture.state.hostCalls)).toEqual([]);
+});
+
+test("Bot 终端原生待答沿当前会话显示和清除",async({page})=>{
+  await page.goto(url+"?surface=home");
+  const status=page.getByRole("status",{name:"Bot 当前状态",exact:true});
+  await page.evaluate(()=>(window as any).botFixture.activity("running",false,"active",true));
+  await expect(status).toHaveText("需要你答复");
+  await expect(page.locator(".bot-activity-mark")).toHaveAttribute("data-state","waiting");
+  await expect(page.getByRole("button",{name:"批准当前原请求",exact:true})).toHaveCount(0);
+  await page.evaluate(()=>(window as any).botFixture.activity("running"));
+  await expect(status).toHaveText("处理中");
 });
 
 test("停用与归档保留原待答，主页设置往返保持同一Bot及活动",async({page})=>{

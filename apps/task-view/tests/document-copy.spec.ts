@@ -35,7 +35,10 @@ for (const transport of ["stdio", "codex"] as const) test(`${transport} 长文�
       const result = await client!.callTool({name: "hetu_app_request", arguments: {session, method, args}});
       expect(result.isError, JSON.stringify(result)).not.toBe(true); return result.structuredContent.value;
     };
-    await call("select", [refs.novel]);
+    const library = await call("library", ["refresh"]);
+    expect(library.works).toEqual(expect.arrayContaining([expect.objectContaining({work_ref: refs.novel})]));
+    const selected = await call("library", ["open", {work_ref: refs.novel}]);
+    expect(selected.work).toEqual(refs.novel);
     const prepared = await call("author", ["duplicate", {document_id: refs.document.document.document_id, base_revision_id: saved.data.revision.revision_id}]);
     expect(prepared.size_bytes).toBe(bytes); expect(prepared).not.toHaveProperty("source");
     expect(Buffer.byteLength(JSON.stringify(prepared))).toBeLessThan(4096);

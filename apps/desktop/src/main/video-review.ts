@@ -28,9 +28,9 @@ export class VideoReview {
     this.#queue = run.catch(() => {});
     return run;
   }
-  async #call(action: string, input: any) {
+  async #call(action: string, input: any, workRef = this.work) {
     this.#check();
-    const result = await this.core(action, { ...input, work_ref: this.work });
+    const result = await this.core(action, { ...input, work_ref: workRef });
     this.#check();
     if (result.status !== "succeeded") {
       const error = new Error(result.error?.message ?? "视频操作未完成，请沿原操作恢复。");
@@ -43,6 +43,20 @@ export class VideoReview {
     const action = ({ media: "hetu.video.media.get", list: "hetu.video.media.list", feedback: "hetu.video.feedback.list", delivery: "hetu.video.delivery.preview", decision_history: "hetu.video.decisions.history" } as Record<string, string>)[method];
     if (!action) throw new Error("未知视频读取用例。");
     return this.#call(action, input);
+  }
+  async scriptScene(input: { media_ref: unknown; offset?: number }) {
+    const value = await this.#call("hetu.video.media.get", { media_ref: input.media_ref });
+    // 仅从当前固定视频取得剧本引用，调用方不能替换场次或指定其他作品。
+    const source = value.media.script_scene;
+    if (!source) throw new Error("本版没有可读取的剧本出处。");
+    const document = source.document_ref;
+    return this.#call("hetu.documents.scene_index", {
+      document_id: document.document_id,
+      revision_id: document.revision_id,
+      sha256: document.sha256,
+      scene_range: source.range,
+      offset: input.offset ?? 0,
+    }, source.work_ref);
   }
   async journal() {
     this.#check();

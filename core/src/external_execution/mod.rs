@@ -7,13 +7,24 @@ mod bot_skills;
 mod bot_home;
 mod bot_memory_runs;
 mod bot_upkeep;
+mod bot_look;
 mod bot_settings;
+mod bot_access;
+mod bot_share;
+pub(crate) mod skill_share;
+mod bot_github;
+mod bot_github_delivery;
+mod bot_slack_delivery;
+mod bot_linear_delivery;
+mod bot_items;
 pub mod computer;
 mod computer_actions;
 mod computer_operations;
 mod computer_snapshots;
+mod session_runtime;
 mod sessions;
 
+pub use session_runtime::stage_desktop_terminal_runtime;
 use crate::{Error, Result, domain, infrastructure::store::Store};
 use serde::Serialize;
 use std::path::Path;
@@ -31,6 +42,37 @@ pub fn bot_settings(input: serde_json::Value) -> Result<serde_json::Value> {
     bot_settings::request(&crate::collaboration::default_directory()?, input)
 }
 
+pub(crate) fn bot_access(input: &serde_json::Value) -> Result<serde_json::Value> {
+    bot_access::request(input)
+}
+pub(crate) fn bot_share(input: &serde_json::Value) -> Result<serde_json::Value> {
+    bot_share::request(input)
+}
+pub(crate) fn bot_slack_delivery(input: &serde_json::Value) -> Result<serde_json::Value> {
+    bot_slack_delivery::request(input)
+}
+pub(crate) fn bot_linear_delivery(input: &serde_json::Value) -> Result<serde_json::Value> {
+    bot_linear_delivery::request(input)
+}
+pub(crate) fn bot_github_delivery(input: &serde_json::Value) -> Result<serde_json::Value> {
+    bot_github_delivery::request(input)
+}
+
+pub(crate) fn bot_attention(input: serde_json::Value) -> Result<serde_json::Value> {
+    let broker = sessions::SessionBroker::new(&crate::collaboration::default_directory()?, "generic")?;
+    Ok(broker.bot_attention(input)?.unwrap_or(serde_json::Value::Null))
+}
+
+/// 可信作者的事项阅读与决定独立于配置设置；不接受机器自报作者身份。
+pub fn bot_items(input:serde_json::Value)->Result<serde_json::Value>{
+    bot_items::request("author-items",&crate::collaboration::default_directory()?,&input,true)
+}
+
+/// Private stdio endpoint for the desktop and the attachment host.
+pub fn item_attachment_host(method: &str, input: &serde_json::Value) -> Result<serde_json::Value> {
+    bot_items::attachment_host(&crate::collaboration::default_directory()?, method, input)
+}
+
 pub(crate) fn definition(name: &str) -> serde_json::Value {
     static SCHEMA: std::sync::OnceLock<serde_json::Value> = std::sync::OnceLock::new();
     SCHEMA.get_or_init(|| {
@@ -42,6 +84,44 @@ pub(crate) fn definition(name: &str) -> serde_json::Value {
         .clone()
 }
 
+/// 每个分支都要求确切method时，只编译可能匹配的分支；保留根约束与oneOf排他语义。
+pub(crate) fn validation_schema(schema:&serde_json::Value,input:&serde_json::Value)->Option<serde_json::Value>{
+    let method=input["method"].as_str()?;
+    let variants=schema["oneOf"].as_array()?;
+    if variants.is_empty()||!variants.iter().all(|variant|variant["properties"]["method"]["const"].is_string()
+        &&variant["required"].as_array().is_some_and(|fields|fields.iter().any(|field|field=="method"))){return None;}
+    let matching=variants.iter().filter(|variant|variant["properties"]["method"]["const"]==method).cloned().collect::<Vec<_>>();
+    if matching.is_empty(){return None;}
+    let mut selected=schema.clone();selected["oneOf"]=serde_json::Value::Array(matching);Some(selected)
+}
+
+pub(crate) fn crew_recovery_input(input: &serde_json::Value) -> Option<serde_json::Value> {
+    let method = match input["method"].as_str()? {
+        "crew_dispatch" | "crew_launch" | "crew_operation" | "crew_stop" => "crew_operation",
+        "crew_release" | "crew_keep_open" | "crew_resource_status" => "crew_resource_status",
+        "crew_acknowledge" => "crew_messages",
+        "crew_reopen" | "crew_reopen_status" => "crew_reopen_status",
+        "crew_note_send" | "crew_note_status" => "crew_note_status",
+        _ => return None,
+    };
+    let mut query = serde_json::json!({
+        "method": method, "work_ref": input["work_ref"], "session_id": input["session_id"],
+        "thread_id": input["thread_id"], "generation": input["generation"]
+    });
+    query[if method == "crew_messages" { "message_id" } else { "operation_key" }] =
+        input["operation_key"].clone();
+    if method == "crew_reopen_status" {
+        if let Some(key) = input.get("resume_key") {
+            query["resume_key"] = key.clone();
+        }
+    }
+    if method == "crew_note_status" {
+        query["dispatch_key"] = input["dispatch_key"].clone();
+    }
+    let schema = validation_schema(&definition("sessions"), &query)?;
+    jsonschema::validator_for(&schema).ok()?.is_valid(&query).then_some(query)
+}
+
 pub(crate) fn request_for(
     client: &str,
     directory: &Path,
@@ -51,7 +131,10 @@ pub(crate) fn request_for(
     if action == "hetu.computer.request" {
         return computer::request_for(client, Some(directory), input);
     }
-    let recovery = serde_json::json!({"kind":"read","action":action,"input":{"method":"operation","operation_key":input["operation_key"]}});
+    let recovery_input = (action == "hetu.sessions.request")
+        .then(|| crew_recovery_input(&input)).flatten()
+        .unwrap_or_else(|| serde_json::json!({"method":"operation","operation_key":input["operation_key"]}));
+    let recovery = serde_json::json!({"kind":"read","action":action,"input":recovery_input});
     let result = if action == "hetu.sessions.request" {
         sessions::request(client, directory, input)
     } else {
@@ -75,11 +158,16 @@ fn response(action:&str,recovery:serde_json::Value,result:Result<serde_json::Val
             result
         }
         Ok(data) if data["state"] == "rejected" => {
+            let code = if data["error"]["code"] == "hetu.workspace_busy" {
+                "hetu.workspace_busy"
+            } else {
+                "external_request_rejected"
+            };
             let mut result = domain::failure(
                 action,
                 "collaboration",
                 &Error::new(
-                    "external_request_rejected",
+                    code,
                     data["error"]["message"]
                         .as_str()
                         .unwrap_or("原外部操作已拒绝，没有重新派发。"),
@@ -155,6 +243,27 @@ pub(crate) fn read_checked(path: &Path, budget: u64) -> Result<Vec<u8>> {
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn method_selection_preserves_required_fields_unknown_fields_and_one_of_exclusivity(){
+        let cases=[json!({"method":"list"}),json!({"method":"list","limit":1}),json!({"method":"list","limit":0}),
+            json!({"method":"get","bot_id":"bot-fixed"}),json!({"method":"get"}),json!({"method":"get","bot_id":3}),
+            json!({"method":"capabilities"}),json!({"method":"capabilities","operation_key":"unexpected"}),
+            json!({"method":"list","decision":"dismiss"}),json!({"method":"unknown"}),json!({"method":null}),json!({})];
+        for name in ["bots","sessions","bot_settings"]{
+            let schema=definition(name);let complete=jsonschema::validator_for(&schema).unwrap();
+            for input in &cases{
+                let selected=validation_schema(&schema,input);
+                let validator=jsonschema::validator_for(selected.as_ref().unwrap_or(&schema)).unwrap();
+                assert_eq!(validator.is_valid(input),complete.is_valid(input),"{name}: {input}");
+            }
+        }
+        let variant=json!({"type":"object","properties":{"method":{"const":"read"}},"required":["method"]});
+        let schema=json!({"type":"object","oneOf":[variant.clone(),variant]});
+        let input=json!({"method":"read"});let selected=validation_schema(&schema,&input).unwrap();
+        assert!(!jsonschema::validator_for(&selected).unwrap().is_valid(&input));
+        assert!(validation_schema(&json!({"oneOf":[{"type":"object"}]}),&input).is_none());
+    }
 
     #[test]
     fn only_external_capabilities_enter_read_projection() {

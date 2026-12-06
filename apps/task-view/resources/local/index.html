@@ -18,7 +18,7 @@
   --gray-11: light-dark(#646464, #b4b4b4);
   --gray-12: light-dark(#202020, #eeeeee);
   --blue-9: #0090ff;
-  /* Orca标签配色固定为参考控件的原值，不用于作品或通用操作语义。 */
+  /* 这里的颜色用于会话标签。 */
   --agent-tab-blue: #3b82f6;
   --agent-tab-purple: #a855f7;
   --agent-tab-pink: #ec4899;
@@ -85,6 +85,7 @@
   --red-12: light-dark(#641723, #ffd1d9);
   --black-a3: #00000026;
   --black-a5: #0000004d;
+  --black-a10: #000000cc;
   --white-a12: #ffffff;
   --ink: var(--gray-12); --muted: var(--gray-11);
   --page: light-dark(var(--white-a12), var(--gray-3)); --surface: var(--gray-2); --paper: var(--gray-2);
@@ -119,7 +120,7 @@
 a { color: var(--jade); }
 ::selection { background: var(--jade-4); color: var(--ink); }
 
-/* 会话工作面采用Orca的中性表面；来源与实机版本见研究14的执行界面证据。 */
+/* 会话工作面使用中性表面。 */
 :root {
   --agent-workbench-background: light-dark(#fff, #0a0a0a);
   --agent-workbench-foreground: light-dark(#0a0a0a, #f0f0f0);

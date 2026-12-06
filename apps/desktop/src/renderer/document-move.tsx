@@ -48,6 +48,7 @@ export function DocumentMove({source, documents, workKind, workId, onClose, onMo
     } finally {locked.current = false; if (mounted.current) setBusy(false);}
   }
   const pending = journal?.status === "pending";
+  const canCreate = !busy && !pending && !!title.trim();
   return <dialog ref={dialog} className="document-move" aria-label="移至文稿" onClose={onClose} onCancel={event => {if (busy || pending) event.preventDefault();}}>
     <div className="document-move-search"><Icon name="search"/><input autoFocus role="combobox" aria-autocomplete="list" aria-expanded="true" aria-label="搜索目标文稿" placeholder="移至…" value={query} disabled={busy || pending}
       onChange={event => {setQuery(event.target.value); setIndex(0);}}
@@ -59,11 +60,16 @@ export function DocumentMove({source, documents, workKind, workId, onClose, onMo
         } else if (!newMode && event.key === "Enter" && targets[index]) {event.preventDefault(); void move(targets[index]);}
       }} aria-controls="document-move-targets" aria-activedescendant={!newMode && targets[index] ? `move-target-${index}` : undefined}/><IconButton icon="close" label="取消移动" disabled={busy || pending} onClick={() => dialog.current?.close()}/></div>
     {!newMode && <button type="button" className="document-move-new" disabled={busy || pending} onClick={() => {setNewMode(true); setTitle(source.document_id ? "新文稿" : "");}}><Icon name="plus"/>新建{workKind === "drama" ? "分集" : "章节"}</button>}
-    {newMode && <form className="document-move-create" onSubmit={event => {event.preventDefault(); if (title.trim()) void move();}}>
-      <label>标题<input autoFocus value={title} maxLength={200} disabled={busy || pending} onChange={event => setTitle(event.target.value)} /></label>
+    {newMode && <div className="document-move-create">
+      <label>标题<input autoFocus value={title} maxLength={200} disabled={busy || pending} onChange={event => setTitle(event.target.value)}
+        onKeyDown={event => {
+          if (event.key !== "Enter" || event.nativeEvent.isComposing || event.keyCode === 229 || event.repeat) return;
+          event.preventDefault();
+          if (canCreate) void move();
+        }}/></label>
       {workKind === "novel" ? <label>分卷<select value={volumeId ?? ""} disabled={busy || pending} onChange={event => setVolumeId(event.target.value || null)}><option value="">未分卷</option>{directory?.novel?.volumes?.map((volume: any) => <option key={volume.volume_id} value={volume.volume_id}>{volume.title}</option>)}</select></label> : <label>分集计划<textarea value={plan} maxLength={20000} disabled={busy || pending} onChange={event => setPlan(event.target.value)} /></label>}
-      <div className="document-move-create-actions"><button type="button" disabled={busy || pending} onClick={() => setNewMode(false)}>返回目标列表</button><button type="submit" disabled={busy || pending || !title.trim()}>创建并移动</button></div>
-    </form>}
+      <div className="document-move-create-actions"><button type="button" disabled={busy || pending} onClick={() => setNewMode(false)}>返回目标列表</button><button type="button" disabled={!canCreate} onClick={() => void move()}>创建并移动</button></div>
+    </div>}
     <div id="document-move-targets" className="document-move-targets" role="listbox" aria-label="目标文稿" aria-busy={busy}>
       {!newMode && targets.map((target, position) => <button type="button" id={`move-target-${position}`} key={target.document_id} role="option" aria-selected={position === index}
         disabled={busy || pending} onFocus={() => setIndex(position)} onPointerMove={() => setIndex(position)} onClick={() => void move(target)}><Icon name="file"/><span>{target.title}</span></button>)}

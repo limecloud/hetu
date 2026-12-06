@@ -14,7 +14,7 @@ const profileDirectories=new Map<string,[string,string[]]>([
 const xdgProviders=new Set(["opencode","opencode2","kilo","mimo-code","devin"]);
 
 /** 只观察选择器及目录位置，不读取账户配置、会话、Token或环境中的凭据。 */
-export async function resolveExternalStorageBinding(providerId:string,program:string,env:NodeJS.ProcessEnv,pinnedProfile?:ExternalProfileBinding):Promise<ExternalStorageBinding>{
+export async function resolveExternalStorageBinding(providerId:string,program:string,env:NodeJS.ProcessEnv,cwd:string,pinnedProfile?:ExternalProfileBinding):Promise<ExternalStorageBinding>{
   const home=directoryPath((process.platform==="win32"?env.USERPROFILE:env.HOME)||homedir());
   const directories:ExternalStorageBinding["directories"]=[];
   const add=async(name:string,fallback:string,variable=name)=>{
@@ -23,6 +23,13 @@ export async function resolveExternalStorageBinding(providerId:string,program:st
   };
   await add("HOST_HOME",home,process.platform==="win32"?"USERPROFILE":"HOME");
   const profile=profileDirectories.get(providerId);if(profile)await add(profile[0],path.join(home,...profile[1]));
+  if (providerId === "codebuddy") {
+    const name = "CODEBUDDY_PROJECT_CONFIG_DIR";
+    const explicit = env[name]?.trim();
+    const selected = directoryPath(path.resolve(cwd, explicit || ".codebuddy"));
+    directories.push({ name, selected, canonical: await canonicalDirectory(selected), source: explicit ? "environment" : "default" });
+  }
+  if (providerId === "gemini" && env.GEMINI_CLI_HOME !== undefined) await add("GEMINI_CLI_HOME", home);
   let activeProfile:ExternalProfileBinding|undefined;
   if(providerId==="hermes"){
     const selected=await add("HERMES_HOME",env.HERMES_HOME??await defaultHermesHome(home,env));activeProfile=await resolveHermesProfile(selected,pinnedProfile);

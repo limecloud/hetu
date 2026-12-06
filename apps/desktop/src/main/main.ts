@@ -19,14 +19,19 @@ import {
   protocol,
   session,
   clipboard,
+  nativeImage,
   nativeTheme,
   powerMonitor,
   Menu,
+  Notification,
   shell,
   type IpcMainInvokeEvent,
   type Session,
 } from "electron";
 import path from "node:path";
+import {attachmentPngCopyLimits} from "../shared/session-attachments.ts";
+import {saveAttachmentCopy} from "./attachment-file-copy.ts";
+import {supportsTerminalQuickPrompt} from "../shared/terminal-quick-commands.ts";
 import { readFile } from "node:fs/promises";
 import { randomUUID, createHash } from "node:crypto";
 import {ReadingStateStore} from "./reading-state.ts";
@@ -36,6 +41,15 @@ import { pluginService } from "./plugin-services.ts";
 import { exportPluginFile } from "./plugin-export.ts";
 import { savePluginArtifact } from "./plugin-artifact.ts";
 import { SettingsReview } from "./settings.ts";
+import { AgentAttention, attentionAllowed } from "./agent-attention.ts";
+import { botNotificationEnabled, validBotNotifications, type BotRunNotice } from "../shared/bot-notifications.ts";
+import { watchBotAttention } from "./bot-attention-relay.ts";
+import { importNotificationSound, loadNotificationAudio, macosNotificationFocusActive, notificationAudioExtensions } from "./notification-sound.ts";
+import { linuxNotificationServiceReady } from "./linux-notification-service.ts";
+import { defaultNotificationSound, type NotificationSound } from "../shared/notification-sound.ts";
+import { ActivityInbox } from "./activity-inbox.ts";
+import { itemActivityId, readActivityItems } from "./activity-items.ts";
+import type {BotAccessActivity} from "../shared/activity-inbox.ts";
 import { AgentConnectionInstall } from "./agent-connection-install.ts";
 import { SettingsWindow } from "./settings-window.ts";
 import {WindowShortcuts,settingsAccelerator} from "./shortcuts.ts";
@@ -46,7 +60,7 @@ import { NovelDetails } from "./novel-details.ts";
 import { CanonReview } from "./canon.ts";
 import { TaskReview, type TaskRef } from "./task-review.ts";
 import { Authoring } from "./authoring.ts";
-import {copyText, pasteText} from "./text-clipboard.ts";
+import {copyAttachmentText, copyText, pasteText} from "./text-clipboard.ts";
 import { ManagementReview } from "./management.ts";
 import { VersionReview } from "./versions.ts";
 import { PluginMigrationReview } from "./plugin-migrations.ts";
@@ -63,6 +77,7 @@ import { CreativeLibrary } from "./library.ts";
 import {
   PluginHost,
   PluginInstallations,
+  installedPackageIdentity,
   pluginSummaries,
   type InstallationState,
   PluginPackage,
@@ -78,11 +93,18 @@ import {
 } from "@hetu/plugin-sdk";
 import { AppServer } from "./rpc.ts";
 import { AgentSessions } from "./agent/session-manager.ts";
+import { SlackBotService } from "./slack-bot-service.ts";
+import { LinearBotService } from "./linear-bot-service.ts";
+import { GitHubBotService } from "./github-bot-service.ts";
+import { isCrewRequest, requestCrew } from "./agent/crew-service.ts";
+import { isCrewAcpClient } from "../shared/crew.ts";
+import { ProcessSession } from "./agent/process-session.ts";
+import { DesktopCodexSession, isDesktopCodex } from "./agent/desktop-codex-session.ts";
 import {SessionViews} from "./agent/session-views.ts";
 import {EngineCatalog,discoverEngines,machineClient} from "./agent/engines.ts";
-import { CodexSession } from "./agent/codex-session.ts";
+import { startAttachmentSweeps } from "./agent/session-attachments.ts";
 import {ExternalAgentSession} from "./agent/external-agent-session.ts";
-import {externalExecution,ExternalExecutionJournal,externalRequestWrites} from "./external-execution.ts";
+import {externalExecution,ExternalExecutionJournal,externalRequestWrites,resetBotCodexAccount} from "./external-execution.ts";
 import {ExecutionSettings,isExecutionSettings} from "./execution-settings.ts";
 import { agentSessionSandbox, buildAgentSessionPrompt, createAgentSession, type AgentSessionAdapter, type AgentSessionContext, type AgentSessionEvent } from "./agent-session.ts";
 protocol.registerSchemesAsPrivileged([
@@ -130,10 +152,132 @@ let novelDetails: NovelDetails | undefined;
 let canon: CanonReview | undefined;
 let agentSession: AgentSessionAdapter | undefined;
 let agentSessions: AgentSessions | undefined;
+let stopAttachmentSweeps: (()=>Promise<void>) | undefined;
 const sessionViews=new SessionViews();
 let engineCatalog:EngineCatalog|undefined;
 let externalJournal:ExternalExecutionJournal|undefined;
 let localState: any;
+const agentAttention = new AgentAttention();
+let activityInbox: ActivityInbox;
+let stopBotAttention: (() => void) | undefined;
+let botAccessTimer: ReturnType<typeof setInterval> | undefined;
+let slackBotService: SlackBotService | undefined;
+let linearBotService: LinearBotService | undefined;
+let githubBotService: GitHubBotService | undefined;
+let botAccessServer: Promise<AppServer> | undefined;
+let accessRows: {account:string; rows:BotAccessActivity[]} | undefined;
+let accessRead: Promise<void> | undefined;
+let accessEpoch = 0;
+let readingActivityItems: ReturnType<typeof readActivityItems> | undefined;
+
+function registeredActivityWork(reference: WorkRef) {
+  return library.rows().some(row => sameWork(row.work_ref, reference) && !row.unavailable && !row.archived);
+}
+
+function accessServer() {
+  botAccessServer ??= AppServer.open(serverBinary()).catch(error => {
+    botAccessServer = undefined;
+    throw error;
+  });
+  return botAccessServer;
+}
+async function pollBotAccess() {
+  if (requestsClosed || localState?.preferences?.agent_session?.bots_enabled === false || accessRead) return;
+  const epoch = accessEpoch;
+  accessRead = (async () => {
+    let next: typeof accessRows;
+    let account: string | undefined;
+    try {
+      const identity = unwrap(await settingsServer.request("model_service/host", {action:"inspect",input:{}}));
+      if (identity.connected) {
+        account=identity.account_ref;
+        const server = await accessServer();
+        const {connection,requests}=await server.request("local_settings/host",{method:"bot_access",input:{method:"inbox"}});
+        next={account:connection.account_ref,rows:requests.map(({request,bot_name,work_ref}:any):BotAccessActivity=>({
+          id:request.id,kind:"access",title:"Slack 访问申请",bot:bot_name,at:request.created_at*1000,unread:true,
+          target:{bot_id:request.bot_id,request_id:request.id,...(work_ref?{work_ref}:{})},
+        }))};
+      }
+    } catch {
+      if(account&&accessRows?.account===account)next=accessRows;
+    }
+    if(epoch!==accessEpoch||requestsClosed)return;
+    if(JSON.stringify(accessRows)!==JSON.stringify(next)){
+      accessRows=next;
+      window?.webContents.send("desktop:agent-session",{type:"activity_changed"});
+    }
+  })().finally(()=>{accessRead=undefined;if(epoch!==accessEpoch)void pollBotAccess();});
+  await accessRead;
+}
+function refreshBotAccess() {
+  accessEpoch++;
+  accessRows=undefined;
+  window?.webContents.send("desktop:agent-session",{type:"activity_changed"});
+  void pollBotAccess();
+}
+
+async function activityRows(retained: readonly string[] = []) {
+  const sessions = (await activityInbox.list(retained)).filter(row =>
+    !row.target.work_ref || registeredActivityWork(row.target.work_ref));
+  if (localState?.preferences?.agent_session?.bots_enabled === false) return sessions;
+  readingActivityItems ??= readActivityItems((domain, input) => runtimeSettings().request(domain, input), registeredActivityWork)
+    .finally(() => { readingActivityItems = undefined; });
+  const items = await activityInbox.filterItems(await readingActivityItems, retained);
+  let access: BotAccessActivity[] = [];
+  if (accessRows?.rows.length) {
+    const cached = accessRows;
+    const connection = await settingsServer.request("model_service/host",{action:"inspect",input:{}}).then(unwrap).catch(()=>null);
+    if(connection?.connected&&connection.account_ref===cached.account&&accessRows===cached)
+      access=cached.rows.filter(row=>!row.target.work_ref||registeredActivityWork(row.target.work_ref));
+  }
+  return [...sessions, ...items, ...access].sort((left, right) => right.at - left.at);
+}
+const systemNotifications = new Set<Notification>();
+
+function notificationAudio(sound: NotificationSound) {
+  return loadNotificationAudio(sound, path.join(dist, "notification-sounds"), path.join(app.getPath("userData"), "notification-sounds"));
+}
+
+async function showSystemNotification(
+  prepare: () => Promise<{ body: string; sound: NotificationSound } | undefined>,
+  openTarget?: () => Promise<void>,
+) {
+  if (process.platform === "linux" && !await linuxNotificationServiceReady()) return "unavailable";
+  if (!Notification.isSupported()) return "unsupported";
+  const prepared = await prepare();
+  if (!prepared) return "cancelled";
+  const { body, sound } = prepared;
+  const notification = new Notification({ title: "河图洛书", body, silent: sound.id !== "system" });
+  const release = () => systemNotifications.delete(notification);
+  systemNotifications.add(notification);
+  if (systemNotifications.size > 128) systemNotifications.delete(systemNotifications.values().next().value!);
+  notification.once("close", details => { if (details.reason !== "timedOut") release(); });
+  let rejected = false;
+  notification.once("failed", () => { rejected = true; release(); });
+  if (sound.id !== "system" && sound.id !== "none" && sound.volume > 0) {
+    notification.once("show", () => {
+      void notificationAudio(sound).then(async audio => {
+        if (!audio) return;
+        if (process.platform === "darwin" && await macosNotificationFocusActive(app.getPath("home"))) return;
+        if (process.platform === "win32") {
+          const focus = await settingsServer.request("desktop/notification_focus", {});
+          if (focus.active === true) return;
+        }
+        if (window && !window.isDestroyed()) window.webContents.send("desktop:notification-audio", audio);
+      }).catch(() => { /* 音频不可用时保留已提交的系统通知。 */ });
+    });
+  }
+  notification.once("click", () => {
+    release();
+    if (!window || window.isDestroyed()) return;
+    if (window.isMinimized()) window.restore();
+    window.show();
+    window.focus();
+    void openTarget?.().catch(() => {});
+  });
+  try { notification.show(); } catch (error) { release(); throw error; }
+  return rejected ? "unavailable" : "requested";
+}
 let updateApplicationMenu: (() => void) | undefined;
 async function agentSettings(action: string, input: unknown, client = agentClient()) {
   return unwrap(await settingsServer.request("local_settings/request", {
@@ -146,6 +290,89 @@ function agentClient() {
 }
 async function managedClient(){return machineClient((await agentSessions?.get(work,localState?.preferences?.agent_session?.default_surface??"tui"))?.snapshot(false).client??"codex");}
 function handoffEnvironment() { return {client:agentClient(),coreCli:coreCliBinary(),collaborationDirectory:process.env.HETU_COLLABORATION_DIR,localSettingsDirectory:process.env.HETU_LOCAL_SETTINGS_DIR}; }
+async function currentNotificationBot(target: { bot_id?: string; work_ref?: WorkRef }) {
+  if (!target.bot_id || localState?.preferences?.agent_session?.bots_enabled === false) return;
+  const { bot, bot_ref } = await settingsServer.request("local_settings/host", {
+    method: "bots", input: { method: "get", bot_id: target.bot_id },
+  });
+  if (bot_ref?.bot_id !== target.bot_id || bot?.status !== "active" ||
+      (target.work_ref ? !bot.work_ref || !sameWork(target.work_ref, bot.work_ref) || !registeredActivityWork(target.work_ref) : bot.work_ref)) return;
+  return bot;
+}
+
+async function notificationTargetCurrent(target: import("../agent-session-contract.ts").AgentAttentionTarget) {
+  if (!target.bot_id) return target.request_id === undefined
+    ? !!agentSessions?.matchesNotification(target)
+    : !!agentSessions?.hasNotificationRequest(target, target.request_id);
+  if (!await currentNotificationBot(target)) return false;
+  const value = await settingsServer.request("local_settings/host", { method: "bot_attention", input: { target } });
+  return value?.current === true;
+}
+
+async function deliverAgentAttention(event: Extract<AgentSessionEvent, { type: "agent_attention" }>) {
+  if (!attentionAllowed(event.kind, localState?.preferences ?? {}, !!BrowserWindow.getFocusedWindow(), !!event.bot_id)) return;
+  const readBot = async () => {
+    const bot = await currentNotificationBot(event);
+    if (bot && (bot.config.notifications === undefined || validBotNotifications(bot.config.notifications)) &&
+        botNotificationEnabled(event.kind, bot.config.notifications)) return bot;
+  };
+  const bot = event.bot_id ? await readBot() : undefined;
+  if (event.bot_id && !bot) return;
+  agentAttention.observe(event, localState?.preferences ?? {}, !!BrowserWindow.getFocusedWindow(), (body, target) => {
+    void showSystemNotification(async () => {
+      if ((target.bot_id || event.kind === "bell" || event.kind === "input") && !await notificationTargetCurrent(target)) return;
+      const current = target.bot_id ? await readBot() : undefined;
+      if (target.bot_id && !current) return;
+      const preferences = localState?.preferences ?? {};
+      if (attentionAllowed(event.kind, preferences, !!BrowserWindow.getFocusedWindow(), !!target.bot_id))
+        return { body: current ? `${current.config.name} · ${body}` : body, sound: preferences.notification_sound ?? defaultNotificationSound };
+    }, async () => {
+      if (await notificationTargetCurrent(target) && window && !window.isDestroyed())
+        window.webContents.send("desktop:agent-session", { type: "agent_attention_open", target });
+    }).catch(() => { /* 系统投递不影响原会话结果。 */ });
+  });
+}
+
+async function deliverBotRunFailure(notice: BotRunNotice) {
+  const {bot,bot_ref}=await settingsServer.request("local_settings/host",{method:"bots",input:{method:"get",bot_id:notice.bot_id}});
+  const work_ref=bot?.work_ref??undefined;
+  if(bot_ref?.bot_id!==notice.bot_id||bot?.status!=="active"||localState?.preferences?.agent_session?.bots_enabled===false||
+     work_ref&&!registeredActivityWork(work_ref)||
+     !attentionAllowed("failed",localState?.preferences??{},!!BrowserWindow.getFocusedWindow(),true)||
+     bot.config.notifications!==undefined&&!validBotNotifications(bot.config.notifications)||
+     !botNotificationEnabled("failed",bot.config.notifications))return;
+  const feature=notice.kind==="look-around"?"巡视":"记忆整理";
+  const body=notice.notice==="turned_off"?`${feature}已自动停用。`:`${feature}未能完成。`;
+  await showSystemNotification(async () => {
+    const current = await currentNotificationBot({ bot_id: notice.bot_id, work_ref });
+    if (!current || current.config.notifications !== undefined && !validBotNotifications(current.config.notifications) ||
+        !botNotificationEnabled("failed", current.config.notifications)) return;
+    const preferences = localState?.preferences ?? {};
+    if (attentionAllowed("failed", preferences, !!BrowserWindow.getFocusedWindow(), true))
+      return { body: `${current.config.name} · ${body}`, sound: preferences.notification_sound ?? defaultNotificationSound };
+  }, async () => {
+    if(!await currentNotificationBot({bot_id:notice.bot_id,work_ref}))return;
+    const run=await runtimeSettings().readBotRunNotice(notice);
+    if(window&&!window.isDestroyed()&&await currentNotificationBot({bot_id:notice.bot_id,work_ref}))
+      window.webContents.send("desktop:agent-session",{type:"bot_run_notice_open",run,work_ref});
+  });
+}
+
+async function ensureAgentSessions() {
+  if (agentSessions) return agentSessions;
+  const location = await settingsServer.request("collaboration/directory", {});
+  agentSessions ??= new AgentSessions({ profile: app.getPath("userData"), machineDirectory: location.directory, machineMcpBinary: mcpBinary(), machineNodeBinary:pluginNodeBinary(),machineRelay:path.join(dist,"agent-mcp-relay.mjs"),engineGuard:path.join(dist,"agent-engine-guard.mjs"),ptyHostScript:path.join(dist,"agent-pty-host.cjs"),codexHostScript:path.join(dist,"agent-codex-desktop.cjs"), packagedTerminalRuntime: app.isPackaged ? process.resourcesPath : undefined, crewApprovalEnabled: async () => (await settings.preferences()).preferences.crew_coordinator_approvals === true, crewAutoCloseEnabled: async () => (await settings.preferences()).preferences.crew_auto_close !== false,
+    emit: event => {
+      if (event.type === "snapshot") activityInbox.observe(event.snapshot);
+      if (event.type === "agent_attention") {
+        if (event.kind === "complete" || event.kind === "failed")
+          void activityInbox.settle(event, agentSessions?.notificationTitle(event) ?? "会话").catch(() => {});
+        void deliverAgentAttention(event).catch(() => { /* 系统投递不影响原会话结果。 */ });
+      } else if (window && !window.isDestroyed()) window.webContents.send("desktop:agent-session", event);
+    },
+  });
+  return agentSessions;
+}
 async function refreshSettings(committed?: any) {
   localState = committed ? {...localState, ...committed} : await settings.get();
   const settingsItem = Menu.getApplicationMenu()?.getMenuItemById("hetu-settings");
@@ -154,6 +381,7 @@ async function refreshSettings(committed?: any) {
   nativeTheme.themeSource = localState.preferences.appearance;
   if (window && !window.isDestroyed()) window.webContents.send("desktop:preferences", { ...localState.preferences, settings_revision: localState.revision });
   settingsWindow.preferences({ ...localState.preferences, settings_revision: localState.revision });
+  agentSessions?.crew.refreshAutoClose();
   if (surface && !surface.webContents.isDestroyed()) surface.webContents.send("plugin:preferences", pluginPreferences(localState, nativeTheme.shouldUseDarkColors ? "dark" : "light"));
   return localState;
 }
@@ -209,12 +437,12 @@ async function reloadPlugins(force = false) {
   host = next; prefs = loaded.state; installationSha = loaded.sha256; pluginStateError = "";
   if (window && !window.isDestroyed()) window.webContents.send("desktop:plugins-changed", overview());
 }
-async function applyPlugin(input: Record<string, unknown>) {
+async function applyPlugin(input: Record<string, unknown>, expectedSha = installationSha) {
   if (pluginStateError) throw new Error(pluginStateError + " 请保留插件状态文件并修复，基础创作仍可使用。");
   pluginTransition = true;
   try {
     await closeSurface();
-    await installations.apply({ ...input, expected_sha256: installationSha, client_adapter: "desktop", operation_key: randomUUID() }, revokePackage);
+    await installations.apply({ ...input, expected_sha256: expectedSha, client_adapter: "desktop", operation_key: randomUUID() }, revokePackage);
     await reloadPlugins(true);
     return overview();
   } finally { pluginTransition = false; }
@@ -495,9 +723,7 @@ async function openWorkspace(directory: string, expected?: WorkRef) {
   let works: any[];
   try {
     works = await listWorks(next);
-    if (expected && !works.some((item) => sameWork(item.work_ref, expected)))
-      throw new Error("登记位置没有对应创作对象，请刷新并检查工作区身份。");
-    await library.register(directory, works);
+    await library.registerOpenedDirectory(directory, works, expected);
   } catch (error) {
     await next.close();
     throw error;
@@ -610,11 +836,32 @@ let executionSettings:ExecutionSettings|undefined;
 function runtimeSettings(){
   return executionSettings??=new ExecutionSettings({
     profile:app.getPath("userData"),runtimeDirectory:path.dirname(mcpBinary()),desktopDist:dist,cliBinary:coreCliBinary(),
-    request:(method,input)=>method==="local_settings/host"&&input.method==="bots"&&(input.input as any)?.method==="resources"?settingsServer.botResources(input.input as Record<string,unknown>):settingsServer.request(method,input),
+    request:async(method,input)=>{
+      if(method==="local_settings/host"&&input.method==="bot_access") {
+        const result=await (await accessServer()).request(method,input);
+        if(["decide","resume","revoke","slack_disconnect"].includes((input.input as any)?.method)||result.request?.revoked_at)refreshBotAccess();
+        return result;
+      }
+      if(method==="local_settings/host"&&input.method==="skill_share") return (await accessServer()).request(method,input);
+      if(method==="local_settings/host"&&input.method==="bots"&&(input.input as any)?.method==="resources")
+        return settingsServer.botResources(input.input as Record<string,unknown>);
+      return settingsServer.request(method,input);
+    },
     inspectConnection:()=>agentSettings("hetu.local_settings.inspect_connection",{agent_client:"codex"},"codex"),
     works:()=>library.rows(),projects:()=>library.skillProjects(),open:url=>shell.openExternal(url),
+    openSkillFolder:async directory=>{
+      if(await shell.openPath(directory))throw Error("无法打开原技能目录。");
+    },
+    chooseSkillFolders:async()=>{
+      const result=await dialog.showOpenDialog(settingsWindow.window??window,{
+        title:"选择要分享的技能文件夹",properties:["openDirectory","multiSelections"],
+      });
+      return result.canceled?[]:result.filePaths;
+    },
     confirm:async(message,detail)=>(await dialog.showMessageBox(settingsWindow.window??window,{type:"warning",buttons:["取消","重置访问权限"],defaultId:0,cancelId:0,message,detail})).response===1,
     changed:bot_ref=>window?.webContents.send("desktop:agent-session",{type:"bots/configuration",bot_ref}),
+    activity:(bot_id,kind)=>{const event={type:"bots/activity",bot_id,kind};window?.webContents.send("desktop:agent-session",event);settingsWindow.window?.webContents.send("desktop:agent-session",event);},
+    botRunFailure:deliverBotRunFailure,
     openBotFile:async request=>{if(request.work_ref)library.resolve(request.work_ref);window.webContents.send("desktop:agent-session",{type:"bots/open-file",...request});window.show();window.focus();},
   });
 }
@@ -624,6 +871,9 @@ app
   .then(async () => {
     if (process.env.HETU_DESKTOP_PROFILE)
       app.setPath("userData", process.env.HETU_DESKTOP_PROFILE);
+    activityInbox = new ActivityInbox(path.join(app.getPath("userData"), "agent-sessions", "index", "activity.json"), () => {
+      if (window && !window.isDestroyed()) window.webContents.send("desktop:agent-session", { type: "activity_changed" });
+    });
     if (process.env.HETU_DESKTOP_PROFILE && !process.env.HETU_LOCAL_SETTINGS_DIR)
       process.env.HETU_LOCAL_SETTINGS_DIR = path.join(app.getPath("userData"), "local-settings");
     if (process.env.HETU_DESKTOP_PROFILE && !process.env.HETU_MODEL_SERVICE_DIR)
@@ -631,6 +881,7 @@ app
     if (process.env.HETU_DESKTOP_PROFILE && !process.env.HETU_PLUGIN_STATE_DIR)
       process.env.HETU_PLUGIN_STATE_DIR = app.getPath("userData");
     settingsServer = await AppServer.open(serverBinary());
+    stopAttachmentSweeps=startAttachmentSweeps(app.getPath("userData"),()=>console.warn("附件自动清扫未完成，原记录保留。"));
     settings = new SettingsReview(
       (method, input) => settingsServer.request("local_settings/host", { method, input }),
       recovery, path.join(app.getPath("userData"), "local-settings-journal.json"),
@@ -649,6 +900,7 @@ app
       }, recovery, path.join(app.getPath("userData"), "codex-connection-journal.json"),
     );
     await refreshSettings();
+    void ensureAgentSessions().catch(error => console.warn("原 Crew 资源恢复暂不可用。", (error as Error).message));
     library = new CreativeLibrary(
       path.join(app.getPath("userData"), "creative-library.json"),
       recovery,
@@ -661,7 +913,6 @@ app
         }
       },
     );
-    await library.load();
     session.defaultSession.protocol.handle("hetu-app", async (request) => {
       try {
         const url = new URL(request.url);
@@ -676,7 +927,7 @@ app
             "Content-Security-Policy": policy(
               relative === "task-view.html"
                 ? "default-src [none]; script-src [unsafe-inline]; style-src [unsafe-inline]; img-src data:; connect-src [none]; frame-src [none]; object-src [none]; base-uri [none]; form-action [none]"
-                : "default-src [self]; script-src [self]; worker-src blob:; style-src [self] [unsafe-inline]; font-src [self] data:; img-src [self] data: hetu-media:; media-src hetu-media: blob:; connect-src [none]; frame-src [self]; object-src [none]; base-uri [none]; form-action [none]",
+                : "default-src [self]; script-src [self]; worker-src blob:; style-src [self] [unsafe-inline]; font-src [self] data: blob: hetu-media:; img-src [self] data: blob: hetu-media:; media-src hetu-media: blob:; connect-src [none]; frame-src [self]; object-src [none]; base-uri [none]; form-action [none]",
             ),
           },
         });
@@ -725,6 +976,7 @@ app
         contextIsolation: true,
         sandbox: true,
         webSecurity: true,
+        autoplayPolicy: "no-user-gesture-required",
       },
     });
     trackWindowChrome(window);
@@ -753,8 +1005,12 @@ app
             void setWindowFullscreen(target,!isWindowFullscreen(target)).catch(error=>console.error("窗口全屏切换失败：",error.message));
           } },
           { type: "separator" as const },
-          ...[["放大界面", "CmdOrCtrl+Plus", 1], ["缩小界面", "CmdOrCtrl+-", -1], ["恢复界面大小", "CmdOrCtrl+0", 0]].map(([label, accelerator, direction]) => ({label: String(label), accelerator: String(accelerator), click: () => {
+          ...[["放大", "CmdOrCtrl+Plus", 1], ["缩小", "CmdOrCtrl+-", -1], ["恢复默认大小", "CmdOrCtrl+0", 0]].map(([label, accelerator, direction]) => ({label: String(label), accelerator: String(accelerator), click: () => {
             const target = BrowserWindow.getFocusedWindow()?.webContents ?? window.webContents;
+            if (target === window.webContents) {
+              target.send("desktop:zoom-command", direction);
+              return;
+            }
             const current = target.getZoomFactor() * 100;
             applyInterfaceScale(target, direction === 0 ? 100 : nextInterfaceScale(current, Number(direction)));
           }})),
@@ -791,7 +1047,7 @@ app
       flushingClose = true;
       void flushWorkbench()
         .then(() => flushSurface())
-        .then(() => recovery.flush())
+        .then(() => Promise.all([recovery.flush(), activityInbox.flush()]))
         .then(() => {
           flushedClose = true;
           // 先完成首次被取消的quit，再关闭窗口，避免微任务重入吞掉退出事件。
@@ -834,7 +1090,8 @@ app
       if(!["terminal","default"].includes(layout))throw new Error("窗口布局请求无效。");
       setWindowTitlebarHeight(window,layout==="terminal"?36:52);
     });
-    shellHandler("desktop:open", async () => {
+    shellHandler("desktop:open", async (expected?: WorkRef) => {
+      if (expected !== undefined) library.resolve(expected);
       if (
         dirty &&
         (
@@ -850,10 +1107,10 @@ app
         return null;
       const selected = await dialog.showOpenDialog(window, {
         properties: ["openDirectory"],
-        title: "打开河图作品目录",
+        title: expected ? "重新定位河图作品目录" : "打开河图作品目录",
       });
       if (selected.canceled) return null;
-      return openWorkspace(selected.filePaths[0]);
+      return openWorkspace(selected.filePaths[0], expected);
     });
     shellHandler("desktop:reading-state", async (method: string, input: any = {}) => {
       if (!work || !sameWork(input.work_ref, work)) throw new Error("阅读位置不属于当前作品。");
@@ -906,6 +1163,11 @@ app
         if (dirty) throw new Error("请先保存当前修改，再打开另一作品。");
         return openWorkspace(directory, input.work_ref);
       }
+      if (method === "remove_registration") {
+        await library.remove(input.work_ref, input.location_missing === true, async ({message, detail, accept}) =>
+          (await dialog.showMessageBox(window, {type: "warning", buttons: ["取消", accept], defaultId: 0, cancelId: 0, message, detail})).response === 1);
+        return overview();
+      }
       if (method === "archive") {
         const reference = input.work_ref as WorkRef, directory = library.resolve(reference);
         const next = await AppServer.open(serverBinary(), directory, path.join(app.getPath("userData"), "git-authorizations"));
@@ -938,7 +1200,9 @@ app
       if (!["inspect", "connect", "poll", "disconnect", "catalog", "custom_save", "channel_select", "select"].includes(action))
         throw new Error("未知模型设置用例。");
       // 密钥仅经可信私有stdio传给Core，不进入通用偏好、提示词或恢复日志。
-      return unwrap(await settingsServer.request("model_service/host", { action, input }));
+      const result=unwrap(await settingsServer.request("model_service/host", { action, input }));
+      if(action==="poll"||action==="disconnect")refreshBotAccess();
+      return result;
     });
     shellHandler("desktop:work-agent", async (method: string, input: any = {}) => {
       if (!work) throw new Error("请先打开作品。");
@@ -953,6 +1217,61 @@ app
       });
     });
     shellHandler("desktop:agent-session", async (method: string, input: any = {}) => {
+      if (method === "activity_list") {
+        const retained: unknown = input.retained ?? [];
+        if (!Array.isArray(retained) || retained.length > 256 ||
+            retained.some((id: unknown) => typeof id !== "string" || !/^[a-f0-9]{64}$/.test(id)))
+          throw Error("活动收件箱位置无效。");
+        return activityRows(retained);
+      }
+      if (method === "activity_mark") {
+        const itemIds: unknown = input.item_ids ?? [];
+        if (!Array.isArray(input.ids) || input.ids.length > 256 || typeof input.unread !== "boolean" ||
+            !Array.isArray(itemIds) || itemIds.length > 4096 || input.unread && itemIds.length ||
+            [...input.ids, ...itemIds].some((id: unknown) => typeof id !== "string" || !/^[a-f0-9]{64}$/.test(id))) {
+          throw Error("请选择要标记的活动。");
+        }
+        await activityInbox.mark(input.ids, input.unread, itemIds);
+        return;
+      }
+      if (method === "activity_item") {
+        if (localState?.preferences?.agent_session?.bots_enabled === false) throw Error("请先启用 Bots。");
+        const { bot_id, item_id, sha256 } = input.item_ref;
+        const runtime = runtimeSettings();
+        const bot = await runtime.request("bots", { method: "get", bot_id });
+        if (bot.bot.status !== "active" || bot.bot.work_ref && !registeredActivityWork(bot.bot.work_ref))
+          throw Error("原 Bot 已停用或作品不可用。");
+        const item = await runtime.request("bot_items", { method: "items_get", bot_id, item_id });
+        if (item.item_ref.sha256 !== sha256 || item.group !== "needs_you" || itemActivityId(item) !== input.id)
+          throw Error("原事项已变化，请更新列表。");
+        return { item_ref: item.item_ref, work_ref: bot.bot.work_ref ?? undefined };
+      }
+      if (method === "activity_item_seen") {
+        if (typeof input.id !== "string" || !/^[a-f0-9]{64}$/.test(input.id)) throw Error("事项已读记录无效。");
+        return activityInbox.markItem(input.id);
+      }
+      if (method === "activity_access") {
+        const cached=accessRows;
+        const row=accessRows?.rows.find(row=>row.id===input.id);
+        if(!row||!await currentNotificationBot(row.target))throw Error("原访问申请已变化，请刷新活动。");
+        const access=await runtimeSettings().request("bots",{method:"access_get",bot_id:row.target.bot_id,request_id:row.id});
+        if(accessRows!==cached||access.request.id!==row.id||access.request.applied_at!==null||access.request.decision==="declined"||
+          access.request.decision===null&&access.request.expires_at*1000<=Date.now())
+          throw Error("原访问申请已结束，请刷新活动。");
+        return row.target;
+      }
+      if (method === "activity_open") {
+        const row = await activityInbox.find(input.id);
+        if (!row) throw Error("此活动已处理，请更新列表。");
+        if (row.target.work_ref) library.resolve(row.target.work_ref);
+        const sessions = await ensureAgentSessions();
+        if (row.kind === "input") {
+          if (!sessions.matchesNotification(row.target) || !await activityInbox.find(row.id))
+            throw Error("原待答已变化，请更新列表。");
+          return row.target;
+        }
+        return sessions.resolveActivity(row.target);
+      }
       if (method === "open_link") { if(typeof input.url!=="string"||input.url.length>8192)throw new Error("网页链接无效或超过预算。");const url = new URL(input.url); if (!["https:", "http:"].includes(url.protocol)) throw new Error("仅支持打开网页链接。"); await shell.openExternal(url.href); return; }
       if(method==="runtime_permissions_open"){
         return runtimeSettings().request("computer",{method:"open_permission",permission:input.permission});
@@ -960,10 +1279,7 @@ app
       const selected = input.scope === "library" ? undefined : work && structuredClone(work), selectedEpoch = epoch;
       if(input.work_ref&&(!selected||!sameWork(selected,input.work_ref)))throw new Error("作品已切换，请重新准备会话请求。");
       const check = () => { if (selectedEpoch !== epoch || selected && (!work || !sameWork(work, selected))) throw new Error("作品已切换，请重新读取Codex会话。"); };
-      if (!agentSessions) {
-        const location = await settingsServer.request("collaboration/directory", {});
-        agentSessions ??= new AgentSessions({ profile: app.getPath("userData"), machineDirectory: location.directory, machineMcpBinary: mcpBinary(), machineNodeBinary:pluginNodeBinary(),machineRelay:path.join(dist,"agent-mcp-relay.mjs"),engineGuard:path.join(dist,"agent-engine-guard.mjs"), emit: event => { if (window && !window.isDestroyed()) window.webContents.send("desktop:agent-session", event); } });
-      }
+      const agentSessions = await ensureAgentSessions();
       const defaultSurface = localState?.preferences?.agent_session?.default_surface ?? "tui";
       engineCatalog??=new EngineCatalog({directory:path.join(app.getPath("userData"),"agent-sessions","catalog"),runtimeDirectory:path.dirname(mcpBinary())});
       if(method==="catalog")return discoverEngines(path.dirname(mcpBinary()));
@@ -982,6 +1298,26 @@ app
       if(method==="runtime"){
         if(!["bots","computer","sessions"].includes(input.domain)||!input.input||typeof input.input!=="object"||Array.isArray(input.input))throw Error("外部执行请求无效。");
         const fixed={...input.input};
+        if (input.domain === "bots" && fixed.method === "shell_quick_command") {
+          const checkSource = () => {
+            check();
+            sessionViews.assert({...input, session_id:fixed.session_id}, selected, selectedEpoch);
+          };
+          checkSource();
+          if (selected) await ensureConnection("generic");
+          const location = await settingsServer.request("collaboration/directory", {});
+          const data = await agentSessions.launchBotShellQuickCommand(selected, fixed, fixed.quick_command,
+            async () => (await settings.preferences()).preferences, checkSource,
+            async () => unwrap(await externalExecution(coreCliBinary(), location.directory, "hetu.bots.request", {
+              method:"session_read", session_id:fixed.session_id, limit:1, ...(selected ? {work_ref:selected} : {}),
+            })));
+          return {status:"succeeded", data};
+        }
+        if (input.domain === "bots" && typeof fixed.method === "string"
+            && (/^(session_worker_|session_background_command|session_account_(usage|reset)$|session_terminal_(clear|reset)$)/.test(fixed.method) ||
+              fixed.method === "session_paste" && fixed.terminal_quote_thread_id !== undefined ||
+              fixed.method === "session_read" && fixed.format === "terminal_continuation") && input.view_id === undefined)
+          throw Error("请在原 Bot 聊天窗格操作此任务。");
         const checkRuntime=()=>{check();if(input.domain==="bots"&&fixed.session_id&&input.view_id!==undefined)sessionViews.assert({...input,session_id:fixed.session_id},selected,selectedEpoch);};
         const journal=externalJournal??=new ExternalExecutionJournal(app.getPath("userData"));
         return journal.dispatch(selected,input.domain,fixed,async()=>{
@@ -991,6 +1327,20 @@ app
           if(selected){await ensureConnection("generic");check();fixed.work_ref=selected;}else delete fixed.work_ref;
         }
         const location=await settingsServer.request("collaboration/directory",{});check();
+        if (input.domain === "bots" && fixed.method === "session_account_reset") {
+          checkRuntime();
+          const described = unwrap(await externalExecution(coreCliBinary(), location.directory, "hetu.bots.request", {
+            method: "session_get", session_id: fixed.session_id, ...(selected ? { work_ref: selected } : {}),
+          }));
+          if (selected ? !described.bot.work_ref || !sameWork(described.bot.work_ref, selected) : described.bot.work_ref != null)
+            throw Error("原 Bot 聊天不属于当前工作区。");
+          const data = await resetBotCodexAccount(location.directory, {
+            session_id: fixed.session_id, generation: fixed.generation, thread_id: fixed.thread_id,
+            token: fixed.token, work_ref: selected,
+          }, checkRuntime);
+          checkRuntime();
+          return { status: "succeeded", data };
+        }
         if(selected&&input.domain==="bots"&&["session_start","session_restore"].includes(fixed.method)){
           const described=await externalExecution(coreCliBinary(),location.directory,"hetu.bots.request",{method:"session_get",session_id:fixed.session_id,work_ref:selected});check();
           if(described.status==="succeeded"){
@@ -1029,12 +1379,46 @@ app
         if(!await agentSessions.contains(selected,input.session_id))throw Error("原会话不在当前作品目录中。");
         check();return {binding:sessionViews.bind(input.view_id,input.session_id,selected,selectedEpoch,input.view_instance)};
       }
+      if(method==="cancel_queued_send"){sessionViews.releaseQueuedSend(input,selected,selectedEpoch);return;}
+      const queuedSend=method==="send"&&input.queued_send===true;
       const boundView=input.view_id!==undefined;
       if(boundView)sessionViews.assert(input,selected,selectedEpoch);
+      if(queuedSend)sessionViews.assertQueuedSend(input,selected,selectedEpoch);
       if (method === "new") {
+        if (input.quick_command !== undefined) {
+          if (!boundView) throw Error("请从原会话窗格运行快捷命令。");
+          const snapshot = await agentSessions.launchTerminalQuickCommand(selected, input, input.quick_command,
+            async () => (await settings.preferences()).preferences,
+            () => { check(); sessionViews.assert(input, selected, selectedEpoch); },
+            command => {
+              const surface = input.quick_surface ?? "gui";
+              if (surface === "tui" && !supportsTerminalQuickPrompt(command.client)) throw Error("此引擎尚未接入终端快捷启动。");
+              return engineCatalog!.validate({client:command.client, surface, title:command.label});
+            }, launch => selected ? ensureConnection(machineClient(launch.client)) : Promise.resolve());
+          check();
+          if (snapshot.session_id) {
+            const created = await agentSessions.get(selected, "tui", snapshot.session_id);
+            check();
+            if (agentSessions.isSelected(created, selected)) agentSession = created;
+          }
+          return snapshot;
+        }
         const launch=input.launch?await engineCatalog.validate(input.launch):undefined;check();
-        const created=await agentSessions.create(selected,launch?.surface??defaultSurface,launch);check();
+        let initialDraft: string | undefined;
+        if (input.continuation !== undefined) {
+          if (!boundView) throw Error("请从原终端窗格发起接续。");
+          initialDraft = await agentSessions.terminalContinuationDraft(selected,input.session_id,launch,input.continuation,()=>{
+            check();
+            sessionViews.assert(input,selected,selectedEpoch);
+          });
+        }
+        const shellLaunchCwd = launch?.client === "shell" && launch.surface === "tui" && input.split_source
+          ? await agentSessions.shellSplitDirectory(selected, input.split_source) : undefined;
+        check();
+        const created=await agentSessions.create(selected,launch?.surface??defaultSurface,launch,shellLaunchCwd,initialDraft);check();
         if(agentSessions.isSelected(created,selected))agentSession=created;
+        // 图形会话先返回已登记的身份，绑定窗格后从原 start 入口连接。
+        if(launch?.surface==="gui"&&input.register_only===true)return created.snapshot();
         if(launch){
           if(selected&&launch.client!=="shell")await ensureConnection(machineClient(launch.client));check();
           try{return await created.start();}
@@ -1048,26 +1432,91 @@ app
         return created.snapshot();
       }
       const activeSession = await agentSessions.get(selected, defaultSurface);
-      if (!boundView&&input.session_id && input.session_id !== activeSession.snapshot().session_id && !["select", "get", "rename"].includes(method)) throw new Error("会话已经切换，旧输入未发送。");
+      if (!boundView&&!queuedSend&&input.session_id && input.session_id !== activeSession.snapshot().session_id && !["select", "get", "rename"].includes(method)) throw new Error("会话已经切换，旧输入未发送。");
       const session = await agentSessions.get(selected, defaultSurface, input.session_id, method === "select");
       check();
       if(agentSessions.isSelected(session,selected))agentSession=session;
-      if (method === "get" || method === "select") {if(boundView)sessionViews.assert(input,selected,selectedEpoch);return session.snapshot();}
+      if (method === "get" || method === "select") {
+        if(boundView)sessionViews.assert(input,selected,selectedEpoch);
+        const snapshot=session.snapshot();
+        if (method === "get" && input.terminal_recovery === true && (session instanceof ProcessSession || session instanceof DesktopCodexSession)) {
+          const recovery = await session.terminalRecovery();
+          check();
+          if (boundView) sessionViews.assert(input, selected, selectedEpoch);
+          else if (!agentSessions.isSelected(session, selected)) throw Error("会话已切换，请重新读取终端输出。");
+          return recovery;
+        }
+        if(method==="get"&&input.terminal_recovery===true&&snapshot.surface==="tui"&&"terminalCheckpoint" in session)
+          snapshot.terminal_checkpoint=session.terminalCheckpoint();
+        return snapshot;
+      }
       if(method==="model"){
         if(input.generation!==session.snapshot().generation||typeof input.model_id!=="string")throw Error("原会话或模型选择已变化。");
         if(!("selectModel" in session))throw Error("当前执行端没有对应的模型选择能力。");
         await session.selectModel(input.model_id,input.effort_id,input.service_tier);check();if(boundView)sessionViews.assert(input,selected,selectedEpoch);return session.snapshot();
       }
       if (method === "rename") return session.rename(input.title);
-      const checkSession=(checkGeneration=true)=>{check();if(boundView)sessionViews.assert(input,selected,selectedEpoch);else if(!agentSessions!.isSelected(session,selected))throw new Error("会话已经切换，旧输入未发送。");if(checkGeneration&&input.generation!==undefined&&input.generation!==session.snapshot(false).generation)throw new Error("终端已重新连接，请重新准备输入。");};
-      checkSession();
+      const checkSession=(checkGeneration=true)=>{check();if(queuedSend)sessionViews.assertQueuedSend(input,selected,selectedEpoch);else if(boundView)sessionViews.assert(input,selected,selectedEpoch);else if(!agentSessions.isSelected(session,selected))throw new Error("会话已经切换，旧输入未发送。");if(checkGeneration&&input.generation!==undefined&&input.generation!==session.snapshot(false).generation)throw new Error("终端已重新连接，请重新准备输入。");};
+      checkSession(method !== "respond" || !(isDesktopCodex(session)));
+      if(method==="queue_send"||method==="restore_queued_send"||method==="discard_queued_send"){
+        if(!boundView||!(isDesktopCodex(session)||session instanceof ExternalAgentSession))
+          throw Error("请从原聊天处理待发消息。");
+        const action=method==="queue_send"?"enqueue":method==="restore_queued_send"?"restore":"discard";
+        if(action==="enqueue")sessionViews.prepareQueuedSend(input,selected,selectedEpoch);
+        return session.chatQueue({id:input.attempt_id,action,draft_version:input.draft_version},checkSession);
+      }
+      if (isCrewRequest(method)) {
+        const workerInbox = ["crew_messages", "crew_acknowledge"].includes(method) &&
+          (session instanceof ProcessSession && !!session.crewSpec ||
+            session instanceof ExternalAgentSession && isCrewAcpClient(session.snapshot(false).client));
+        if (!boundView || (!isDesktopCodex(session) && !workerInbox)) throw Error("请在原会话窗格打开 Crew。");
+        return requestCrew(agentSessions.crew, method, selected, input, checkSession);
+      }
+      if(method==="attachment"){
+        if(!(isDesktopCodex(session)||session instanceof ExternalAgentSession)||session.snapshot(false).bot_context?.background_run)throw Error("当前引擎尚未接入受管附件。");
+        const result=await session.attachmentRequest(input.attachment_input);checkSession();return result;
+      }
+      if(method==="terminal_continuation"){
+        if(!boundView||!(isDesktopCodex(session)||session instanceof ProcessSession)||session.snapshot(false).bot_context)
+          throw Error("请从原终端窗格读取会话消息。");
+        return session.readTerminalContinuation({generation:input.generation,thread_id:input.thread_id},checkSession);
+      }
       if(method==="native_history"||method==="native_import"){
-        if(!(session instanceof CodexSession)||session.snapshot(false).bot_context)throw Error("此会话尚未接入原生历史。");
+        if(!(isDesktopCodex(session))||session.snapshot(false).bot_context)throw Error("此会话尚未接入原生历史。");
         const result=method==="native_history"?await session.nativeHistory(input):await agentSessions.nativeImport(selected,session.snapshot(false).session_id!,input,checkSession);
         checkSession();return result;
       }
+      if (method === "worker_history") {
+        if (!boundView || !isDesktopCodex(session)) throw Error("请在原 Codex 聊天窗格打开子代理记录。");
+        const result = await session.workerHistory(input);
+        checkSession();
+        return result;
+      }
+      if (method === "worker_interrupt") {
+        if (!boundView || !isDesktopCodex(session) || session.snapshot(false).bot_context)
+          throw Error("请在原 Codex 聊天窗格停止子代理。");
+        const result = await session.workerInterrupt(input, checkSession);
+        checkSession();
+        return result;
+      }
+      if (method === "worker_requests" || method === "worker_respond") {
+        if (!boundView || !isDesktopCodex(session) || session.snapshot(false).bot_context)
+          throw Error("请从原 Codex 聊天窗格处理子代理请求。");
+        const result = method === "worker_requests" ? await session.workerRequests(input, checkSession)
+          : await session.workerRespond(input, checkSession);
+        checkSession();
+        return result;
+      }
+      if (method === "background_commands" || method === "background_command_stop") {
+        if (!boundView || !isDesktopCodex(session) || session.snapshot(false).bot_context)
+          throw Error("请在原 Codex 聊天窗格操作后台命令。");
+        const result = method === "background_commands" ? await session.backgroundCommands(input, checkSession)
+          : await session.stopBackgroundCommand(input, checkSession);
+        checkSession();
+        return result;
+      }
       if(method==="fork"||method==="fork_operation"){
-        if(!(session instanceof CodexSession)||session.snapshot(false).bot_context)throw Error("当前工作面尚未接入原生分叉。");
+        if(!(isDesktopCodex(session))||session.snapshot(false).bot_context)throw Error("当前工作面尚未接入原生分叉。");
         try{const result=method==="fork"?await agentSessions.fork(selected,session.snapshot(false).session_id!,input):await session.forkOperation(input.operation_key);checkSession(false);return result;}
         catch(error){if(method==="fork"&&(error as Error&{notSent?:boolean}).notSent)return {operation_key:input.operation_key,state:"rejected",error:(error as Error).message};throw error;}
       }
@@ -1087,50 +1536,71 @@ app
         const value=unwrap(await authoring.handoff(kind,object));checkSession();return value;
       };
       if (method === "remove") {
-        const placeholder=await agentSessions.remove(selected, session.snapshot().session_id!, defaultSurface);check();
+        const removed = session.snapshot(false).session_id!;
+        const placeholder=await agentSessions.remove(selected, removed, defaultSurface);
+        void activityInbox.remove(removed).catch(() => {});
+        check();
         if(boundView){sessionViews.assert(input,selected,selectedEpoch);sessionViews.bind(input.view_id,placeholder.snapshot(false).session_id!,selected,selectedEpoch,input.view_instance);}
         if(agentSessions.isSelected(placeholder,selected))agentSession=placeholder;return placeholder.snapshot();
       }
       if (method === "start") { if (selected&&session.snapshot().client!=="shell") await ensureConnection(machineClient(session.snapshot().client)); checkSession(); return session.start(); }
       if(method==="login"){
-        if(!(session instanceof CodexSession))throw new Error("请在对应客户端完成登录。");
+        if(!(isDesktopCodex(session)))throw new Error("请在对应客户端完成登录。");
         const login=await session.login();checkSession();await shell.openExternal(login.url);return session.snapshot();
       }
       if (method === "surface") { checkSession(); return session.switchSurface!(input.surface); }
-      if (method === "terminal_input") { session.terminalInput!(input.data, input.generation); return; }
-      if (method === "terminal_resize") { session.terminalResize!(input.cols, input.rows, input.generation); return; }
+      if (method === "terminal_input") { await session.terminalInput!(input.data, input.generation); return; }
+      if (method === "terminal_resize") { await session.terminalResize!(input.cols, input.rows, input.generation); return; }
+      if (method === "terminal_clear" || method === "terminal_reset") {
+        if (!boundView || (!isDesktopCodex(session) && !(session instanceof ProcessSession)))
+          throw Error("请在原终端窗格操作。");
+        const action = method === "terminal_clear" ? "terminalClear" : "terminalReset";
+        await session[action](input.generation, checkSession);
+        return;
+      }
       if (method === "draft") {
-        if(session instanceof CodexSession)return session.updateDraft(input.text,input.context_refs,{surface:input.surface,generation:input.generation,skill_refs:input.skill_refs});
+        if(isDesktopCodex(session))return session.updateDraft(input.text,input.context_refs,{surface:input.surface,generation:input.generation,draft_version:input.draft_version,skill_refs:input.skill_refs,attachments:input.attachments});
         if(input.skill_refs?.length)throw Error("当前引擎尚未提供结构化技能选择，原草稿未改写。");
-        return session.updateDraft(input.text, input.context_refs,{surface:input.surface,generation:input.generation});
+        if(session instanceof ExternalAgentSession)return session.updateDraft(input.text,input.context_refs,{surface:input.surface,generation:input.generation,attachments:input.attachments});
+        if(input.attachments?.length)throw Error("当前引擎尚未接入受管附件，原草稿保持。");
+        return session.updateDraft(input.text, input.context_refs,{surface:input.surface,generation:input.generation,draft_version:input.draft_version});
       }
       if(method==="attach_context"){
-        if(!selected||!authoring||!(session instanceof CodexSession||session instanceof ExternalAgentSession))throw Error("请在当前作品的聊天界面附加上下文。");
+        if(!selected||!authoring||!(isDesktopCodex(session)||session instanceof ExternalAgentSession))throw Error("请在当前作品的聊天界面附加上下文。");
         const reference=await prepareAgentContext(input,selected,contextHandoff);
         checkSession();return session.attachContext(reference,{generation:input.generation},checkSession);
       }
       if(method==="remove_context"){
-        if(!(session instanceof CodexSession||session instanceof ExternalAgentSession))throw Error("当前引擎使用终端输入。");
+        if(!(isDesktopCodex(session)||session instanceof ExternalAgentSession))throw Error("当前引擎使用终端输入。");
         return session.removeContext(input.reference,{generation:input.generation});
       }
       if (method === "recover") return session.recover!();
       if (method === "models") return session.models!();
       if(method==="commands"){
-        if(!(session instanceof CodexSession))throw Error("当前引擎使用原命令目录。");
+        if(!(isDesktopCodex(session)))throw Error("当前引擎使用原命令目录。");
         const result=await session.commands(input);checkSession();return result;
       }
+      if(method==="account_usage"){
+        if(!boundView||!isDesktopCodex(session))throw Error("请从原 Codex 聊天查看账号用量。");
+        const result=await session.accountUsage(input);checkSession();return result;
+      }
+      if (method === "account_reset") {
+        if (!boundView || !isDesktopCodex(session)) throw Error("请从原 Codex 聊天重置额度。");
+        checkSession();
+        return session.accountReset(input, checkSession);
+      }
       if(["mcp","mcp_action","mcp_login"].includes(method)){
-        if(!(session instanceof CodexSession))throw Error("当前引擎尚未接入MCP会话管理。");
+        if(!(isDesktopCodex(session)))throw Error("当前引擎尚未接入MCP会话管理。");
         const result=method==="mcp"?await session.mcp(input):method==="mcp_login"?await session.mcpLogin(input.operation_key):await session.mcpAction(input);
         checkSession();return result;
       }
       if(method==="command_operation"){
         // MCP变更与会话命令复用同一原操作查询。
-        if(!(session instanceof ExternalAgentSession||session instanceof CodexSession))throw Error("当前会话没有原生命令投递记录。");
+        if(!(session instanceof ExternalAgentSession||isDesktopCodex(session)))throw Error("当前会话没有原生命令投递记录。");
         const result=await session.commandOperation(input.operation_key);checkSession(false);return result;
       }
       if(method==="command"){
-        if(!(session instanceof ExternalAgentSession||session instanceof CodexSession))throw Error("当前引擎没有报告可执行的原生命令目录。");
+        if(!(session instanceof ExternalAgentSession||isDesktopCodex(session)))throw Error("当前引擎没有报告可执行的原生命令目录。");
         if(session.snapshot(false).context_refs?.length)throw Error("请先移除附加的上下文，再执行原生命令。");
         if(typeof input.attempt_id!=="string"||input.attempt_id.length>160||!input.attempt_id)throw Error("原命令缺少固定投递身份。");
         if(selected)await ensureConnection(machineClient(session.snapshot(false).client));checkSession();
@@ -1152,18 +1622,44 @@ app
         const tools="readTools" in session?await session.readTools():session.snapshot(false).tools??[];
         return verifiedAgentResults(tools,client,selected,session.snapshot(false).session_id!,checkSession);
       }
-      if (method === "insert") { if (selected ? !input.work_ref || !sameWork(selected,input.work_ref) : input.scope!=="library" || input.work_ref) throw new Error("作品已切换，请重新准备请求。");if(selected)await ensureConnection(machineClient(session.snapshot().client));checkSession();return session.insertDraft(input.text,checkSession); }
+      if (method === "insert") {
+        if (selected ? !input.work_ref || !sameWork(selected,input.work_ref) : input.scope!=="library" || input.work_ref) throw new Error("作品已切换，请重新准备请求。");
+        if (input.terminal_quote_thread_id !== undefined) {
+          if (!boundView || !(isDesktopCodex(session) || session instanceof ProcessSession) ||
+              typeof input.terminal_quote_thread_id !== "string" || !Number.isSafeInteger(input.generation))
+            throw Error("请从原终端窗格添加引用。");
+          return session.pasteTerminalQuote(input.text, {
+            generation:input.generation, thread_id:input.terminal_quote_thread_id, draft_version:input.draft_version,
+          }, checkSession);
+        }
+        if(selected)await ensureConnection(machineClient(session.snapshot().client));
+        checkSession();
+        return session.insertDraft(input.text,checkSession);
+      }
       if(method==="paste_draft"){if(!("pasteDraft" in session))throw new Error("此引擎请使用原生请求入口。");return session.pasteDraft(input.draft_version);}
       if (method === "send") {
-        const text = typeof input.text === "string" ? input.text : "";
-        if(input.skill_refs?.length&&!(session instanceof CodexSession))throw Error("当前引擎尚未提供结构化技能选择，原消息未发送。");
+        const queued = queuedSend ? session.snapshot(false).queued_drafts?.[0] : undefined;
+        const text = queued?.text ?? (typeof input.text === "string" ? input.text : "");
+        const checkQueuedThread=()=>{
+          if(!queuedSend&&input.queued_thread===undefined)return;
+          const current=session.snapshot(false);
+          if((!boundView&&!queuedSend)||typeof input.queued_thread!=="string"||current.surface!=="gui"||current.thread_id!==input.queued_thread||
+             queuedSend&&(!queued||current.queued_drafts?.[0]?.id!==input.attempt_id||
+               queued.thread_id&&queued.thread_id!==current.thread_id||current.generation!==input.generation)||
+             selected&&!registeredActivityWork(selected))
+            throw Error("首条消息的原会话或草稿已变化，草稿已保留。");
+        };
+        checkQueuedThread();
+        if(input.attachments?.length&&!(isDesktopCodex(session)||session instanceof ExternalAgentSession))throw Error("当前引擎尚未接入受管附件，原输入保持。");
+        if(input.skill_refs?.length&&!(isDesktopCodex(session)))throw Error("当前引擎尚未提供结构化技能选择，原消息未发送。");
         if (selected) { const access = await ensureConnection(machineClient(session.snapshot().client)); if (!access.management_ref || typeof access.management_ref !== "object") throw new Error("当前作品的机器连接不可用。"); }
         checkSession();
         const fixed=session.snapshot(false),draftVersion=fixed.draft_version??0;
-        if(input.draft_version!==undefined&&input.draft_version!==draftVersion)throw Error("草稿或附加上下文已变化，请核对后重新发送。");
-        const references=await verifyAgentContexts(fixed.context_refs??[],selected,contextHandoff);
+        if(!queued&&input.draft_version!==undefined&&input.draft_version!==draftVersion)throw Error("草稿或附加上下文已变化，请核对后重新发送。");
+        const references=await verifyAgentContexts(queued?.context_refs??fixed.context_refs??[],selected,contextHandoff);
         checkSession();
-        if((session.snapshot(false).draft_version??0)!==draftVersion)throw Error("核对期间草稿已变化，未发送旧请求。");
+        checkQueuedThread();
+        if(!queued&&(session.snapshot(false).draft_version??0)!==draftVersion)throw Error("核对期间草稿已变化，未发送旧请求。");
         const context: AgentSessionContext = {
           schema_version: "1",
           work_ref: selected,
@@ -1171,9 +1667,26 @@ app
           machine_entrypoint: "hetu CLI/MCP",
           ...(references.length?{fixed_context:references}:{}),
         };
-        return session.send(buildAgentSessionPrompt(context, text), text, { attempt_id: input.attempt_id, model: input.model, reasoning_effort: input.reasoning_effort,draft_version:draftVersion,context_refs:references,...(session instanceof CodexSession?{skill_refs:input.skill_refs??fixed.gui_skill_refs??[]}:{}) });
+        const options={attempt_id:input.attempt_id,model:queuedSend?undefined:input.model,reasoning_effort:queuedSend?undefined:input.reasoning_effort,
+          draft_version:queued?undefined:draftVersion,context_refs:references,attachments:queued?.attachments??input.attachments??fixed.gui_attachments??[],
+          ...(isDesktopCodex(session)?{skill_refs:queued?.skill_refs??input.skill_refs??fixed.gui_skill_refs??[]}:{}),};
+        const prompt=buildAgentSessionPrompt(context,text);
+        if(queuedSend){
+          const checkDispatch=()=>{checkSession();checkQueuedThread();};
+          if(isDesktopCodex(session))return session.sendQueued([prompt,text,options],checkDispatch);
+          if(session instanceof ExternalAgentSession)return session.send(prompt,text,{...options,queued_draft:true,dispatch_guard:checkDispatch});
+          throw Error("当前会话没有图形消息入口。");
+        }
+        return session.send(prompt,text,options);
       }
-      if (method === "interrupt") return session.interrupt();
+      if (method === "interrupt") {
+        if (session instanceof ProcessSession && session.snapshot(false).client === "gemini" && input.terminal_activity_id !== undefined) {
+          if (typeof input.terminal_activity_id !== "string" || !Number.isSafeInteger(input.generation))
+            throw new Error("请重新读取当前终端活动。");
+          return session.interrupt({generation: input.generation, activityId: input.terminal_activity_id});
+        }
+        return session.interrupt();
+      }
       if (method === "respond") { await session.respond(input.id, input.result, input.generation); return session.snapshot(); }
       if (method === "stop") { await session.stop(); return session.snapshot(); }
       throw new Error("未知 Agent 会话操作。");
@@ -1187,6 +1700,30 @@ app
     }));
     shellHandler("desktop:settings", async (method: string, input: any = {}) => {
       if(isExecutionSettings(method))return runtimeSettings().request(method,input);
+      if (method === "notification_sound_pick" || method === "notification_sound_preview") {
+        const { preferences } = await settings.preferences();
+        if (preferences.notifications_enabled === false) throw Error("请先开启系统通知。");
+        if (method === "notification_sound_preview") return notificationAudio(preferences.notification_sound ?? defaultNotificationSound);
+        const result = await dialog.showOpenDialog(settingsWindow.window ?? window, {
+          title: "选择通知声音", properties: ["openFile"],
+          filters: [{ name: "音频", extensions: notificationAudioExtensions }],
+        });
+        if (result.canceled || !result.filePaths[0]) return null;
+        return importNotificationSound(result.filePaths[0], path.join(app.getPath("userData"), "notification-sounds"));
+      }
+      if (method === "notification_test") {
+        const { preferences } = await settings.preferences();
+        if (preferences.notifications_enabled === false) throw Error("请先开启系统通知。");
+        const result = await showSystemNotification(async () => {
+          const current = (await settings.preferences()).preferences;
+          if (current.notifications_enabled !== false)
+            return { body: "这是一条测试通知。", sound: current.notification_sound ?? defaultNotificationSound };
+        });
+        if (result === "cancelled") throw Error("请先开启系统通知。");
+        if (result === "unsupported") throw Error("当前系统不支持桌面通知。");
+        if (result === "unavailable") throw Error("系统通知服务不可用，请检查系统通知设置。");
+        return { requested: true };
+      }
       if (method.startsWith("storage_")) return storageRequest(method, input, (action, params) => storageAction(params => settingsServer.request("local_settings/request", params), action, params), async (message, detail) => (await dialog.showMessageBox(settingsWindow.window ?? window, { type: "warning", buttons: ["取消", "确认清理"], defaultId: 0, cancelId: 0, message, detail })).response === 1);
       if (method === "preferences") {
         const snapshot = await settings.preferences();
@@ -1372,6 +1909,25 @@ app
       });
     });
     shellHandler("desktop:copy", copyText);
+    shellHandler("desktop:copy-attachment-text", copyAttachmentText);
+    shellHandler("desktop:save-attachment-copy", (attachment: unknown, bytes: unknown) => saveAttachmentCopy(attachment, bytes, async name => {
+      const choice = await dialog.showSaveDialog(window, {title: "保存附件副本", defaultPath: name});
+      return choice.canceled ? undefined : choice.filePath;
+    }));
+    shellHandler("desktop:copy-attachment-png", (bytes: unknown) => {
+      if (!(bytes instanceof Uint8Array) || bytes.length < 33 || bytes.length > attachmentPngCopyLimits.bytes)
+        throw Error("图片超过复制预算或格式不正确。");
+      const png = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+      if (png.readBigUInt64BE() !== 0x89504e470d0a1a0an ||
+          png.readUInt32BE(8) !== 13 || png.toString("ascii", 12, 16) !== "IHDR")
+        throw Error("图片格式不正确。");
+      const width = png.readUInt32BE(16), height = png.readUInt32BE(20);
+      if (!width || !height || width * height > attachmentPngCopyLimits.pixels)
+        throw Error("图片超过复制预算。");
+      const image = nativeImage.createFromBuffer(png);
+      if (image.isEmpty()) throw Error("无法解码图片。");
+      clipboard.writeImage(image);
+    });
     shellHandler("desktop:paste", pasteText);
     shellHandler("desktop:install", async () => {
       const selected = await dialog.showOpenDialog(window, {
@@ -1410,7 +1966,8 @@ app
         authorization_note: "作者在桌面选择" + (enabled ? "启用" : "停用") + id });
     });
     shellHandler("desktop:uninstall", async (id: string) => {
-      const pkg = host.package(id);
+      const pkg = installedPackageIdentity(prefs, id);
+      const expectedSha = installationSha;
       const decision = await dialog.showMessageBox(window, {
         type: "question",
         buttons: ["取消", "卸载插件"],
@@ -1422,7 +1979,7 @@ app
       });
       if (decision.response !== 1) return overview();
       return applyPlugin({ action: "uninstall", plugin_id: id, package_sha256: pkg.sha256,
-        authorization_note: "作者在桌面确认卸载" + id + "；保留作品成果和历史。" });
+        authorization_note: "作者在桌面确认卸载" + id + "；保留作品成果和历史。" }, expectedSha);
     });
     shellHandler("desktop:surface-bounds", (rect: typeof bounds) => {
       if (
@@ -1627,9 +2184,48 @@ app
       },
     );
     await window.loadURL(appUrl);
+    stopBotAttention = watchBotAttention(
+      () => settingsServer.request("local_settings/host", { method: "bot_attention", input: {} }),
+      deliverAgentAttention,
+    );
+    botAccessTimer=setInterval(()=>void pollBotAccess(),5*60_000);
+    botAccessTimer.unref();
+    void pollBotAccess();
+    const connectorOptions = {
+      profile: app.getPath("userData"),
+      bot: (bot_id: string) => settingsServer.request("local_settings/host", {method:"bots",input:{method:"get",bot_id}}),
+      sessions: ensureAgentSessions,
+      allowed: (reference: WorkRef | null) => !requestsClosed && localState?.preferences?.agent_session?.bots_enabled !== false &&
+        (!reference || registeredActivityWork(reference)),
+    };
+    slackBotService = new SlackBotService({
+      ...connectorOptions,
+      request: async input => (await accessServer()).request("local_settings/host", {method:"bot_slack_delivery",input}),
+    });
+    linearBotService = new LinearBotService({
+      ...connectorOptions,
+      request: async input => (await accessServer()).request("local_settings/host", {method:"bot_linear_delivery",input}),
+    });
+    githubBotService = new GitHubBotService({
+      ...connectorOptions,
+      request: async input => (await accessServer()).request("local_settings/host", {method:"bot_github_delivery",input}),
+    });
+    slackBotService.start();
+    linearBotService.start();
+    githubBotService.start();
     runtimeSettings().startUpkeep();
-    powerMonitor.on("suspend",()=>{void executionSettings?.suspendUpkeep().catch(()=>{});});
-    powerMonitor.on("resume",()=>executionSettings?.resumeUpkeep());
+    powerMonitor.on("suspend",()=>{
+      slackBotService?.suspend();
+      linearBotService?.suspend();
+      githubBotService?.suspend();
+      void executionSettings?.suspendUpkeep().catch(()=>{});
+    });
+    powerMonitor.on("resume",()=>{
+      slackBotService?.resume();
+      linearBotService?.resume();
+      githubBotService?.resume();
+      executionSettings?.resumeUpkeep();
+    });
   })
   .catch((error) => {
     console.error(error instanceof Error ? error.message : "桌面启动失败。");
@@ -1644,12 +2240,16 @@ app.on("will-quit", event => {
   if (resourcesClosing) return;
   resourcesClosing = true;
   requestsClosed = true;
+  stopBotAttention?.();
+  if(botAccessTimer)clearInterval(botAccessTimer);
   void (async () => {
     await Promise.allSettled([...pendingRequests]);
+    await Promise.all([slackBotService?.close(), linearBotService?.close(), githubBotService?.close()]);
     await executionSettings?.close();
-    await agentSessions?.stopAll();
+    await agentSessions?.detachAll();
+    await stopAttachmentSweeps?.();
     await Promise.all([backend?.dispose(), pluginMedia?.dispose(), media?.dispose()]);
-    await Promise.all([server?.close(), settingsServer?.close()]);
+    await Promise.all([server?.close(), settingsServer?.close(), botAccessServer?.then(server=>server.close()).catch(()=>{})]);
     resourcesClosed = true;
     setImmediate(() => app.quit());
   })().catch(error => {

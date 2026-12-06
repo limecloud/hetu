@@ -14,12 +14,24 @@ export const ManuscriptText = forwardRef<HTMLElement, React.HTMLAttributes<HTMLE
   const t = (key: Parameters<typeof editingText>[0]) => editingText(key, language);
   const formatted = useMemo(() => format === "markdown" ? manuscriptFormat(text, title) : undefined, [text, format, title]);
   const lines = useMemo(() => {
-    const renderLine = (line: FormattedLine) => <span key={line.from}
-    className={"manuscript-line manuscript-" + line.kind + (line.marker ? " manuscript-list" : "")} data-prose={line.kind === "prose" && !line.marker || undefined}
-    data-manuscript-block={line.attributes?.block} style={line.attributes ? presentationStyle(line.attributes) : undefined}
-    role={line.kind === "heading" ? "heading" : line.kind === "rule" ? "separator" : undefined} aria-level={line.kind === "heading" ? Math.min(7, (line.level ?? 1) + 1) : undefined}>
-    {line.marker && <span className="manuscript-list-marker" aria-hidden="true">{line.marker}</span>}{line.runs.map(run => <span key={run.from} data-source-from={run.from} data-source-to={run.to} style={run.attributes ? presentationStyle(run.attributes) : undefined} className={run.styles.map(style => "manuscript-" + style).join(" ") || undefined}>{text.slice(run.from, run.to)}</span>)}
-  </span>;
+    function renderLine(line: FormattedLine) {
+      const [run] = line.runs;
+      // 普通整行自身就能承载原文映射。带标记或样式的行仍逐段渲染。
+      const wholeLine = !line.marker && line.runs.length === 1 && run.from === line.from &&
+        run.to === line.to && !run.styles.length && !run.attributes;
+      return <span key={line.from}
+        className={"manuscript-line manuscript-" + line.kind + (line.marker ? " manuscript-list" : "")}
+        data-prose={line.kind === "prose" && !line.marker || undefined}
+        data-manuscript-block={line.attributes?.block} style={line.attributes ? presentationStyle(line.attributes) : undefined}
+        data-source-from={wholeLine ? line.from : undefined} data-source-to={wholeLine ? line.to : undefined}
+        role={line.kind === "heading" ? "heading" : line.kind === "rule" ? "separator" : undefined}
+        aria-level={line.kind === "heading" ? Math.min(7, (line.level ?? 1) + 1) : undefined}>
+        {wholeLine ? text.slice(line.from, line.to) : <>
+          {line.marker && <span className="manuscript-list-marker" aria-hidden="true">{line.marker}</span>}
+          {line.runs.map(run => <span key={run.from} data-source-from={run.from} data-source-to={run.to} style={run.attributes ? presentationStyle(run.attributes) : undefined} className={run.styles.map(style => "manuscript-" + style).join(" ") || undefined}>{text.slice(run.from, run.to)}</span>)}
+        </>}
+      </span>;
+    }
     if (formatted) {
       const groups = manuscriptGroups(text, formatted);
       const render = (parent?: ManuscriptGroup): React.ReactNode[] => {

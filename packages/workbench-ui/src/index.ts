@@ -21,7 +21,7 @@ export { VideoFeedbackFields, type VideoFeedbackValue } from "./video-feedback.t
 export { LibraryHeader, LibraryNavigation, LibraryContent, WorkspaceNavigation, type LibraryAssets, type LibraryWork, type LibraryViewState } from "./library.tsx";
 export { ManuscriptReading, type ManuscriptReadingHandle } from "./manuscript-reading.tsx";
 export { ManuscriptComparison } from "./manuscript-comparison.tsx";
-export { agentSessionDefaults, agentPreferences, type AgentPreferences } from "./agent-preferences.ts";
+export { agentSessionDefaults, agentPreferences, chatTypography, type AgentPreferences } from "./agent-preferences.ts";
 export { FontPicker } from "./font-picker.tsx";
 export { CanonEntityDetails, CanonSourceEvidence } from "./canon-details.tsx";
 export { domainText } from "./domain-text.ts";

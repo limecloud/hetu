@@ -29,6 +29,29 @@ pub struct MemoryUpkeep {
 }
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
+pub struct LookAround {
+    pub enabled: bool,
+    pub every: String,
+    pub weekdays_only: bool,
+    pub focus: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub since_ms: Option<u64>,
+}
+impl Default for LookAround {
+    fn default() -> Self { Self { enabled:true,every:"every-4h".into(),weekdays_only:true,focus:String::new(),since_ms:None } }
+}
+#[derive(Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Notifications {
+    #[serde(default)]
+    pub muted: bool,
+    pub needs_permission: bool,
+    pub task_complete: bool,
+    pub could_not_finish: bool,
+}
+
+#[derive(Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Config {
     pub name: String,
     pub purpose: String,
@@ -37,6 +60,10 @@ pub struct Config {
     pub permission_mode: Option<String>,
     #[serde(default,skip_serializing_if="Option::is_none")]
     pub memory_upkeep:Option<MemoryUpkeep>,
+    #[serde(default,skip_serializing_if="Option::is_none")]
+    pub look_around:Option<LookAround>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub notifications: Option<Notifications>,
 }
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -79,6 +106,11 @@ impl Config {
             profiles.as_object().unwrap().values().any(|profile| profile.get(mode).is_some())
         }), "invalid_input", "Bot权限模式无效。")?;
         ensure(config.memory_upkeep.as_ref().is_none_or(|setting|matches!(setting.every.as_str(),"night"|"week")&&setting.since_ms.is_none_or(|time|time>0&&time<=9007199254740991)),"invalid_input","记忆计划频率或启用时间无效。")?;
+        ensure(config.look_around.as_ref().is_none_or(|setting|
+            matches!(setting.every.as_str(),"every-4h"|"every-2h"|"twice-daily"|"mornings")
+            && setting.focus.chars().count()<=500
+            && !setting.focus.chars().any(|c|c.is_control()&&!matches!(c,'\n'|'\r'|'\t'))
+            && setting.since_ms.is_none_or(|time|time>0&&time<=9007199254740991)),"invalid_input","巡视频率、重点或启用时间无效。")?;
         Ok(config)
     }
     /// 起点属于Core；频率更新不扩大启用前的资料范围。
@@ -86,6 +118,14 @@ impl Config {
         if let Some(setting)=&mut self.memory_upkeep{
             let old=previous.and_then(|config|config.memory_upkeep.as_ref());
             setting.since_ms=if setting.enabled{Some(old.filter(|old|old.enabled).and_then(|old|old.since_ms).unwrap_or(now_ms))}else{old.and_then(|old|old.since_ms)};
+        }
+    }
+    pub fn look_setting(&self) -> LookAround { self.look_around.clone().unwrap_or_default() }
+    pub fn stamp_look(&mut self,previous:Option<&Self>,now_ms:u64){
+        if let Some(setting)=&mut self.look_around {
+            let old=previous.map(Self::look_setting);
+            setting.since_ms=if setting.enabled&&old.as_ref().is_some_and(|old|!old.enabled){Some(now_ms)}
+                else {old.and_then(|old|old.since_ms)};
         }
     }
 }

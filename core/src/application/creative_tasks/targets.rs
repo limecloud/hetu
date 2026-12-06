@@ -47,6 +47,13 @@ impl Kernel {
         }
     }
     pub(super) fn validate_task_target(&self, input: &Value) -> Result<()> {
+        let focus_range = input.get("focus_range");
+        ensure(
+            focus_range.is_none()
+                || (input["task_kind"] == "drama_change_impact" && input["target_ref"].is_object()),
+            "invalid_input",
+            "起始选段只用于指定了目标分集的改动比较。",
+        )?;
         let Some(target) = input.get("target_ref") else {
             return Ok(());
         };
@@ -56,7 +63,7 @@ impl Kernel {
             "筹备任务不能指定作品正文目标。",
         )?;
         let kind = match input["task_kind"].as_str() {
-            Some("drama_draft") => "drama_script",
+            Some("drama_draft" | "drama_change_impact") => "drama_script",
             Some("chapter_draft") => "novel_chapter",
             Some("revision") => "",
             _ => return Err(Error::new("invalid_input", "此类任务不接收正文目标。")),
@@ -81,6 +88,14 @@ impl Kernel {
             "revision_conflict",
             "目标稿已有更新，请重新准备任务。",
         )?;
+        if let Some(range) = focus_range {
+            let selected = check_span(text(&fixed, "content")?, range)?;
+            ensure(
+                !selected.is_empty(),
+                "hetu.invalid_source_ref",
+                "请选择非空的剧本原文。",
+            )?;
+        }
         if input["task_kind"] == "revision" {
             ensure(
                 input["edit_scope"]["document_id"] == target["document_id"]

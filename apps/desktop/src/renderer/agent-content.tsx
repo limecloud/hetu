@@ -12,7 +12,6 @@ import {AgentPreviewTabs} from "./agent-preview-tabs.tsx";
 import {ContentQuickOpen,contentIdentity,type ContentEntry as Entry,type ContentGroup as Group} from "./content-quick-open.tsx";
 import {AgentDocument,type AgentDocumentRequest} from "./agent-document.tsx";
 import {useWorkbench,type DocumentTools} from "./workbench.tsx";
-import type {DocumentResultReference} from "../session-results.ts";
 import {createPortal} from "react-dom";
 import {useExecutionDirectory} from "./execution-navigation.tsx";
 import {useSessionView} from "./session-view.tsx";
@@ -20,8 +19,9 @@ import {executionViewStorage} from "./execution-view-storage.ts";
 import {tabClosedTime,type PreviewTabNavigation} from "./execution-tab-navigation.tsx";
 import {matchesShortcut,shortcutLabel} from "./workbench-shortcuts.ts";
 import type {WorkTextMatch} from "./work-text-search.tsx";
+import type {PreviewPaneActions} from "./execution-pane-workspace.tsx";
+import {createPreviewView, ExecutionPreviewOutlet, type PanePreviewTransfer, type WorkPreview as Preview} from "./execution-preview-portal.tsx";
 
-type Preview={entry:Entry;text:string;format:string;pinned:boolean;reference?:DocumentResultReference};
 type ClosedPreview={entry:Entry;index:number;at:number;pinned:boolean};
 function savedClosedPreviews(key:string):ClosedPreview[]{
   try{const value=JSON.parse(executionViewStorage.getItem(key)??"[]");return Array.isArray(value)?value.filter(row=>row&&["document","resource"].includes(row.entry?.kind)&&["id","title"].every(key=>typeof row.entry[key]==="string"&&row.entry[key].length<=1000)&&(row.entry.kind==="resource"?Number.isSafeInteger(row.entry.revision)&&row.entry.revision>0:typeof row.entry.revision==="string"&&row.entry.revision.length<=1000)&&Number.isInteger(row.index)&&row.index>=0&&Number.isSafeInteger(row.at)&&row.at>0).slice(0,10):[];}catch{return [];}
@@ -31,18 +31,53 @@ const entryKey=(entry:Entry)=>JSON.stringify([entry.kind,entry.id,entry.kind==="
 const fixedKey=(entry:Entry)=>JSON.stringify([entry.kind,entry.id,entry.revision,entry.kind==="document"&&!!entry.fixed]);
 const dirtyViews=new Map<symbol,boolean>();
 
+function readOpenPreviews(key: string) {
+  const previews: Preview[] = [];
+  const positions = new Map<string, number>();
+  const seen = new Set<string>();
+  let active: string | undefined;
+  try {
+    const saved = JSON.parse(executionViewStorage.getItem(key) ?? "null");
+    if (Array.isArray(saved?.tabs)) {
+      for (const row of saved.tabs.slice(0, 64)) {
+        const value = row?.entry;
+        if (!value || typeof value.id !== "string" || !value.id || value.id.length > 256
+          || typeof value.title !== "string" || value.title.length > 1000) continue;
+        const {kind,id,title,revision} = value;
+        if (kind === "document" ? typeof revision !== "string" || revision.length > 256
+          : kind !== "resource" || !Number.isSafeInteger(revision) || revision < 1) continue;
+        const fixed = kind === "document" && value.fixed === true;
+        if (fixed && (typeof row.sha256 !== "string" || !/^[0-9a-f]{64}$/.test(row.sha256))) continue;
+        const entry: Entry = {kind,id,title,revision,...(fixed ? {fixed:true} : {})};
+        const tabId = entryKey(entry);
+        if (seen.has(tabId)) continue;
+        seen.add(tabId);
+        if (Number.isFinite(row.position) && row.position >= 0) positions.set(tabId,row.position);
+        previews.push({entry,text:"",format:"",pinned:row.pinned===true,restore:{},
+          ...(fixed ? {reference:{document_id:id,revision_id:revision,sha256:row.sha256}} : {})});
+      }
+      if (seen.has(saved.active)) active = saved.active;
+    }
+  } catch { /* 无效视图记录不影响原文稿。 */ }
+  return {previews,positions,active};
+}
+
 /** 只呈现Core正式内容；临时预览和目录状态不拥有作品数据。 */
-export function AgentContent({work,snapshot,sessionTitle,children,notify,reviewTask,header,maximized=false,includeSessionTab=true,documentRequest,surfaceActive=true,sessionNavigation,sessionClosed=false,onOpenSession,beforeClose,viewKey="content"}:{work?:WorkRef;snapshot:SessionSnapshot;sessionTitle:string;children:React.ReactNode|((sessionVisible:boolean)=>React.ReactNode);notify(message:string):void;reviewTask?(id:string):void;header?(controls:React.ReactNode,tabs:React.ReactNode,preview:{active:boolean;onSession():void;navigation:PreviewTabNavigation}):React.ReactNode;maximized?:boolean;includeSessionTab?:boolean;documentRequest?:AgentDocumentRequest;surfaceActive?:boolean;sessionNavigation?:React.MutableRefObject<(()=>()=>void)|undefined>;sessionClosed?:boolean;onOpenSession?():Promise<SessionSnapshot>;viewKey?:string;beforeClose?:React.MutableRefObject<(()=>Promise<boolean>)|undefined>}) {
+export function AgentContent({work,snapshot,sessionTitle,children,notify,reviewTask,header,maximized=false,includeSessionTab=true,documentRequest,surfaceActive=true,sessionNavigation,sessionClosed=false,onOpenSession,beforeClose,viewKey="content",pane,transferRef,moveDisabled}:{work?:WorkRef;snapshot:SessionSnapshot;sessionTitle:string;children:React.ReactNode|((sessionVisible:boolean)=>React.ReactNode);notify(message:string):void;reviewTask?(id:string):void;header?(controls:React.ReactNode,preview:{active:boolean;onSession():void;navigation:PreviewTabNavigation}):React.ReactNode;maximized?:boolean;includeSessionTab?:boolean;documentRequest?:AgentDocumentRequest;surfaceActive?:boolean;sessionNavigation?:React.MutableRefObject<(()=>()=>void)|undefined>;sessionClosed?:boolean;onOpenSession?():Promise<SessionSnapshot>;viewKey?:string;beforeClose?:React.MutableRefObject<(()=>Promise<boolean>)|undefined>;pane:PreviewPaneActions;transferRef:React.MutableRefObject<PanePreviewTransfer|undefined>;moveDisabled?:boolean}) {
   const shell=useWorkbench();
   const agentSession=useSessionView();
   const dirtyOwner=useRef(Symbol()),closeResult=useRef<(closed:boolean)=>void>(),activeView=useRef(surfaceActive);activeView.current=surfaceActive;
+  const beforeTabClose=useRef<()=>Promise<boolean>>();
   const reportDirty=async()=>{dirtyViews.set(dirtyOwner.current,[...dirty.current.values()].some(Boolean));await desktop.dirty([...dirtyViews.values()].some(Boolean));};
   useEffect(()=>()=>{dirtyViews.delete(dirtyOwner.current);void desktop.dirty([...dirtyViews.values()].some(Boolean));closeResult.current?.(false);},[]);
   const navigation=useExecutionDirectory(),directoryTarget=navigation?.directoryTarget;
   const [firstDocument,setFirstDocument]=useState<string>(),[groups,setGroups]=useState<Group[]>([]),[errors,setErrors]=useState<string[]>([]),[busy,setBusy]=useState(false);
   const [query,setQuery]=useState(""),[collapsed,setCollapsed]=useState<Set<string>>(new Set());
   const [visible,setVisible]=useState(()=>viewStorage.getItem("hetu-agent-directory-visible")!=="false"),[narrow,setNarrow]=useState(false),[overlay,setOverlay]=useState(false),[width,setWidth]=useState(()=>Math.max(220,Math.min(440,Number(viewStorage.getItem("hetu-agent-directory-width"))||350)));
-  const [previews,setPreviews]=useState<Preview[]>([]),[active,setActive]=useState<string>();
+  const workKey=work?JSON.stringify([work.workspace_id,work.kind,work.object_id]):"library";
+  const openKey="hetu-execution-content-open:"+viewKey+":"+workKey;
+  const [restored]=useState(()=>work?readOpenPreviews(openKey):{previews:[],positions:new Map<string,number>(),active:undefined});
+  const [previews,setPreviews]=useState<Preview[]>(restored.previews),[active,setActive]=useState(restored.active);
   const [reading,setReading]=useState(false),[readError,setReadError]=useState("");
   const [requested,setRequested]=useState<Entry>();
   const [quickOpen,setQuickOpen]=useState(false),[recent,setRecent]=useState<string[]>([]);
@@ -50,7 +85,6 @@ export function AgentContent({work,snapshot,sessionTitle,children,notify,reviewT
   const [closingDocuments,setClosingDocuments]=useState<string[]>(),[closingBusy,setClosingBusy]=useState(false),[closeError,setCloseError]=useState("");
   const closeDialog=useRef<HTMLDialogElement>(null),handledDocumentRequest=useRef<string>();
   const quickOpenActive=useRef(false);quickOpenActive.current=quickOpen;
-  const workKey=work?JSON.stringify([work.workspace_id,work.kind,work.object_id]):"library";
   const historyKey="hetu-content-quick-open:"+workKey;
   const closedKey="hetu-execution-content-closed:"+viewKey+":"+workKey;
   const [closedPreviews,setClosedPreviews]=useState(()=>({key:closedKey,rows:savedClosedPreviews(closedKey)}));
@@ -61,7 +95,7 @@ export function AgentContent({work,snapshot,sessionTitle,children,notify,reviewT
   const panel=useRef<HTMLDivElement>(null),drag=useRef<{x:number;width:number}>();
   const directoryElement=useRef<HTMLElement>(null);
   const cache=useRef(new Map<string,Preview>()),context=useObjectContextMenu(notify);
-  const readingPanel=useRef<HTMLDivElement>(null),positions=useRef(new Map<string,number>());
+  const readingPanel=useRef<HTMLDivElement>(null),positions=useRef(restored.positions);
   const focusPreview=useRef<string>();
   const navigationFocus=useRef<string>();
   const lastPreview=useRef<string>();
@@ -84,8 +118,8 @@ export function AgentContent({work,snapshot,sessionTitle,children,notify,reviewT
   useEffect(()=>{const element=panel.current;if(!element)return;const observer=new ResizeObserver(()=>setNarrow(element.clientWidth-width<600));observer.observe(element);return()=>observer.disconnect();},[width]);
   useEffect(()=>{viewStorage.setItem("hetu-agent-directory-width",String(width));},[width]);
   useEffect(()=>{viewStorage.setItem("hetu-agent-directory-visible",String(visible));},[visible]);
-  useLayoutEffect(()=>{if(active&&readingPanel.current){readingPanel.current.scrollTop=positions.current.get(active)??0;if(focusPreview.current===active){focusPreview.current=undefined;readingPanel.current.focus({preventScroll:true});}}},[active,reading]);
-  useLayoutEffect(()=>{if(!surfaceActive||reading||navigationFocus.current!==active)return;const target=panel.current?.querySelector<HTMLElement>(".agent-content-document:not([hidden]) .cm-content,.agent-content-reading");if(target?.checkVisibility({visibilityProperty:true})){navigationFocus.current=undefined;target.focus({preventScroll:true});}});
+  useLayoutEffect(()=>{if(active&&readingPanel.current){readingPanel.current.scrollTop=positions.current.get(active)??0;if(focusPreview.current===active){focusPreview.current=undefined;readingPanel.current.focus({preventScroll:true});}}},[active,reading,selected?.restore]);
+  useLayoutEffect(()=>{if(!surfaceActive||reading||!active||navigationFocus.current!==active)return;const target=panel.current?.querySelector<HTMLElement>(".agent-content-document:not([hidden]) .cm-content,.agent-content-reading");if(target?.checkVisibility({visibilityProperty:true})){navigationFocus.current=undefined;target.focus({preventScroll:true});}});
   useLayoutEffect(()=>{if(!locate.current||!directoryVisible)return;const row=[...directoryElement.current?.querySelectorAll<HTMLButtonElement>(".agent-content-entry")??[]].find(row=>row.dataset.entryId===locate.current);if(row?.checkVisibility({visibilityProperty:true})){row.scrollIntoView({block:"nearest"});row.focus({preventScroll:true});if(document.activeElement===row)locate.current=undefined;}});
   useLayoutEffect(()=>{
     if(sessionFocus.current===undefined)return;
@@ -99,6 +133,26 @@ export function AgentContent({work,snapshot,sessionTitle,children,notify,reviewT
     restore();const frame=requestAnimationFrame(restore);return()=>cancelAnimationFrame(frame);
   });
   const remember=()=>{if(active&&readingPanel.current)positions.current.set(active,readingPanel.current.scrollTop);};
+  const persistOpenPreviews=()=>{
+    const tabs=previews.slice(0,64).map(({entry:{kind,id,title,revision,fixed},pinned,reference})=>({
+      entry:{kind,id,title,revision,fixed},pinned,sha256:reference?.sha256,
+      position:positions.current.get(entryKey({kind,id,title,revision,fixed})),
+    }));
+    executionViewStorage.setItem(openKey,JSON.stringify({active,tabs}));
+  };
+  const scrollSave=useRef<ReturnType<typeof setTimeout>>();
+  const recordScroll=()=>{
+    remember();
+    clearTimeout(scrollSave.current);
+    scrollSave.current=setTimeout(persistOpenPreviews,120);
+  };
+  useLayoutEffect(()=>{
+    if(!work)return;
+    persistOpenPreviews();
+    const leaving=()=>{remember();persistOpenPreviews();};
+    window.addEventListener("pagehide",leaving);
+    return()=>{clearTimeout(scrollSave.current);window.removeEventListener("pagehide",leaving);};
+  },[openKey,previews,active]);
   useEffect(()=>()=>{generation.current++;readGeneration.current++;},[]);
   useEffect(()=>{if(closingDocuments)closeDialog.current?.showModal();},[closingDocuments]);
   useEffect(()=>{
@@ -109,9 +163,6 @@ export function AgentContent({work,snapshot,sessionTitle,children,notify,reviewT
   useEffect(()=>()=>{if(activeView.current)shell.setDocumentTools(undefined);},[]);
   useLayoutEffect(()=>{if(beforeClose)beforeClose.current=async()=>{const keys=[...dirty.current].filter(([,value])=>value).map(([key])=>key);if(!keys.length)return true;if(closeResult.current)return false;setCloseError("");setClosingDocuments(keys);return new Promise(resolve=>{closeResult.current=resolve;});};});
   useLayoutEffect(()=>{
-    readGeneration.current++;generation.current++;cache.current.clear();positions.current.clear();
-    setFirstDocument(undefined);setGroups([]);setErrors([]);setPreviews([]);setActive(undefined);setRequested(undefined);setReading(false);setReadError("");setQuickOpen(false);setQuery("");setCollapsed(new Set());
-    tools.current.clear();dirty.current.clear();setClosingDocuments(undefined);
     try{const value:unknown=JSON.parse(viewStorage.getItem(historyKey)??"[]");setRecent(Array.isArray(value)?value.filter((item):item is string=>typeof item==="string").slice(0,40):[]);}catch{setRecent([]);}
   },[workKey]);
   useEffect(()=>{
@@ -143,9 +194,48 @@ export function AgentContent({work,snapshot,sessionTitle,children,notify,reviewT
     if(entry)void open(documentRequest.reference?{...entry,revision:documentRequest.reference.revision_id,fixed:true}:entry);
     else void openAuthorDocument(id!);
   },[documentRequest?.request_id,firstDocument,groups,workKey]);
+  async function readPreview(entry: Entry, pinned: boolean, expectedSha?: string): Promise<Preview> {
+    if (entry.kind === "document") {
+      const value = data(await desktop.read("hetu.documents.get", {
+        document_id:entry.id,...(entry.fixed?{revision_id:entry.revision}:{}),
+      }));
+      if (value.document.document_id!==entry.id || entry.fixed&&value.revision.revision_id!==entry.revision
+        || expectedSha&&value.revision.sha256!==expectedSha) throw Error("文稿修订已有变化，请刷新目录。");
+      if (work&&value.work_ref&&!sameWork(work,value.work_ref)) throw Error("文稿不属于当前作品。");
+      if (entry.searchMatch&&value.revision.revision_id!==entry.searchMatch.revision_id) throw Error("搜索命中的修订已有变化，请重新查询。");
+      if (!entry.fixed) entry={...entry,revision:value.revision.revision_id,title:value.document.title};
+      return {entry,text:value.content,format:value.revision.source_format,pinned,
+        ...(entry.fixed?{reference:{document_id:entry.id,revision_id:value.revision.revision_id,sha256:value.revision.sha256}}:{})};
+    }
+    const value=await desktop.resources("get",{resource_id:entry.id,revision:entry.revision});
+    if(value.resource.resource_id!==entry.id||value.resource.revision!==entry.revision)throw Error("资料修订已有变化，请刷新目录。");
+    return {entry,text:value.resource.body,format:"markdown",pinned};
+  }
+  const liveRestoration = useRef(false);
+  async function restorePreview(slot: Preview) {
+    try {
+      const saved = await readPreview(slot.entry,slot.pinned,slot.reference?.sha256);
+      if (!liveRestoration.current) return;
+      const loaded = {...saved,view:saved.entry.kind==="document"?createPreviewView():undefined};
+      setPreviews(previous=>previous.map(item=>item.restore===slot.restore?{...loaded,pinned:item.pinned}:item));
+    } catch (error) {
+      if (liveRestoration.current) setPreviews(previous=>previous.map(item=>item.restore===slot.restore
+        ? {...item,restore:{error:(error as Error).message}} : item));
+    }
+  }
+  useEffect(()=>{
+    liveRestoration.current=true;
+    for(const slot of restored.previews) void restorePreview(slot);
+    return()=>{liveRestoration.current=false;};
+  },[restored]);
+  function retryPreview(slot: Preview) {
+    const retry={...slot,restore:{}};
+    setPreviews(previous=>previous.map(item=>item===slot?retry:item));
+    void restorePreview(retry);
+  }
   async function open(entry:Entry,pinned=false,accept?:()=>boolean):Promise<boolean>{
     const existing=previews.find(item=>entryKey(item.entry)===entryKey(entry));
-    if(existing&&entry.kind==="document"&&!entry.fixed){
+    if(existing&&!existing.restore&&entry.kind==="document"&&!entry.fixed){
       if(entry.searchMatch){if(dirty.current.get(entryKey(existing.entry))||existing.entry.revision!==entry.searchMatch.revision_id)throw Error("目标文稿已有修改，请核对当前稿后重新查询。");setPreviews(items=>items.map(item=>item===existing?{...item,entry:{...item.entry,searchMatch:entry.searchMatch}}:item));}
       select(entryKey(existing.entry));if(pinned)pin(entryKey(existing.entry));return true;}
     if(!accept){remember();setRequested(entry);setActive(entryKey(entry));setReading(true);setReadError("");}
@@ -153,27 +243,16 @@ export function AgentContent({work,snapshot,sessionTitle,children,notify,reviewT
     try{
       const cacheKey=fixedKey(entry);let preview=entry.kind==="document"&&!entry.fixed&&!accept?undefined:cache.current.get(cacheKey);
       if(!preview){
-        if(entry.kind==="document"){
-          const value=data(await desktop.read("hetu.documents.get",{document_id:entry.id,...(entry.fixed?{revision_id:entry.revision}:{})}));
-          if(value.document.document_id!==entry.id||entry.fixed&&value.revision.revision_id!==entry.revision)throw Error("文稿修订已有变化，请刷新目录。");
-          if(work&&value.work_ref&&!sameWork(work,value.work_ref))throw Error("文稿不属于当前作品。");
-          if(entry.searchMatch&&value.revision.revision_id!==entry.searchMatch.revision_id)throw Error("搜索命中的修订已有变化，请重新查询。");
-          // 普通目录是定位投影；打开当前稿时核验最新修订，固定历史预览保持原修订。
-          if(!entry.fixed)entry={...entry,revision:value.revision.revision_id,title:value.document.title};
-          preview={entry,text:value.content,format:value.revision.source_format,pinned,...(entry.fixed?{reference:{document_id:entry.id,revision_id:value.revision.revision_id,sha256:value.revision.sha256}}:{})};
-        }else{
-          const value=await desktop.resources("get",{resource_id:entry.id,revision:entry.revision});
-          if(value.resource.resource_id!==entry.id||value.resource.revision!==entry.revision)throw Error("资料修订已有变化，请刷新目录。");
-          preview={entry,text:value.resource.body,format:"markdown",pinned};
-        }
+        preview=await readPreview(entry,pinned,existing?.reference?.sha256);
+        entry=preview.entry;
         if(!valid())return false;
         cache.current.set(fixedKey(preview.entry),preview);
         while(cache.current.size>12)cache.current.delete(cache.current.keys().next().value!);
       }
       if(!valid())return false;
       if(accept){remember();readGeneration.current++;focusPreview.current=key;setRequested(entry);setActive(key);setReading(false);setReadError("");}
-      const loaded=preview;
-      setPreviews(previous=>{const existing=previous.find(item=>entryKey(item.entry)===key);return existing?previous.map(item=>item===existing?{...item,pinned:item.pinned||pinned}:item):[...previous.filter(item=>item.pinned||dirty.current.get(entryKey(item.entry))),{...loaded,pinned}];});
+      const loaded={...preview,pinned,view:preview.entry.kind==="document"?createPreviewView():undefined};
+      setPreviews(previous=>{const existing=previous.find(item=>entryKey(item.entry)===key);return existing?previous.map(item=>item===existing?{...(item.restore?loaded:item),pinned:item.pinned||pinned}:item):[...previous.filter(item=>item.pinned||dirty.current.get(entryKey(item.entry))),loaded];});
       if(work&&entry.kind==="document"&&!entry.fixed)viewStorage.setItem(documentSelectionKey(work),entry.id);
       setRecent(previous=>{const identity=contentIdentity(entry),next=[identity,...previous.filter(value=>value!==identity)].slice(0,40);viewStorage.setItem(historyKey,JSON.stringify(next));return next;});
       return true;
@@ -239,8 +318,34 @@ export function AgentContent({work,snapshot,sessionTitle,children,notify,reviewT
   }
   function saved(key:string,value:any){received(key,value);window.dispatchEvent(new CustomEvent("hetu:work-changed",{detail:{work_ref:work}}));}
   function close(keys:string[]){
-    if(keys.some(key=>dirty.current.get(key))){setCloseError("");setClosingDocuments(keys);return active;}
+    if(keys.some(key=>dirty.current.get(key))){beforeTabClose.current=undefined;setCloseError("");setClosingDocuments(keys);return active;}
     return finishClose(keys);
+  }
+  function cancelClose(){
+    setClosingDocuments(undefined);
+    beforeTabClose.current=undefined;
+    closeResult.current?.(false);
+    closeResult.current=undefined;
+  }
+  async function closeFromTabBar(keys:string[],beforeClose:(check?:()=>void)=>Promise<boolean>){
+    if(closingDocuments||closeResult.current)return false;
+    const element=panel.current;
+    const valid=()=>element?.isConnected&&element===panel.current&&currentScope.current===closedKey;
+    if(!valid())return false;
+    keys=keys.filter(key=>previews.some(item=>entryKey(item.entry)===key));
+    if(keys.some(key=>dirty.current.get(key))){
+      beforeTabClose.current=beforeClose;
+      setCloseError("");
+      setClosingDocuments(keys);
+      return new Promise<boolean>(resolve=>{closeResult.current=resolve;});
+    }
+    const check=()=>{
+      if(!valid()||keys.some(key=>dirty.current.get(key)))throw Error("文稿状态已变化，请重新选择要关闭的标签。");
+    };
+    if(!await beforeClose(check)||!valid())return false;
+    check();
+    finishCurrentClose.current(keys);
+    return true;
   }
   useEffect(()=>{
     const key=(event:KeyboardEvent)=>{
@@ -251,15 +356,46 @@ export function AgentContent({work,snapshot,sessionTitle,children,notify,reviewT
     };
     window.addEventListener("keydown",key,true);return()=>window.removeEventListener("keydown",key,true);
   },[surfaceActive,active,previews,toolsVersion]);
-  function finishClose(keys:string[]){
+  function finishClose(keys:string[], record=true){
     const closing=new Set(keys),remaining=previews.filter(item=>!closing.has(entryKey(item.entry)));
     const retired=previews.flatMap((item,index)=>closing.has(entryKey(item.entry))?[{entry:item.entry,index,at:tabClosedTime(),pinned:item.pinned}]:[]);
-    if(retired.length)setClosedPreviews(value=>value.key===closedKey?{...value,rows:[...retired.reverse(),...value.rows.filter(row=>!closing.has(entryKey(row.entry)))].slice(0,10)}:value);
+    if(record&&retired.length)setClosedPreviews(value=>value.key===closedKey?{...value,rows:[...retired.reverse(),...value.rows.filter(row=>!closing.has(entryKey(row.entry)))].slice(0,10)}:value);
     let next=active;
     if(active&&closing.has(active)){const index=previews.findIndex(item=>entryKey(item.entry)===active),neighbor=remaining[Math.min(index,remaining.length-1)];next=neighbor?entryKey(neighbor.entry):undefined;select(next);}
     setPreviews(remaining);for(const key of keys){positions.current.delete(key);tools.current.delete(key);dirty.current.delete(key);}setToolsVersion(value=>value+1);void reportDirty();
     return next;
   }
+  const finishCurrentClose=useRef(finishClose);
+  finishCurrentClose.current=finishClose;
+  useLayoutEffect(()=>{
+    if(!work)return;
+    const available=()=>panel.current?.isConnected&&currentScope.current===closedKey&&!closingDocuments&&!closeResult.current;
+    const controller: PanePreviewTransfer={
+      ids:()=>previews.map(item=>entryKey(item.entry)),
+      move(id,target){
+        const preview=previews.find(item=>entryKey(item.entry)===id), documentTools=tools.current.get(id);
+        if(!available()||!preview)throw Error("原标签已变化，请重新选择。");
+        if(preview.restore&&!preview.restore.error)throw Error("请等待标签完成读取。");
+        if(documentTools?.composing)throw Error("请先完成正文输入。");
+        if(active===id)remember();
+        target.receive({kind:"work",owner:workKey,preview,position:positions.current.get(id),tools:documentTools,dirty:!!dirty.current.get(id)});
+        finishClose([id], false);
+      },
+      receive(tab){
+        if(tab.kind!=="work"||tab.owner!==workKey||!available())throw Error("请选择当前作品的可用窗格。");
+        const id=entryKey(tab.preview.entry);
+        if(previews.some(item=>entryKey(item.entry)===id))throw Error("目标窗格已打开此标签。");
+        remember();readGeneration.current++;sessionFocus.current=undefined;
+        if(tab.position!==undefined)positions.current.set(id,tab.position);
+        if(tab.tools)tools.current.set(id,tab.tools);
+        if(tab.dirty){dirty.current.set(id,true);void reportDirty();}
+        setPreviews(previous=>[...previous,tab.preview]);
+        setRequested(tab.preview.entry);setActive(id);setReading(false);setReadError("");
+      },
+    };
+    transferRef.current=controller;
+    return()=>{if(transferRef.current===controller)transferRef.current=undefined;};
+  });
   async function reopenClosed(){
     const row=closedPreviews.rows.find(row=>!previews.some(item=>entryKey(item.entry)===entryKey(row.entry)));if(!row)return;
     const scope=closedKey;cache.current.delete(fixedKey(row.entry));
@@ -271,9 +407,18 @@ export function AgentContent({work,snapshot,sessionTitle,children,notify,reviewT
   }
   async function confirmClose(save:boolean){
     if(closingBusy||!closingDocuments)return;setClosingBusy(true);setCloseError("");
+    const element=panel.current,complete=closeResult.current,beforeClose=beforeTabClose.current;
+    const valid=()=>element?.isConnected&&element===panel.current&&currentScope.current===closedKey&&closeResult.current===complete;
     try{
-      for(const key of closingDocuments){if(!dirty.current.get(key))continue;const current=tools.current.get(key);if(!current)throw Error("请先重新显示文稿，再处理未保存修改。");if(current.composing)throw Error("请先完成正文输入。");if(save){await current.save();if(dirty.current.get(key))throw Error("修改尚未保存，文稿标签和恢复稿已保留。");}else await current.preserve?.();}
-      finishClose(closingDocuments);setClosingDocuments(undefined);closeResult.current?.(true);closeResult.current=undefined;
+      for(const key of closingDocuments){if(!valid())return;if(!dirty.current.get(key))continue;const current=tools.current.get(key);if(!current)throw Error("请先重新显示文稿，再处理未保存修改。");if(current.composing)throw Error("请先完成正文输入。");if(save){await current.save();if(dirty.current.get(key))throw Error("修改尚未保存，文稿标签和恢复稿已保留。");}else await current.preserve?.();}
+      if(!valid())return;
+      if(beforeClose&&!await beforeClose()){if(valid())cancelClose();return;}
+      if(!valid())return;
+      finishCurrentClose.current(closingDocuments);
+      setClosingDocuments(undefined);
+      beforeTabClose.current=undefined;
+      closeResult.current=undefined;
+      complete?.(true);
     }catch(error){setCloseError((error as Error).message);}finally{setClosingBusy(false);}
   }
   function reveal(key:string){
@@ -301,22 +446,26 @@ export function AgentContent({work,snapshot,sessionTitle,children,notify,reviewT
     onKeyDownCapture={event=>{if(event.nativeEvent.isComposing)return;if(event.key==="Enter"&&(event.ctrlKey||event.metaKey)){event.preventDefault();void open(entry,true);}}}>
     <Icon name="file" size={14}/><span>{entry.title}</span></button>{!!scenes?.length&&<div className="screenplay-scenes" aria-label="当前分集场次">{scenes.map((scene,index)=><button key={index} aria-label={"定位场次 "+scene.number+" "+scene.title} onClick={scene.open}><span className="scene-index">{scene.number}</span><span>{scene.title}</span></button>)}</div>}</React.Fragment>;}
   const directoryControl=work&&<><IconButton icon="document-search" label="快速打开文稿或资料" title={"快速打开文稿或资料 "+shortcutLabel("workspace.quickOpen")} onClick={()=>setQuickOpen(true)}/><IconButton icon="inspector" label="作品目录" aria-pressed={directoryVisible} onClick={()=>showDirectory(!directoryVisible)}/></>;
-  const tabs=work&&!!previews.length&&<AgentPreviewTabs sessionTitle={sessionTitle} includeSession={includeSessionTab} tabs={previews.map(item=>({id:entryKey(item.entry),title:item.entry.title+(item.entry.fixed&&outdated(item.entry)?"（旧修订）":"")+(dirty.current.get(entryKey(item.entry))?" *":""),preview:!item.pinned}))} activeId={active} onSelect={select} onClose={close} onKeep={pin} onReveal={reveal} notify={notify}/>;
+  const displayTabs=previews.map(item=>({id:entryKey(item.entry),title:item.entry.title+(item.entry.fixed&&outdated(item.entry)?"（旧修订）":"")+(dirty.current.get(entryKey(item.entry))?" *":""),preview:!item.pinned}));
+  const renderTab=(id?:string,edge?:"left"|"right")=><AgentPreviewTabs sessionTitle={sessionTitle} includeSession={id===undefined&&includeSessionTab} tabs={displayTabs} activeId={active} onSelect={select} onClose={close} onKeep={pin} onReveal={reveal} menuItems={id=>pane.previewMenu(id,moveDisabled)} dragSource={moveDisabled?undefined:pane.previewDrag} notify={notify} onlyId={id} dropEdge={edge}/>;
   const portal=(children:React.ReactNode)=>directoryTarget?createPortal(children,directoryTarget):children;
   const closedPreview=closedPreviews.rows.find(row=>!previews.some(item=>entryKey(item.entry)===entryKey(row.entry)));
-  const tabNavigation:PreviewTabNavigation={items:previews.map(item=>({id:entryKey(item.entry),title:item.entry.title,type:item.entry.kind,dirty:!!dirty.current.get(entryKey(item.entry))})),activeId:active,select:id=>{navigationFocus.current=id;select(id);},onSession:prepareSessionSelection(),closedAt:closedPreview?.at??0,reopen:reopenClosed};
-  return <>{header?.(directoryControl,tabs,{active:!!active,onSession:prepareSessionSelection(),navigation:tabNavigation})}<div className="agent-content" ref={panel} data-has-unsaved={[...dirty.current.values()].some(Boolean)}>
+  const tabNavigation:PreviewTabNavigation={renderTab,items:previews.map(item=>({id:entryKey(item.entry),title:item.entry.title,type:item.entry.kind,dirty:!!dirty.current.get(entryKey(item.entry))})),activeId:active,select:id=>{navigationFocus.current=id;select(id);},onSession:prepareSessionSelection(),close:closeFromTabBar,closedAt:closedPreview?.at??0,reopen:reopenClosed};
+  return <>{header?.(directoryControl,{active:!!active,onSession:prepareSessionSelection(),navigation:tabNavigation})}<div className="agent-content" ref={panel} data-has-unsaved={[...dirty.current.values()].some(Boolean)}>
     <div className="agent-content-main">
-      {!header&&tabs}
+      {!header&&displayTabs.length>0&&renderTab()}
       <div className="agent-content-terminal" hidden={!!active} onDragOver={event=>{if(event.dataTransfer.types.includes(referenceType)){event.preventDefault();event.dataTransfer.dropEffect="copy";}}} onDrop={event=>{
         const raw=event.dataTransfer.getData(referenceType);if(!raw)return;event.preventDefault();event.stopPropagation();
         try{const value=JSON.parse(raw);const found=groups.flatMap(group=>group.entries).find(entry=>entryKey(entry)===entryKey(value.entry));if(!work||!sameWork(value.work_ref,work)||!found)throw Error("引用不属于当前作品，请从目录重新拖入。");void insert(found).catch(error=>notify(error.message));}catch(error){notify((error as Error).message);}
       }}>{typeof children==="function"?children(!active):children}</div>
       <section className="agent-content-preview" aria-label="作品内容预览" aria-busy={reading} hidden={!active}>
-        {!authorDocument&&<header><strong>{selected?.entry.title??requested?.title??"预览"}</strong>{selected&&<><button onClick={()=>void insert(selected.entry).catch(error=>notify(error.message))}>插入引用</button>{selected.entry.kind==="resource"&&<button onClick={()=>edit(selected.entry)}>打开资料</button>}<button aria-label="保留当前预览" aria-pressed={selected.pinned} onClick={()=>pin(entryKey(selected.entry))}>保留标签</button></>}<IconButton icon="close" label="返回会话终端" onClick={returnToSession}/></header>}
+        {!authorDocument&&<header><strong>{selected?.entry.title??requested?.title??"预览"}</strong>{selected&&!selected.restore&&<><button onClick={()=>void insert(selected.entry).catch(error=>notify(error.message))}>插入引用</button>{selected.entry.kind==="resource"&&<button onClick={()=>edit(selected.entry)}>打开资料</button>}<button aria-label="保留当前预览" aria-pressed={selected.pinned} onClick={()=>pin(entryKey(selected.entry))}>保留标签</button></>}<IconButton icon="close" label="返回会话终端" onClick={returnToSession}/></header>}
         {selected&&head&&outdated(selected.entry)&&<div className="agent-content-revision" role="status"><span>{authorDocument?"当前稿有新修订，修改仍以原修订为准":"正在查看旧修订"}</span><button onClick={()=>{if(authorDocument)void tools.current.get(entryKey(selected.entry))?.reload?.();else void open(head,selected.pinned);}}>查看当前修订</button></div>}
-        {reading?<p role="status">正在读取…</p>:readError?<div role="alert"><p>{readError}</p>{requested&&<button onClick={()=>void (requested.kind==="document"&&!requested.revision?openAuthorDocument(requested.id):open(requested))}>重新读取预览</button>}<button onClick={()=>void load()}>刷新目录</button><button onClick={returnToSession}>返回终端</button></div>:selected?.entry.kind==="resource"&&<div className="agent-content-reading" ref={readingPanel} tabIndex={0}><ResourceBody text={selected.text} title={selected.entry.title}/></div>}
-      {work&&previews.filter(item=>item.entry.kind==="document").map(item=>{const key=entryKey(item.entry);return <div key={key} className="agent-content-document" hidden={active!==key||reading||!!readError}><AgentDocument work={work} entry={item.entry} reference={item.reference} active={active===key&&surfaceActive&&!reading&&!readError} notify={notify} ai={askDocumentAI} reviewTask={reviewTask} onPin={()=>pin(key)} onTitle={value=>title(key,value)} onTools={value=>reportTools(key,value)} onDirty={value=>markDirty(key,value)} onLoaded={value=>received(key,value)} onSaved={value=>saved(key,value)} onOpenDocument={openAuthorDocument}/></div>;})}
+        {reading?<p role="status">正在读取…</p>:readError?<div role="alert"><p>{readError}</p>{requested&&<button onClick={()=>void (requested.kind==="document"&&!requested.revision?openAuthorDocument(requested.id):open(requested))}>重新读取预览</button>}<button onClick={()=>void load()}>刷新目录</button><button onClick={returnToSession}>返回终端</button></div>:selected?.restore?selected.restore.error
+          ? <div role="alert"><p>{selected.restore.error}</p><button onClick={()=>retryPreview(selected)}>重新读取预览</button></div>
+          : <p role="status">正在读取…</p>
+          : selected?.entry.kind==="resource"&&<div className="agent-content-reading" ref={readingPanel} tabIndex={0} onScroll={recordScroll}><ResourceBody text={selected.text} title={selected.entry.title}/></div>}
+      {work&&previews.map(item=>{if(!item.view)return null;const key=entryKey(item.entry);return <ExecutionPreviewOutlet key={key} view={item.view} activate={pane.activate} className="agent-content-document" hidden={active!==key||reading||!!readError}><AgentDocument work={work} entry={item.entry} reference={item.reference} active={active===key&&surfaceActive&&!reading&&!readError} notify={notify} ai={askDocumentAI} reviewTask={reviewTask} onPin={()=>pin(key)} onTitle={value=>title(key,value)} onTools={value=>reportTools(key,value)} onDirty={value=>markDirty(key,value)} onLoaded={value=>received(key,value)} onSaved={value=>saved(key,value)} onOpenDocument={openAuthorDocument}/></ExecutionPreviewOutlet>;})}
       </section>
     </div>
     {surfaceActive&&work&&(directoryTarget||directoryVisible)&&portal(<aside ref={directoryElement} className={"agent-content-directory"+(!directoryTarget&&overlayMode?" agent-content-directory-overlay":"")} aria-label="作品目录" style={directoryTarget?undefined:{width}}>
@@ -333,5 +482,5 @@ export function AgentContent({work,snapshot,sessionTitle,children,notify,reviewT
       </nav>
     </aside>)}
   </div>{quickOpen&&work&&<ContentQuickOpen key={workKey} groups={groups} history={recent} loading={busy} errors={errors} onRefresh={()=>void load()} onOpen={(entry,current)=>open(entry,false,()=>quickOpenActive.current&&current())} onClose={()=>{quickOpenActive.current=false;setQuickOpen(false);}}/>}
-  {closingDocuments&&<dialog ref={closeDialog} aria-label="关闭文稿" onCancel={event=>{event.preventDefault();if(!closingBusy){setClosingDocuments(undefined);closeResult.current?.(false);closeResult.current=undefined;}}}><h2>修改尚未保存</h2><p>保存修订后关闭，或保留本机恢复稿。</p>{closeError&&<p role="alert">{closeError}</p>}<div className="actions"><button disabled={closingBusy} onClick={()=>{setClosingDocuments(undefined);closeResult.current?.(false);closeResult.current=undefined;}}>取消</button><button disabled={closingBusy} onClick={()=>void confirmClose(false)}>保留恢复稿</button><button className="primary" disabled={closingBusy} onClick={()=>void confirmClose(true)}>保存并关闭</button></div></dialog>}</>;
+  {closingDocuments&&<dialog ref={closeDialog} aria-label="关闭文稿" onCancel={event=>{event.preventDefault();if(!closingBusy)cancelClose();}}><h2>修改尚未保存</h2><p>保存修订后关闭，或保留本机恢复稿。</p>{closeError&&<p role="alert">{closeError}</p>}<div className="actions"><button disabled={closingBusy} onClick={cancelClose}>取消</button><button disabled={closingBusy} onClick={()=>void confirmClose(false)}>保留恢复稿</button><button className="primary" disabled={closingBusy} onClick={()=>void confirmClose(true)}>保存并关闭</button></div></dialog>}</>;
 }

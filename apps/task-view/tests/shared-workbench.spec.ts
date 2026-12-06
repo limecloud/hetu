@@ -77,7 +77,7 @@ for (const transport of ["stdio", "codex"] as const) test(`${transport} MCP App�
  const initial=await client.callTool({name:"hetu_open_app",arguments:{}});
  const token=initial._meta?.["hetu/workbenchSession"] as string;
  expect(token).toBeTruthy();
- for (const action of ["computer", "bots", "runtime_catalog"]) {
+ for (const action of ["computer", "bots", "bot_items", "runtime_catalog"]) {
   await expect(client.callTool({name:"hetu_app_request",arguments:{session:token,method:"settings",args:[action]}})).rejects.toThrow("当前宿主对话");
  }
  const tools=await client.listTools();
@@ -88,23 +88,40 @@ for (const transport of ["stdio", "codex"] as const) test(`${transport} MCP App�
  const oldHtml="<!doctype html><title>旧版稿件页头</title>";
  const oldDigest=createHash("sha256").update(oldHtml).digest("hex");
  const resourceCache=new Map([["ui://hetu/workbench/2",oldHtml],[`ui://hetu/workbench/2/${oldDigest}`,oldHtml]]);
+ const previousMcp=process.env.HETU_ACCEPT_PREVIOUS_MCP_BINARY;
+ if(previousMcp){
+  const previous=new Client({name:"hetu-previous-workbench-acceptance",version:"1"});
+  try{
+   await previous.connect(new StdioClientTransport({command:previousMcp,args:["--client","codex","--collaboration-dir",path.join(folder,"previous-access")],env}));
+   const previousTools=await previous.listTools();
+   const previousUri=(previousTools.tools.find(tool=>tool.name==="hetu_open_app")?._meta?.ui as {resourceUri?:string})?.resourceUri;
+   if(!previousUri)throw new Error("上一开发包没有公告工作台地址");
+   const previousResource=await previous.readResource({uri:previousUri});
+   const previousHtml=previousResource.contents[0];
+   if(!("text" in previousHtml))throw new Error("上一开发包没有返回工作台 HTML");
+   const previousDigest=createHash("sha256").update(previousHtml.text).digest("hex");
+   expect(previousUri).toBe(`ui://hetu/workbench/2/${previousDigest}`);
+   resourceCache.set(previousUri,previousHtml.text);
+  }finally{await previous.close();}
+ }
  expect(resourceCache.has(resourceUri)).toBe(false);
+ for(const oldUri of resourceCache.keys())await expect(client.readResource({uri:oldUri})).rejects.toThrow("重新打开");
  const resource=await client.readResource({uri:resourceUri});
  const html=(resource.contents[0] as {text:string}).text;
  const digest=createHash("sha256").update(html).digest("hex");
- const manifest=JSON.parse(await readFile(path.join(root,"apps/mcp/resources/workbench.manifest.json"),"utf8"));
+ const manifest=JSON.parse(await readFile(process.env.HETU_ACCEPT_WORKBENCH_MANIFEST??path.join(root,"apps/mcp/resources/workbench.manifest.json"),"utf8"));
  expect(manifest.inputs).toContain("src/mcp-workbench.tsx");
  expect(manifest.inputs).not.toContain("../desktop/src/renderer/index.tsx");
- expect(manifest.inputs.filter((source:string)=>/agent-workspace|agent-mcp-tray|codex-terminal|external-bot-workspace|bot-permission-settings|codex-permissions|shared\/agent-permissions|agent-permissions\.json|computer-use-settings|workbench-shortcuts|shortcut-settings|shortcut-runtime|shared\/shortcuts|shortcut-defaults|@xterm\//.test(source))).toEqual([]);
+ expect(manifest.inputs.filter((source:string)=>/agent-workspace|agent-mcp-tray|codex-terminal|external-bot-workspace|bot-items-panel|bot-item-links|bot-item-comment|use-bot-items|bot-look-settings|bot-suggestions|use-bot-look|bot-computer|bot-upkeep|bot-settings-content|bot-permission-settings|codex-permissions|shared\/agent-permissions|agent-permissions\.json|computer-use-settings|workbench-shortcuts|shortcut-settings|shortcut-runtime|shared\/shortcuts|shortcut-defaults|@xterm\//.test(source))).toEqual([]);
  expect(resourceUri).toBe(`ui://hetu/workbench/2/${digest}`);
  expect(resource.contents[0].uri).toBe(resourceUri);expect(manifest.resource_uri).toBe(resourceUri);
  expect(manifest.sha256).toBe(digest);resourceCache.set(resourceUri,html);
- await writeFile(testInfo.outputPath("resource-identity.json"),JSON.stringify({resource_uri:resourceUri,sha256:digest,source_sha256:manifest.source_sha256},null,2));
+ await writeFile(testInfo.outputPath("resource-identity.json"),JSON.stringify({resource_uri:resourceUri,sha256:digest,source_sha256:manifest.source_sha256,previous_resource_uris:[...resourceCache.keys()].filter(uri=>uri!==resourceUri)},null,2));
  expect(resourceCache.get("ui://hetu/workbench/2")).toBe(oldHtml);
  const host=await build({entryPoints:["tests/host.ts"],bundle:true,write:false,format:"esm",target:"es2022"});
  let releasePreferenceSave:(()=>void)|undefined;
  let failDocumentRead=false;
- let failSidebarTasks=true, failSidebarAttachments=true;
+ let failSidebarTasks=false, failSidebarAttachments=false;
  let failResourceRead=true;
  let failFontRead=false;
  let taskResourceReads=0;
@@ -218,12 +235,15 @@ for (const transport of ["stdio", "codex"] as const) test(`${transport} MCP App�
   await resize.focus(); await resize.press("Home");
   for(let i=0;i<10;i++)await resize.press("ArrowRight");
   await expect(resize).toHaveAttribute("aria-valuenow","280");
+  // 当前正文也会读任务。进入侧栏时才注入这次故障。
+  failSidebarTasks=true;
   await sidebarTabs.getByRole("tab",{name:"任务",exact:true}).click();
   await expect(view.getByRole("region",{name:"作品任务",exact:true}).getByRole("alert")).toContainText("侧栏任务读取中断");
   await view.getByRole("button",{name:"重新读取任务",exact:true}).click();
   await expect(view.getByRole("region",{name:"作品任务",exact:true})).toContainText("比较雾港开篇的两个叙事方案");
   await page.screenshot({path:testInfo.outputPath(`${transport}-sidebar-tasks.png`)});
   await expect(editor).toBeVisible();
+  failSidebarAttachments=true;
   await sidebarTabs.getByRole("tab",{name:"附件",exact:true}).click();
   await expect(view.getByRole("region",{name:"作品附件",exact:true}).getByRole("alert")).toContainText("侧栏附件读取中断");
   await view.getByRole("button",{name:"重新读取附件",exact:true}).click();
@@ -684,7 +704,10 @@ for (const transport of ["stdio", "codex"] as const) test(`${transport} MCP App�
   const restored=await client.callTool({name:"hetu_app_request",arguments:{session:reopened._meta?.["hetu/workbenchSession"],method:"settings",args:["get"]}});
   expect((restored.structuredContent as any).value.preferences.git_author_name).toBe("退出保存验收");
   const newSession=reopened._meta?.["hetu/workbenchSession"];
-  await client.callTool({name:"hetu_app_request",arguments:{session:newSession,method:"select",args:[context.work_ref]}});
+  const library=await client.callTool({name:"hetu_app_request",arguments:{session:newSession,method:"library",args:["refresh"]}});
+  expect((library.structuredContent as any).value.works).toEqual(expect.arrayContaining([expect.objectContaining({work_ref:context.work_ref})]));
+  const selected=await client.callTool({name:"hetu_app_request",arguments:{session:newSession,method:"library",args:["open",{work_ref:context.work_ref}]}});
+  expect((selected.structuredContent as any).value.work).toEqual(context.work_ref);
   const reopenedPosition=await client.callTool({name:"hetu_app_request",arguments:{session:newSession,method:"readingState",args:["get",{work_ref:context.work_ref}]}});
   expect((reopenedPosition.structuredContent as any).value.positions[savedReadingPosition.identity]).toEqual(savedReadingPosition);
   expect(await page.evaluate(()=>window.harness.invalidToolArguments)).toBe(0);

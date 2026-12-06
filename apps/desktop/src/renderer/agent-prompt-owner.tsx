@@ -32,7 +32,7 @@ class PromptEditors{
   return()=>{
    if(entry.view?.token!==token)return;
    const dom=entry.editor.view.dom;entry.scroll={top:dom.scrollTop,left:dom.scrollLeft};entry.view=undefined;
-   // 与Orca相同，切换保留共享样式及完整EditorState，只释放DOM与监听。
+   // 切换时保留共享样式及完整EditorState，只释放DOM与监听。
    Reflect.set(entry.editor,"css",null);entry.editor.unmount();this.trim();
   };
  }

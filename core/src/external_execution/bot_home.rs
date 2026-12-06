@@ -167,8 +167,47 @@ pub(super) fn freeze_memory(store:&Store,bot:&Bot,expected_revision:&Value)->Res
     Ok(json!({"home_revision":head.revision,"files":files}))
 }
 
+/// 由分享调用持有同一目录的读锁。来源和历史留在Bot资料中。
+pub(super) fn share_documents(store: &Store, bot: &Bot, memory: &[&str]) -> Result<Value> {
+    let head = head(store, bot)?;
+    let paths: Vec<_> = std::iter::once(MEMORY)
+        .chain(head.files.iter().filter(|(path, meta)| memory_path(path) && !meta.archived && path.as_str() != MEMORY).map(|(path, _)| path.as_str()))
+        .filter(|path| head.files.get(*path).is_some_and(|meta| !meta.archived))
+        .collect();
+    ensure(memory.iter().all(|path| paths.contains(path)), "revision_conflict", "选中的记忆已变化，请重新选择。")?;
+    let mut documents = Vec::new();
+    for path in std::iter::once(SOUL).chain(memory.iter().copied()) {
+        let doc = current(store, bot, &head, path)?;
+        documents.push(json!({"path":path, "content":doc.content}));
+    }
+    Ok(json!({"available_memory":paths, "documents":documents}))
+}
+
+pub(super) fn stage_shared_home(bot: &Bot, files: BTreeMap<String, String>, writes: &mut BTreeMap<String, Vec<u8>>) -> Result<()> {
+    ensure(files.contains_key(SOUL) && files.len() <= 34, "invalid_input", "分享资料缺少灵魂文稿或超出数量。")?;
+    let mut head = Head { bot_id: bot.bot_id.clone(), revision: 1, files: BTreeMap::new(), history: Vec::new(), sources: BTreeMap::new() };
+    for (path, content) in files {
+        ensure(valid_path(&path), "invalid_input", "分享资料路径无效。")?;
+        text_valid(&content)?;
+        let sha256 = digest(content.as_bytes());
+        let sources = if path == MEMORY {
+            facts(&content, &BTreeMap::new()).into_iter().map(|fact| (fact_key(&fact.text), "bot-share".into())).collect()
+        } else { BTreeMap::new() };
+        if path == MEMORY { head.sources = sources.clone(); }
+        head.files.insert(path.clone(), Meta { revision: 1, sha256: sha256.clone(), archived: false });
+        let document = Document {
+            reference: json!({"bot_id":bot.bot_id,"path":path,"revision":1,"sha256":sha256}),
+            content, archived: false, exists: true, sources,
+        };
+        writes.insert(format!("{}/files/{}.md", root(bot), file_key(&path)), document.content.as_bytes().to_vec());
+        writes.insert(version_path(bot, &path, 1), serde_json::to_vec(&document_json(&document))?);
+    }
+    writes.insert(head_path(bot), serde_json::to_vec(&head)?);
+    Ok(())
+}
+
 pub(super) fn configure(client:&str,store:&Store,input:&Value,verify:impl Fn(&Bot)->Result<()>)->Result<Value> {
-    let _lock=store.lock()?;store.recover()?;
+    let _lock=bots::dispatch_lock(store)?;store.recover()?;
     let operation=bots::operation_path(client,input["operation_key"].as_str().unwrap_or(""))?;
     if let Some(record)=bots::replay(store,&operation,input)?{return Ok(record);}
     let bot=bots::read_bot(store,input["expected_ref"]["bot_id"].as_str().unwrap_or(""))?;verify(&bot)?;

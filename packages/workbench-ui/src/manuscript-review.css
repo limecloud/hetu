@@ -78,7 +78,6 @@
 .comparison-side-label, .comparison-labels h3 { font: 500 12px/1.5 system-ui, sans-serif; margin: 0 0 10px; display: flex; flex-wrap: wrap; gap: 8px; }
 .comparison-side-label > span { color: var(--muted); font-weight: 400; }
 .comparison-pair .reader, .comparison-pair .screenplay-reader { padding: 0; }
-.comparison-plain-passage { margin: 0; max-height: min(65vh, 720px); overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font: var(--reader-font-size, 16px)/var(--reader-line-height, 1.5) var(--reader-font, serif); }
 .comparison-pair[data-change=replace] > section:first-child, .comparison-pair[data-change=delete] > section:first-child { background: var(--danger); }
 .comparison-pair[data-change=replace] > section:last-child, .comparison-pair[data-change=insert] > section:last-child { background: var(--jade-soft); }
 .comparison-context { width: 100%; border: 0; border-radius: 0; font-size: 12px; background: transparent; color: var(--muted); padding: 12px; }
@@ -86,7 +85,19 @@
 .comparison-labels { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; padding: 12px 16px 0; flex: none; }
 .comparison-full .manuscript-reading-scroll { overflow-y: auto; height: min(65vh, 720px); overscroll-behavior: contain; }
 .manuscript-comparison[data-full=true] > .comparison-changes { display: none; }
-.revision-comparison { display: flex; flex-direction: column; }
+.revision-comparison {
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  width: min(1280px, calc(100vw - 64px));
+  height: min(850px, calc(100vh - 80px));
+  padding: 0;
+  border: .5px solid var(--line);
+  border-radius: 8px;
+  color: var(--ink);
+  background: var(--page);
+}
+.revision-comparison::backdrop { background: var(--black-a5); }
 .revision-comparison:not([open]) { display: none; }
 .revision-comparison > .manuscript-comparison { display: flex; flex-direction: column; overflow: hidden; flex: 1; min-height: 0; padding: 0 16px; }
 .revision-comparison .comparison-changes { overflow-y: auto; min-height: 0; }
@@ -96,13 +107,14 @@
 @media (max-width: 760px) {
   .comparison-pair { grid-template-columns: minmax(0, 1fr); }
   .comparison-pair > section + section { border-left: 0; border-top: .5px solid var(--line); }
-  .comparison-tools label { display: none; }
   .comparison-side-switch { display: flex; }
   .manuscript-comparison[data-full=true] .comparison-labels { display: none; }
-  .manuscript-comparison .comparison-full { display: flex; flex-direction: column; }
+  .comparison-full { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
+  /* 两稿在同一栏内保留可度量的布局，切换前可以定位对应段落。 */
+  .comparison-full > div { grid-area: 1 / 1; }
   .comparison-full > div + div { border: 0; }
-  .comparison-full > div { flex: 1; }
-  .manuscript-comparison[data-active-side=before] [data-side=after], .manuscript-comparison[data-active-side=after] [data-side=before] { display: none; }
-  .revision-comparison { width: calc(100vw - 16px); height: calc(100dvh - 24px); }
+  .manuscript-comparison[data-active-side=before] > .comparison-full > [data-side=after],
+  .manuscript-comparison[data-active-side=after] > .comparison-full > [data-side=before] { visibility: hidden; }
+  .revision-comparison { width: calc(100vw - 16px); max-width: none; height: calc(100dvh - 24px); max-height: none; }
   .manuscript-reading .manuscript-search { padding: 10px; }
 }

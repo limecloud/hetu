@@ -5,11 +5,12 @@ import {
   _electron as electron,
   type ElectronApplication,
 } from "@playwright/test";
-import { cp, lstat, mkdtemp, readFile, readlink } from "node:fs/promises";
+import { cp, lstat, mkdir, mkdtemp, readFile, readlink, realpath, writeFile } from "node:fs/promises";
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import path from "node:path";
 import os from "node:os";
+import { pathToFileURL } from "node:url";
 import { Client } from "@modelcontextprotocol/client";
 import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
 import { PluginPackage } from "../../../packages/plugin-host/src/package.ts";
@@ -22,12 +23,43 @@ test("随包原生PTY执行命令、响应尺寸变化并在隐藏后保留同�
   test.skip(!process.env.HETU_PACKAGED_APP, "需要实际打包应用。");
   test.setTimeout(120000);
   const profile = await mkdtemp(path.join(os.tmpdir(), "hetu-packaged-pty-"));
+  const directory = path.join(await realpath(profile), "目录 100%");
+  const protocolFixture = path.join(profile, "terminal-protocol.cjs");
+  const finishFixture = path.join(profile, "finish-terminal-protocol");
+  await mkdir(directory);
+  await writeFile(protocolFixture, `
+    const { existsSync } = require("node:fs");
+    const { pathToFileURL } = require("node:url");
+    const marker = process.argv[2];
+    if (marker) {
+      console.log(marker + "=" + process.stdout.columns + "x" + process.stdout.rows + "@" + process.ppid);
+      return;
+    }
+    process.chdir(${JSON.stringify(directory)});
+    const osc = body => process.stdout.write("\\x1b]" + body + "\\x07");
+    osc("133;C");
+    osc("7501;state=blocked:kind=permission:app=codex:progress=42");
+    osc("7;" + pathToFileURL(process.cwd()).href);
+    const deadline = Date.now() + 30000;
+    const timer = setInterval(() => {
+      if (!existsSync(${JSON.stringify(finishFixture)})) {
+        if (Date.now() >= deadline) process.exit(1);
+        return;
+      }
+      clearInterval(timer);
+      osc("133;D;37");
+      osc("133;A");
+      process.stdout.write("\\nPACKAGED-OSC-FINISHED\\n");
+      // Keep the helper running so the original Shell cannot replace the observed exit code.
+      setTimeout(() => {}, 30000);
+    }, 25);
+  `);
   const app = await electron.launch({
     executablePath: process.env.HETU_PACKAGED_APP!, args: process.platform === "linux" && process.env.CI ? ["--no-sandbox"] : [],
     env: { ...process.env, HETU_DESKTOP_PROFILE: profile,
       HETU_COLLABORATION_DIR: path.join(profile, "collaboration"),
       HETU_LOCAL_SETTINGS_DIR: path.join(profile, "local-settings"),
-      HETU_PLUGIN_STATE_DIR: profile, HETU_CODEX_BIN: path.join(profile, "no-model-engine") },
+      HETU_PLUGIN_STATE_DIR: profile, HETU_CODEX_BIN: path.join(profile, "no-model-engine"), HETU_TEST_PACKAGED_OSC: protocolFixture },
   });
   try {
     const page = await app.firstWindow(); await page.setViewportSize({ width: 1440, height: 900 });
@@ -54,15 +86,18 @@ test("随包原生PTY执行命令、响应尺寸变化并在隐藏后保留同�
     await expect.poll(async () => (await get()).terminal_connected).toBe(true);
     const original = await get(); expect(original.client).toBe("shell");
     const identity = (value: typeof original) => ({ session_id: value.session_id, generation: value.generation });
-    const node = await app.evaluate(() => process.resourcesPath + "/bin/node" + (process.platform === "win32" ? ".exe" : ""));
-    const quotedNode = process.platform === "win32" ? '"' + node + '"' : "'" + node.replaceAll("'", "'\\''") + "'";
+    const resources = await app.evaluate(() => process.resourcesPath);
+    const node = path.join(resources, "bin", process.platform === "win32" ? "node.exe" : "node");
+    const probeCommand = process.platform === "win32"
+      ? "& '" + node.replaceAll("'", "''") + "' $env:HETU_TEST_PACKAGED_OSC"
+      : "'" + node.replaceAll("'", "'\\''") + "' \"$HETU_TEST_PACKAGED_OSC\"";
     const sizes: { cols: number; rows: number; shell_pid: number }[] = [];
     const runSize = async (marker: string) => {
       await expect(page.locator(".codex-terminal")).toHaveAttribute("data-terminal-generation", String(original.generation));
       await expect(page.locator(".codex-terminal")).toHaveAttribute("data-terminal-input-ready", "true");
       await page.locator(".xterm-helper-textarea").focus();await expect(page.locator(".xterm-helper-textarea")).toBeFocused();
       // 结果由随包Node在原Shell PTY内输出，不能用命令行回显证明执行成功。
-      await page.keyboard.type(quotedNode + ' -p "\'' + marker + "=' + process.stdout.columns + 'x' + process.stdout.rows + '@' + process.ppid\"");
+      await page.keyboard.type(probeCommand + " " + marker);
       await page.keyboard.press("Enter");
       const pattern = new RegExp(marker + "=([0-9]+)x([0-9]+)@([0-9]+)");
       const output = async () => (await get()).terminal_replay?.match(pattern);
@@ -86,6 +121,18 @@ test("随包原生PTY执行命令、响应尺寸变化并在隐藏后保留同�
     expect(identity(await get())).toEqual(identity(original));
     await expect(page.locator(".xterm-accessibility-tree")).toContainText("HETU_PACKAGE_PTY_FIRST=");
     expect((await runSize("HETU_PACKAGE_PTY_RESTORED")).shell_pid).toBe(before.shell_pid);
+    await page.keyboard.type(probeCommand);
+    await page.keyboard.press("Enter");
+    const footer = page.locator(".agent-session-location");
+    const status = footer.getByRole("status");
+    await expect(status.locator(".terminal-status-label")).toHaveText("等待审批");
+    await expect(status.getByText("42%", { exact: true })).toBeVisible();
+    await expect(footer.locator(".terminal-location-path")).toHaveText(directory);
+    expect((await get()).terminal_observation?.cwd_local).toBe(true);
+    await writeFile(finishFixture, "");
+    await expect(status).toHaveText("命令退出码 37");
+    await expect.poll(async () => (await get()).terminal_observation?.program).toBeUndefined();
+    expect(identity(await get())).toEqual(identity(original));
     await page.screenshot({ path: info.outputPath("packaged-pty.png") });
     await page.evaluate(input => window.hetuDesktop.agentSession("stop", input), { scope: "library", session_id: original.session_id });
     expect((await get()).terminal_connected).toBe(false);
@@ -96,7 +143,7 @@ test("随包原生PTY执行命令、响应尺寸变化并在隐藏后保留同�
     await info.attach("packaged-pty", { contentType: "application/json", body: JSON.stringify({
       platform: process.platform, arch: process.arch, executable: process.env.HETU_PACKAGED_APP,
       real_pty: true, bundled_node: true, sizes, hidden_keeps_original_session: true,
-      stop_rejects_old_input: true, model_turns: 0,
+      stop_rejects_old_input: true, model_turns: 0, osc_7501: true, osc_133: true, osc_7: true,
     }) });
   } catch (error) {
     const snapshot = await app.windows()[0]?.evaluate(() => window.hetuDesktop.agentSession("get", { scope: "library" })).catch(() => undefined);

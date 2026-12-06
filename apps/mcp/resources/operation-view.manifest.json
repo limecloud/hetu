@@ -3,18 +3,18 @@
   "resource_uri": "ui://hetu/operation-view/1",
   "mime_type": "text/html;profile=mcp-app",
   "sdk": "@modelcontextprotocol/ext-apps@2.0.4",
-  "sha256": "2aeb0eef46e11f031848cc6a7cea4c7ed0b80d956c4f9eedf3d366a4b1a2279f",
-  "size_bytes": 614448,
+  "sha256": "755e86394a6eea4d153f5370762ef4577e2e9e921a94a60fdadc3bd97112fa83",
+  "size_bytes": 614359,
   "source_sha256": {
     "src/host/openai.ts": "a545c4feb5e23dcb3cfeddc7ea927e6c31e4a046bc86fb16912c1cff424c7442",
     "src/host/message.ts": "a844bc2799e5f22bc17a69b064243dcfae728c8cd0633cc7416d2cee5e811d7a",
     "src/host/bridge.ts": "93f205c6f59009df382d2fb74cb0743d69b368b07d13fd38706975c5cb4afff7",
     "src/operation.ts": "812a3029c75bf74679ba7c6a949d86f5bb78ba8569188539014f055cd8e2a843",
     "src/operation.css": "495a05aabf10999dda05313f6d3db27c295282e05820caced60b6a09fa03aeb5",
-    "../../assets/styles/radix-workbench.css": "27f76687c21cdd53c74a294c8ed092eb960275570f9d1b12146ffc0ea3af5575",
+    "../../assets/styles/radix-workbench.css": "cb325ec1d2b7bcbdca75dfa784c7afa5ed6cb38be47ae91e4f024bb0cc74b7c7",
     "../../assets/fonts/OFL-Geist.txt": "021caa749f89fecd7c2e40a50499de29e84d2bc19251659b47d499c2fbfffc17",
-    "scripts/build.mjs": "d3243402abf7f6f27e274eab76482e1c5fb06c7aba308e7f5d813e60aebe63e6",
-    "package.json": "b83994752e2a1bfc13f78a3c75035a6ee354ba52aae596f9ed0b2bb0ff2fc23a",
+    "scripts/build.mjs": "614fee33fe3b5c496ca54a490621576c3746dc4cdf149e76669db48e1b54d355",
+    "package.json": "9058d8ccb39d585a4f885bd31aa91ad11a46cc238f58040c8d0aa441e1dbdb71",
     "THIRD-PARTY-NOTICES.txt": "f8da2e92ce87daf26c9d6d8b2e1ba99a8a28da89a09d3fa48f498b0f337cad8b"
   }
 }

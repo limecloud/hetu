@@ -1,0 +1,3 @@
+[target.x86_64-pc-windows-msvc]
+# 随包机器入口在未安装 Visual C++ Redistributable 的 Windows 上也能加载。
+rustflags = ["-C", "target-feature=+crt-static"]

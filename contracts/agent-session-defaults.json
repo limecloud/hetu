@@ -8,6 +8,7 @@
     "chat_font_family": "",
     "chat_font_size": 13,
     "code_font_size": 12,
+    "chat_line_height": 1.5,
     "chat_width": "comfortable",
     "chat_contrast": 100,
     "match_terminal": false,

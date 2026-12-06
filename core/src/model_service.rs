@@ -1,6 +1,7 @@
 //! 河图产品服务与作者自定义渠道；凭据只进入本机私密存储，不向 Agent 返回。
 mod custom;
 mod middleware;
+mod bot_access;
 use crate::domain::{self, Error, Result, digest, ensure};
 use crate::infrastructure::store::Store;
 use serde_json::{Value, json};
@@ -174,43 +175,10 @@ impl ModelService {
         token: Option<&str>,
         origin: &str,
     ) -> Result<reqwest::blocking::Response> {
-        let url = url::Url::parse(origin)
-            .map_err(|_| Error::new("invalid_input", "河图服务地址无效。"))?;
-        ensure(
-            url.scheme() == "https"
-                && url.origin().ascii_serialization() == origin
-                && url.username().is_empty()
-                && url.password().is_none(),
-            "invalid_input",
-            "河图服务必须使用精确 HTTPS Origin。",
-        )?;
-        let client = reqwest::blocking::Client::builder()
-            .retry(reqwest::retry::never())
-            .redirect(reqwest::redirect::Policy::none())
-            .connect_timeout(Duration::from_secs(10))
-            .timeout(Duration::from_secs(110))
-            .build()
-            .map_err(|_| {
-                Error::new("hetu.model_service_unavailable", "无法初始化河图服务连接。")
-            })?;
-        let mut request = client.request(
-            method
-                .parse()
-                .map_err(|_| Error::new("invalid_input", "请求方法无效。"))?,
-            format!("{origin}/api/hetu{path}"),
-        );
-        if let Some(token) = token {
-            request = request.bearer_auth(token);
-        }
-        if let Some(input) = input {
-            request = request.json(input);
-        }
-        let response = request.send().map_err(|_| {
-            Error::new(
-                "hetu.model_service_unavailable",
-                "服务未返回确定结果；已提交任务须沿原计划查询，不要重新生成。",
-            )
-        })?;
+        let response = Self::site_response(method, path, input, token, origin, Duration::from_secs(110))
+            .map_err(|error| if error.code == "hetu.site_unavailable" {
+                Error::new("hetu.model_service_unavailable", "服务未返回确定结果；已提交任务须沿原计划查询，不要重新生成。")
+            } else { error })?;
         if !response.status().is_success() {
             let status = response.status().as_u16();
             let value: Value =
@@ -237,6 +205,47 @@ impl ModelService {
             ));
         }
         Ok(response)
+    }
+    fn site_response(
+        method: &str,
+        path: &str,
+        input: Option<&Value>,
+        token: Option<&str>,
+        origin: &str,
+        timeout: Duration,
+    ) -> Result<reqwest::blocking::Response> {
+        let url = url::Url::parse(origin)
+            .map_err(|_| Error::new("invalid_input", "河图服务地址无效。"))?;
+        ensure(
+            url.scheme() == "https"
+                && url.origin().ascii_serialization() == origin
+                && url.username().is_empty()
+                && url.password().is_none(),
+            "invalid_input",
+            "河图服务必须使用精确 HTTPS Origin。",
+        )?;
+        let client = reqwest::blocking::Client::builder()
+            .retry(reqwest::retry::never())
+            .redirect(reqwest::redirect::Policy::none())
+            .connect_timeout(Duration::from_secs(10))
+            .timeout(timeout)
+            .build()
+            .map_err(|_| {
+                Error::new("hetu.site_unavailable", "无法初始化河图服务连接。")
+            })?;
+        let mut request = client.request(
+            method
+                .parse()
+                .map_err(|_| Error::new("invalid_input", "请求方法无效。"))?,
+            format!("{origin}/api/hetu{path}"),
+        );
+        if let Some(token) = token {
+            request = request.bearer_auth(token);
+        }
+        if let Some(input) = input {
+            request = request.json(input);
+        }
+        request.send().map_err(|_| Error::new("hetu.site_unavailable", "河图服务未返回确定结果。"))
     }
     fn public_request(
         &self,

@@ -35,9 +35,11 @@ const labels: Record<string, [string, IconName]> = {
 function McpWorkbench() {
   const [active, setActive] = useState("library");
   const [agentStatus, setAgentStatus] = useState<AgentStatus>({state: "idle"});
-  const {state, setState, works, setWorks, busy, initializing, run, refresh, notice, setNotice} = useAuthoringState(route => {
-    setActive(route.task_id ? "work.tasks" : "work.profile"); setSidebarLayer("project");
-    if (route.task_id) setAgentStatus({state: "waiting_for_audit", taskId: route.task_id});
+  const {state, setState, works, setWorks, busy, initializing, run, refresh, libraryError, refreshLibrary, notice, setNotice} = useAuthoringState(route => {
+    setActive(route.task_id ? "work.tasks" : "work.profile");
+    setSidebarLayer(route.task_id ? "project" : "document");
+    if (route.task_id) setAgentStatus({state: "waiting_for_audit", taskId: route.task_id,
+      submissionId: route.submission_ref?.submission_id, submissionSha256: route.submission_ref?.sha256});
   });
   const [kind, setKind] = useState("all");
   const [libraryView, setLibraryView] = useState<LibraryViewState>({search: "", status: "all"});
@@ -48,6 +50,7 @@ function McpWorkbench() {
   const [directoryTarget, setDirectoryTarget] = useState<HTMLDivElement | null>(null);
   const [searchTarget, setSearchTarget] = useState<HTMLDivElement | null>(null);
   const [directoryVisible, setDirectoryVisible] = useState(true);
+  const [openingContent, setOpeningContent] = useState(false);
   const [inspector, setInspector] = useState(false), [focus, setFocus] = useState(false);
   const [documentTools, setDocumentTools] = useState<DocumentTools>();
   const [documentTabs, setDocumentTabs] = useState<DocumentTab[]>([]), [activeDocumentId, setActiveDocumentId] = useState<string>();
@@ -57,6 +60,7 @@ function McpWorkbench() {
   const [professional, setProfessional] = useState(false), [settingsOpen, setSettingsOpen] = useState(false);
   const settingsDialog = useRef<HTMLDialogElement>(null), settingsTrigger = useRef<HTMLElement>();
   const pluginReturn = useRef("plugins"), pluginReturning = useRef(false);
+  const [profilePluginFocus, setProfilePluginFocus] = useState<{key: string; epoch: number}>();
   const appearance = useEffectiveAppearance();
   const selected = state.work ? works.find(item => sameWork(item.work_ref, state.work)) : undefined;
   const workMode = !!state.work && active !== "library";
@@ -94,16 +98,24 @@ function McpWorkbench() {
   }), [pluginView?.key]);
   async function navigate(id: string, documentId?: string) {
     if (documentTools?.dirty && id !== active) throw new Error("请先保存当前修改，再切换工作面。");
-    await desktop.closeSurface(); setAttachment(undefined); setProfessional(false);
+    const opensReader = !readerActive && (id === "novel.reader" || id === "drama.reader");
+    if (opensReader) setOpeningContent(true);
+    try {
+      await desktop.closeSurface();
+    } finally {
+      if (opensReader) setOpeningContent(false);
+    }
+    setProfilePluginFocus(undefined);
+    setAttachment(undefined); setProfessional(false);
     if (documentId && state.work) viewStorage.setItem(documentSelectionKey(state.work), documentId);
     if (state.work) setSidebarLayer(["work.profile", "novel.reader", "drama.reader"].includes(id) ? "document" : "project");
     setActive(id);
-    if (id === "library" && matchMedia("(max-width:760px)").matches) setNavigationVisible(false);
+    if (matchMedia("(max-width:760px)").matches) setNavigationVisible(false);
   }
   async function selectWork(item: {work_ref: WorkRef}, target = "work.profile") {
     if (documentTools?.dirty) throw new Error("请先保存当前修改，再切换作品。");
-    await desktop.library("open", {work_ref: item.work_ref});
-    const next = await desktop.select(item.work_ref); setState(next); setWorks(next.works ?? []);
+    const next = await desktop.library("open", {work_ref: item.work_ref});
+    setState(next); setWorks(next.works ?? []);
     setNavigationVisible(!matchMedia("(max-width:760px)").matches); setSidebarLayer(target === "work.profile" ? "document" : "project");
     setSidebarPanel("directory"); setFocus(false); setActive(target);
   }
@@ -132,12 +144,25 @@ function McpWorkbench() {
   }
   async function openPlugin(view: {key: string; owner: string; id: string}) {
     const previous = active; await navigate(view.key); pluginReturn.current = previous;
-    try {await desktop.view(view.owner, view.id);} catch (error) {await desktop.closeSurface(); setActive(previous); throw error;}
+    try {await desktop.view(view.owner, view.id);} catch (error) {
+      await desktop.closeSurface();
+      if (previous === "work.profile") setProfilePluginFocus({key: view.key, epoch: state.epoch});
+      setActive(previous);
+      throw error;
+    }
+  }
+  async function returnFromPlugin() {
+    if (pluginReturning.current) return;
+    pluginReturning.current = true;
+    await run(async () => {try {
+      const target = pluginReturn.current;
+      await navigate(target);
+      if (target === "work.profile" && pluginView) setProfilePluginFocus({key: pluginView.key, epoch: state.epoch});
+    } finally {pluginReturning.current = false;}});
   }
   useEffect(() => desktop.onClosePlugin(value => {
-    if (!pluginView || value.owner !== pluginView.owner || value.view !== pluginView.id || value.epoch !== state.epoch || pluginReturning.current) return;
-    pluginReturning.current = true;
-    void run(async () => {try {await navigate(pluginReturn.current);} finally {pluginReturning.current = false;}});
+    if (!pluginView || value.owner !== pluginView.owner || value.view !== pluginView.id || value.epoch !== state.epoch) return;
+    void returnFromPlugin();
   }), [active, state.epoch]);
   useEffect(() => desktop.onOpenWork(value => {
     if (!pluginView || value.epoch !== state.epoch || !state.work || !sameWork(value.work_ref, state.work)) return;
@@ -151,9 +176,9 @@ function McpWorkbench() {
     const show = () => {void run(() => navigate("plugins"));}; window.addEventListener("hetu:show-plugins", show); return () => window.removeEventListener("hetu:show-plugins", show);
   });
   const ai = async (object?: Record<string, unknown>) => {await requestAgent(active, object);};
-  const openWorkspace = () => run(async () => {
+  const openWorkspace = (expected?: WorkRef) => run(async () => {
     if (documentTools?.dirty) throw new Error("请先保存当前修改，再打开作品。");
-    const next = await desktop.open(); if (next) {setState(next); setWorks(next.works ?? []); setActive("library");}
+    const next = await desktop.open(expected); if (next) {setState(next); setWorks(next.works ?? []); setActive("library");}
   });
   const createWork = (type: string, name: string) => run(async () => {
     await desktop.library("bootstrap", {kind: type}); setNotice("已准备新建" + name + "请求，请在当前对话中继续。完成后刷新创作库。");
@@ -163,7 +188,19 @@ function McpWorkbench() {
     const [label, icon] = labels[id] ?? [item.value.title, "file"];
     return <button key={id} type="button" data-work-surface={id} disabled={busy} className={active === id ? "selected" : ""} aria-current={active === id ? "page" : undefined} onClick={() => void run(() => navigate(id))}><Icon name={icon}/><span>{label}</span></button>;
   };
-  const closeAttachment = () => {setAttachment(undefined); requestAnimationFrame(() => (attachmentTrigger.current?.isConnected ? attachmentTrigger.current : document.querySelector<HTMLElement>(".mcp-app-topbar button"))?.focus({preventScroll: true}));};
+  const closeAttachment = () => {
+    setAttachment(undefined);
+    requestAnimationFrame(() => {
+      const trigger = attachmentTrigger.current;
+      if (trigger?.isConnected && trigger.getClientRects().length) {
+        trigger.focus({preventScroll: true});
+        return;
+      }
+      const reader = document.querySelector<HTMLElement>("main:not([hidden]) .manuscript-stage");
+      const navigationToggle = document.querySelector<HTMLElement>(".mcp-app-topbar .sidebar-header-controls button");
+      (reader ?? navigationToggle)?.focus({preventScroll: true});
+    });
+  };
   return <Preferences.Provider value={state.preferences ?? {}}><PageActionsTarget.Provider value={pageActionsTarget}>
     <Workbench.Provider value={{sidebarLayer, setSidebarLayer, sidebarPanel, setSidebarPanel, directoryTarget, searchTarget, navigationVisible, setNavigationVisible, directoryVisible, setDirectoryVisible, inspector, setInspector, focus, setFocus, setDocumentTools, setDocumentTab: registerDocumentTab, pinDocumentTab, agentStatus, setAgentStatus}}>
     <header className="workbench-topbar mcp-app-topbar">
@@ -191,7 +228,11 @@ function McpWorkbench() {
         {workMode ? <WorkSidebar layer={sidebarLayer} panel={sidebarPanel} onLayer={setSidebarLayer} onPanel={panel => {setAttachment(undefined); setSidebarPanel(panel); setDirectoryVisible(true);}} title={selected?.title ?? "当前作品"} updatedAt={selected?.updated_at} subtitle={{novel: "小说", drama: "剧本", video: "视频"}[state.work.kind as "novel"]} cover={<WorkCover work={state.work} title={selected?.title ?? "当前作品"} compact/>} onProfile={() => void run(() => navigate("work.profile"))} profileActive={active === "work.profile"} project={<>
           <button className="back-library" disabled={busy} onClick={() => void run(() => navigate("library"))}><Icon name="back" size={13}/>返回创作库</button><div className="navigation-scroll">{navItem("work.profile")}{navItem(contentRoute(state.work))}{sections.map(section => <NavigationGroup key={section.title} title={section.title} active={section.ids.includes(active)}>{section.ids.map(navItem)}</NavigationGroup>)}<NavigationGroup title="本机与扩展" active={active === "plugins"}><button disabled={busy} onClick={() => void run(() => navigate("plugins"))}><Icon name="plugin"/>创作插件</button></NavigationGroup></div>
         </>}>
-          <div role="tabpanel" id="sidebar-panel-directory" aria-labelledby="sidebar-tab-directory" hidden={sidebarPanel !== "directory"}>{readerActive ? <div ref={setDirectoryTarget} className="navigation-directory"/> : <SidebarDirectory work={state.work} onOpen={id => void run(() => openDocument(id))}/>}</div>
+          <div role="tabpanel" id="sidebar-panel-directory" aria-labelledby="sidebar-tab-directory" hidden={sidebarPanel !== "directory"}>
+            {readerActive ? <div ref={setDirectoryTarget} className="navigation-directory"/> :
+              sidebarLayer === "document" && sidebarPanel === "directory" && navigationVisible && !focus && !openingContent &&
+              <SidebarDirectory work={state.work} onOpen={id => void run(() => openDocument(id))}/>}
+          </div>
           <div role="tabpanel" id="sidebar-panel-tasks" aria-labelledby="sidebar-tab-tasks" hidden={sidebarPanel !== "tasks"}><SidebarTasks key={JSON.stringify(state.work)} work={state.work} notify={setNotice} active={sidebarLayer === "document" && sidebarPanel === "tasks"} onAI={() => void run(() => requestAgent("work.tasks"))} onOpen={taskId => void run(async () => {await navigate("work.tasks"); setAgentStatus({state: "waiting_for_audit", taskId});})}/></div>
           <div role="tabpanel" id="sidebar-panel-attachments" aria-labelledby="sidebar-tab-attachments" hidden={sidebarPanel !== "attachments"}><SidebarAttachments key={JSON.stringify(state.work)} work={state.work} active={sidebarLayer === "document" && sidebarPanel === "attachments"} notify={setNotice} selected={attachment} onOpen={(item, trigger) => {attachmentTrigger.current = trigger; setAttachment(item); if (matchMedia("(max-width:760px)").matches) setNavigationVisible(false);}} onNavigate={id => void run(() => navigate(id))}/></div>
           <div role="tabpanel" id="sidebar-panel-search" aria-labelledby="sidebar-tab-search" hidden={sidebarPanel !== "search"}>{readerActive ? <div ref={setSearchTarget} className="navigation-search"/> : <><div className="sidebar-panel-heading"><strong>查找</strong></div><p className="sidebar-empty">打开正文后查找当前稿件或整部作品。</p><button onClick={() => void run(() => navigate(contentRoute(state.work)))}><Icon name="search"/>打开{state.work.kind === "video" ? "视频" : "正文"}</button></>}</div>
@@ -199,8 +240,15 @@ function McpWorkbench() {
       </aside>}
       {!pluginView && navigationVisible && !focus && <NavigationResize width={sidebarWidth} onWidth={setSidebarWidth} onCollapse={() => setNavigationVisible(false)}/>}
       <main hidden={!!attachment} className={pluginView ? "plugin-page" : readerActive ? "reader-main" : "page-main"} aria-label={pluginView ? "插件工作区" : readerActive ? "文稿工作区" : "工作台内容"} aria-busy={busy || undefined}>
-        {pluginView && <nav className="plugin-page-navigation" aria-label="插件页面导航"><button disabled={busy} aria-label="返回工作台" onClick={() => void run(() => navigate(pluginReturn.current))}><Icon name="back" size={14}/>返回</button></nav>}
-        {active === "library" ? <LibraryContent works={works} assets={libraryAssets} appearance={appearance} kind={kind} busy={busy} loading={initializing} initialListMode={state.preferences?.library_list ?? false} view={{value: libraryView, onChange: setLibraryView}} onKind={setKind} onOpen={() => void openWorkspace()} onCreate={(type, title) => void createWork(type, title)} onRefresh={() => void run(() => refresh())} onSelect={item => void run(() => selectWork(item))} onContextError={error => setNotice(error.message)} contextItems={item => [
+        {pluginView && <nav className="plugin-page-navigation" aria-label="插件页面导航"><button disabled={busy} aria-label="返回工作台" onClick={() => void returnFromPlugin()}><Icon name="back" size={14}/>返回</button></nav>}
+        {active === "library" ? <LibraryContent works={works} assets={libraryAssets} appearance={appearance} kind={kind} busy={busy} loading={initializing} error={libraryError} initialListMode={state.preferences?.library_list ?? false} view={{value: libraryView, onChange: setLibraryView}} onKind={setKind} onOpen={() => void openWorkspace()} onRelocate={item => void openWorkspace(item.work_ref)} onReview={(item, review) => void run(async () => {
+          await selectWork(item, "work.tasks");
+          setAgentStatus({state:"waiting_for_audit", taskId:review.taskId, submissionId:review.submissionId,
+            submissionSha256:review.submissionSha256});
+        })} onRemoveRegistration={item => run(async () => {
+                const next = await desktop.library("remove_registration", {work_ref: item.work_ref, location_missing: item.location_missing === true});
+                setState(next); setWorks(next.works ?? []);
+              })} onCreate={(type, title) => void createWork(type, title)} onRefresh={() => void run(refreshLibrary)} onSelect={item => void run(() => selectWork(item))} onContextError={error => setNotice(error.message)} contextItems={item => [
           {id: "open", label: "打开", disabled: busy || item.unavailable, action: () => run(() => selectWork(item))},
           {id: "profile", label: "作品资料", disabled: busy || item.unavailable, action: () => run(() => selectWork(item, "work.profile"))},
           {id: "copy-title", label: "复制名称", action: () => desktop.copy(item.title)},
@@ -209,14 +257,15 @@ function McpWorkbench() {
           {id: "archive", label: item.archived ? "从废纸篓恢复" : "移入废纸篓", disabled: busy || item.unavailable, action: () => run(async () => {await desktop.library("archive", {work_ref: item.work_ref, archived: !item.archived}); await refresh();})},
         ]}/> : active === "plugins" ? <><div className="toolbar"><h1>创作插件</h1><button disabled={busy} onClick={() => void run(async () => setState(await desktop.install()))}>安装插件包</button></div><AuthoringPlugins state={state} busy={busy} run={run} setState={setState} navigate={navigate}/></> : active.startsWith("fallback:") ? <div className="content workbench-page"><PluginResults key={active + state.epoch} owner={active.slice(9)} title={state.plugins.find((plugin: any) => plugin.id === active.slice(9))?.display["zh-CN"] ?? "插件"} enabled={state.plugins.some((plugin: any) => plugin.id === active.slice(9) && plugin.state === "active")} back={() => void run(() => navigate("plugins"))}/></div> : Component ? <div className={readerActive ? "content manuscript-content" : "content workbench-page"} data-surface={active}>
           {!readerActive && <div className="surface-heading"><h1>{title}</h1><div className="surface-heading-actions" ref={setPageActionsTarget}/></div>}
-          <Component key={active + state.epoch} work={state.work} documentId={readerActive ? activeDocumentId : undefined} notify={setNotice} ai={object => void run(() => ai(object))} reviewTask={taskId => {setAgentStatus({state: "waiting_for_audit", taskId}); setActive("work.tasks");}} openDocument={id => void run(() => openDocument(id))} openContent={() => void run(() => navigate(contentRoute(state.work)))} plugins={state.views} openPlugin={view => void run(() => openPlugin(view))}/>
+          <Component key={active + state.epoch} work={state.work} documentId={readerActive ? activeDocumentId : undefined} notify={setNotice} ai={object => void run(() => ai(object))} reviewTask={taskId => {setAgentStatus({state: "waiting_for_audit", taskId}); setActive("work.tasks");}} openDocument={id => void run(() => openDocument(id))} openContent={() => void run(() => navigate(contentRoute(state.work)))} plugins={state.views} openPlugin={view => void run(() => openPlugin(view))}
+            pluginReturnFocus={profilePluginFocus && profilePluginFocus.epoch === state.epoch ? {key: profilePluginFocus.key, handled: () => setProfilePluginFocus(undefined)} : undefined}/>
         </div> : <div className="surface"/>}
       </main>
       {attachment && <main className="attachment-main" aria-label="附件工作区" onKeyDown={event => {if (event.key === "Escape" && !event.defaultPrevented && !event.nativeEvent.isComposing && !document.querySelector("dialog[open]")) {event.preventDefault(); closeAttachment();}}}><ResourceReading key={attachment.resource_id + ":" + attachment.revision} selection={attachment} onClose={closeAttachment} onManage={() => void run(() => navigate("work.resources"))} onAI={() => void run(() => requestAgent("work.resources", {resource_id: attachment.resource_id, revision: attachment.revision}))}/></main>}
     </div>
     {settingsOpen && <dialog ref={settingsDialog} className="embedded-settings" aria-label="设置" onCancel={event => {if (event.target !== event.currentTarget) return; event.preventDefault(); window.dispatchEvent(new Event("hetu:settings-close-request"));}}><main className="settings-window"><McpSettings notify={setNotice} changed={applyPreferences}/></main></dialog>}
     {professional && state.work && <ProfessionalToolsDialog work={state.work} target={{page: ["work.profile", "work.canon", "novel.outlines", "work.resources", "work.tasks", "work.images", "work.media"].includes(active) ? active : "work.profile", object: {}}} onClose={() => setProfessional(false)}/>}
-    {notice && <div className="notice" role="status">{notice}<IconButton icon="close" label="关闭提示" onClick={() => setNotice("")}/></div>}
+    {notice && <div className="notice workbench-notice" role="status">{notice}<IconButton icon="close" label="关闭提示" onClick={() => setNotice("")}/></div>}
     </Workbench.Provider>
   </PageActionsTarget.Provider></Preferences.Provider>;
 }

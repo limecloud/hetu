@@ -10,8 +10,10 @@ import {createServer,type Server} from "node:http";
 import {PluginPackage} from "../../../packages/plugin-host/src/package.ts";
 import {codexWorkbench} from "./codex-workbench.ts";
 import {closeApplication} from "../../desktop/tests/navigation.ts";
+import {requireDesktopWorkbench} from "./workbench-host.ts";
 
 for(const surface of ["desktop","stdio","codex"] as const)test(`${surface} 资料页按需读取103章真实名称，卷章失败可重试、关闭隔离迟到回包`,async({page},info)=>{
+ requireDesktopWorkbench(surface);
  test.skip(surface==="codex"&&!process.env.HETU_ACCEPT_CODEX_BINARY,"需指定官方Codex CLI");test.setTimeout(180000);
  const root=path.resolve("../.."),folder=await mkdtemp(path.join(tmpdir(),"hetu-structure-names-")),workspace=path.join(folder,"work"),profile=path.join(folder,"profile"),collaboration=path.join(folder,"collaboration");
  await mkdir(profile);const pkg=await PluginPackage.inspect(path.join(root,"plugins/relationships/dist"));

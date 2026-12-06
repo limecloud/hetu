@@ -1,6 +1,8 @@
+import type {TerminalCheckpoint} from "./shared/terminal-checkpoint.ts";
 import type { WorkRef } from "@hetu/plugin-sdk";
 import type {ExternalConversationSnapshot,ExternalSessionState} from "./shared/external-session.ts";
 import type {ExternalStorageBinding} from "./shared/external-storage-binding.ts";
+import type {TerminalReplaySize} from "./shared/terminal-replay.ts";
 
 export type AgentSurface = "gui" | "tui";
 export type AgentEngineId = string;
@@ -9,6 +11,7 @@ export type SessionLaunch = { client: AgentEngineId; surface: AgentSurface; titl
 export type AgentModel = { id: string; name: string; description?:string; efforts: string[]; effort_descriptions?:Record<string,string>; default_effort?: string;service_tiers?:{id:string;name:string;description:string}[];default_service_tier?:string|null };
 export type AgentEngine = { id: AgentEngineId; name: string; available: boolean; chat: boolean; models: boolean; protocol?:string; minimum_versions?:string[] };
 export type SessionState = "idle" | "starting" | "ready" | "running" | "stopping" | "switching" | "uncertain" | "disconnected" | "stopped" | "failed";
+export type GeminiTerminalActivity = "idle" | "working" | "permission";
 export type DeliveryState = "prepared" | "written" | "accepted" | "rejected" | "unknown";
 export type CodexAuthentication={state:"ready"|"required"|"changed"|"unavailable"|"signing_in";mode?:string};
 export type SessionMessage = {
@@ -17,34 +20,67 @@ export type SessionMessage = {
   payload_sha256?:string;
   sequence?:number;
   draft_version?:number;
+  preserve_draft?:boolean;
+  draft_surface?:"tui";
   context_refs?:AgentContextRef[];
   skill_refs?:import("./shared/agent-skills.ts").AgentSkillRef[];
+  attachments?:import("./shared/session-attachments.ts").SessionAttachment[];
   presentation?:"context_clear"|"compaction";
 };
 export type AgentTool = {
   id: string; turn_id: string; kind: string; title: string;
   state: "running" | "completed" | "failed" | "unknown";
   input?: string; output?: string; started_at?: string; completed_at?: string; duration_ms?:number;sequence?:number;server?:string;name?:string;
+  worker_observations?: import("./shared/codex-workers.ts").CodexWorker[];
+  worker_sequence?: number;
 };
 export type AgentRequest = { id: number | string; method: string; params: unknown; turn_id?: string; generation?: number };
 export type AgentContextRef = { label: string; reference: Record<string, unknown> };
+export type QueuedChatDraft = {
+  id: string;
+  text: string;
+  thread_id?: string;
+  attachments: import("./shared/session-attachments.ts").SessionAttachment[];
+  skill_refs: import("./shared/agent-skills.ts").AgentSkillRef[];
+  context_refs: AgentContextRef[];
+};
+export type ChatQueueCommand = {
+  id: string;
+  action: "enqueue" | "restore" | "discard";
+  draft_version?: number;
+};
 export type SessionSnapshot = {
   session_id?: string; title?: string; original_title?:string; state: SessionState; client: string; work_ref?: WorkRef;
   placeholder?:boolean;
   surface?: AgentSurface; generation?: number; thread_id?: string; turn_id?: string;
+  crew_delivery_ready?: true;
+  crew_runtime?: string;
+  crew_terminal_blocked?: true;
+  crew_rest?: { turn_id: string; since: number };
+  crew_resource_receipt?: import("./shared/crew.ts").CrewResourceReceipt;
   forked_from?:import("./shared/agent-fork.ts").AgentForkOrigin;
   native_origin?:import("./shared/agent-native-history.ts").AgentNativeOrigin;
   fork_operation?:import("./shared/agent-fork.ts").AgentForkResult;
   messages: SessionMessage[]; tools?: AgentTool[]; pending_request?: AgentRequest;
+  workers?: import("./shared/codex-workers.ts").CodexWorker[];
   requests?: AgentRequest[]; error?: string; updated_at: string;
-  turn_error?:{turn_id?:string;message:string;retrying:boolean;code?:string;http_status?:number};
+  turn_error?:{turn_id?:string;message:string;retrying:boolean;code?:string;http_status?:number;native_failed?:true};
   service_notice?:{http_status:number;retry_after_seconds?:number;message:string};
   draft?: string; context_refs?: AgentContextRef[]; terminal_connected?: boolean;
+  terminal_request_ids?: string[];
+  terminal_activity?: GeminiTerminalActivity;
+  terminal_activity_id?: string;
+  terminal_fork_ready?: true;
+  terminal_quote_ready?: true;
+  terminal_observation?: import("./shared/terminal-observation.ts").TerminalObservation;
   gui_draft?:string; tui_draft?:string;
   gui_skill_refs?:import("./shared/agent-skills.ts").AgentSkillRef[];
+  gui_attachments?:import("./shared/session-attachments.ts").SessionAttachment[];
+  queued_drafts?: QueuedChatDraft[];
   draft_version?:number;
-  terminal_replay?: string; terminal_sequence?: number; model?: string; model_provider?:string; reasoning_effort?: string; service_tier?:string|null;
-  capabilities?: { terminal: boolean; steer: boolean; models: boolean; chat?: boolean;conversation?:boolean;goal?:boolean;mcp?:boolean;fork?:boolean };
+  terminal_replay?: string; terminal_checkpoint?:TerminalCheckpoint; terminal_checkpoint_available?:boolean; terminal_sequence?: number; terminal_replay_sizes?:TerminalReplaySize[]; terminal_output_end?:number; model?: string; model_provider?:string; reasoning_effort?: string; service_tier?:string|null;
+  terminal_clear_sequence?: number;
+  capabilities?: { terminal: boolean; steer: boolean; models: boolean; chat?: boolean;conversation?:boolean;goal?:boolean;mcp?:boolean;fork?:boolean;item_reply?:boolean;attachments?:boolean;attachment_images_only?:boolean };
   conversation_cleared?:boolean;
   conversation_command?:{name:"clear"|"compact"|"goal"|"mcp";state:DeliveryState;completion:"pending"|"completed"|"failed"};
   mcp_revision?:number;
@@ -60,12 +96,21 @@ export type SessionSnapshot = {
   bot_tools?:import("./shared/bot-tools.ts").BotToolsLoaded;
   bot_skills?:import("./shared/bot-skills.ts").BotSkillsLoaded;
 };
+export type AgentAttentionTarget = { session_id: string; thread_id?: string; generation: number; work_ref?: WorkRef; bot_id?: string; request_id?: string };
+
 export type AgentSessionEvent =
   | { type: "snapshot"; snapshot: SessionSnapshot }
+  | ({ type: "agent_attention"; kind: "complete" | "failed" | "input" | "bell"; id: string; surface?: AgentSurface; turn_id?: string } & AgentAttentionTarget)
+  | { type: "agent_attention_open"; target: AgentAttentionTarget }
+  | { type: "bot_run_notice_open"; run: import("./shared/bot-notifications.ts").BotRunNoticeDetails; work_ref?: WorkRef }
+  | { type: "crew_approval_changed"; session_id: string; work_ref: WorkRef }
+  | { type: "crew_messages_changed"; session_id: string; work_ref: WorkRef; thread_id?: string }
+  | { type: "crew_resource_changed"; session_id: string; thread_id: string; work_ref: WorkRef }
+  | { type: "crew_turn_ended"; session_id: string; work_ref: WorkRef; thread_id: string; turn_id: string }
   | { type: "delta"; text: string; session_id?: string }
   | { type: "notification"; method: string; params: unknown; session_id?: string;work_ref?:WorkRef }
   | { type: "server_request"; id: number | string; method: string; params: unknown; session_id?: string }
-  | { type: "terminal"; session_id: string; data: string; generation: number; sequence: number };
+  | { type: "terminal"; session_id: string; data: string; generation: number; sequence: number; cleared?: true };
 export interface AgentSessionAdapter {
   start(): Promise<SessionSnapshot>;
   send(text: string, displayText?: string, options?: { attempt_id?: string; model?: string; reasoning_effort?: string; draft_version?:number; context_refs?:AgentContextRef[];skill_refs?:import("./shared/agent-skills.ts").AgentSkillRef[] }): Promise<SessionSnapshot>;
@@ -76,6 +121,7 @@ export interface AgentSessionAdapter {
   switchSurface?(surface: AgentSurface): Promise<SessionSnapshot>;
   terminalInput?(data: string, generation: number): void;
   terminalResize?(cols: number, rows: number, generation: number): void;
+  terminalClear?(generation: number): void | Promise<void>;
   updateDraft?(text: string, refs?: AgentContextRef[]): Promise<SessionSnapshot>;
   models?(): Promise<unknown>;
   recover?(): Promise<SessionSnapshot>;

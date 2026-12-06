@@ -1,14 +1,222 @@
 import {test,expect} from "@playwright/test";
-import {mkdtemp,mkdir,writeFile} from "node:fs/promises";
+import {mkdtemp,mkdir,readFile,writeFile} from "node:fs/promises";
+import {createHash} from "node:crypto";
+import {Client} from "@modelcontextprotocol/client";
+import {StdioClientTransport} from "@modelcontextprotocol/client/stdio";
 import {tmpdir} from "node:os";
 import path from "node:path";
 import {spawnSync} from "node:child_process";
 import {AppServer} from "../../desktop/src/main/rpc.ts";
 import {navigate} from "../../desktop/tests/navigation.ts";
 import {openWorkbenchHost,type WorkbenchSurface} from "./workbench-host.ts";
+import {writeNativeDialogFixture} from "./native-dialog-fixture.ts";
 import {fixtureBinary,machineBinary} from "../../desktop/tests/acceptance-paths.ts";
 
 type Fault={action:string;mode:"fail"|"hold-error"|"lost";media_id?:string};
+
+test("视频原意见交接后，从原片定位独立 MCP 交回的试剪", async ({page}, info) => {
+  test.setTimeout(120000);
+  page.setDefaultTimeout(15000);
+  const folder = await mkdtemp(path.join(tmpdir(), "hetu-video-revision-"));
+  const workspace = path.join(folder, "work"), profile = path.join(folder, "profile"), collaboration = path.join(folder, "collaboration");
+  const env = {...process.env, HETU_DESKTOP_PROFILE: profile, HETU_LOCAL_SETTINGS_DIR: path.join(profile, "local-settings"),
+    HETU_PLUGIN_STATE_DIR: profile, HETU_COLLABORATION_DIR: collaboration};
+  const seeded = spawnSync(fixtureBinary("baseline_fixture"), [workspace, collaboration], {encoding: "utf8"});
+  expect(seeded.status, seeded.stderr).toBe(0);
+  const {video: work, second: previous, first, episode_id} = JSON.parse(seeded.stdout);
+  await mkdir(profile);
+  await writeFile(path.join(profile, "creative-library.json"), JSON.stringify({schema_version: 1,
+    roots: [{path: workspace, workspace_id: work.workspace_id, works: [{work_ref: work, title: "默认视频"}]}]}));
+  const host = await openWorkbenchHost("stdio", page, env, undefined, "send");
+  const agent = new Client({name: "video-revision-acceptance", version: "1"});
+  try {
+    const channel = new StdioClientTransport({command: machineBinary("hetu-mcp"),
+      args: ["--client", "codex", "--collaboration-dir", collaboration], env, stderr: "pipe"});
+    channel.stderr?.on("data", () => {});
+    await agent.connect(channel);
+    const call = async (action: string, input: unknown) => {
+      const {structuredContent} = await agent.callTool({name: "hetu_call_action", arguments: {
+        action: "hetu.execution.invoke", input: {workspace_path: workspace, command: {action, input, contract_revision: "1"}},
+      }});
+      const result = structuredContent as any;
+      return result.status === "succeeded" ? result.data.result : result;
+    };
+    const {view} = host;
+    await view.getByRole("button", {name: "打开作品 默认视频", exact: true}).click();
+    await navigate(view, "视频");
+    const review = view.getByRole("region", {name: "视频作品", exact: true});
+    const player = review.locator("article.video-review-content > .media-preview video");
+    await expect(review.getByRole("heading", {name: "雨夜第二版 片段"})).toBeVisible();
+    const comment = "只交回标记内的反应镜头。🌿";
+    await review.getByRole("checkbox", {name: "指定片段"}).check();
+    await review.getByRole("spinbutton", {name: "意见开始秒数"}).fill("0.75");
+    await review.getByRole("spinbutton", {name: "意见结束秒数"}).fill("1.25");
+    await review.getByRole("textbox", {name: "视频修改意见"}).fill(comment);
+    await review.getByRole("button", {name: "保存意见", exact: true}).click();
+    await review.getByRole("button", {name: "定位意见", exact: true}).click();
+    await expect.poll(() => player.evaluate((element: HTMLVideoElement) => element.currentTime)).toBeCloseTo(0.75, 2);
+    await review.getByRole("button", {name: "按此返工", exact: true}).click();
+    await expect(review.getByRole("alert")).toHaveCount(0);
+    await review.getByRole("button", {name: "交给 Agent", exact: true}).click();
+    await expect(review.getByRole("status").filter({hasText: "已交给 Agent"})).toBeVisible();
+    const messages = await page.evaluate(() => window.harness.wireMessages);
+    expect(messages).toHaveLength(1);
+    const prompt = JSON.stringify(messages);
+    expect(prompt).toContain(comment);
+    expect(prompt).toContain(previous.sha256);
+    const notes = await call("hetu.video.feedback.list", {work_ref: work, media_ref: previous});
+    expect(notes.status, JSON.stringify(notes)).toBe("succeeded");
+    expect(notes.data.total).toBe(1);
+    const note = notes.data.items[0];
+    const feedback_ref = {feedback_id: note.feedback.feedback_id, revision: note.feedback.revision, sha256: note.sha256};
+    expect(prompt).toContain(feedback_ref.sha256);
+    const fixed = await call("hetu.video.feedback.list", {work_ref: work, media_ref: previous, feedback_ref});
+    expect(fixed.data.items).toEqual([note]);
+    expect((await call("hetu.video.feedback.list", {work_ref: work, media_ref: first, feedback_ref})).error?.code).toBe("forbidden");
+    expect((await call("hetu.video.feedback.list", {work_ref: work, media_ref: previous,
+      feedback_ref: {...feedback_ref, sha256: "0".repeat(64)}})).error?.code).toBe("hetu.stale_evidence");
+    const lookup = review.getByRole("button", {name: "查看返工成果", exact: true});
+    await lookup.click();
+    await expect(review.getByText("暂无对应的返工成果")).toBeVisible();
+
+    const bytes = await readFile(new URL("../../desktop/tests/fixtures/reuse-0.75-1.25.mp4", import.meta.url));
+    const sha256 = createHash("sha256").update(bytes).digest("hex");
+    const imported = await call("hetu.assets.import", {work_ref: work,
+      inline_source: {filename: "返工试剪.mp4", sha256, base64: bytes.toString("base64")},
+      expected_file: {sha256, size_bytes: bytes.length}, title: "返工试剪",
+      source: {source_type: "author_supplied", creator_statement: "隔离样本"}, rights_status: "author_owned",
+      redistribution_allowed: true, rights_statement: "允许交付隔离样本", operation_key: "import-clip-revision",
+    });
+    expect(imported.status, JSON.stringify(imported)).toBe("succeeded");
+    const asset_ref = {asset_id: imported.data.asset.asset_id, revision: imported.data.asset.revision, sha256: imported.data.sha256};
+    const input = {work_ref: work, video_episode_id: episode_id, asset_ref, title: "区间返工试剪", purpose: "clip",
+      stream_index: 0, time_base: {numerator: 1, denominator: 1000}, duration_ticks: 500,
+      previous_media_ref: previous, revision_source: {feedback_ref, output_range: {start_tick: 100, end_tick: 450}},
+      operation_key: "save-clip-revision",
+    };
+    expect((await call("hetu.video.media.save", {...input, previous_media_ref: first, operation_key: "wrong-origin"})).error?.code).toBe("forbidden");
+    expect((await call("hetu.video.media.save", {...input, operation_key: "outside-output",
+      revision_source: {feedback_ref, output_range: {start_tick: 100, end_tick: 501}}})).error?.code).toBe("invalid_range");
+    const saved = await call("hetu.video.media.save", input);
+    expect(saved.status, JSON.stringify(saved)).toBe("succeeded");
+    expect((await call("hetu.video.media.save", input)).data).toEqual(saved.data);
+    const delivery = await call("hetu.video.delivery.preview", {work_ref: work, media_refs: [saved.data.media_ref]});
+    expect(delivery.data.items[0]).toMatchObject({blob: {sha256}, revision_source: {feedback_ref, source_media_ref: previous,
+      source_range: {start_tick: 750, end_tick: 1250}, output_range: {start_tick: 100, end_tick: 450}}});
+    await lookup.click();
+    await review.getByRole("button", {name: "区间返工试剪", exact: true}).click();
+    await review.getByText("返工依据", {exact: true}).click();
+    await expect(review.getByText(comment, {exact: true})).toBeVisible();
+    await page.setViewportSize({width: 520, height: 900});
+    await page.evaluate(() => window.harness.context({theme: "dark"}));
+    await expect(view.locator("html")).toHaveAttribute("data-effective-appearance", "dark");
+    expect(await review.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);
+    await review.getByRole("button", {name: "定位本版 0.1–0.45 秒", exact: true}).click();
+    await expect.poll(() => player.evaluate((element: HTMLVideoElement) => element.currentTime)).toBeCloseTo(0.1, 2);
+    await expect(player).toBeFocused();
+    await review.getByRole("button", {name: "定位前版 0.75–1.25 秒", exact: true}).click();
+    const originalPlayer = review.getByRole("region", {name: "前版视频", exact: true}).locator("video");
+    await expect.poll(() => originalPlayer.evaluate((element: HTMLVideoElement) => element.currentTime)).toBeCloseTo(0.75, 2);
+    await expect(originalPlayer).toBeInViewport();
+    await expect(review.getByRole("combobox", {name: "视频成果版本"})).toHaveValue(saved.data.media_ref.media_id);
+    await info.attach("返工与交付回执", {body: JSON.stringify({feedback_ref, result: saved.data.media_ref,
+      sha256, source_range: note.feedback.range, output_range: input.revision_source.output_range}), contentType: "application/json"});
+    await page.screenshot({path: info.outputPath("video-revision-result.png")});
+  } finally {
+    await agent.close();
+    await host.close();
+  }
+});
+
+test("stdio 试剪换版时释放仍在读取的旧视频", async ({page}) => {
+  test.setTimeout(90000);
+  const folder = await mkdtemp(path.join(tmpdir(), "hetu-video-cancel-"));
+  const workspace = path.join(folder, "work"), profile = path.join(folder, "profile"), collaboration = path.join(folder, "collaboration");
+  const seeded = spawnSync(fixtureBinary("baseline_fixture"), [workspace, collaboration], {encoding: "utf8"});
+  expect(seeded.status, seeded.error?.message ?? seeded.stderr).toBe(0);
+  const refs = JSON.parse(seeded.stdout), work = refs.video;
+  const source = await readFile(new URL("../../desktop/tests/fixtures/preview.mp4", import.meta.url));
+  // 加一个合法的 MP4 free box，让同一个可解码片段跨越三次读取。
+  const padding = Buffer.alloc(1024 * 1024);
+  padding.writeUInt32BE(padding.length);
+  padding.write("free", 4, "ascii");
+  const bytes = Buffer.concat([source, padding]);
+  const sha256 = createHash("sha256").update(bytes).digest("hex");
+  const core = await AppServer.open(machineBinary("hetu-app-server"), workspace);
+  let largeMediaId: string, assetSha256: string;
+  try {
+    const call = async (action: string, input: object) => {
+      const result = await core.request("workspace/request", {action, contract_revision: "1", input});
+      expect(result.status, JSON.stringify(result)).toBe("succeeded");
+      return result.data;
+    };
+    const imported = await call("hetu.assets.import", {work_ref: work,
+      inline_source: {filename: "preview-padded.mp4", sha256, base64: bytes.toString("base64")},
+      expected_file: {sha256, size_bytes: bytes.length}, title: "待切换的试剪",
+      source: {source_type: "author_supplied", creator_statement: "隔离测试夹具"},
+      rights_status: "author_owned", redistribution_allowed: true, rights_statement: "隔离测试",
+      operation_key: "padded-preview-asset"});
+    assetSha256 = imported.sha256;
+    const saved = await call("hetu.video.media.save", {work_ref: work,
+      video_episode_id: refs.episode_id, asset_ref: {asset_id: imported.asset.asset_id, revision: imported.asset.revision, sha256: assetSha256},
+      title: "待切换的试剪", purpose: "clip", stream_index: 0, time_base: {numerator: 1, denominator: 1000},
+      duration_ticks: 4000, operation_key: "padded-preview"});
+    largeMediaId = saved.media_ref.media_id;
+  } finally {
+    await core.close();
+  }
+  await mkdir(profile);
+  await writeFile(path.join(profile, "creative-library.json"),
+    JSON.stringify({schema_version: 1, roots: [{path: workspace, workspace_id: work.workspace_id,
+      works: [{work_ref: work, title: "默认视频"}]}]}));
+  const env = {...process.env, HETU_DESKTOP_PROFILE: profile, HETU_PLUGIN_STATE_DIR: profile,
+    HETU_LOCAL_SETTINGS_DIR: path.join(folder, "settings"), HETU_COLLABORATION_DIR: collaboration};
+  let oldUrl: string | undefined, oldReleased = false, releaseChunk: (() => void) | undefined;
+  let largeOpens = 0;
+  const oldOffsets: number[] = [];
+  const host = await openWorkbenchHost("stdio", page, env, async (method, args, run) => {
+    const result = await run();
+    if (method === "media" && args[0] === "open" && args[1].sha256 === assetSha256) {
+      largeOpens++;
+      oldUrl ??= result.structuredContent.value.url;
+    }
+    if (oldUrl && method === "mediaChunk" && args[0] === oldUrl) {
+      oldOffsets.push(args[1]);
+      if (args[1] === 0) await new Promise<void>(resolve => { releaseChunk = resolve; });
+    }
+    if (oldUrl && method === "media" && args[0] === "release" && args[1].url === oldUrl) oldReleased = true;
+    return result;
+  });
+  try {
+    const {view} = host;
+    await view.getByRole("button", {name: "打开作品 默认视频", exact: true}).click();
+    await navigate(view, "视频");
+    const versions = view.getByRole("combobox", {name: "视频成果版本", exact: true});
+    const preview = view.locator("article.video-review-content > .media-preview");
+    const video = preview.locator("video");
+    await expect(versions).toHaveValue(largeMediaId);
+    await expect.poll(() => !!releaseChunk, {timeout: 15000}).toBe(true);
+    await expect(preview).toHaveAttribute("aria-busy", "true");
+    await versions.selectOption(refs.first.media_id);
+    await expect(versions).toHaveValue(refs.first.media_id);
+    await expect.poll(() => oldReleased, {timeout: 10000}).toBe(true);
+    await expect(video).toHaveAttribute("aria-label", "雨夜片段");
+    await video.evaluate((element: HTMLVideoElement) => { element.muted = true; return element.play(); });
+    await expect.poll(() => video.evaluate((element: HTMLVideoElement) => element.currentTime)).toBeGreaterThan(.1);
+    expect(largeOpens).toBe(1);
+    releaseChunk?.();
+    await versions.selectOption(largeMediaId);
+    await expect(preview).toHaveAttribute("aria-busy", "false");
+    await expect.poll(() => video.evaluate((element: HTMLVideoElement) => element.duration)).toBeCloseTo(4, 1);
+    await expect(preview.getByRole("alert")).toHaveCount(0);
+    expect(largeOpens).toBe(2);
+    expect(oldOffsets).toEqual([0]);
+  } finally {
+    releaseChunk?.();
+    await host.close();
+  }
+});
+
 for(const surface of ["desktop","stdio","codex"] as WorkbenchSurface[])test(`${surface} 视频读取有终态，迟到旧版本不覆盖，丢回执沿原意见恢复`,async({page},info)=>{
   test.skip(surface==="codex"&&!process.env.HETU_ACCEPT_CODEX_BINARY,"需指定官方Codex CLI");test.setTimeout(180000);
   const folder=await mkdtemp(path.join(tmpdir(),"hetu-video-review-")),workspace=path.join(folder,"work"),profile=path.join(folder,"profile"),collaboration=path.join(folder,"collaboration");
@@ -18,12 +226,12 @@ for(const surface of ["desktop","stdio","codex"] as WorkbenchSurface[])test(`${s
   try {
     const read=await core.request("workspace/request",{action:"hetu.video.projects.get",contract_revision:"1",input:{video_project_id:refs.video.object_id}});expect(read.status).toBe("succeeded");
     const value=read.data;
-    const added=await core.request("workspace/request",{action:"hetu.video.episodes.create",contract_revision:"1",input:{project_ref:{video_project_id:refs.video.object_id,revision:value.project.revision,sha256:value.sha256},title:"下一集",brief:"尚无媒体",operation_key:"empty-episode"}});expect(added.status,JSON.stringify(added)).toBe("succeeded");emptyEpisode=added.data.episode.video_episode_id;
+    const added=await core.request("workspace/request",{action:"hetu.video.episodes.create",contract_revision:"1",input:{project_ref:{video_project_id:refs.video.object_id,revision:value.project.revision,sha256:value.sha256},title:"第 6 集 拼合旧信",brief:"尚无媒体",operation_key:"empty-episode"}});expect(added.status,JSON.stringify(added)).toBe("succeeded");emptyEpisode=added.data.episode.video_episode_id;
   }finally{await core.close();}
   await mkdir(profile);await writeFile(path.join(profile,"creative-library.json"),JSON.stringify({schema_version:1,roots:[{path:workspace,workspace_id:refs.video.workspace_id,works:[{work_ref:refs.video,title:"默认视频"}]}]}));
   const dialogFixture=path.join(folder,"keep-recovery-draft.cjs");
   // 与桌面隔离夹具的对话框选择相同；只接受保留恢复稿离开，不代理业务决定。
-  await writeFile(dialogFixture,`#!${process.execPath}\nlet text="";process.stdin.on("data",bytes=>text+=bytes);process.stdin.on("end",()=>{const value=JSON.parse(text);if(value.kind!=="confirm"||value.options?.message!=="修改尚未保存到作品。"||value.options?.detail!=="保留恢复稿并离开？")process.stdout.write(JSON.stringify({ok:false,message:"非预期测试对话框"}));else process.stdout.write(JSON.stringify({ok:true,value:true}));});\n`,{mode:0o700});
+  await writeNativeDialogFixture(dialogFixture,`let text="";process.stdin.on("data",bytes=>text+=bytes);process.stdin.on("end",()=>{const value=JSON.parse(text);if(value.kind!=="confirm"||value.options?.message!=="修改尚未保存到作品。"||value.options?.detail!=="保留恢复稿并离开？")process.stdout.write(JSON.stringify({ok:false,message:"非预期测试对话框"}));else process.stdout.write(JSON.stringify({ok:true,value:true}));});\n`);
   const reopen=surface==="desktop"||process.platform!=="win32";
   const env={...process.env,HETU_DESKTOP_PROFILE:profile,HETU_LOCAL_SETTINGS_DIR:path.join(profile,"local-settings"),HETU_PLUGIN_STATE_DIR:profile,HETU_PLUGIN_NODE:process.execPath,HETU_COLLABORATION_DIR:collaboration,HETU_CODEX_BIN:path.join(folder,"no-agent"),...(process.platform!=="win32"?{HETU_DESKTOP_EXECUTABLE:dialogFixture}:{})};
   let fault:Fault|undefined,release:(()=>void)|undefined,completed=0;
@@ -62,6 +270,8 @@ for(const surface of ["desktop","stdio","codex"] as WorkbenchSurface[])test(`${s
     await page.setViewportSize({width:1200,height:900});await view.getByRole("button",{name:"打开作品 默认视频",exact:true}).click();
     await arm({action:"media",mode:"hold-error",media_id:refs.second.media_id});await navigate(view,"视频");
     const surfaceView=view.getByRole("region",{name:"视频作品",exact:true}),versions=view.getByRole("combobox",{name:"视频成果版本",exact:true});
+    const episodeLabels = surfaceView.getByRole("combobox", {name:"视频分集",exact:true});
+    await expect(episodeLabels.getByRole("option")).toHaveText(["雨夜","第 6 集 拼合旧信"]);
     await expect.poll(held).toBe(true);await expect(surfaceView).toHaveAttribute("aria-busy","true");
     await versions.selectOption(refs.first.media_id);await expect(surfaceView.getByRole("heading",{name:"雨夜第一版 片段",exact:true})).toBeVisible();await expect(surfaceView).toHaveAttribute("aria-busy","false");
     await resume();await expect.poll(finished).toBe(1);await expect(surfaceView.getByRole("alert")).toHaveCount(0);

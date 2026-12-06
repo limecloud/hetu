@@ -480,6 +480,120 @@ fn fixed_media_feedback_history_and_original_keys_survive_reopen() {
 }
 
 #[test]
+fn clip_mapping_rejects_bad_sources_and_tracks_current_delivery_rights() {
+    let (_dir, k, work, episode, source_asset) = setup();
+    let source = ok(call(&k, "video.media.save", save(&work, &episode, &source_asset, "source")));
+    let output_bytes = include_bytes!("../../apps/desktop/tests/fixtures/reuse-0.75-1.25.mp4");
+    let sha256 = format!("{:x}", Sha256::digest(output_bytes));
+    let output = ok(call(&k, "assets.import", json!({
+        "work_ref":work,"inline_source":{"filename":"试剪.mp4","sha256":sha256,"base64":STANDARD.encode(output_bytes)},
+        "expected_file":{"sha256":sha256,"size_bytes":output_bytes.len()},
+        "title":"试剪","source":{"source_type":"author_supplied","creator_statement":"隔离样本"},
+        "rights_status":"author_owned","redistribution_allowed":true,"rights_statement":"允许交付隔离样本",
+        "operation_key":"output"
+    })));
+    let output_asset = json!({"asset_id":output["asset"]["asset_id"],"revision":1,"sha256":output["sha256"]});
+    let mut input = save(&work, &episode, &output_asset, "mapped-clip");
+    input["duration_ticks"] = json!(500);
+    input["clip_mappings"] = json!([{
+        "source_media_ref":source["media_ref"],"source_range":{"start_tick":750,"end_tick":1000},
+        "output_range":{"start_tick":0,"end_tick":250}
+    }]);
+
+    for (field, value, code) in [
+        ("source_range", json!({"start_tick":750,"end_tick":2001}), "invalid_range"),
+        ("output_range", json!({"start_tick":0,"end_tick":501}), "invalid_range"),
+        ("source_media_ref", json!({"media_id":source["media_ref"]["media_id"],"revision":1,"sha256":"0".repeat(64)}), "hetu.stale_evidence"),
+    ] {
+        let mut invalid = input.clone();
+        invalid["clip_mappings"][0][field] = value;
+        assert_eq!(call(&k, "video.media.save", invalid)["error"]["code"], code);
+    }
+
+    let saved = ok(call(&k, "video.media.save", input.clone()));
+    assert_eq!(saved, ok(call(&k, "video.media.save", input)));
+    let delivery = json!({"work_ref":work,"media_refs":[saved["media_ref"]]});
+    let manifest = ok(call(&k, "video.delivery.preview", delivery.clone()));
+    assert_eq!(manifest["items"][0]["clip_mappings"][0]["source_media_ref"], source["media_ref"]);
+    assert_eq!(manifest["items"][0]["blob"]["sha256"], sha256);
+
+    let save_recropped = |key, start_tick, end_tick| {
+        let mut crop = save(&work, &episode, &output_asset, key);
+        crop["duration_ticks"] = json!(500);
+        crop["clip_mappings"] = json!([{
+            "source_media_ref":saved["media_ref"],
+            "source_range":{"start_tick":start_tick,"end_tick":end_tick},
+            "output_range":{"start_tick":0,"end_tick":end_tick-start_tick}
+        }]);
+        ok(call(&k, "video.media.save", crop))["media_ref"].clone()
+    };
+    let retained = save_recropped("retains-original-source", 150, 300);
+    let adjacent = save_recropped("uses-adjacent-footage", 250, 500);
+    let retained_delivery = json!({"work_ref":work,"media_refs":[retained]});
+    let adjacent_delivery = json!({"work_ref":work,"media_refs":[adjacent]});
+    ok(call(&k, "video.delivery.preview", retained_delivery.clone()));
+    let untouched = ok(call(&k, "video.delivery.preview", adjacent_delivery.clone()));
+
+    let current = ok(call(&k, "assets.get", json!({"asset_id":source_asset["asset_id"]})));
+    ok(call(&k, "assets.update", json!({
+        "work_ref":work,"asset_id":source_asset["asset_id"],
+        "expected":{"revision":current["asset"]["revision"],"sha256":current["sha256"]},
+        "title":current["asset"]["title"],"source":current["asset"]["source"],
+        "rights_status":"reference_only","redistribution_allowed":false,
+        "rights_statement":"撤回隔离源素材交付许可","operation_key":"revoke-source-rights"
+    })));
+    assert_eq!(call(&k, "video.delivery.preview", delivery)["error"]["code"], "forbidden");
+    assert_eq!(
+        call(&k, "video.delivery.preview", retained_delivery)["error"]["code"],
+        "forbidden",
+        "多次剪辑后仍需核验所用原素材的当前权利"
+    );
+    assert_eq!(ok(call(&k, "video.delivery.preview", adjacent_delivery)), untouched);
+    let historical = ok(call(&k, "video.media.get", json!({"work_ref":work,"media_ref":saved["media_ref"]})));
+    assert_eq!(historical["clip_mappings"], manifest["items"][0]["clip_mappings"]);
+}
+
+#[test]
+fn video_revision_source_keeps_fixed_feedback_and_finds_result_by_feedback() {
+    let (_dir, k, work, episode, asset) = setup();
+    let previous = ok(call(&k, "video.media.save", save(&work, &episode, &asset, "前版")));
+    let feedback = ok(call(&k, "video.feedback.save", json!({
+        "work_ref":work,"media_ref":previous["media_ref"],"comment":"只调整这段反应镜头。",
+        "range":{"start_tick":750,"end_tick":1250},"operation_key":"revision-feedback"
+    })));
+    let feedback_ref = json!({"feedback_id":feedback["feedback"]["feedback_id"],"revision":1,"sha256":feedback["sha256"]});
+    let mut revised = save(&work, &episode, &asset, "返工版");
+    revised["previous_media_ref"] = previous["media_ref"].clone();
+    revised["revision_source"] = json!({"feedback_ref":feedback_ref,"output_range":{"start_tick":100,"end_tick":900}});
+    let saved = ok(call(&k, "video.media.save", revised.clone()));
+    assert_eq!(saved, ok(call(&k, "video.media.save", revised.clone())));
+
+    let view = ok(call(&k, "video.media.get", json!({"work_ref":work,"media_ref":saved["media_ref"]})));
+    assert_eq!(view["revision_source"]["feedback_ref"], feedback_ref);
+    assert_eq!(view["revision_source"]["source_media_ref"], previous["media_ref"]);
+    assert_eq!(view["revision_source"]["source_range"], feedback["feedback"]["range"]);
+    assert_eq!(view["revision_source"]["output_range"], json!({"start_tick":100,"end_tick":900}));
+
+    let linked = ok(call(&k, "video.media.list", json!({
+        "work_ref":work,"video_episode_id":episode,"feedback_ref":feedback_ref
+    })));
+    assert_eq!(linked["total"], 1);
+    assert_eq!(linked["items"][0]["media_ref"], saved["media_ref"]);
+
+    let mut stale = feedback_ref.clone();
+    stale["sha256"] = json!("0".repeat(64));
+    assert_eq!(
+        call(&k, "video.media.list", json!({"work_ref":work,"feedback_ref":stale}))["error"]["code"],
+        "hetu.stale_evidence"
+    );
+    let mut invalid = revised;
+    invalid["operation_key"] = json!("missing-revision-feedback");
+    invalid["revision_source"]["feedback_ref"]["feedback_id"] =
+        json!("vfeedback_00000000-0000-4000-8000-000000000001");
+    assert_eq!(call(&k, "video.media.save", invalid)["error"]["code"], "not_found");
+}
+
+#[test]
 fn foreign_work_tampered_references_and_out_of_range_feedback_are_refused() {
     let (_dir, k, work, ep, asset) = setup();
     let first = ok(call(&k, "video.media.save", save(&work, &ep, &asset, "v1")));

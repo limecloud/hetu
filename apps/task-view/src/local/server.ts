@@ -48,9 +48,9 @@ export async function serveLocalView(config: Start, send: (message: ObjectValue)
       if (!exact(params, ["name", "arguments", "_meta"]) || !object(params.arguments)) throw new Error("Invalid tool");
       const input = params.arguments;
       requireRef(input.task_ref);
-      if (params.name === "hetu_open_task_view" && exact(input, ["task_ref"])) return { action: "hetu.interactions.get", input };
+      if (params.name === "hetu_open_task_view" && exact(input, ["task_ref", "submission_id", "detail", "result_path", "offset", "max_bytes", "expected_result_sha256"])) return { action: "hetu.interactions.get", input };
       if (params.name === "hetu_save_task_selection" && exact(input, ["task_ref", "expected", "candidate_refs", "comment", "operation_key"])) return { action: "hetu.interactions.save_selection", input };
-      if (params.name === "hetu_save_task_feedback" && exact(input, ["task_ref", "target_refs", "expected_feedback_head", "intent", "public_comment", "selected_refs", "operation_key"])) return { action: "hetu.task_feedback.save", input };
+      if (params.name === "hetu_save_task_feedback" && exact(input, ["task_ref", "target_refs", "expected_feedback_head", "intent", "public_comment", "selected_refs", "reuse_clips", "operation_key"])) return { action: "hetu.task_feedback.save", input };
       if (params.name === "hetu_read_task_context" && exact(input, ["task_ref", "context_ref", "range", "section", "entity_id", "cursor", "limit", "max_bytes"])) return { action: "hetu.task_context.read", input };
       throw new Error("Tool unavailable");
     }

@@ -71,6 +71,71 @@
         "denominator"
       ]
     },
+    "video_feedback_ref": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "feedback_id": {"type": "string", "pattern": "^vfeedback_[0-9a-f-]{36}$"},
+        "revision": {"type": "integer", "minimum": 1, "maximum": 9007199254740991},
+        "sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"}
+      },
+      "required": ["feedback_id", "revision", "sha256"]
+    },
+    "revision_source": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "feedback_ref": {"$ref": "#/$defs/video_feedback_ref"},
+        "output_range": {"$ref": "#/$defs/tick_range"}
+      },
+      "required": ["feedback_ref"]
+    },
+    "tick_range": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "start_tick": {"type": "integer", "minimum": 0, "maximum": 9007199254740991},
+        "end_tick": {"type": "integer", "minimum": 1, "maximum": 9007199254740991}
+      },
+      "required": ["start_tick", "end_tick"]
+    },
+    "clip_mapping": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "source_media_ref": {"$ref": "#/$defs/media_ref"},
+        "source_range": {"$ref": "#/$defs/tick_range"},
+        "output_range": {"$ref": "#/$defs/tick_range"}
+      },
+      "required": ["source_media_ref", "source_range", "output_range"]
+    },
+    "impact_handoff": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "candidate_ref": {"$ref": "https://hetu.limeai.run/schemas/creative-task.schema.json#/$defs/candidate_ref"},
+        "feedback_ref": {"$ref": "https://hetu.limeai.run/schemas/creative-task.schema.json#/$defs/feedback_ref"}
+      },
+      "required": ["candidate_ref", "feedback_ref"]
+    },
+    "script_scene": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "work_ref": {"$ref": "https://hetu.limeai.run/schemas/work.schema.json#/$defs/work_ref"},
+        "document_ref": {"$ref": "https://hetu.limeai.run/schemas/creative-task.schema.json#/$defs/target_ref"},
+        "range": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "byte_start": {"type": "integer", "minimum": 0},
+            "byte_end": {"type": "integer", "minimum": 1}
+          },
+          "required": ["byte_start", "byte_end"]
+        }
+      },
+      "required": ["work_ref", "document_ref", "range"]
+    },
     "media_save_input": {
       "type": "object",
       "additionalProperties": false,
@@ -125,12 +190,33 @@
           "minLength": 1,
           "maxLength": 200
         },
+        "clip_mappings": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 100,
+          "uniqueItems": true,
+          "items": {"$ref": "#/$defs/clip_mapping"}
+        },
+        "impact_handoff": {"$ref": "#/$defs/impact_handoff"},
+        "script_scene": {"$ref": "#/$defs/script_scene"},
+        "revision_source": {"$ref": "#/$defs/revision_source"},
         "caption_tracks": {
           "type": "array",
           "maxItems": 16,
           "items": {
             "$ref": "#/$defs/caption_track"
           }
+        }
+      },
+      "dependentRequired": {
+        "revision_source": ["previous_media_ref"]
+      },
+      "dependentSchemas": {
+        "impact_handoff": {
+          "anyOf": [
+            {"required": ["clip_mappings"]},
+            {"required": ["script_scene"]}
+          ]
         }
       },
       "required": [
@@ -169,6 +255,7 @@
           "$ref": "https://hetu.limeai.run/schemas/work.schema.json#/$defs/work_ref"
         },
         "query": {"type": "string", "maxLength": 200},
+        "feedback_ref": {"$ref": "#/$defs/video_feedback_ref"},
         "video_episode_id": {
           "type": "string",
           "pattern": "^vepisode_[0-9a-f-]{36}$"
@@ -247,6 +334,7 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
+        "feedback_ref": {"$ref": "#/$defs/video_feedback_ref"},
         "work_ref": {
           "$ref": "https://hetu.limeai.run/schemas/work.schema.json#/$defs/work_ref"
         },

@@ -4,12 +4,12 @@ import type {SessionSnapshot} from "../agent-session-contract.ts";
 
 export type AgentForkClient={create(messageId:string,key:string):Promise<AgentForkResult>;recover(key:string):Promise<AgentForkResult>;open(id:string):Promise<void>};
 /** 创建和打开分开恢复；原生回执已受理时只打开原分叉。 */
-export function useAgentFork(snapshot:SessionSnapshot,client:AgentForkClient|undefined,consume:()=>void){
+export function useAgentFork(snapshot:SessionSnapshot,client:AgentForkClient|undefined,consume?:()=>void){
  const [result,setResult]=useState<AgentForkResult>(),[error,setError]=useState(""),[busy,setBusy]=useState(false),pending=useRef(false);
  const fixed=result??snapshot.fork_operation,unknown=!!fixed&&["prepared","written","unknown"].includes(fixed.state);
  const perform=async(action:()=>Promise<AgentForkResult>,command=false)=>{
   if(!client||pending.current)return;pending.current=true;setBusy(true);setError("");
-  try{const value=await action();setResult(value);if(value.state==="accepted"&&value.session_id){if(command)consume();await client.open(value.session_id);}else setError(value.error??"原分叉待核对，没有重新创建。");}
+  try{const value=await action();setResult(value);if(value.state==="accepted"&&value.session_id){if(command)consume?.();await client.open(value.session_id);}else setError(value.error??"原分叉待核对，没有重新创建。");}
   catch(cause){setError((cause as Error).message);}
   finally{pending.current=false;setBusy(false);}
  };

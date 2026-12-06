@@ -6,7 +6,7 @@ import "./execution-settings.css";
 export type ComputerPermissionState={capabilities:any;permissions?:any;reset_supported?:boolean};
 
 export function ExecutionSettingsHeading({title,description,children}:{title:string;description:string;children?:React.ReactNode}){
-  return <header className="execution-settings-heading"><div><h2>{title}</h2><p>{description}</p></div>{children}</header>;
+  return <header className="execution-settings-heading"><div><h2>{title}</h2>{description && <p>{description}</p>}</div>{children}</header>;
 }
 
 export function ComputerPermissionGroup({status,loading,busy,error,onRefresh,onOpen,onReset}:{status?:ComputerPermissionState;loading:boolean;busy?:boolean;error?:string;onRefresh():void;onOpen(permission:string):void;onReset?():void}){

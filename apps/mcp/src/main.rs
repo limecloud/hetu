@@ -20,6 +20,7 @@ async fn main() -> ExitCode {
         let mut directory = None;
         let mut all_tools = false;
         let mut work_ref = None;
+        let mut read_only_bot = None;
         while let Some(flag) = args.next() {
             if flag == "--all-tools" && !all_tools {
                 all_tools = true;
@@ -36,6 +37,9 @@ async fn main() -> ExitCode {
                     return ExitCode::from(2);
                 }
                 work_ref = Some(value);
+            } else if flag == "--read-only-bot" && read_only_bot.is_none() {
+                let Some(bot_id) = args.next().and_then(|value|value.into_string().ok()) else { return ExitCode::from(2); };
+                read_only_bot = Some(bot_id);
             } else {
                 return ExitCode::from(2);
             }
@@ -45,6 +49,7 @@ async fn main() -> ExitCode {
             .unwrap_or_else(hetu_core::collaboration::default_directory);
         let server = match directory.and_then(|directory| {
             StableServer::open_with_work(&directory, &client, work_ref)
+                .and_then(|server| match read_only_bot { Some(bot_id) => server.with_read_only_bot(&bot_id), None => Ok(server) })
                 .map(|server| server.with_all_tools(all_tools))
                 .map_err(|_| hetu_core::Error::new("invalid_input", "无法打开本机稳定入口。"))
         }) {
@@ -72,7 +77,7 @@ async fn main() -> ExitCode {
     ) && args.next().is_none()
     {
         println!(
-            "河图洛书 MCP Server / Hetu Luoshu MCP Server\n\nhetu-mcp --client <codex|claude-code|workbuddy|generic> [--collaboration-dir <absolute path>] [--work-ref <JSON>] [--all-tools]\nhetu-mcp --workspace <absolute path> [--task <task_id>]\nhetu-mcp --creation-project <absolute path> --task <task_id>\n\nstdio / MCP 2026-07-28, 2025-06-18 / Agent 权限"
+            "河图洛书 MCP Server / Hetu Luoshu MCP Server\n\nhetu-mcp --client <codex|claude-code|workbuddy|generic> [--collaboration-dir <absolute path>] [--work-ref <JSON>] [--read-only-bot <bot_id>] [--all-tools]\nhetu-mcp --workspace <absolute path> [--task <task_id>]\nhetu-mcp --creation-project <absolute path> --task <task_id>\n\nstdio / MCP 2026-07-28, 2025-06-18 / Agent 权限"
         );
         return ExitCode::SUCCESS;
     }

@@ -68,9 +68,15 @@ impl CollaborationHub {
         let mut references = Vec::new();
         if self.directory.try_exists()? {
             let store = Store::open(&self.directory)?;
-            let _guard = store.read_lock()?;
+            // 独立执行可能先建立协作目录，只有管理记录或事务元数据需要核验事务锁。
+            let root_entries = store.entries("")?;
+            let guard = root_entries
+                .iter()
+                .any(|name| name == ".hetu" || name == "management")
+                .then(|| store.read_lock())
+                .transpose()?;
             let folder = format!("management/{}", self.client);
-            if store.entries("")?.iter().any(|name| name == "management")
+            if guard.is_some() && store.entries("")?.iter().any(|name| name == "management")
                 && store
                     .entries("management")?
                     .iter()

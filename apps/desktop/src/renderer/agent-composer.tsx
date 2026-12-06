@@ -19,7 +19,12 @@ export function useAgentComposer({input,draft,onDraft,messages,catalog,onCommand
  const menuRoot=useRef<HTMLDivElement>(null),[position,setPosition]=useState<React.CSSProperties>({visibility:"hidden"});
  const recall=useRef<RecallPosition>(),selection=useRef<Selection>(),attempt=useRef<{text:string;revision:number;name:string;key:string}>(),unresolved=useRef<ComposerCommand>(),dispatching=useRef(false);
  const listbox=useId(),option=(index:number)=>listbox+"-"+index;
- const triggerAt=(text:string,at:number)=>{const prefix=text.slice(0,at);return skills?skillTrigger(text,at):/^\/([^\s]*)$/.test(prefix)?{query:prefix.slice(1),start:0,skillsOnly:false}:undefined;};
+ const triggerAt=(text:string,at:number)=>{
+  if(skills)return skillTrigger(text,at);
+  const prefix=text.slice(0,at),query=prefix.slice(1);
+  if(!prefix.startsWith("/"))return;
+  if(!/\s/u.test(query)||catalog?.commands.some(command=>command.name.startsWith(query)))return {query,start:0,skillsOnly:false};
+ };
  const prefix=draft.slice(0,caret),match=triggerAt(draft,caret),query=match?.query,trigger=match?match.start+":"+prefix:"";
  const local=!!catalog&&"host" in catalog,available=!!catalog&&(local||"reported" in catalog&&catalog.reported);
  const pickerItems=(query:string|undefined,skillsOnly=false):PickerItem[]=>query===undefined?[]:[...(!skillsOnly&&available?catalog.commands.filter(command=>(command.name+" "+command.description).toLocaleLowerCase().includes(query.toLocaleLowerCase())).map(command=>({kind:"command" as const,command})):[]),...(skills?.items??[]).filter(skill=>(skill.name+" "+(skill.description??"")).toLocaleLowerCase().includes(query.toLocaleLowerCase())).map(skill=>({kind:"skill" as const,skill}))];
@@ -67,12 +72,20 @@ export function useAgentComposer({input,draft,onDraft,messages,catalog,onCommand
  };
  const commandFor=(text:string):ComposerCommand|undefined=>{
   if(!onCommand)return;
-  const match=/^\/([^\s]+)(?:[ \t]([\s\S]*))?$/.exec(text);if(!match)return;
-  const chosen=selection.current?.name===match[1]?selection.current:undefined;
-  if(!chosen&&!catalog?.commands.some(command=>command.name===match[1])&&!claimedCommands.includes(match[1]))return;
-  const revision=chosen?.revision??catalog!.revision;
-  if(!attempt.current||attempt.current.text!==text||attempt.current.revision!==revision||attempt.current.name!==match[1])attempt.current={text,revision,name:match[1],key:crypto.randomUUID()};
-  return {command_name:match[1],command_arguments:match[2]??"",command_revision:revision,operation_key:attempt.current.key};
+  if(!text.startsWith("/")||!catalog)return;
+  const command=text.slice(1);
+  const candidates=[...catalog.commands.map(entry=>entry.name),...claimedCommands];
+  if(selection.current)candidates.push(selection.current.name);
+  const name=candidates.reduce((longest,candidate)=>{
+   if(candidate.length<=longest.length||!command.startsWith(candidate))return longest;
+   const next=command[candidate.length];
+   return next===undefined||next===" "||next==="\t"?candidate:longest;
+  },"");
+  if(!name)return;
+  const revision=selection.current?.name===name?selection.current.revision:catalog.revision;
+  const argument=command.slice(name.length+1);
+  if(!attempt.current||attempt.current.text!==text||attempt.current.revision!==revision||attempt.current.name!==name)attempt.current={text,revision,name,key:crypto.randomUUID()};
+  return {command_name:name,command_arguments:argument,command_revision:revision,operation_key:attempt.current.key};
  };
  const dispatch=async(command:ComposerCommand)=>{
   if(unresolved.current){setError("原命令结果待核对，请先查询原命令。");throw Error("原命令结果待核对，请先查询原命令。");}

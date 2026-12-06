@@ -60,6 +60,11 @@
 .execution-jump-empty { margin:0; padding:32px 12px; text-align:center; color:var(--muted); font-size:13px; }
 .execution-jump-error { margin:0; padding:8px 14px; color:var(--red-11); font-size:12px; }
 .execution-tab-strip { display:flex; align-self:stretch; align-items:center; flex:1; min-width:0; overflow:hidden; }
+.execution-tab-close-dialog { box-sizing:border-box; width:min(400px,calc(100vw - 32px)); padding:20px; border:.5px solid var(--line); border-radius:8px; background:var(--surface); color:var(--ink); }
+.execution-tab-close-dialog::backdrop { background:var(--black-a5); }
+.execution-tab-close-dialog h2 { margin:0; font-size:20px; font-weight:600; }
+.execution-tab-close-dialog p { margin:8px 0 0; font-size:14px; }
+.execution-tab-close-dialog footer { justify-content:flex-end; margin-top:20px; }
 .execution-tab-track { display:flex; flex:0 1 auto; width:max-content; max-width:100%; align-self:stretch; min-width:0; overflow:auto; scrollbar-width:none; }
 .execution-tabs { display:contents; }
 .execution-tab { display:flex; align-items:center; flex:1 1 300px; min-width:144px; max-width:300px; box-sizing:border-box; border-right:.5px solid var(--line); border-bottom:2px solid transparent; background:var(--hover); }
@@ -75,7 +80,8 @@
 .execution-tab > .icon-button { width:16px; min-width:16px; height:16px; min-height:16px; padding:2px; margin-right:6px; opacity:0; }
 .execution-tab-color { display:block; width:8px; height:8px; flex:none; margin-right:3px; border-radius:50%; }
 .execution-tab-rename { flex:1; min-width:0; width:150px; height:26px; margin:3px 5px; padding:2px 5px; border:.5px solid var(--focus); border-radius:4px; background:var(--surface); color:var(--ink); font:12px var(--ui-font); }
-.execution-tab[data-drop-before=true] { box-shadow:inset 2px 0 var(--focus); }
+.execution-tab-track [data-drop-edge=left] { box-shadow:inset 2px 0 var(--focus); }
+.execution-tab-track [data-drop-edge=right] { box-shadow:inset -2px 0 var(--focus); }
 .execution-tab[data-active=true] > .icon-button,.execution-tab:is(:hover,:focus-within) > .icon-button { opacity:1; }
 .execution-tab-strip > .icon-button { flex-shrink:0; margin:0 4px; width:26px; min-width:26px; height:26px; min-height:26px; padding:5px; border:0; background:transparent; }
 .agent-session-view { display:flex; flex:1; min-height:0; min-width:0; flex-direction:column; }
@@ -95,6 +101,8 @@
 .agent-session-location { display:flex; align-items:center; gap:12px; min-width:0; min-height:26px; padding:4px 6px; font-size:11px; line-height:16px; color:var(--muted); }
 .agent-session-location > span { display:flex; align-items:center; gap:4px; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .agent-session-location > span[role=status] { margin-left:auto; }
+.terminal-status-label { flex-shrink:0; }
+.terminal-status-message { display:block; min-width:0; max-width:20ch; overflow:hidden; text-overflow:ellipsis; }
 .agent-session-footer-task { margin-left:auto; flex-shrink:0; overflow:visible!important; }
 .agent-session-footer-task summary { display:flex; align-items:center; gap:4px; }
 .agent-session-footer-task .menu-panel { top:auto; bottom:100%; left:auto; right:0; }
@@ -113,7 +121,7 @@ html[data-window-chrome] :is(.execution-navigation-header,.bot-chat-header,.exte
   .execution-navigation .navigation-resize { display:none; }
   .agent-session-location { gap:8px; }
   .agent-session-location > span:nth-child(2) { flex:1; }
-  .agent-session-location > span[role=status] { flex-shrink:0; }
+  .agent-session-location > span[role=status] { max-width:55%; }
 }
 .execution-navigation-scroll[hidden],.execution-directory-target[hidden] { display:none; }
 .execution-recent-tabs { position:fixed; inset:0; z-index:100; display:flex; align-items:flex-start; justify-content:center; padding-top:12vh; pointer-events:none; }

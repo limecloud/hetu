@@ -4,6 +4,29 @@ import {writeFile} from "node:fs/promises";
 import {openCodexConversation} from "./fixtures/codex-conversation.ts";
 import {closeApplication,closeExternalWorkspace} from "./navigation.ts";
 
+test("独立工作台通过本机协议加载附件缩略图与原图", async ({}, info) => {
+  test.setTimeout(150000);
+  const conversation = await openCodexConversation(info.outputDir);
+  try {
+    const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jf9sAAAAASUVORK5CYII=", "base64");
+    const {page} = conversation;
+    await page.getByLabel("选择聊天附件", {exact: true}).setInputFiles({
+      name: "原图.png", mimeType: "image/png", buffer: png,
+    });
+    const thumbnail = page.getByRole("button", {name: "查看附件 原图.png", exact: true});
+    await expect.poll(() => thumbnail.locator("img").evaluateAll(images =>
+      (images[0] as HTMLImageElement | undefined)?.naturalWidth)).toBe(1);
+    await thumbnail.click();
+    const preview = page.getByRole("dialog", {name: "原图.png", exact: true});
+    await expect(preview.getByRole("button", {name: "复制 PNG", exact: true})).toBeEnabled();
+    await page.keyboard.press("Escape");
+    await expect(preview).toBeHidden();
+    await expect(thumbnail).toBeFocused();
+  } finally {
+    await closeApplication(conversation.application);
+  }
+});
+
 test("Orca空聊天在剩余记录区居中，浅暗窄短窗保留原输入与线程",async({},info)=>{
  test.setTimeout(150000);const r=await openCodexConversation(info.outputDir),metrics:any[]=[];
  try{

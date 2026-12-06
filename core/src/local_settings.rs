@@ -4,6 +4,7 @@ mod reading;
 mod suites;
 mod storage;
 mod shortcuts;
+mod skill_install;
 #[cfg(test)]
 mod tests_concurrency;
 
@@ -22,7 +23,85 @@ pub struct LocalSettings {
     store: Store,
     directory: PathBuf,
 }
-const SETTINGS_VERSION: u64 = 7;
+const SETTINGS_VERSION: u64 = 8;
+const CREW_APPROVALS: &str = "crew_coordinator_approvals";
+const CREW_AUTO_CLOSE: &str = "crew_auto_close";
+const NOTIFICATION_SOUND: &str = "notification_sound";
+const TERMINAL_QUICK_COMMANDS: &str = "terminal_quick_commands";
+const PRIVATE_BOOLEAN_PREFERENCES: [(&str, bool); 7] = [
+    (CREW_APPROVALS, false),
+    (CREW_AUTO_CLOSE, true),
+    ("notifications_enabled", true),
+    ("notify_agent_complete", true),
+    ("notify_agent_input", true),
+    ("notifications_suppress_focused", true),
+    ("notify_terminal_bell", false),
+];
+
+fn valid_terminal_quick_commands(value: &Value) -> bool {
+    let Some(rows) = value.as_array() else { return false };
+    if rows.len() > 128 { return false; }
+    let mut ids = std::collections::BTreeSet::new();
+    let mut command_bytes = 0;
+    for row in rows {
+        let Some(fields) = row.as_object() else { return false };
+        let (Some(id), Some(label)) = (row["id"].as_str(), row["label"].as_str()) else { return false };
+        let (content, field_count) = if row["action"] == "agent-prompt" {
+            let (Some(client), Some(prompt)) = (row["client"].as_str(), row["prompt"].as_str()) else { return false };
+            if client.is_empty() || client.len() > 80 || client == "shell" ||
+                !client.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-') {
+                return false;
+            }
+            (prompt, 5)
+        } else {
+            let (Some(command), Some(_)) = (row["command"].as_str(), row["append_enter"].as_bool()) else { return false };
+            (command, 4)
+        };
+        let work = fields.get("work_ref");
+        command_bytes += content.len();
+        if fields.len() != field_count + usize::from(work.is_some())
+            || id.is_empty() || id.len() > 80
+            || !id.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
+            || !ids.insert(id)
+            || label.trim().is_empty() || label.chars().count() > 80 || label.chars().any(char::is_control)
+            || content.trim().is_empty() || content.chars().count() > 4000
+            || content.chars().any(|c| c.is_control() && !matches!(c, '\n' | '\r' | '\t'))
+            || command_bytes > 128 * 1024
+        { return false; }
+        if let Some(work) = work {
+            if !work.as_object().is_some_and(|fields| fields.len() == 3)
+                || !matches!(work["kind"].as_str(), Some("novel" | "drama" | "video"))
+                || !["workspace_id", "object_id"].iter().all(|key|
+                    work[key].as_str().is_some_and(|s| !s.is_empty() && s.len() <= 200 && !s.chars().any(char::is_control)))
+            { return false; }
+        }
+    }
+    true
+}
+
+fn valid_notification_sound(value: &Value) -> bool {
+    let Some(fields) = value.as_object() else { return false };
+    if fields.len() != 3 || !value["volume"].as_u64().is_some_and(|volume| volume <= 100) {
+        return false;
+    }
+    let id = value["id"].as_str();
+    if !matches!(id, Some("system" | "none" | "two-tone" | "bong" | "thump" | "blip" | "sonar" | "blop" | "ding" | "clack" | "beep" | "custom")) {
+        return false;
+    }
+    match fields.get("custom") {
+        Some(Value::Null) => id != Some("custom"),
+        Some(Value::Object(file)) if file.len() == 2 => {
+            file.get("name").and_then(Value::as_str).is_some_and(|name| {
+                !name.is_empty() && name.chars().count() <= 200 && !name.chars().any(char::is_control)
+            }) && file.get("file").and_then(Value::as_str).and_then(|name| name.split_once('.'))
+                .is_some_and(|(digest, ext)| {
+                    digest.len() == 64 && digest.bytes().all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
+                        && matches!(ext, "mp3" | "wav" | "ogg" | "m4a" | "aac" | "flac")
+                })
+        }
+        _ => false,
+    }
+}
 
 pub fn default_directory() -> Result<PathBuf> {
     if let Some(path) = std::env::var_os("HETU_LOCAL_SETTINGS_DIR") {
@@ -105,6 +184,11 @@ fn validate_patch(patch: &Value) -> Result<()> {
 }
 fn validate_state(state: &Value, version: u64, expected_session: &Value) -> Result<()> {
     ensure(
+        state["schema_version"].as_u64().is_none_or(|stored| stored <= SETTINGS_VERSION),
+        "unsupported_version",
+        "本机设置由更新版河图保存，请重新连接已更新的河图运行时。",
+    )?;
+    ensure(
         state["schema_version"] == version
             && state["revision"].as_u64().is_some_and(|n| n > 0)
             && state["execution_policy_revision"].as_u64().is_some_and(|n| n > 0)
@@ -113,6 +197,15 @@ fn validate_state(state: &Value, version: u64, expected_session: &Value) -> Resu
         "hetu.integrity_failure", "本机设置记录无效。",
     )?;
     validate_patch(&state["preferences"])?;
+    ensure(
+        PRIVATE_BOOLEAN_PREFERENCES
+            .iter()
+            .all(|(key, _)| state.get(*key).is_none_or(Value::is_boolean))
+            && state.get(NOTIFICATION_SOUND).is_none_or(valid_notification_sound)
+            && state.get(TERMINAL_QUICK_COMMANDS).is_none_or(valid_terminal_quick_commands),
+        "hetu.integrity_failure",
+        "桌面偏好设置无效。",
+    )?;
     reading::validate_complete(&state["preferences"])?;
     ensure(state["preferences"]["agent_session"].as_object().is_some_and(|fields| fields.len() == expected_session.as_object().unwrap().len()
         && expected_session.as_object().unwrap().keys().all(|key| fields.contains_key(key))), "hetu.integrity_failure", "会话偏好字段不完整。")?;
@@ -231,7 +324,7 @@ impl LocalSettings {
             ensure(!service.store.exists(backup)? || service.store.read(backup)? == original, "revision_conflict", "旧设置迁移记录已存在不同内容。")?;
             service.store.transaction(&BTreeMap::from([(backup.into(), original), ("settings.json".into(), serde_json::to_vec(&next)?)]))?;
         }
-        if matches!(next["schema_version"].as_u64(), Some(4 | 5 | 6)) {
+        if matches!(next["schema_version"].as_u64(), Some(4..=7)) {
             let version = next["schema_version"].as_u64().unwrap();
             let original = service.store.read("settings.json")?;
             let mut expected_session = agent_session_defaults();
@@ -243,7 +336,10 @@ impl LocalSettings {
                     expected_session.as_object_mut().unwrap().remove(key);
                 }
             }
-            expected_session.as_object_mut().unwrap().remove("ctrl_tab_order");
+            if version < 7 {
+                expected_session.as_object_mut().unwrap().remove("ctrl_tab_order");
+            }
+            expected_session.as_object_mut().unwrap().remove("chat_line_height");
             validate_state(&next, version, &expected_session)?;
             for (key, value) in agent_session_defaults().as_object().unwrap() {
                 if next["preferences"]["agent_session"].get(key).is_none() {
@@ -688,7 +784,21 @@ impl LocalSettings {
     }
     /// 仅私有 App Server 调用。不能从公开 CLI/MCP 转发到此入口。
     pub fn host(&self, input: Value) -> Result<Value> {
-        self.host_inner(input).map(reading::projection)
+        let preferences = matches!(input["method"].as_str(), Some("get" | "preferences" | "update"));
+        self.host_inner(input).map(|mut result| {
+            if preferences {
+                for (key, default) in PRIVATE_BOOLEAN_PREFERENCES {
+                    let value = result.as_object_mut().unwrap().remove(key);
+                    result["preferences"][key] = json!(value.and_then(|value| value.as_bool()).unwrap_or(default));
+                }
+                let sound = result.as_object_mut().unwrap().remove(NOTIFICATION_SOUND)
+                    .unwrap_or_else(|| json!({"id":"system","volume":100,"custom":null}));
+                result["preferences"][NOTIFICATION_SOUND] = sound;
+                let commands = result.as_object_mut().unwrap().remove(TERMINAL_QUICK_COMMANDS);
+                result["preferences"][TERMINAL_QUICK_COMMANDS] = commands.unwrap_or_else(|| json!([]));
+            }
+            reading::projection(result)
+        })
     }
     fn host_inner(&self, input: Value) -> Result<Value> {
         closed(&input, &["method", "input"])?;
@@ -696,6 +806,38 @@ impl LocalSettings {
         let method = text(&input, "method")?;
         if method == "bots" {
             return crate::external_execution::bot_settings(params.clone());
+        }
+        if method == "bot_items" {
+            return crate::external_execution::bot_items(params.clone());
+        }
+        if method == "bot_access" {
+            return crate::external_execution::bot_access(params);
+        }
+        if method == "bot_share" {
+            return crate::external_execution::bot_share(params);
+        }
+        if method == "skill_share" {
+            return crate::external_execution::skill_share::request(params);
+        }
+        if method == "skill_install_publish" {
+            return skill_install::publish(params);
+        }
+        if method == "bot_slack_delivery" {
+            return crate::external_execution::bot_slack_delivery(params);
+        }
+        if method == "bot_linear_delivery" {
+            return crate::external_execution::bot_linear_delivery(params);
+        }
+        if method == "bot_github_delivery" {
+            return crate::external_execution::bot_github_delivery(params);
+        }
+        if method == "bot_attention" {
+            closed(params, &["target"])?;
+            let request = match params.get("target") {
+                Some(target) => json!({"method":"bot_attention_target","target":target}),
+                None => json!({"method":"bot_attention"}),
+            };
+            return crate::external_execution::bot_attention(request);
         }
         let _lock = if matches!(method, "preferences" | "operation" | "get" | "inspect_suite" | "list") {
             self.store.read_lock()?
@@ -708,7 +850,19 @@ impl LocalSettings {
         match method {
             "preferences" => {
                 ensure(params == &json!({}), "invalid_input", "偏好读取参数无效。")?;
-                Ok(json!({"revision":state["revision"],"preferences":state["preferences"]}))
+                let mut result = json!({"revision":state["revision"],"preferences":state["preferences"]});
+                for (key, _) in PRIVATE_BOOLEAN_PREFERENCES {
+                    if let Some(value) = state.get(key) {
+                        result[key] = value.clone();
+                    }
+                }
+                if let Some(sound) = state.get(NOTIFICATION_SOUND) {
+                    result[NOTIFICATION_SOUND] = sound.clone();
+                }
+                if let Some(commands) = state.get(TERMINAL_QUICK_COMMANDS) {
+                    result[TERMINAL_QUICK_COMMANDS] = commands.clone();
+                }
+                Ok(result)
             }
             "operation" => {
                 closed(params, &["operation_id"])?;
@@ -858,7 +1012,27 @@ impl LocalSettings {
             "decide" => self.decide(params, &state, None),
             "update" => {
                 closed(params, &["expected_revision", "patch", "operation_key"])?;
-                validate_patch(&params["patch"])?;
+                let mut patch = params["patch"].clone();
+                let mut private_settings = BTreeMap::new();
+                if let Some(fields) = patch.as_object_mut() {
+                    for (key, _) in PRIVATE_BOOLEAN_PREFERENCES {
+                        if let Some(value) = fields.remove(key) {
+                            ensure(value.is_boolean(), "invalid_input", "桌面偏好设置无效。")?;
+                            private_settings.insert(key, value);
+                        }
+                    }
+                    if let Some(sound) = fields.remove(NOTIFICATION_SOUND) {
+                        ensure(valid_notification_sound(&sound), "invalid_input", "通知声音设置无效。")?;
+                        private_settings.insert(NOTIFICATION_SOUND, sound);
+                    }
+                    if let Some(commands) = fields.remove(TERMINAL_QUICK_COMMANDS) {
+                        ensure(valid_terminal_quick_commands(&commands), "invalid_input", "终端快捷命令格式无效或超出保存范围。")?;
+                        private_settings.insert(TERMINAL_QUICK_COMMANDS, commands);
+                    }
+                }
+                if private_settings.is_empty() || patch.as_object().is_none_or(|fields| !fields.is_empty()) {
+                    validate_patch(&patch)?;
+                }
                 let key = text(params, "operation_key")?;
                 ensure(
                     !key.is_empty() && key.len() <= 128,
@@ -881,7 +1055,10 @@ impl LocalSettings {
                     "本机设置已变化，请刷新后修改。",
                 )?;
                 let mut next = state.clone();
-                next["preferences"] = reading::apply(&next["preferences"], &params["patch"])?;
+                next["preferences"] = reading::apply(&next["preferences"], &patch)?;
+                for (key, value) in private_settings {
+                    next[key] = value;
+                }
                 Self::advance_execution_policy(&state, &mut next)?;
                 next["revision"] = json!(next["revision"].as_u64().unwrap() + 1);
                 self.store.transaction(&BTreeMap::from([

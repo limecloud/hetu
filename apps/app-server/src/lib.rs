@@ -6,6 +6,9 @@ use serde_json::{Value, json};
 use std::collections::BTreeMap;
 use std::io::{self, BufRead, Write};
 
+#[cfg(windows)]
+mod windows_notification_focus;
+
 pub const PROTOCOL_VERSION: &str = "1";
 pub const MAX_MESSAGE_BYTES: usize = 8 * 1024 * 1024;
 const MAX_BATCH: usize = 32;
@@ -135,6 +138,35 @@ impl Server {
                 Some(kernel) => kernel.request(params),
                 None => return Some(error(id.clone(), -32002, "连接未绑定作品。")),
             },
+            "desktop/notification_focus" if self.state == State::Ready && self.kernel.is_none() => {
+                if params != json!({}) {
+                    return Some(error(id.clone(), -32602, "系统专注状态查询不接受参数。"));
+                }
+                #[cfg(windows)]
+                let active = windows_notification_focus::active();
+                #[cfg(not(windows))]
+                let active = false;
+                json!({ "active": active })
+            }
+            "desktop/stage_terminal_runtime" if self.state == State::Ready && self.kernel.is_none() => {
+                let Some(profile) = params["profile"].as_str().filter(|value| !value.is_empty()) else {
+                    return Some(error(id.clone(), -32602, "缺少桌面配置目录。"));
+                };
+                let owner = params["owner"].as_str();
+                let pid = params["pid"].as_i64().and_then(|pid| i32::try_from(pid).ok());
+                let (Some(owner), Some(pid)) = (owner, pid) else {
+                    return Some(error(id.clone(), -32602, "终端运行时归属无效。"));
+                };
+                if params.as_object().is_none_or(|object| object.len() != 3) {
+                    return Some(error(id.clone(), -32602, "终端运行时参数无效。"));
+                }
+                match hetu_core::external_execution::stage_desktop_terminal_runtime(
+                    std::path::Path::new(profile), owner, pid,
+                ) {
+                    Ok(name) => json!({"name":name}),
+                    Err(failure) => return Some(error(id.clone(), -32006, &failure.message)),
+                }
+            }
             "model_service/host" if self.state == State::Ready => {
                 if !params.is_object()
                     || params.as_object().unwrap().len() != 2
@@ -194,6 +226,18 @@ impl Server {
                 match hetu_core::collaboration::default_directory() {
                     Ok(directory) => json!({"directory":directory}),
                     Err(e) => return Some(error(id.clone(), -32602, &e.message)),
+                }
+            }
+            "attachments/item-begin" | "attachments/item-scope" | "attachments/item-references"
+                if self.state == State::Ready =>
+            {
+                match hetu_core::external_execution::item_attachment_host(method, &params) {
+                    Ok(value) => value,
+                    Err(e) => {
+                        let mut reply = error(id.clone(), -32003, &e.message);
+                        reply["error"]["data"] = json!({"code":e.code});
+                        return Some(reply);
+                    }
                 }
             }
             "plugins/directory" if self.state == State::Ready => {

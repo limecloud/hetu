@@ -41,7 +41,7 @@ export function usePopoverMenus() {
       const path = event.composedPath();
       for (const menu of menus()) {
         const inside = path.includes(menu);
-        if (!inside || !menu.matches(".reading-menu, .editor-format-menu") && path.some(node => node instanceof Element && node.matches(".menu-panel button"))) close(menu, inside);
+        if (!inside || !menu.matches(".reading-menu, .editor-format-menu, [data-keep-open-on-action]") && path.some(node => node instanceof Element && node.matches(".menu-panel button"))) close(menu, inside);
       }
     }
     function focus(event: FocusEvent) {

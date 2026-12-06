@@ -16,6 +16,32 @@ function deferred() {
   return {promise,resolve};
 }
 
+test("只读取服务端为本版登记的剧本场次，未返回出处时停止读取", async () => {
+  const source = {
+    work_ref: {...work, kind:"drama", object_id:"drama_source"},
+    document_ref: {document_id:"doc_original", revision_id:"rev_original", sha256:"b".repeat(64)},
+    range: {byte_start:0, byte_end:20},
+  };
+  const inputs: unknown[] = [];
+  let authorized = true;
+  const folder = await mkdtemp(path.join(os.tmpdir(),"hetu-video-scene-"));
+  const review = new VideoReview(work, folder, new RecoveryStore(), async (action, input) => {
+    inputs.push({action, input});
+    return {status:"succeeded", data:action === "hetu.video.media.get"
+      ? {media:authorized ? {script_scene:source} : {}}
+      : {content:"第一个场次", next_offset:null}};
+  }, () => true);
+  const request = {media_ref:media, offset:4, work_ref:{...source.work_ref,object_id:"other_drama"}};
+  assert.equal((await review.scriptScene(request)).content, "第一个场次");
+  assert.deepEqual(inputs, [
+    {action:"hetu.video.media.get",input:{work_ref:work,media_ref:media}},
+    {action:"hetu.documents.scene_index",input:{work_ref:source.work_ref,...source.document_ref,scene_range:source.range,offset:4}},
+  ]);
+  authorized = false;
+  await assert.rejects(review.scriptScene(request), /没有可读取的剧本出处/);
+  assert.equal(inputs.length, 3);
+});
+
 for (const clear of [false,true]) test(`较早媒体核对迟到，不覆盖${clear?"已经清除的草稿":"最后输入的视频意见"}`,async()=>{
   const folder=await mkdtemp(path.join(os.tmpdir(),"hetu-video-draft-order-"));
   const firstLookup=deferred(),entered=deferred();let reads=0;

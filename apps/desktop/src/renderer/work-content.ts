@@ -5,7 +5,7 @@ export type DocumentGroup = { title: string; documents: any[]; episode_id?: stri
 /** 使用真实目录身份与顺序组织完整分页，未归入结构的稿件仍保留。 */
 export async function readWorkContent(
   work: WorkRef,
-  options: { includeDocuments?: boolean; active?: () => boolean; onSnapshot?: (snapshot: any) => void } = {},
+  options: { includeDocuments?: boolean; active?: () => boolean; onSnapshot?: (snapshot: any) => void | Promise<void> } = {},
 ): Promise<{
   summary: any;
   record: any;
@@ -21,7 +21,10 @@ export async function readWorkContent(
     return value;
   };
   const start = await read("hetu.works.get", { work_ref: work });
-  options.onSnapshot?.(start);
+  await options.onSnapshot?.(start);
+  if (!includeDocuments && work.kind === "novel")
+    return { ...start, documents: [], groups: [], project: undefined };
+
   const documents: any[] = [];
   let cursor: string | undefined;
   if (includeDocuments && work.kind !== "video")

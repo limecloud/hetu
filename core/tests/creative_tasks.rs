@@ -64,6 +64,216 @@ fn get(k: &Kernel, task: &Value) -> Value {
 }
 
 #[test]
+fn drama_change_impact_selects_one_fixed_plan_and_stops_on_a_new_script_revision() {
+    let (folder, author) = workspace();
+    let project = ok(call(&author, "drama.projects.create", json!({
+        "title":"夜访","mode":"original","operation_key":"impact-project"
+    })));
+    let episode = ok(call(&author, "drama.episodes.create", json!({
+        "project_ref":{"project_id":project["project"]["project_id"],"revision":1,"sha256":project["sha256"]},
+        "title":"第 4 集","plan":"门外的身份揭晓。","language_tag":"zh-CN","operation_key":"impact-episode"
+    })));
+    let document_id = &episode["episode"]["document_id"];
+    let original = ok(call(&author, "documents.get", json!({"document_id":document_id})));
+    let revision_id = &original["revision"]["revision_id"];
+    let target_ref = json!({"document_id":document_id,"revision_id":revision_id,"sha256":original["revision"]["sha256"]});
+    let preview = ok(call(&author, "creative_tasks.preview_prompt", json!({
+        "scope_ref":{"kind":"workspace","id":author.scope()},"task_kind":"drama_change_impact",
+        "work_ref":{"workspace_id":author.scope(),"kind":"drama","object_id":project["project"]["project_id"]},
+        "brief":"把真相从第 4 集移到第 6 集。","target_ref":target_ref,"client_adapter":"codex","language_tag":"zh-CN",
+        "input_refs":[{"kind":"document","document_id":document_id,"revision_id":revision_id}]
+    })));
+    assert_eq!(preview["output_contract"]["artifact_types"], json!(["outline"]));
+    let mut prepared = preview["prepare_input"].clone();
+    prepared["operation_key"] = json!("impact-task");
+    let task = ok(call(&author, "creative_tasks.prepare", prepared));
+    let agent = agent(folder.path(), false, &task);
+    let mut current = text_candidate("outline", "第 4 集揭晓。");
+    current["title"] = json!("维持第 4 集");
+    current["source_ref_indices"] = json!([0]);
+    current["impact_costs"] = json!({
+        "estimated":{"amount":"45.00","currency":"CNY","basis":"按隔离样本报价。","source_ref_index":0}
+    });
+    let mut proposed = text_candidate("outline", "推迟到第 6 集。第 5 集的反应镜头先试剪。");
+    proposed["title"] = json!("推迟到第 6 集");
+    proposed["source_ref_indices"] = json!([0]);
+    let single = submit_input(&task, json!([current]), "single-plan");
+    assert_eq!(call(&agent, "creative_tasks.submit_result", single)["error"]["code"], "invalid_input");
+    let pair = submit_input(&task, json!([current, proposed]), "two-plans");
+    let mut invalid_cost = pair.clone();
+    invalid_cost["operation_key"] = json!("invalid-cost-source");
+    invalid_cost["candidates"][0]["impact_costs"]["estimated"]["source_ref_index"] = json!(1);
+    assert_eq!(
+        call(&agent, "creative_tasks.submit_result", invalid_cost)["error"]["code"],
+        "hetu.invalid_source_ref"
+    );
+    let first = ok(call(&agent, "creative_tasks.submit_result", pair.clone()));
+    assert_eq!(ok(call(&agent, "creative_tasks.submit_result", pair.clone()))["submission_ref"], first["submission_ref"]);
+    let view = get(&author, &task);
+    assert_eq!(view["impact_sources"][0]["status"], "current");
+    assert_eq!(
+        view["submission"]["candidates"][0]["impact_costs"],
+        pair["candidates"][0]["impact_costs"]
+    );
+    assert!(view["submission"]["candidates"][1].get("impact_costs").is_none());
+    let choices = view["candidate_refs"].as_array().unwrap();
+    let mut choice = json!({"task_ref":task["task_ref"],"expected":view["expected"],
+        "candidate_refs":choices,"comment":"给观众多一集猜测。","operation_key":"choose-both"});
+    assert_eq!(call(&author, "interactions.save_selection", choice.clone())["error"]["code"], "invalid_input");
+    choice["candidate_refs"] = json!([choices[1]]);
+    choice["operation_key"] = json!("choose-one");
+    assert_eq!(ok(call(&author, "interactions.save_selection", choice.clone()))["effect"], "preference_only");
+    let target = json!({"kind":"candidate","candidate_ref":choices[1]});
+    let mut constraint = json!({
+        "task_ref":task["task_ref"],"expected_feedback_head":null,"intent":"preference",
+        "public_comment":"给观众多一集猜测。","target_refs":[target],"selected_refs":[target],
+        "future_constraint":{"scope":"夜访第 4 至第 6 集","rule":"第 6 集才揭晓门外人的身份。"},
+        "operation_key":"future-constraint"
+    });
+    assert_eq!(call(&agent, "task_feedback.save", constraint.clone())["error"]["code"], "forbidden");
+    let mut missing_scope = constraint.clone();
+    missing_scope["future_constraint"]["scope"] = json!("  ");
+    missing_scope["operation_key"] = json!("missing-constraint-scope");
+    assert_eq!(call(&author, "task_feedback.save", missing_scope)["error"]["code"], "invalid_input");
+    let saved_constraint = ok(call(&author, "task_feedback.save", constraint.clone()));
+    assert_eq!(saved_constraint["effect"], "feedback_and_resource_draft");
+    assert_eq!(ok(call(&author, "task_feedback.save", constraint.clone())), saved_constraint);
+    let resource_ref = &saved_constraint["feedback"]["future_resource_ref"];
+    let resource = ok(call(&author, "resources.get", json!({
+        "resource_id":resource_ref["resource_id"],"revision":resource_ref["revision"]
+    })));
+    assert_eq!(resource["sha256"], resource_ref["sha256"]);
+    assert_eq!(resource["resource"]["state"], "draft");
+    assert_eq!(resource["resource"]["work_ref"]["object_id"], project["project"]["project_id"]);
+    assert!(resource["resource"]["body"].as_str().unwrap().contains("夜访第 4 至第 6 集"));
+    let reopened = Kernel::open(json!({"workspace_path":folder.path(),"mode":"agent","task_id":task["task_ref"]["task_id"]})).unwrap();
+    let history = ok(call(&reopened, "task_feedback.list", json!({
+        "task_ref":task["task_ref"],"feedback_ref":saved_constraint["feedback_ref"]
+    })));
+    assert_eq!(history["feedback"][0]["feedback"]["future_constraint"], constraint["future_constraint"]);
+    assert_eq!(history["feedback"][0]["feedback"]["public_comment"], constraint["public_comment"]);
+    assert_eq!(history["feedback"][0]["feedback"]["future_resource_ref"], *resource_ref);
+    assert_eq!(call(&reopened, "resources.get", json!({
+        "resource_id":resource_ref["resource_id"],"revision":resource_ref["revision"]
+    }))["error"]["code"], "forbidden");
+    let script_only = json!({
+        "task_ref":task["task_ref"],"expected_feedback_head":saved_constraint["feedback_ref"],
+        "intent":"request_changes","public_comment":"本次只调整揭晓场的对白。",
+        "target_refs":[target],"selected_refs":[target],"reuse_clips":[],
+        "operation_key":"script-only-revision"
+    });
+    let script_feedback = ok(call(&author, "task_feedback.save", script_only.clone()));
+    assert_eq!(script_feedback["feedback"]["schema_version"], "1.4.0");
+    assert_eq!(script_feedback["feedback"]["reuse_clips"], json!([]));
+    assert_eq!(ok(call(&author, "task_feedback.save", script_only)), script_feedback);
+    let unchanged = ok(call(&author, "documents.get", json!({"document_id":document_id})));
+    assert_eq!(unchanged["revision"]["revision_id"], *revision_id);
+    ok(call(&author, "documents.save", json!({"document_id":document_id,"base_revision_id":revision_id,
+        "source_format":"fountain","content":"INT. 旧宅 - NIGHT\n\n门外有人。\n","operation_key":"change-baseline"})));
+    let latest = get(&author, &task);
+    assert_eq!(latest["impact_sources"][0]["status"], "changed");
+    assert_eq!(latest["submission_ref"], first["submission_ref"]);
+    assert_eq!(latest["decision"]["comment"], "给观众多一集猜测。");
+    choice["expected"] = latest["expected"].clone();
+    choice["operation_key"] = json!("stale-plan");
+    assert_eq!(call(&author, "interactions.save_selection", choice)["error"]["code"], "revision_conflict");
+    constraint["expected_feedback_head"] = script_feedback["feedback_ref"].clone();
+    constraint["operation_key"] = json!("stale-future-constraint");
+    assert_eq!(call(&author, "task_feedback.save", constraint)["error"]["code"], "revision_conflict");
+}
+
+#[test]
+fn new_impact_comparison_checks_both_episode_heads_and_replays_the_original_save() {
+    let (_folder, author) = workspace();
+    let work = ok(call(&author, "drama.projects.create", json!({
+        "title":"雾港","mode":"original","operation_key":"comparison-project"
+    })));
+    let project_id = &work["project"]["project_id"];
+    let work_ref = json!({"workspace_id":author.scope(),"kind":"drama","object_id":project_id});
+    let mut originals = Vec::new();
+    for title in ["渡口", "门口"] {
+        let project = ok(call(&author, "drama.projects.get", json!({"project_id":project_id})));
+        let episode = ok(call(&author, "drama.episodes.create", json!({
+            "project_ref":{"project_id":project_id,"revision":project["project"]["revision"],"sha256":project["sha256"]},
+            "title":title,"language_tag":"zh-CN","operation_key":title
+        })));
+        let document_id = &episode["episode"]["document_id"];
+        let original = ok(call(&author, "documents.get", json!({"document_id":document_id})));
+        originals.push(json!({"document_id":document_id,"revision_id":original["revision"]["revision_id"],
+            "sha256":original["revision"]["sha256"]}));
+    }
+    let comparison = |originals: &[Value]| json!({
+        "scope_ref":{"kind":"workspace","id":author.scope()},"work_ref":work_ref,
+        "task_kind":"drama_change_impact","brief":"第 6 集揭晓，先保留悬念。","target_ref":originals[0],
+        "client_adapter":"codex","language_tag":"zh-CN",
+        "input_refs":originals.iter().map(|doc| json!({"kind":"document","document_id":doc["document_id"],
+            "revision_id":doc["revision_id"]})).collect::<Vec<_>>()
+    });
+    let preview = |input| ok(call(&author, "creative_tasks.preview_prompt", input))["prepare_input"].clone();
+    let mut first = preview(comparison(&originals));
+    first["operation_key"] = json!("original-comparison");
+    let original_task = ok(call(&author, "creative_tasks.prepare", first.clone()));
+    for index in [0, 1] {
+        let before = comparison(&originals);
+        let mut pending = preview(before.clone());
+        pending["operation_key"] = json!(format!("pending-comparison-{index}"));
+        let saved = ok(call(&author, "documents.save", json!({
+            "document_id":originals[index]["document_id"],"base_revision_id":originals[index]["revision_id"],
+            "source_format":"fountain","content":"EXT. 渡口 - NIGHT\n\n江岚收起半封旧信。\n",
+            "operation_key":format!("advance-episode-{index}")
+        })));
+        assert_eq!(call(&author, "creative_tasks.preview_prompt", before)["error"]["code"], "revision_conflict");
+        assert_eq!(call(&author, "creative_tasks.prepare", pending)["error"]["code"], "revision_conflict");
+        originals[index]["revision_id"] = saved["revision"]["revision_id"].clone();
+        originals[index]["sha256"] = saved["revision"]["sha256"].clone();
+    }
+    assert_eq!(ok(call(&author, "creative_tasks.list", json!({"work_ref":work_ref})))["tasks"].as_array().unwrap().len(), 1);
+    assert_eq!(ok(call(&author, "creative_tasks.prepare", first)), original_task);
+    assert_eq!(get(&author, &original_task)["impact_sources"], json!([
+        {"source_index":0,"status":"changed"},{"source_index":1,"status":"changed"}
+    ]));
+    let content = ok(call(&author, "documents.get", json!({
+        "document_id":originals[0]["document_id"]
+    })));
+    let quote = "收起半封旧信";
+    let start = content["content"].as_str().unwrap().find(quote).unwrap();
+    let focus = json!({"byte_start":start,"byte_end":start + quote.len(),"quote":quote});
+    assert!(get(&author, &original_task)["request"].get("focus_range").is_none());
+    let mut selected = comparison(&originals);
+    selected["focus_range"] = focus.clone();
+    for (field, invalid) in [
+        ("quote", json!("捡起半封旧信")),
+        ("byte_start", json!(start + 1)),
+    ] {
+        let mut input = selected.clone();
+        input["focus_range"][field] = invalid;
+        assert_eq!(
+            call(&author, "creative_tasks.preview_prompt", input)["error"]["code"],
+            "hetu.invalid_source_ref"
+        );
+    }
+    let mut unrelated = selected.clone();
+    unrelated["task_kind"] = json!("drama_draft");
+    assert_eq!(call(&author, "creative_tasks.preview_prompt", unrelated)["error"]["code"], "invalid_input");
+    let mut fresh = preview(selected);
+    fresh["operation_key"] = json!("current-comparison");
+    let mut invalid = fresh.clone();
+    invalid["focus_range"] = json!({"byte_start":start,"byte_end":start,"quote":""});
+    assert_eq!(call(&author, "creative_tasks.prepare", invalid)["error"]["code"], "hetu.invalid_source_ref");
+    let current_task = ok(call(&author, "creative_tasks.prepare", fresh.clone()));
+    let current = get(&author, &current_task);
+    assert_eq!(current["request"]["focus_range"], focus);
+    assert_eq!(current["request"]["edit_scope"], Value::Null);
+    assert_eq!(current["impact_sources"], json!([
+        {"source_index":0,"status":"current"},{"source_index":1,"status":"current"}
+    ]));
+    let mut altered = fresh.clone();
+    altered["focus_range"] = json!({"byte_start":start,"byte_end":start + "收起".len(),"quote":"收起"});
+    assert_eq!(call(&author, "creative_tasks.prepare", altered)["error"]["code"], "idempotency_conflict");
+    assert_eq!(ok(call(&author, "creative_tasks.prepare", fresh)), current_task);
+}
+
+#[test]
 fn cli_contract_and_persisted_legacy_request_are_both_readable() {
     let (folder, author) = workspace();
     let task = prepare(&author, "chapter_draft", json!([]), None);
@@ -210,6 +420,16 @@ fn revision_patches_enforce_utf8_ranges_keep_other_text_and_never_touch_author_d
         original.replacen("灯亮了", "灯影轻晃", 1)
     );
     assert!(actual["submission"]["candidates"][0]["draft_ref"]["draft_id"].is_string());
+    let compact = ok(call(
+        &agent,
+        "creative_tasks.get",
+        json!({"task_ref": task["task_ref"], "detail": "review",
+            "submission_id": result["submission_ref"]["submission_id"]}),
+    ));
+    let projected = &compact["submission"]["candidates"][0];
+    assert_eq!(projected["patches"], candidate["patches"]);
+    assert!(projected.get("content").is_none());
+    assert_eq!(projected["content_read_action"], "hetu.creative_tasks.read_candidate");
     let unchanged = ok(call(&k, "documents.get", json!({"document_id":doc_id})));
     assert_eq!(unchanged["content"], original);
     assert_eq!(unchanged["document"]["current_revision_id"], *rev);

@@ -333,6 +333,73 @@ pub mod fs {
             .rename(leaf(source)?, &directory(to)?, leaf(target)?)
             .map_err(Into::into)
     }
+    pub fn rename_verified_no_replace(
+        from: &File,
+        to: &File,
+        name: &str,
+        expected_identity: &str,
+        alias: bool,
+    ) -> crate::domain::Result<bool> {
+        use cap_std::fs::OpenOptionsExt as _;
+        use std::{mem::{offset_of, size_of}, os::windows::io::AsRawHandle};
+        use windows_sys::Win32::{Foundation::{ERROR_ACCESS_DENIED, ERROR_LOCK_VIOLATION, ERROR_SHARING_VIOLATION},
+            Storage::FileSystem::{DELETE, FILE_ATTRIBUTE_DIRECTORY, FILE_READ_ATTRIBUTES, FILE_RENAME_INFO, FileRenameInfo, SetFileInformationByHandle}};
+
+        let leaf = leaf(name)?;
+        let from = directory(from)?;
+        let to_dir = directory(to)?;
+        let mut options = OpenOptions::new();
+        options.access_mode(DELETE | FILE_READ_ATTRIBUTES);
+        options.custom_flags(FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT);
+        options.follow(FollowSymlinks::No);
+        let open_source = || from.open_with(&leaf, &options).map(|file| file.into_std());
+        let destination_exists = || match to_dir.symlink_metadata(&leaf) {
+            Ok(_) => Ok(true),
+            Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(false),
+            Err(error) => Err(error),
+        };
+
+        let name: Vec<u16> = name.encode_utf16().collect();
+        let name_bytes = name.len() * size_of::<u16>();
+        let size = size_of::<FILE_RENAME_INFO>() + name_bytes;
+        let mut buffer = vec![0usize; size.div_ceil(size_of::<usize>())];
+        let info = buffer.as_mut_ptr().cast::<FILE_RENAME_INFO>();
+        // 布局与 Win32 结构一致。目标名称相对于已打开的目录句柄解析。
+        unsafe {
+            (*info).RootDirectory = to.as_raw_handle();
+            (*info).FileNameLength = name_bytes as u32;
+            info.cast::<u8>().add(offset_of!(FILE_RENAME_INFO, FileName)).cast::<u16>()
+                .copy_from_nonoverlapping(name.as_ptr(), name.len());
+        }
+
+        for retry in [50, 100, 150, 200, 250, 0] {
+            if destination_exists()? { return Ok(false); }
+            let result = open_source().and_then(|file| {
+                let identity = metadata(&file)?;
+                let attributes = identity.file_attributes();
+                let reparse = attributes & FILE_ATTRIBUTE_REPARSE_POINT != 0;
+                if attributes & FILE_ATTRIBUTE_DIRECTORY == 0 || reparse != alias ||
+                    expected_identity != format!("{}:{}", identity.dev(), identity.ino()) {
+                    return Ok(false);
+                }
+                // 源与目标目录句柄在调用期间存活。ReplaceIfExists 为零，保留并发创建的目标。
+                if unsafe { SetFileInformationByHandle(file.as_raw_handle(), FileRenameInfo, info.cast(), size as u32) } != 0 {
+                    return Ok(true);
+                }
+                Err(io::Error::last_os_error())
+            });
+            match result {
+                Ok(published) => return Ok(published),
+                Err(error) if error.kind() == io::ErrorKind::NotFound || destination_exists()? => return Ok(false),
+                Err(error) if retry > 0 && error.raw_os_error().is_some_and(|code| matches!(code as u32,
+                    ERROR_SHARING_VIOLATION | ERROR_LOCK_VIOLATION | ERROR_ACCESS_DENIED)) => {
+                    std::thread::sleep(std::time::Duration::from_millis(retry));
+                }
+                Err(error) => return Err(error.into()),
+            }
+        }
+        unreachable!()
+    }
     pub fn linkat(
         from: &File,
         source: impl AsRef<Path>,

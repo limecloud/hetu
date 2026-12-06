@@ -1,4 +1,5 @@
 .external-runtime-panel { position:absolute; inset:0; z-index:4; display:flex; flex-direction:column; min-width:0; min-height:0; width:100%; height:100%; padding:0; border:0; border-radius:0; background:var(--page); color:var(--ink); font-size:13px; outline:none; }
+.external-runtime-panel[hidden] { display:none; }
 .external-runtime-panel .icon-button { width:26px; height:26px; min-height:26px; min-width:26px; padding:5px; border:0; background:transparent; }
 .external-runtime-body { display:flex; flex:1; min-height:0; min-width:0; padding:0; overflow:hidden; }
 .external-runtime-error,.external-runtime-recovery { flex-shrink:0; margin:0; padding:8px 12px; font-size:12px; border-bottom:.5px solid var(--line); }
@@ -76,7 +77,7 @@
 .bot-settings-link > svg:last-child { margin-left:auto; }
 .bot-inspector-body:has(> .bot-settings-content) { padding:0; }
 .bot-settings-content { min-width:0; }
-.bot-settings-screen { display:flex; flex-direction:column; gap:12px; min-width:0; padding:14px 12px 24px; }
+.bot-settings-screen { display:flex; flex-direction:column; gap:18px; min-width:0; padding:14px 12px 24px; }
 .bot-settings-content { container-type:inline-size; }
 .bot-settings-path { position:sticky; top:0; z-index:2; display:flex; align-items:center; gap:4px; min-height:44px; margin:0; padding:0 10px 0 6px; border-bottom:.5px solid var(--line); background:var(--surface); color:var(--muted); font-size:13px; }
 .bot-settings-path > span { min-width:0; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
@@ -109,6 +110,9 @@
 .bot-setting-row:only-of-type { border-radius:10px; }
 .bot-setting-row > svg { flex-shrink:0; }
 .bot-setting-row strong { font-weight:400; }
+.bot-notification-row > div { min-width:0; padding-block:4px; }
+.bot-notification-row small { display:block; color:var(--muted); font-size:12px; }
+.bot-notification-row [role=switch] { flex-shrink:0; }
 .bot-permission-option { padding-top:10px; padding-bottom:10px; font-weight:400; }
 .bot-permission-option:first-child { border-radius:10px 10px 0 0; }
 .bot-permission-option:not(:first-child):not(:last-child) { border-radius:0; }

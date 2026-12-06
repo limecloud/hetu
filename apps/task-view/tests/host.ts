@@ -126,7 +126,7 @@ bridge.onreadresource = async params => {
   return { contents: [{ uri: params.uri, mimeType: "application/json", text: JSON.stringify(result) }] };
 };
 bridge.oninitialized = () => {
-  if ((current.structuredContent as { data?: { app?: unknown } }).data?.app) {
+  if (window.workbenchMode || (current.structuredContent as { data?: { app?: unknown } }).data?.app) {
     bridge.sendToolInput({ arguments: {} }); bridge.sendToolResult(current); return;
   }
   if (window.operationInput) {

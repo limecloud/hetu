@@ -165,6 +165,65 @@ fn stale_selection_changed_files_and_removed_drafts_are_protected() {
     assert!(root.path().join("agent-sessions/codex-live.json").exists());
 }
 #[test]
+fn removed_attachment_drafts_survive_storage_cleanup_in_every_projection() {
+    let root = tempfile::tempdir().unwrap();
+    let service = LocalSettings::open(&root.path().join("LocalSettings")).unwrap();
+    let record = json!({"schema_version":1,"session_id":"codex-1234567890123456","draft":"","gui_draft":"","tui_draft":"","messages":[],"tools":[]});
+    let mut protected = Vec::new();
+    for (index, attachments) in [
+        json!([{"attachment_id":"image-draft","kind":"image"}]),
+        json!([{"attachment_id":"file-draft","kind":"file"}]),
+        Value::Null,
+        json!({}),
+    ]
+    .iter()
+    .enumerate()
+    {
+        for location in ["current", "thread", "archive", "archive-thread"] {
+            let mut value = record.clone();
+            match location {
+                "thread" => {
+                    value["threads"] = json!({"original-thread":record});
+                    value["threads"]["original-thread"]["gui_attachments"] = attachments.clone();
+                }
+                "archive" => {
+                    value["context_archives"] = json!([{"projection":record,"threads":{}}]);
+                    value["context_archives"][0]["projection"]["gui_attachments"] =
+                        attachments.clone();
+                }
+                "archive-thread" => {
+                    value["context_archives"] =
+                        json!([{"projection":record,"threads":{"archived-thread":record}}]);
+                    value["context_archives"][0]["threads"]["archived-thread"]["gui_attachments"] =
+                        attachments.clone();
+                }
+                _ => value["gui_attachments"] = attachments.clone(),
+            }
+            let path = format!("agent-sessions/removed/codex-attachment-{index}-{location}.json");
+            let bytes = serde_json::to_vec(&value).unwrap();
+            write(root.path(), &path, &bytes);
+            protected.push((path, bytes));
+        }
+    }
+    let mut empty = record.clone();
+    empty["gui_attachments"] = json!([]);
+    empty["threads"] = json!({"empty-thread":empty.clone()});
+    empty["context_archives"] = json!([{"projection":record,"threads":{"archived-empty":record}}]);
+    let cleanable = "agent-sessions/removed/codex-empty-attachments.json";
+    write(root.path(), cleanable, &serde_json::to_vec(&empty).unwrap());
+    let scan = data(call(&service, "inspect_storage", json!({})));
+    assert_eq!(scan["candidates"].as_array().unwrap().len(), 1, "{scan}");
+    assert_eq!(scan["candidates"][0]["path"], cleanable);
+    let plan = prepare(&service, "attachment-protection");
+    approve(&service, &plan);
+    let done = data(execute(&service, &plan));
+    assert_eq!(done["result"]["deleted_count"], 1);
+    assert!(!root.path().join(cleanable).exists());
+    for (path, bytes) in protected {
+        assert_eq!(fs::read(root.path().join(path)).unwrap(), bytes);
+    }
+}
+#[test]
 fn staged_crash_recovers_original_item_and_preserves_replacement_source() {
     let root = tempfile::tempdir().unwrap();
     let settings = root.path().join("LocalSettings");

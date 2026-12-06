@@ -31,6 +31,9 @@ fn removed_record(value: &Value) -> bool {
             && ["draft", "gui_draft", "tui_draft"]
                 .iter()
                 .all(|key| value.get(*key).is_none_or(|v| v.as_str() == Some("")))
+            && value
+                .get("gui_attachments")
+                .is_none_or(|v| v.as_array().is_some_and(Vec::is_empty))
             && value["pending_request"].is_null()
             && value
                 .get("requests")
@@ -54,14 +57,24 @@ fn removed_record(value: &Value) -> bool {
                 })
             })
     }
+    fn threads(value: &Value) -> bool {
+        value.get("threads").is_none_or(|v| {
+            v.as_object()
+                .is_some_and(|threads| threads.values().all(projection))
+        })
+    }
     value["schema_version"] == 1
         && value["session_id"]
             .as_str()
             .is_some_and(|id| id.starts_with("codex-") || id.starts_with("terminal-"))
         && projection(value)
-        && value.get("threads").is_none_or(|v| {
-            v.as_object()
-                .is_some_and(|threads| threads.values().all(projection))
+        && threads(value)
+        && value.get("context_archives").is_none_or(|v| {
+            v.as_array().is_some_and(|archives| {
+                archives.iter().all(|archive| {
+                    archive.is_object() && projection(&archive["projection"]) && threads(archive)
+                })
+            })
         })
 }
 impl LocalSettings {

@@ -19,6 +19,12 @@ export interface InstallationState {
   operations?: Record<string, { input_sha256: string; result: unknown; authorization_note: string; client_adapter: string }>;
 }
 
+export function installedPackageIdentity(state: InstallationState, id: string): InstalledPackageIdentity {
+  const entry = state.packages.find(item => !item.removed && item.manifest?.id === id);
+  if (!entry?.manifest) throw new PluginInvocationRejected("插件未安装。");
+  return { manifest: entry.manifest, sha256: entry.sha256 };
+}
+
 /** 展示目录保留已卸载及不可用包，读取既有成果不需要加载其代码。 */
 export function pluginSummaries(host: PluginHost, state: InstallationState) {
   const describe = (manifest: PluginPackage["manifest"]) => ({
@@ -176,11 +182,7 @@ export class PluginInstallations {
       if (input.action === "install") {
         try { pkg = await PluginPackage.inspect(input.package_directory); }
         catch (error) { throw new PluginInvocationRejected(error instanceof Error ? error.message : "插件包无法读取。"); }
-      } else {
-        const installed = state.packages.find(item => !item.removed && item.manifest?.id === input.plugin_id);
-        if (!installed?.manifest) throw new PluginInvocationRejected("插件未安装。");
-        pkg = { manifest: installed.manifest, sha256: installed.sha256 };
-      }
+      } else pkg = installedPackageIdentity(state, input.plugin_id);
       if (pkg.sha256 !== input.package_sha256) throw new PluginInvocationRejected("操作与已选择的插件包摘要不一致。");
       const affected = new Set<string>();
       if (input.action !== "install" || state.packages.some(item => !item.removed && item.manifest?.id === pkg.manifest.id)) affected.add(pkg.manifest.id);

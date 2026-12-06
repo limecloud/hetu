@@ -1,0 +1,72 @@
+.bot-share-preview {
+  display: grid;
+  min-width: 0;
+  gap: 18px;
+}
+.bot-share-preview > header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.bot-share-preview > header h4 {
+  margin: 0;
+  font-size: 14px;
+}
+.bot-share-preview .bot-share-row {
+  min-height: 44px;
+}
+.bot-share-preview .bot-share-row strong {
+  margin-inline-end: auto;
+}
+.bot-share-preview .bot-share-row span:not(.bot-setting-icon) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.bot-share-preview .bot-share-choice > button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  text-align: start;
+}
+.bot-share-preview .bot-share-choice input {
+  accent-color: var(--agent-workbench-primary);
+}
+.bot-share-preview article {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.bot-share-preview pre {
+  margin: 8px 0 0;
+  font-size: 12px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+}
+.bot-share-preview .bot-share-list {
+  display: grid;
+  gap: 8px;
+  padding-inline-start: 24px;
+  overflow-wrap: anywhere;
+}
+.bot-share-publish {
+  display: grid;
+  gap: 12px;
+  justify-items: start;
+  min-width: 0;
+}
+.bot-share-publish label {
+  display: grid;
+  gap: 6px;
+  width: 100%;
+}
+.bot-share-publish input {
+  width: 100%;
+  min-width: 0;
+}
+.bot-share-publish-actions button + button {
+  margin-inline-start: 8px;
+}

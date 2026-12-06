@@ -1,6 +1,6 @@
 import React,{useCallback,useEffect,useLayoutEffect,useRef,useState} from "react";
 import ReactMarkdown from "react-markdown";
-import remarkGfm from "remark-gfm";
+import {agentMarkdownPlugins} from "./agent-markdown.ts";
 import type {BotHomeFile} from "../shared/bot-home.ts";
 import {desktop} from "./bridge.ts";
 import {registerBotSettingsGuard} from "./bot-name-inline.tsx";
@@ -10,7 +10,7 @@ import {IconButton} from "@hetu/workbench-ui";
 
 type EditorState={base?:BotHomeFile;current?:BotHomeFile;draft:string;reading:boolean;error:string};
 const same=(a?:BotHomeFile,b?:BotHomeFile)=>JSON.stringify(a?.file_ref)===JSON.stringify(b?.file_ref)&&JSON.stringify(a?.bot_ref)===JSON.stringify(b?.bot_ref);
-export function BotHomeDocument({botId,path,revision,onEditing,onBack,workspace=false,registerFlush}:{botId:string;path:string;revision:string;onEditing?(editing:boolean):void;onBack?():void;workspace?:boolean;registerFlush?(check:()=>Promise<void>):()=>void}){
+export function BotHomeDocument({botId,path,revision,onEditing,onBack,workspace=false,registerFlush,focusOnLoad=true}:{botId:string;path:string;revision:string;onEditing?(editing:boolean):void;onBack?():void;workspace?:boolean;registerFlush?(check:()=>Promise<void>):()=>void;focusOnLoad?:boolean}){
  const [state,setState]=useState<EditorState>({draft:"",reading:true,error:""}),[mode,setMode]=useState<"read"|"edit">("read");
  const client=useBotHomeClient(),source=useRef(state),live=useRef(true),ticket=useRef(0),focusWhenReady=useRef(false),editor=useRef<HTMLTextAreaElement>(null),pendingSave=useRef<Promise<void>>(),saveAction=useRef<()=>Promise<void>>();source.current=state;
  const update=useCallback((change:(state:EditorState)=>EditorState)=>{const next=change(source.current);source.current=next;if(live.current)setState(next);},[]);
@@ -18,9 +18,9 @@ export function BotHomeDocument({botId,path,revision,onEditing,onBack,workspace=
   const epoch=++ticket.current;update(value=>({...value,reading:true}));
   try{const value=await readBotHomeFile(botId,path);if(!live.current||epoch!==ticket.current)return;
    const initial=!source.current.base;update(state=>{const clean=!state.base||state.draft===state.base.content||state.draft===value.content;return {...state,current:value,...(clean?{base:value,draft:value.content}:{}),reading:false,error:""};});
-   if(initial){const editing=workspace||!value.content.trim();setMode(editing?"edit":"read");if(editing)focusWhenReady.current=true;}
+   if(initial){const editing=workspace||!value.content.trim();setMode(editing?"edit":"read");if(editing&&focusOnLoad)focusWhenReady.current=true;}
   }catch(error){if(live.current&&epoch===ticket.current)update(value=>({...value,reading:false,error:(error as Error).message}));}
- },[botId,path,update,workspace]);
+ },[botId,path,update,workspace,focusOnLoad]);
  useEffect(()=>{live.current=true;void reload();return()=>{live.current=false;ticket.current++;};},[reload,revision]);
  const conflict=!!state.base&&!!state.current&&!same(state.base,state.current)&&state.draft!==state.base.content;
  const dirty=!!state.base&&state.draft!==state.base.content;
@@ -58,7 +58,7 @@ export function BotHomeDocument({botId,path,revision,onEditing,onBack,workspace=
    {conflict&&<div className="bot-home-conflict" role="alert"><p>此文稿已另处保存。当前编辑已保留。</p><button type="button" disabled={client.busy||!!client.pending} onClick={useCurrent}>使用当前版本</button><button type="button" disabled={client.busy||!!client.pending} onClick={()=>void keepMine()}>保留我的编辑</button></div>}
    <div className="bot-home-paper" data-mode={conflict?"edit":mode}>
     <header><code>{path}</code>{!workspace&&<IconButton icon="external-link" label="作为文件打开" disabled={client.busy||!!client.pending} onClick={()=>void openAsFile()}/>}<span className="bot-home-save-state" role="status">{client.busy?"正在保存…":client.pending?"结果待核对":dirty?"未保存":"已保存"}</span><div role="tablist" aria-label="文稿显示方式" onKeyDown={navigateBotHomeTabs}><button type="button" role="tab" tabIndex={!conflict&&mode==="read"?0:-1} aria-selected={!conflict&&mode==="read"} disabled={conflict} onClick={()=>void enterRead()}>阅读</button><button type="button" role="tab" tabIndex={conflict||mode==="edit"?0:-1} aria-selected={conflict||mode==="edit"} disabled={state.base.read_only} onClick={enterEdit}>编辑</button></div></header>
-    {conflict||mode==="edit"?<textarea ref={editor} aria-label={path==="SOUL.md"?"Bot 灵魂文稿":"主题笔记文稿"} value={state.draft} readOnly={state.base.read_only||!!client.pending} spellCheck={false} onFocus={()=>void reload()} onChange={event=>update(value=>({...value,draft:event.target.value,error:""}))} onBlur={()=>{if(!conflict&&!client.pending)void flush().catch(()=>{});}}/>:<div className="bot-home-preview" tabIndex={0} onDoubleClick={()=>{if(!state.base?.read_only)enterEdit();}}><ReactMarkdown remarkPlugins={[remarkGfm]} skipHtml components={{img:({alt})=><span>{alt||"图片"}</span>,a:({href,children})=>href&&/^https?:\/\//i.test(href)?<a href={href} onClick={event=>{event.preventDefault();void desktop.agentSession("open_link",{url:href}).catch(error=>update(value=>({...value,error:error.message})));}}>{children}</a>:<span>{children}</span>}}>{state.draft||"尚无内容。"}</ReactMarkdown></div>}
+    {conflict||mode==="edit"?<textarea ref={editor} aria-label={path==="SOUL.md"?"Bot 灵魂文稿":"主题笔记文稿"} value={state.draft} readOnly={state.base.read_only||!!client.pending} spellCheck={false} onFocus={()=>void reload()} onChange={event=>update(value=>({...value,draft:event.target.value,error:""}))} onBlur={()=>{if(!conflict&&!client.pending)void flush().catch(()=>{});}}/>:<div className="bot-home-preview" tabIndex={0} onDoubleClick={()=>{if(!state.base?.read_only)enterEdit();}}><ReactMarkdown remarkPlugins={agentMarkdownPlugins} skipHtml components={{img:({alt})=><span>{alt||"图片"}</span>,a:({href,children})=>href&&/^https?:\/\//i.test(href)?<a href={href} onClick={event=>{event.preventDefault();void desktop.agentSession("open_link",{url:href}).catch(error=>update(value=>({...value,error:error.message})));}}>{children}</a>:<span>{children}</span>}}>{state.draft||"尚无内容。"}</ReactMarkdown></div>}
     <footer><span>{state.draft?state.draft.split(/\r?\n/).length:0} 行，{state.draft.trim()?state.draft.trim().split(/\s+/).length:0} 词</span>{mode==="read"&&!state.base.read_only&&<span>双击编辑</span>}</footer>
    </div>
   </>}

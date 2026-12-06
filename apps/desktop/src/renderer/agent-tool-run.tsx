@@ -18,7 +18,7 @@ function ToolItem({tool,onCopy}:{tool:AgentTool;onCopy(text:string):void}){
  </div>;
 }
 
-/** 与Orca一样收拢连续过程，折叠不改变调用、回执或真实失败。 */
+/** 收拢连续过程，折叠不改变调用、回执或真实失败。 */
 export function AgentToolRun({id,tools,active,live,onCopy,onInspect}:{id:string;tools:AgentTool[];active:boolean;live:boolean;onCopy(text:string):void;onInspect():void}){
  const [view,setView]=useState<ToolView>(()=>views.get(id)??{open:false,count:PAGE}),panelId=useId(),root=useRef<HTMLDivElement>(null),anchor=useRef<{id:string;offset:number}>();
  const savedEnd=view.end?tools.findIndex(tool=>tool.id===view.end):-1,end=savedEnd<0?tools.length:savedEnd+1,start=Math.max(0,end-view.count);

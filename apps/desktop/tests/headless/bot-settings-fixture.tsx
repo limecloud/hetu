@@ -24,7 +24,7 @@ const engines:AgentEngine[]=[{id:"codex",name:"Codex",available:true,chat:true,m
 function Fixture(){
   const inspectorMode=new URLSearchParams(location.search).get("surface")==="home";
   const [bot,setBot]=useState("first"),[names,setNames]=useState({first:"资料助手",second:"另一位助手"}),[busy,setBusy]=useState(false),[visible,setVisible]=useState(true),[view,setView]=useState<"home"|"history"|"settings">(inspectorMode?"home":"settings");
-  const [activity,setActivity]=useState<{session?:string;pending:boolean;status:string}>({pending:false,status:"active"});
+  const [activity,setActivity]=useState<{session?:string;pending:boolean;status:string;terminalWaiting?:boolean}>({pending:false,status:"active"});
   const [permissions,setPermissions]=useState<Record<string,AgentPermissionMode|null>>({}),[provider,setProvider]=useState("codex");
   const [revision,setRevision]=useState(1);
   const selected={bot_ref:{bot_id:bot,revision},bot:{status:activity.status,config:{name:names[bot as keyof typeof names],purpose:"核对原始资料，保留作者选择。",permission_mode:permissions[bot],execution:{provider_id:provider,surface:"gui",model_id:"gpt-6.1-sol",reasoning_effort:"xhigh"}}}};
@@ -37,7 +37,7 @@ function Fixture(){
     async close(){await Promise.all([...closeHandlers].map(handler=>handler()));setVisible(false);},
     async leave(){await flushBotNames();setVisible(false);},
     theme(value:string){document.documentElement.dataset.effectiveAppearance=value;},
-    activity(session?:string,pending=false,status="active"){setActivity({session,pending,status});},
+    activity(session?:string,pending=false,status="active",terminalWaiting=false){setActivity({session,pending,status,terminalWaiting});},
     provider(value:string){setProvider(value);},
     permission(value:AgentPermissionMode|null){setPermissions(current=>({...current,[bot]:value}));},
     revision(value:number){setRevision(value);},
@@ -66,7 +66,7 @@ function Fixture(){
     }finally{setBusy(false);}
   };
   return <>
-    <main style={{width:"min(100%,480px)"}}>{visible&&(inspectorMode?<BotInspector selected={selected} session={activity.session?{state:activity.session}:undefined} sessions={[]} engines={engines} view={view} onView={setView} onClose={()=>setVisible(false)} onOpenSession={async()=>{}} onSave={save} onStatus={async method=>setActivity(current=>({...current,status:method==="pause"?"paused":"active"}))} requests={activity.pending?[{id:"approval-original",title:"批准当前原请求"}]:[]} onRequest={item=>state.openedRequests.push(item.id)} busy={busy} notify={message=>state.notices.push(message)}/>:<BotSettingsContent key={bot} selected={selected} engines={engines} busy={busy} onSave={save} onStatus={async()=>{}} onBack={()=>setView("home")} notify={message=>state.notices.push(message)} loadModels={models} onEditing={value=>{state.editing=value;}}/>)}</main>
+    <main style={{width:"min(100%,480px)"}}>{visible&&(inspectorMode?<BotInspector selected={selected} session={activity.session?{state:activity.session,terminal_waiting:activity.terminalWaiting}:undefined} sessions={[]} engines={engines} view={view} onView={setView} onClose={()=>setVisible(false)} onOpenSession={async()=>{}} onSave={save} onStatus={async method=>setActivity(current=>({...current,status:method==="pause"?"paused":"active"}))} requests={activity.pending?[{id:"approval-original",title:"批准当前原请求"}]:[]} onRequest={item=>state.openedRequests.push(item.id)} busy={busy} notify={message=>state.notices.push(message)}/>:<BotSettingsContent key={bot} selected={selected} engines={engines} busy={busy} onSave={save} onStatus={async()=>{}} onBack={()=>setView("home")} notify={message=>state.notices.push(message)} loadModels={models} onEditing={value=>{state.editing=value;}}/>)}</main>
     <button id="outside">其他操作</button><output>{view}</output>
     <dialog open className="bot-create-dialog" style={{position:"static",marginTop:32}} aria-label="创建表单样式"><div className="bot-create-name"><span className="bot-avatar">新</span><input aria-label="创建名称" defaultValue="新助手"/></div></dialog>
   </>;

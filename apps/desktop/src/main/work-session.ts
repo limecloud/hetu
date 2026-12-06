@@ -126,10 +126,14 @@ export function createWorkSession(ref: WorkRef, selectedServer: AppServer, ports
       "desktop:tasks",
       (method: string, ref?: TaskRef, params?: any) => {
         if (!taskReview) throw new Error("请先选择当前作品。");
-        if (method === "list") return taskReview.list(params?.cursor);
+        if (method === "list") return taskReview.list(params?.cursor, params?.target_document_id);
+        if (method === "revision_target") return taskReview.revisionTarget(params);
         if (!ref) throw new Error("缺少确切任务引用。");
         if (method === "assessment") return taskReview.assess(ref,params);
         if (method === "continuation") return taskReview.continuation(ref,params);
+        if (method === "clip") return taskReview.clip(ref, params).then(async clip => ({
+          ...await media.open(clip.assetRef, clip.workRef), title: clip.title, start: clip.start, end: clip.end,
+        }));
         if (method === "journal") return taskReview.journal(ref);
         if (method === "recover") return taskReview.recover(ref);
         if (method === "call")
@@ -214,6 +218,7 @@ export function createWorkSession(ref: WorkRef, selectedServer: AppServer, ports
       const current = videoReview;
       if (!current) throw new Error("请选择当前视频作品。");
       if (["list", "media", "feedback", "delivery", "decision_history"].includes(method)) return current.read(method, input);
+      if (method === "script_scene") return current.scriptScene(input);
       if (method === "save_feedback") {return current.saveFeedback(input);}
       if (method === "journal") return current.journal();
       if (method === "recover") return current.recover();
@@ -305,18 +310,18 @@ export function createWorkSession(ref: WorkRef, selectedServer: AppServer, ports
       if (method === "restore_move") return current.restoreMove(input.document_id, input.move_ref);
       if (method === "adoption_options")
         return current.adoptionOptions(
-          await tasks.candidate(input.task_ref, input.candidate_id),
+          await tasks.candidate(input.task_ref, input.candidate_id, input.submission_id),
           input.task_ref,
         );
       if (method === "adoption") {
         return current.adoption(
-          await tasks.candidate(input.task_ref, input.candidate_id),
+          await tasks.candidate(input.task_ref, input.candidate_id, input.submission_id),
           input.task_ref,
           input.new_target,
         );}
       if (method === "adoption_context")
         return current.adoptionContext(
-          await tasks.candidate(input.task_ref, input.candidate_id),
+          await tasks.candidate(input.task_ref, input.candidate_id, input.submission_id),
           input.task_ref,
         );
       if (method === "adoption_partial") {
@@ -334,7 +339,7 @@ export function createWorkSession(ref: WorkRef, selectedServer: AppServer, ports
       if (method === "journal") return current.journal(input.document_id);
       if (method === "acknowledge")
         return current.acknowledge(input.document_id, input.operation_key);
-      if (method === "recover") return current.recover(input.document_id);
+      if (method === "recover") return current.recover(input.document_id, input.operation_key);
       if (method === "new_adoption_journal")
         return current.journal(input.task_ref);
       if (method === "new_adoption_recover")

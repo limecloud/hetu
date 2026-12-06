@@ -12,13 +12,15 @@ function aliveGroup(pid: unknown): boolean {
   if(process.platform === "win32" || !Number.isSafeInteger(pid) || (pid as number)<1)return false;
   try {process.kill(-(pid as number),0);return true;} catch(error) {return (error as NodeJS.ErrnoException).code!=="ESRCH";}
 }
+export const sessionLeaseName = (identity: string) => createHash("sha256").update(identity).digest("hex");
+
 /** 只协调河图受管会话。无法证明旧进程退出时不抢占。 */
 export class SessionLease {
   #directory: string;
   #nonce = randomUUID();
   #held = false;
   constructor(profile: string, identity: string) {
-    this.#directory = path.join(profile, "agent-sessions", "locks", createHash("sha256").update(identity).digest("hex"));
+    this.#directory = path.join(profile, "agent-sessions", "locks", sessionLeaseName(identity));
   }
   async acquire() {
     await mkdir(path.dirname(this.#directory), { recursive: true, mode: 0o700 });

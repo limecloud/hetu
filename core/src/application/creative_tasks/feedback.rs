@@ -52,7 +52,7 @@ fn check_image_region(candidate: &Value, region: &Value) -> Result<()> {
 }
 
 impl Kernel {
-    pub(super) fn read_task_feedback(&self, task_ref: &Value, reference: &Value) -> Result<Value> {
+    pub(in crate::application) fn read_task_feedback(&self, task_ref: &Value, reference: &Value) -> Result<Value> {
         let (_, request_sha, state, _) = self.task_for_reference(task_ref)?;
         let refs = state["feedback_refs"]
             .as_array()
@@ -150,6 +150,15 @@ impl Kernel {
         changes: &mut Changes,
     ) -> Result<Value> {
         let (task, sha, mut state, previous) = self.task_for_reference(&input["task_ref"])?;
+        let future = input.get("future_constraint");
+        if future.is_some() {
+            ensure(
+                self.author && self.has_workspace_authority()
+                    && task["task_kind"] == "drama_change_impact",
+                "forbidden",
+                "请在当前剧本的作者审阅面保存后续创作约束。",
+            )?;
+        }
         ensure(
             state["state"] != "closed",
             "forbidden",
@@ -184,6 +193,57 @@ impl Kernel {
                 input["target_refs"].as_array().unwrap().contains(selected),
                 "invalid_input",
                 "偏好必须属于本次意见的目标成果。",
+            )?;
+        }
+        let reuse_clips = input.get("reuse_clips");
+        if let Some(clips) = reuse_clips {
+            let selected = input["selected_refs"].as_array().unwrap();
+            ensure(
+                task["task_kind"] == "drama_change_impact"
+                    && input["intent"] == "request_changes"
+                    && selected.len() == 1
+                    && selected[0]["kind"] == "candidate"
+                    && selected[0].get("range").is_none()
+                    && selected[0].get("image_region").is_none(),
+                "invalid_input",
+                "复用片段须随一份完整的剧本改动方案交接。",
+            )?;
+            let candidate = self.task_candidate(&selected[0]["candidate_ref"])?;
+            ensure(
+                clips.as_array().unwrap().iter().all(|clip| {
+                    candidate["source_refs"].as_array().is_some_and(|sources| sources.contains(clip))
+                }),
+                "hetu.invalid_source_ref",
+                "复用片段须与所选方案引用的固定区间一致。",
+            )?;
+            let entries = super::context::entries(&task);
+            let sources = candidate["source_refs"].as_array().unwrap();
+            for target in input["target_refs"].as_array().unwrap() {
+                if target["kind"] != "context" {
+                    continue;
+                }
+                let reference = &target["context_ref"];
+                ensure(
+                    entries.iter().any(|entry| {
+                        entry["kind"] == "document"
+                            && entry["context_id"] == reference["context_id"]
+                            && entry["sha256"] == reference["sha256"]
+                            && sources.contains(&entry["fixed_ref"])
+                    }),
+                    "hetu.invalid_source_ref",
+                    "返工原文须属于所选方案引用的固定剧本修订。",
+                )?;
+            }
+        }
+        if (input["intent"] == "request_changes" || future.is_some())
+            && !input["selected_refs"].as_array().unwrap().is_empty()
+            && let Some(sources) = self.impact_document_status(&task)?
+        {
+            ensure(
+                input["selected_refs"].as_array().unwrap().len() == 1
+                    && sources.iter().all(|source| source["status"] == "current"),
+                "revision_conflict",
+                "请选择一份方案，并重新核对已变化或无法读取的剧本依据。",
             )?;
         }
         let decision = input
@@ -225,7 +285,37 @@ impl Kernel {
         } else {
             "1.0.0"
         };
-        let record = json!({"schema_version":version,"feedback_id":id("feedback"),"task_ref":input["task_ref"],"request_sha256":sha,"sequence":refs.len()+1,"previous_ref":head,"target_refs":input["target_refs"],"intent":input["intent"],"public_comment":input["public_comment"],"selected_refs":input["selected_refs"],"interaction_decision_ref":decision,"origin":if self.author {"native_author"} else {"task_interaction"},"created_at":now()});
+        let mut record = json!({"schema_version":version,"feedback_id":id("feedback"),"task_ref":input["task_ref"],"request_sha256":sha,"sequence":refs.len()+1,"previous_ref":head,"target_refs":input["target_refs"],"intent":input["intent"],"public_comment":input["public_comment"],"selected_refs":input["selected_refs"],"interaction_decision_ref":decision,"origin":if self.author {"native_author"} else {"task_interaction"},"created_at":now()});
+        if let Some(clips) = reuse_clips {
+            record["schema_version"] = json!("1.4.0");
+            record["reuse_clips"] = clips.clone();
+        }
+        if let Some(future) = future {
+            let scope = text(future, "scope")?.trim();
+            let rule = text(future, "rule")?.trim();
+            let selected = input["selected_refs"].as_array().unwrap();
+            ensure(
+                input["intent"] == "preference" && selected.len() == 1
+                    && targets.as_slice() == selected.as_slice() && selected[0]["kind"] == "candidate"
+                    && selected[0].get("range").is_none() && selected[0].get("image_region").is_none()
+                    && !scope.is_empty() && !rule.is_empty() && !scope.contains('\0') && !rule.contains('\0'),
+                "invalid_input",
+                "请选择一个完整方案，并填写后续创作的约束与适用范围。",
+            )?;
+            let owner = &task["input_snapshot"]["scope_context"]["work_ref"];
+            let candidate = self.task_candidate(&selected[0]["candidate_ref"])?;
+            let title: String = text(&candidate, "title")?.chars().take(180).collect();
+            let source = json!({"candidate_ref":selected[0]["candidate_ref"],"feedback_id":record["feedback_id"]});
+            let saved = self.create_resource(&json!({
+                "work_ref":owner, "title":format!("创作约束 {title}"),
+                "category":"research", "tags":["创作约束"], "project_id":owner["object_id"],
+                "entity_refs":[], "body":format!("## 适用范围\n\n{scope}\n\n## 创作约束\n\n{rule}"),
+                "source_notes":source.to_string()
+            }), changes)?;
+            record["schema_version"] = json!("1.3.0");
+            record["future_constraint"] = json!({"scope":scope,"rule":rule});
+            record["future_resource_ref"] = json!({"resource_id":saved["resource"]["resource_id"],"revision":1,"sha256":saved["sha256"]});
+        }
         record_schema(&record, "feedback_record")?;
         let raw = bytes(&record)?;
         let reference = json!({"feedback_id":record["feedback_id"],"sha256":digest(&raw)});
@@ -243,7 +333,8 @@ impl Kernel {
             .push(reference.clone());
         self.stage_task_state(&mut state, Some(&previous), changes)?;
         Ok(
-            json!({"feedback":record,"feedback_ref":reference,"feedback_head":reference,"effect":"feedback_only","delivery_state":"not_requested"}),
+            json!({"feedback":record,"feedback_ref":reference,"feedback_head":reference,
+                "effect":if future.is_some() {"feedback_and_resource_draft"} else {"feedback_only"},"delivery_state":"not_requested"}),
         )
     }
     pub(in crate::application) fn list_task_feedback(&self, input: &Value) -> Result<Value> {

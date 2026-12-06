@@ -158,6 +158,12 @@ impl Store {
         )?;
         Ok(lease)
     }
+    pub(crate) fn item_attachment_publication_lock(&self) -> Result<Lock> {
+        self.file_lock(
+            ".hetu/item-attachment-publication.lock",
+            FlockOperation::NonBlockingLockExclusive,
+        )
+    }
     fn file_lock(&self, path: &str, operation: FlockOperation) -> Result<Lock> {
         let (parent, leaf) = self.parent(path, false)?;
         let fd = fs::openat(

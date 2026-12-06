@@ -1,4 +1,5 @@
 import type {AgentTool,SessionMessage,SessionSnapshot} from "./agent-session-contract.ts";
+import { crewMessageAttempt, isCrewMessageAttempt, withCrewDelivery, type CrewMessage } from "./shared/crew.ts";
 
 export type TranscriptEntry={key:string;sequence:number;turn?:string}&({kind:"message";message:SessionMessage}|{kind:"tool";tool:AgentTool});
 /** 原生项身份与本机顺序只组织会话投影，不据此推导业务保存。 */
@@ -18,6 +19,27 @@ export function transcriptToolRuns(entries:TranscriptEntry[]):TranscriptRow[]{
   else rows.push({kind:"tool_run",key:"run:"+entry.key,sequence:entry.sequence,turn:entry.turn,tools:[entry.tool]});
  }
  return rows;
+}
+type CrewTranscriptRow = { kind: "crew"; key: string; crew: CrewMessage };
+
+export function withCrewMessages(rows: TranscriptRow[], messages: CrewMessage[]): (TranscriptRow | CrewTranscriptRow)[] {
+  if (!messages.length) return rows;
+  const attempts = new Map(rows.flatMap(row => row.kind === "message" && isCrewMessageAttempt(row.message.id)
+    ? [[row.message.id, row.message.delivery] as const] : []));
+  const crewRows = messages.map(crew => withCrewDelivery(crew, attempts.get(crewMessageAttempt(crew.id))));
+  const folded = new Set(crewRows.map(crew => crewMessageAttempt(crew.id)));
+  const timeline: (TranscriptRow | CrewTranscriptRow)[] = [];
+  let index = 0;
+  for (const row of rows) {
+    const at = row.kind === "message" ? row.message.at : row.tools[0]?.started_at ?? row.tools[0]?.completed_at;
+    while (at && index < crewRows.length && crewRows[index].at <= at) {
+      const crew = crewRows[index++];
+      timeline.push({ kind: "crew", key: crew.id, crew });
+    }
+    if (row.kind !== "message" || !row.message.id || !folded.has(row.message.id)) timeline.push(row);
+  }
+  for (const crew of crewRows.slice(index)) timeline.push({ kind: "crew", key: crew.id, crew });
+  return timeline;
 }
 export function toolDuration(tool:AgentTool){
  const duration=tool.duration_ms??(tool.started_at&&tool.completed_at?Date.parse(tool.completed_at)-Date.parse(tool.started_at):undefined);

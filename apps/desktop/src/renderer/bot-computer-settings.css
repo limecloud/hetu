@@ -1,0 +1,9 @@
+.bot-computer-settings { min-width:0; }
+.bot-computer-settings .bot-inset-group { overflow:hidden; border-radius:10px; }
+.bot-computer-settings .bot-computer-row { align-items:center; padding-block:8px; min-height:44px; border-radius:0; }
+.bot-computer-row .bot-setting-icon { align-self:flex-start; padding-top:1px; }
+.bot-computer-copy { display:flex; flex:1; flex-direction:column; min-width:0; }
+.bot-computer-settings .bot-computer-copy > strong { color:var(--ink); font-size:13px; line-height:18px; font-weight:500; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.bot-computer-copy > span { color:var(--muted); font-size:12px; line-height:16px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; user-select:text; }
+.bot-computer-row .icon-button { flex:none; }
+.bot-computer-note { margin:6px 0 0; padding-inline:12px; color:var(--muted); font-size:12px; line-height:17px; }

@@ -3,6 +3,7 @@ import { build } from "esbuild";
 import { readFile, mkdir } from "node:fs/promises";
 import { createServer, type Server } from "node:http";
 import type { CallToolResult } from "@modelcontextprotocol/client";
+import {renderedContrast} from "../../desktop/tests/fixtures/rendered-contrast.ts";
 
 const taskRef = { scope_ref: { kind: "workspace", id: "workspace_test" }, task_id: "task_test", request_revision: 1 };
 const fixture = (locale = "zh-CN"): CallToolResult => ({ content: [], structuredContent: { status: "succeeded", data: {
@@ -39,9 +40,79 @@ async function open(page: Page, value = fixture(), theme: "light" | "dark" = "li
   await page.goto(origin);
   const view = page.frameLocator("iframe");
   await expect(view.getByRole("heading", { level: 1 })).toBeVisible();
-  await expect(view.getByRole("checkbox").first()).toBeEnabled();
+  await expect(view.locator('input[type="checkbox"], input[type="radio"]').first()).toBeEnabled();
   return { view, errors };
 }
+
+test("跨集方案在桌面窄窗独立浏览，MCP App 保持顺序阅读", async ({page}, info) => {
+  const value = fixture();
+  const task = (value.structuredContent as any).data;
+  task.request.task_kind = "drama_change_impact";
+  const scene = {kind: "document", document_id: "chapter_one", revision_id: "revision_one"};
+  task.request.input_snapshot.sources = [{title: "第 6 集场次", reference: scene}];
+  task.submission.candidates = [
+    {candidate_id: "keep", kind: "outline", title: "维持第 4 集", content: "第 4 集核对身份线索。"},
+    {candidate_id: "delay", kind: "outline", title: "推迟到第 6 集", content: "第 6 集读信后揭晓。", source_refs: [scene]},
+  ];
+  await page.setViewportSize({width: 920, height: 900});
+  const {view, errors} = await open(page, value, "dark");
+  const browse = view.getByRole("group", {name: "浏览方案"});
+  const first = view.getByRole("region", {name: "候选 维持第 4 集"});
+  const second = view.getByRole("region", {name: "候选 推迟到第 6 集"});
+  const position = async () => Promise.all([first.boundingBox(), second.boundingBox()]);
+  await expect(first).toBeVisible();
+  await expect(second).toBeVisible();
+  expect(await position()).toEqual([expect.objectContaining({x: expect.any(Number)}), expect.objectContaining({x: expect.any(Number)})]);
+  let [left, right] = await position();
+  expect(right!.x).toBe(left!.x);
+  expect(right!.y).toBeGreaterThanOrEqual(left!.y + left!.height);
+  await expect(browse).toHaveCount(0);
+  await page.evaluate(payload => {
+    window.harness.context({"hetu/impactPlanSwitcher": true});
+    window.harness.send(payload);
+  }, value);
+  await expect.poll(async () => {
+    [left, right] = await position();
+    return right!.x >= left!.x + left!.width;
+  }).toBe(true);
+  expect(right!.y).toBe(left!.y);
+  await expect(browse).toHaveCount(0);
+  await page.screenshot({path: info.outputPath("desktop-plan-comparison-wide.png")});
+
+  await page.setViewportSize({width: 320, height: 900});
+  const keep = browse.getByRole("button", {name: "维持第 4 集"});
+  const delay = browse.getByRole("button", {name: "推迟到第 6 集"});
+  await expect(keep).toHaveAttribute("aria-pressed", "true");
+  await expect(second).toBeHidden();
+  await delay.press("Enter");
+  await expect(delay).toBeFocused();
+  await expect(first).toBeHidden();
+  const delayedChoice = second.getByRole("radio");
+  await expect(delayedChoice).not.toBeChecked();
+  await delayedChoice.check();
+  const opinion = view.getByRole("textbox", {name: "选择理由或返工范围"});
+  await opinion.fill("核对揭晓前的称呼。");
+  await keep.press("Enter");
+  await expect(first.getByRole("radio")).not.toBeChecked();
+  await expect(opinion).toHaveValue("核对揭晓前的称呼。");
+  await delay.press("Enter");
+  await expect(delayedChoice).toBeChecked();
+  const sceneTrigger = second.getByRole("button", {name: "第 6 集场次", exact: true});
+  await sceneTrigger.press("Enter");
+  const source = view.getByRole("region", {name: "第 6 集场次", exact: true});
+  await expect(source.getByRole("heading")).toBeFocused();
+  await keep.press("Enter");
+  await expect(second).toBeHidden();
+  await source.getByRole("button", {name: "返回方案"}).press("Enter");
+  await expect(sceneTrigger).toBeFocused();
+  await expect(delay).toHaveAttribute("aria-pressed", "true");
+  await expect(delayedChoice).toBeChecked();
+  await expect(opinion).toHaveValue("核对揭晓前的称呼。");
+  expect(await view.locator("html").evaluate(root => root.scrollWidth <= root.clientWidth)).toBe(true);
+  await page.screenshot({path: info.outputPath("desktop-plan-comparison-narrow.png")});
+  expect(await page.evaluate(() => window.harness.calls)).toEqual([]);
+  expect(errors).toEqual([]);
+});
 
 test("Chinese preferences persist through the official Apps bridge without adoption", async ({ page }) => {
   const { view, errors } = await open(page);
@@ -58,6 +129,40 @@ test("Chinese preferences persist through the official Apps bridge without adopt
   await expect(view.getByRole("checkbox").first()).toBeChecked();
   expect(errors).toEqual([]);
 });
+
+for (const relation of ["original", "followup", "other"] as const) {
+  test(`剧本审阅重开时只带入与本批次有关的意见（${relation}）`, async ({page}) => {
+    const value = fixture();
+    const task = (value.structuredContent as any).data;
+    const displayed = "submission_test";
+    const original = relation === "original" ? displayed : "submission_other";
+    const opinion = {feedback_id: "feedback_plan", sha256: "d".repeat(64)};
+    const target = {kind: "candidate", candidate_ref: {task_ref: taskRef, submission_id: original, candidate_id: "candidate_one"}};
+    task.request.task_kind = "drama_change_impact";
+    task.submission_ref = {submission_id: displayed, sha256: "c".repeat(64)};
+    task.submission.candidates = [{candidate_id: "candidate_one", kind: "outline", title: "当前方案", content: "继续核对揭晓时机。"}];
+    task.feedback_head = opinion;
+    task.last_feedback = {intent: "request_changes", public_comment: "从门外脚步开始核对。",
+      target_refs: [target, {kind: "context", range: {byte_start: 0, byte_end: 6, quote: "脚步"}}], reuse_clips: []};
+    task.decision = {candidate_refs: [target.candidate_ref], comment: "保留门外脚步。"};
+    if (relation === "followup") task.submission.feedback_refs = [opinion];
+    const {view, errors} = await open(page, value);
+    const handoff = view.getByRole("region", {name: "返工交接", exact: true});
+    const originalPosition = view.getByRole("region", {name: "已保存的位置意见", exact: true});
+    if (relation === "other") {
+      await expect(handoff).toHaveCount(0);
+      await expect(originalPosition).toHaveCount(0);
+    } else {
+      await expect(handoff).toContainText("从门外脚步开始核对。");
+      await expect(handoff.getByRole("textbox")).toHaveValue(/feedback_plan/);
+      await expect(originalPosition).toContainText("脚步");
+    }
+    await expect(view.getByRole("textbox", {name: "选择理由或返工范围"}))
+      .toHaveValue(relation === "original" ? "保留门外脚步。" : "");
+    expect(await page.evaluate(() => window.harness.calls)).toEqual([]);
+    expect(errors).toEqual([]);
+  });
+}
 
 test("只读候选共用语义排版和可终止查找，不产生业务写入", async ({page}) => {
   const value = fixture();
@@ -140,13 +245,20 @@ test("stable task references retain their digest through nested choices and rece
 
 test("unsaved choices survive new results and cannot be applied against a stale revision", async ({ page }) => {
   const { view } = await open(page);
-  await view.getByLabel("补充要求或意见").fill("我的意见保留");
+  const opinion = view.getByLabel("补充要求或意见");
+  await opinion.fill("我的意见保留");
+  await opinion.evaluate((field: HTMLTextAreaElement) => field.setSelectionRange(2, 4));
   const next = fixture();
   (next.structuredContent as { data: { expected: { sha256: string } } }).data.expected.sha256 = "c".repeat(64);
   await page.evaluate(value => window.harness.send(value), next);
   await expect(view.getByRole("status")).toContainText("任务收到新结果");
-  await expect(view.getByLabel("补充要求或意见")).toHaveValue("我的意见保留");
+  await expect(opinion).toBeFocused();
+  expect(await opinion.evaluate((field: HTMLTextAreaElement) => [field.selectionStart, field.selectionEnd])).toEqual([2, 4]);
+  await page.keyboard.insertText("新意见");
+  await expect(opinion).toHaveValue("我的新意见保留");
+  await expect(view.getByRole("status")).toContainText("任务收到新结果");
   await expect(view.getByRole("button", { name: "保存选择与意见", exact: true })).toBeDisabled();
+  expect(await page.evaluate(() => window.harness.calls)).toEqual([]);
   await view.getByRole("button", { name: "放弃未保存选择并读取最新结果" }).click();
   await expect(view.getByLabel("补充要求或意见")).toHaveValue("");
   await expect(view.getByRole("button", { name: "保存选择与意见", exact: true })).toBeEnabled();
@@ -265,6 +377,16 @@ for (const locale of ["zh-CN", "en"]) for (const width of [375, 1180]) {
     const { view, errors } = await open(page, fixture(locale), width === 375 ? "light" : "dark");
     await expect(view.getByRole("heading", { level: 1 })).toHaveText(locale === "en" ? "Compare references" : "比较参考方案");
     await expect(view.locator("#app")).toHaveCSS("color-scheme",width===375?"light":"dark");
+    for (const tag of ["del", "ins"]) {
+      if (tag === "ins" && width === 375) {
+        await view.getByRole("button", {name: locale === "en" ? "Reference draft" : "参考稿", exact: true}).click();
+      }
+      const passage = view.locator(`.patch ${tag}`);
+      await expect(passage).toBeVisible();
+      const contrast = await passage.evaluate(renderedContrast);
+      expect(contrast.unresolved).toEqual([]);
+      expect(contrast.contrast).toBeGreaterThanOrEqual(4.5);
+    }
     expect(await view.locator("body").evaluate(body => body.scrollWidth > innerWidth)).toBe(false);
     expect(errors).toEqual([]);
     await mkdir("../../build/task-view/screenshots", { recursive: true });

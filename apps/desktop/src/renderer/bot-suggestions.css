@@ -1,0 +1,23 @@
+.bot-suggestions{margin:16px 0;min-width:0;font-size:12px}
+.bot-suggestions>header{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.bot-suggestions-toggle{display:flex;align-items:center;gap:6px;min-width:0;min-height:24px;border:0;background:transparent;padding:4px 0;color:inherit;font:inherit;cursor:pointer}
+.bot-suggestions-toggle strong{font-weight:600}
+.bot-suggestions-toggle[aria-expanded=true]>svg{transform:rotate(90deg)}
+.bot-suggestions-toggle>span,.bot-suggestions-state{color:var(--agent-workbench-muted-foreground)}
+.bot-suggestions>header>.icon-button{width:24px;height:24px;min-width:24px;min-height:24px;opacity:0;pointer-events:none}
+.bot-suggestions:is(:hover,:focus-within)>header>.icon-button,.bot-suggestions>header>.icon-button[data-working=true]{opacity:1;pointer-events:auto}
+.bot-suggestion{position:relative;display:flex;align-items:center;min-width:0;width:100%;border-radius:4px}
+.bot-suggestion:is(:hover,:focus-within){background:var(--agent-workbench-accent)}
+.bot-suggestion-title{display:flex;align-items:center;justify-content:flex-start;gap:8px;min-width:0;min-height:28px;flex:1;border:0;background:transparent;color:inherit;padding:4px 8px;text-align:left;font:inherit;font-size:13px;line-height:20px;cursor:pointer}
+.bot-suggestion-title[aria-disabled=true]{cursor:default}
+.bot-suggestion-title>span:last-child{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bot-suggestion-source{display:flex;align-items:center;justify-content:center;flex-shrink:0;width:16px;height:20px;color:var(--agent-workbench-muted-foreground)}
+.bot-suggestion-actions{position:absolute;z-index:1;inset:0 0 0 auto;display:flex;align-items:center;gap:4px;padding:0 6px 0 4px;opacity:0;pointer-events:none;background:var(--agent-workbench-accent);border-radius:0 4px 4px 0}
+.bot-suggestion:is(:hover,:focus-within,[data-pending=true]) .bot-suggestion-actions{opacity:1;pointer-events:auto}
+.bot-suggestion:is(:hover,:focus-within,[data-pending=true]) .bot-suggestion-actions>button{pointer-events:auto}
+.bot-suggestion-actions>button{min-height:24px;padding:2px 6px;border:.5px solid var(--agent-workbench-border);border-radius:5px;background:transparent;color:inherit;font-size:12px;line-height:18px}
+.bot-suggestion-actions>.icon-button{display:flex;align-items:center;justify-content:center;padding:0;width:24px;height:24px;min-width:24px;border:0}
+.bot-suggestion-actions>.icon-button svg{width:14px;height:14px}
+.bot-suggestions-error{margin-top:8px;color:var(--red-11);line-height:1.5;overflow-wrap:anywhere}
+.bot-suggestions-error button{margin-left:8px;font-size:12px}
+@media(hover:none){.bot-suggestion-actions{position:static;opacity:1}.bot-suggestion-actions>button{pointer-events:auto}.bot-suggestions>header>.icon-button{opacity:1;pointer-events:auto}}

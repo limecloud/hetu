@@ -35,7 +35,10 @@ export async function workHandoff(page: string, object: Record<string,unknown>, 
   const result=await context.authoring.handoff(pageKind,object);context.check();
   if(result.status!=="succeeded")throw new Error(result.error?.message??"无法准备固定页面交接。");
   const handoff=result.data;
-  return text("请围绕当前目标接续作品。"+creativeParticipation+"需要调用河图时先读取实际执行模式和领域Schema，再读取固定修订与现有成果。auto直接处理，不要求逐库或逐任务授权；confirm先读取，将本次写入集中准备为固定计划，获得本次确认后连续执行。保留真实Agent身份、CAS与原操作键，未知结果先回读原计划。", {
+  const goal = object.video_feedback_ref
+    ? "请按附带的固定视频意见返工。先按前版和意见引用读回原始区间，再使用有权的制作工具。交回时以原视频为 previous_media_ref，带 revision_source.feedback_ref，有可验证落点时附本版 output_range。保留原版与意见，交回视频供我看片确认。"
+    : "请围绕当前目标接续作品。";
+  return text(goal+creativeParticipation+"需要调用河图时先读取实际执行模式和领域Schema，再读取固定修订与现有成果。auto直接处理，不要求逐库或逐任务授权；confirm先读取，将本次写入集中准备为固定计划，获得本次确认后连续执行。保留真实Agent身份、CAS与原操作键，未知结果先回读原计划。", {
     work_ref:context.work,fixed_ref:summary.fixed_ref,page,
     ...(context.managedSession ? {client_adapter:context.environment.client,machine_entrypoint:"hetu CLI/MCP"} : {workspace_path:context.workspacePath,...machine(context.environment)}),
     execution_mode:policy.preferences.execution_mode,policy_revision:policy.execution_policy_revision,first_action:"hetu.execution.get_mode",execution_action:"hetu.execution.invoke",

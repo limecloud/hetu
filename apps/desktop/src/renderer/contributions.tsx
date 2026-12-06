@@ -39,6 +39,7 @@ export interface SurfaceContext {
   openContent?: () => void;
   plugins?: { key: string; owner: string; id: string; title: string }[];
   openPlugin?: (view: { key: string; owner: string; id: string; title: string }) => void;
+  pluginReturnFocus?: { key: string; handled: () => void };
 }
 export interface SurfaceContribution {
   id: string;
@@ -88,7 +89,7 @@ function Canon({ work, notify, ai }: SurfaceContext) {
         setCanon({ workKey, value });
       })
       .catch((e) => {
-        if (active) { setError(e.message); notify(e.message); }
+        if (active) setError(e.message);
       })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
@@ -184,9 +185,12 @@ function Canon({ work, notify, ai }: SurfaceContext) {
     })}</div>{imageError && <p role="alert">{imageError}</p>}{imageCursor && <button disabled={held} onClick={() => void loadImages(true)}>加载更多图片</button>}</div>}
     {selected && <dialog ref={detailDialog} className="canon-detail-sheet" aria-label="设定详情" onClose={() => { setSelectedID(""); setShowImages(false); }}>
       <article className="canon-detail" aria-label="设定详情" key={selected.id}>
-        <header className="canon-detail-heading"><div><h2>{entityName(selected)}</h2><p>{category.label}{entity.archived ? " 已归档" : ""}</p></div>
-          <button onClick={entityAI}><Icon name="sparkles"/>让 AI 处理</button>
-          <button disabled={held || locked} onClick={() => setEditor({ entity })}>编辑</button><IconButton icon="close" label="关闭设定详情" onClick={() => detailDialog.current?.close()}/>
+        <header className="canon-detail-heading"><div className="canon-detail-title"><h2>{entityName(selected)}</h2><p>{category.label}{entity.archived ? " 已归档" : ""}</p></div>
+          <div className="canon-detail-actions">
+            <button onClick={entityAI}><Icon name="sparkles"/>让 AI 处理</button>
+            <button disabled={held || locked} onClick={() => setEditor({ entity })}>编辑</button>
+          </div>
+          <IconButton className="icon-button canon-detail-close" icon="close" label="关闭设定详情" onClick={() => detailDialog.current?.close()}/>
         </header>
         <CanonEntityDetails entity={entity} kind={selected.kind} name={name}/>
         {["character", "location"].includes(selected.kind) && <section className="canon-section">

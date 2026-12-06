@@ -79,6 +79,9 @@
 .bot-skill-source-row .bot-skill-conflict { color:var(--danger-ink); }
 .bot-skill-source-footer { display:flex; justify-content:flex-end; align-items:center; gap:8px; padding:4px 16px 12px 60px; }
 .bot-skill-source-footer p { flex:1; }
+.bot-skill-source-path { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--muted); font-size:12px; }
+.bot-skill-source-footer > button { flex-shrink:0; }
+.bot-skill-show-more { margin:0 12px 4px 60px; }
 .bot-skill-project-control { position:relative; border-top:.5px solid var(--line); }
 .bot-skill-project-picker { color:var(--ink); position:fixed; z-index:12; inset:auto; margin:0; width:min(360px,calc(100vw - 16px)); box-sizing:border-box; padding:8px; border:.5px solid var(--line); border-radius:8px; background:var(--surface); box-shadow:0 4px 16px var(--black-a3); }
 .bot-skill-project-picker > input { box-sizing:border-box; width:100%; min-height:32px; padding:6px 8px; border:.5px solid var(--line); border-radius:6px; background:var(--surface); color:inherit; font-size:14px; }

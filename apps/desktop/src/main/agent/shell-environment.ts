@@ -8,7 +8,7 @@ const pathMarker="\0HETU_ENGINE_PATH\0",miseMarker="\0HETU_ENGINE_MISE\0",endMar
 const probe="/usr/bin/printf '\\0HETU_ENGINE_PATH\\0'; /usr/bin/printenv PATH; /usr/bin/printf '\\0HETU_ENGINE_MISE\\0'; /usr/bin/printenv __MISE_DIFF; /usr/bin/printf '\\0HETU_ENGINE_END\\0'";
 let cached:{key:string;running:boolean;result:Promise<ShellEnvironment>}|undefined;
 
-function loginShell(){
+export function loginShell(){
  if(process.env.SHELL&&path.isAbsolute(process.env.SHELL))return process.env.SHELL;
  try{const shell=os.userInfo().shell;if(shell&&path.isAbsolute(shell))return shell;}catch{/* 账号信息不可用时使用平台Shell。 */}
  return process.platform==="darwin"?"/bin/zsh":"/bin/bash";

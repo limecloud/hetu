@@ -3,6 +3,7 @@ mod model_confirmation;
 mod mentions;
 mod resources;
 mod response;
+mod read_only;
 mod stable;
 mod ui;
 pub use stable::StableServer;

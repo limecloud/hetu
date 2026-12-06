@@ -267,6 +267,15 @@ pub fn recovery(result: &mut Value, action: &str, input: &Value) {
     let Some(code) = result["error"]["code"].as_str() else {
         return;
     };
+    if action == "hetu.sessions.request"
+        && matches!(code, "result_unknown" | "hetu.outcome_unknown" | "workspace_busy" | "hetu.recovery_required")
+        && let Some(query) = crate::external_execution::crew_recovery_input(input)
+    {
+        result["error"]["resolution"] = json!({
+            "kind":"read","action":action,"input":query,"retry":"query_original"
+        });
+        return;
+    }
     let mut args = json!({});
     for key in ["task_ref", "management_ref"] {
         if let Some(value) = input.get(key) {
@@ -367,6 +376,28 @@ pub fn recovery(result: &mut Value, action: &str, input: &Value) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn interrupted_crew_stop_recovers_the_original_assignment() {
+        let input = json!({"method":"crew_stop","work_ref":{
+            "kind":"novel","workspace_id":"workspace_10000000-0000-4000-8000-000000000001","object_id":"novel-original"},
+            "session_id":"codex-10000000-0000-4000-8000-000000000001","thread_id":"origin","generation":4,
+            "operation_key":"crew-stop-original","task":"private-body"});
+        let action = "hetu.sessions.request";
+        for code in ["hetu.outcome_unknown", "workspace_busy"] {
+            let mut result = crate::failure_result(action,"collaboration",&Error::new(code,"interrupted"));
+            recovery(&mut result,action,&input);
+            let read = &result["error"]["resolution"];
+            assert_eq!(read["action"],action);
+            assert_eq!(read["input"]["method"],"crew_operation");
+            assert_eq!(read["input"]["work_ref"],input["work_ref"]);
+            assert_eq!(read["input"]["session_id"],input["session_id"]);
+            assert_eq!(read["input"]["thread_id"],input["thread_id"]);
+            assert_eq!(read["input"]["generation"],4);
+            assert_eq!(read["input"]["operation_key"],"crew-stop-original");
+            assert!(!result.to_string().contains("private-body"));
+        }
+    }
 
     #[test]
     fn interrupted_plugin_recovers_the_original_owner_operation_without_echoing_content() {

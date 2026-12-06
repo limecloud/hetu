@@ -1,0 +1,35 @@
+.agent-crew-approval-stack {
+  display: grid;
+  gap: 6px;
+  max-height: min(260px, 30dvh);
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 2px;
+}
+
+.agent-crew-approval-group {
+  min-width: 0;
+  padding: 8px 10px;
+  border: .5px solid var(--agent-workbench-border);
+  border-radius: 6px;
+  background: var(--agent-workbench-background);
+  overflow-wrap: anywhere;
+}
+
+.agent-crew-approval-group > header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 12px;
+}
+
+.agent-crew-approval-group > .codex-pending { margin: 8px 0 0; }
+.agent-crew-approval-announcement {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}

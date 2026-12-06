@@ -172,7 +172,7 @@ export async function closeSettings(page: Page) {
 }
 
 /** 窄窗口会自动收起目录，沿作者可见的入口重新打开。 */
-export async function openDirectory(page: Page) {
+export async function openDirectory(page: Page | FrameLocator) {
   const workspace=page.getByRole("main",{name:"AI 工作区",exact:true});
   const navigation=page.getByRole("complementary",{name:"项目导航",exact:true});
   let toggle=page.getByRole("button",{name:/^(卷章目录|分集目录)$/});
@@ -247,10 +247,26 @@ export async function navigate(page: Page | FrameLocator, label: string) {
   else await expect(page.locator(".layout > main:not([hidden])")).toBeVisible();
 }
 
-export async function documentAction(page: Page, label: string) {
+export async function documentAction(page: Page | FrameLocator, label: string) {
   const menu = page.locator("details:visible").filter({ has: page.locator('summary[aria-label="文稿操作"]') });
   if (!(await menu.evaluate(element => (element as HTMLDetailsElement).open))) await menu.locator("summary").click();
   await menu.getByRole("button", { name: label, exact: true }).click();
+}
+
+export function selectReaderText(node: Element, quote: string) {
+  const walker = document.createTreeWalker(node, NodeFilter.SHOW_TEXT);
+  for (let text = walker.nextNode(); text; text = walker.nextNode()) {
+    const index = text.textContent!.indexOf(quote);
+    if (index < 0) continue;
+    const range = document.createRange();
+    range.setStart(text, index);
+    range.setEnd(text, index + quote.length);
+    window.getSelection()!.removeAllRanges();
+    window.getSelection()!.addRange(range);
+    (text.parentElement ?? node).dispatchEvent(new MouseEvent("mouseup", {bubbles: true}));
+    return;
+  }
+  throw Error("演示选区未找到");
 }
 
 /** 专业工作面按当前作品呈现在资料页，插件管理页只负责生命周期。 */

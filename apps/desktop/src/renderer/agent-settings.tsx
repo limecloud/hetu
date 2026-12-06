@@ -28,6 +28,25 @@ export function AgentTabSettings({preferences,disabled,onChange}:{preferences:an
   return <SettingsGroup title="标签"><label className="settings-field"><span>标签切换顺序</span><select aria-label="标签切换顺序" style={{width:180}} value={agentPreferences(preferences).ctrl_tab_order} disabled={disabled} onChange={event=>onChange({ctrl_tab_order:event.target.value})}><option value="mru">最近使用</option><option value="sequential">标签栏顺序</option></select></label></SettingsGroup>;
 }
 
+export function CrewSettings({ preferences, disabled, onPreferenceChange }: {
+  preferences: { crew_coordinator_approvals?: boolean; crew_auto_close?: boolean };
+  disabled: boolean;
+  onPreferenceChange(key: string, value: unknown): Promise<boolean>;
+}) {
+  return <SettingsGroup title="Crew" description="协调智能体仍需说明理由。仅限作者处理的请求由作者答复。">
+    <label className="settings-field">
+      <span>允许协调智能体批准本次执行</span>
+      <input type="checkbox" checked={preferences.crew_coordinator_approvals === true} disabled={disabled}
+        onChange={event => void onPreferenceChange("crew_coordinator_approvals", event.currentTarget.checked)}/>
+    </label>
+    <label className="settings-field">
+      <span>自动关闭已完成的执行端<small>空闲两分钟后关闭。继续执行会重新计时，也可选择保留会话。</small></span>
+      <input type="checkbox" checked={preferences.crew_auto_close !== false} disabled={disabled}
+        onChange={event => void onPreferenceChange("crew_auto_close", event.currentTarget.checked)}/>
+    </label>
+  </SettingsGroup>;
+}
+
 /** 与创建面板共用真实引擎发现；设置读取不启动会话。 */
 export function AgentEnginesSettings() {
   const [engines,setEngines]=useState<AgentEngine[]>([]),[loading,setLoading]=useState(true),[error,setError]=useState("");

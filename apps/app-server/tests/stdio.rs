@@ -69,6 +69,56 @@ impl Drop for Client {
     }
 }
 
+#[cfg(unix)]
+#[test]
+fn desktop_terminal_runtime_publishes_verified_parent_ownership() {
+    let directory = tempfile::tempdir().unwrap();
+    let resources = directory.path().join("Resources");
+    let bin = resources.join("bin");
+    for relative in ["bin", "app/dist", "app/node_modules", "integrations"] {
+        std::fs::create_dir_all(resources.join(relative)).unwrap();
+    }
+    std::fs::write(bin.join("node"), b"fixture").unwrap();
+    std::fs::write(resources.join("app/package.json"), b"{}").unwrap();
+    let executable = bin.join("hetu-app-server");
+    std::fs::copy(env!("CARGO_BIN_EXE_hetu-app-server"), &executable).unwrap();
+    let mut child = Command::new(executable)
+        .args(["--stdio", "--local"])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn()
+        .unwrap();
+    let mut client = Client {
+        input: child.stdin.take().unwrap(),
+        output: BufReader::new(child.stdout.take().unwrap()),
+        child,
+        next: 0,
+    };
+    client.ready();
+    let profile = directory.path().join("profile");
+    let root = profile.join("agent-sessions/pty-hosts");
+    let pid = std::process::id();
+    for params in [
+        json!({"profile":profile,"pid":pid,"owner":"broker"}),
+        json!({"profile":profile,"pid":client.child.id(),"owner":"pty"}),
+    ] {
+        assert!(client.rpc("desktop/stage_terminal_runtime", params)["error"].is_object());
+    }
+    for owner in ["pty", "codex"] {
+        let response = client.rpc("desktop/stage_terminal_runtime", json!({"profile":profile,"pid":pid,"owner":owner}));
+        let name = response["result"]["name"].as_str().expect("published runtime");
+        assert!(name.starts_with("runtime-"));
+        let runtime = root.join(name);
+        let receipt = std::fs::read(runtime.join(format!("{owner}-owner.json"))).unwrap();
+        assert_eq!(serde_json::from_slice::<Value>(&receipt).unwrap(),
+            json!({"version":1,"pid":pid,"pending":0,"groups":[]}));
+        assert_eq!(std::fs::read(runtime.join("bin/node")).unwrap(), b"fixture");
+    }
+    let mut entries = std::fs::read_dir(root).unwrap();
+    assert!(entries.all(|entry| entry.unwrap().file_name().to_string_lossy().starts_with("runtime-")));
+}
+
 #[test]
 fn local_agent_requests_share_host_state_without_inheriting_author_decisions() {
     let directory = tempfile::tempdir().unwrap();
@@ -82,6 +132,14 @@ fn local_agent_requests_share_host_state_without_inheriting_author_decisions() {
         input: child.stdin.take().unwrap(), output: BufReader::new(child.stdout.take().unwrap()), child, next: 0,
     };
     client.ready();
+    let focus = client.rpc("desktop/notification_focus", json!({}));
+    assert!(focus["result"]["active"].is_boolean());
+    #[cfg(not(windows))]
+    assert_eq!(focus["result"]["active"], false);
+    assert_eq!(
+        client.rpc("desktop/notification_focus", json!({"active":true}))["error"]["code"],
+        -32602
+    );
     assert_eq!(client.rpc("collaboration/directory", json!({}))["result"]["directory"], json!(directory.path().join("collaboration")));
     assert_eq!(client.rpc("collaboration/directory", json!({"path":"not-accepted"}))["error"]["code"], -32602);
     assert!(!directory.path().join("collaboration").exists());

@@ -2,7 +2,23 @@ import type {AgentSessionEvent,SessionSnapshot} from "../agent-session-contract.
 type OutputEvent=Extract<AgentSessionEvent,{type:"terminal"}>;
 export type TerminalSnapshotEvent={type:"terminal_snapshot";snapshot:SessionSnapshot};
 type StreamEvent=OutputEvent|TerminalSnapshotEvent;
-type Options={read():Promise<SessionSnapshot>;reset(replay:string):Promise<void>;write(data:string):void;error(error:Error):void;inputStatus?(ready:boolean):void};
+type Options={read():Promise<SessionSnapshot>;reset(replay:string,snapshot:SessionSnapshot):Promise<void>;write(data:string):void;flush?():Promise<void>;error(error:Error):void;inputStatus?(ready:boolean):void};
+
+function validPosition(snapshot:SessionSnapshot){
+  const end=snapshot.terminal_output_end;
+  return end===undefined||Number.isSafeInteger(end)&&end>=snapshot.terminal_replay!.length;
+}
+
+function appendedOutput(current:SessionSnapshot,next:SessionSnapshot){
+  const previous=current.terminal_replay!,incoming=next.terminal_replay!;
+  const before=current.terminal_output_end,after=next.terminal_output_end;
+  if(before===undefined||after===undefined)return incoming.startsWith(previous)?incoming.slice(previous.length):undefined;
+  const start=after-incoming.length,oldStart=before-previous.length;
+  if(after<=before||start>before||start<oldStart)return undefined;
+  const overlap=before-start;
+  if(incoming.slice(0,overlap)!==previous.slice(start-oldStart))return undefined;
+  return incoming.slice(overlap);
+}
 
 /** 固定输入代次，回放与实时数据按游标消重；缺段只回读原宿主。 */
 export class TerminalStream {
@@ -25,18 +41,29 @@ export class TerminalStream {
     const current=this.#current!;
     if(event.type==="terminal_snapshot"){
       const next=event.snapshot;
-      if(!Number.isSafeInteger(next.terminal_sequence)||!Number.isSafeInteger(next.generation)||typeof next.terminal_replay!=="string")return false;
+      if(!Number.isSafeInteger(next.terminal_sequence)||!Number.isSafeInteger(next.generation)||typeof next.terminal_replay!=="string"||!validPosition(next))return false;
       if(next.session_id!==current.session_id||next.generation! < current.generation!||next.generation===current.generation&&next.terminal_sequence! < this.#sequence)return true;
       if(next.generation!==current.generation)return false;
-      if(next.terminal_sequence===this.#sequence)return next.terminal_replay===current.terminal_replay;
-      if(!next.terminal_replay.startsWith(current.terminal_replay!))return false;
+      if(next.terminal_clear_sequence!==current.terminal_clear_sequence)return false;
+      if(next.terminal_sequence===this.#sequence){
+        if(next.terminal_output_end!==current.terminal_output_end)return false;
+        if(next.terminal_output_end===undefined)return next.terminal_replay===current.terminal_replay;
+        // 同一序号的轮询尾部可能短于检查点恢复读取。核对共同尾部即可，不重置已恢复的画面。
+        const overlap=Math.min(next.terminal_replay.length,current.terminal_replay!.length);
+        return next.terminal_replay.slice(next.terminal_replay.length-overlap)===current.terminal_replay!.slice(current.terminal_replay!.length-overlap);
+      }
+      const delta=appendedOutput(current,next);
+      if(delta===undefined)return false;
       // 轮询快照包含已核对的中间字节，序号跳跃不表示缺段，也不暂停正在输入的作者。
-      const delta=next.terminal_replay.slice(current.terminal_replay!.length);
       this.#current=next;this.#sequence=next.terminal_sequence!;this.options.write(delta);return true;
     }
     if(event.session_id!==current.session_id||event.generation<current.generation!||event.generation===current.generation&&event.sequence<=this.#sequence)return true;
     if(event.generation!==current.generation||event.sequence!==this.#sequence+1)return false;
-    this.#sequence=event.sequence;this.#current={...current,terminal_sequence:event.sequence,terminal_replay:(current.terminal_replay!+event.data).slice(-1_000_000)};this.options.write(event.data);return true;
+    if(event.cleared)return false;
+    const end=current.terminal_output_end;
+    this.#sequence=event.sequence;
+    this.#current={...current,terminal_sequence:event.sequence,terminal_replay:(current.terminal_replay!+event.data).slice(-1_000_000),terminal_output_end:end===undefined?undefined:end+event.data.length};
+    this.options.write(event.data);return true;
   }
   sync():Promise<void>{
     if(this.#closed)return Promise.resolve();
@@ -47,12 +74,17 @@ export class TerminalStream {
       for(let attempt=0;attempt<3;attempt++){
         const snapshot=await this.options.read();
         if(this.#closed)return;
-        if(!Number.isSafeInteger(snapshot.terminal_sequence)||!Number.isSafeInteger(snapshot.generation)||typeof snapshot.terminal_replay!=="string")throw Error("终端回放信息不完整，请核对当前会话。");
-        await this.options.reset(snapshot.terminal_replay);
+        if(!Number.isSafeInteger(snapshot.terminal_sequence)||!Number.isSafeInteger(snapshot.generation)||typeof snapshot.terminal_replay!=="string"||!validPosition(snapshot))throw Error("终端回放信息不完整，请核对当前会话。");
+        await this.options.reset(snapshot.terminal_replay,snapshot);
         if(this.#closed)return;
         this.#current=snapshot;this.#sequence=snapshot.terminal_sequence!;
-        const queued=this.#pending;this.#pending=[];
-        for(const event of queued)if(!this.#apply(event))this.#pending.push(event);
+        while(this.#pending.length){
+          const queued=this.#pending;this.#pending=[];
+          for(const event of queued)if(!this.#apply(event))this.#pending.push(event);
+          if(this.#pending.length)break;
+          if(this.options.flush)await this.options.flush();
+          if(this.#closed)return;
+        }
         if(!this.#pending.length){this.#synced=true;return;}
       }
       throw Error("终端输出尚未同步，请核对原线程后再输入。");

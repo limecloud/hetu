@@ -13,7 +13,7 @@ fn read(hub: &CollaborationHub, input: Value) -> Value {
 }
 
 #[test]
-fn created_works_on_external_execution_only_directory_is_empty_without_bootstrapping_store() {
+fn library_and_created_works_handle_external_execution_before_managed_records() {
     let temp = tempfile::tempdir().unwrap();
     let directory = temp.path().join("collaboration");
     for name in ["bots", "sessions", "computer"] {
@@ -24,6 +24,9 @@ fn created_works_on_external_execution_only_directory_is_empty_without_bootstrap
         let result = hub.request(json!({"action":"hetu.collaboration.created_works","contract_revision":"1","input":{"limit":100}}));
         assert_eq!(result["status"], "succeeded", "{result}");
         assert_eq!(result["data"], json!({"works":[],"next_cursor":null}));
+        let catalog = read(&hub, json!({}));
+        assert_eq!(catalog["status"], "succeeded", "{catalog}");
+        assert_eq!(catalog["data"]["works"], json!([]));
         assert!(!directory.join(".hetu").exists(), "空目录读取不初始化作品事务记录");
     }
     // 管理目录已存在时继续核验原事务锁，不能把损坏连接当成空库。
@@ -31,6 +34,8 @@ fn created_works_on_external_execution_only_directory_is_empty_without_bootstrap
     let hub = CollaborationHub::open(&directory, "codex").unwrap();
     let invalid = hub.request(json!({"action":"hetu.collaboration.created_works","contract_revision":"1","input":{}}));
     assert_ne!(invalid["status"], "succeeded", "{invalid}");
+    let invalid_catalog = read(&hub, json!({}));
+    assert_ne!(invalid_catalog["status"], "succeeded", "{invalid_catalog}");
 }
 
 #[test]

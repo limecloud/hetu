@@ -10,6 +10,19 @@ function resultData(result: any) {
     throw new Error(result.error?.message ?? "操作未完成。");
   return result.data;
 }
+
+const checkStopReasons: Record<string, string> = {
+  max_bytes: "已达到正文扫描字节上限。",
+  max_duration: "已达到检查时限。",
+  max_evaluations: "已达到规则核对次数上限。",
+  max_findings: "已达到问题记录数量上限。",
+  max_matches: "已达到词条匹配次数上限。",
+  max_output: "已达到报告大小上限。",
+  chronology_budget: "时间线推算达到检查上限。",
+  plot_partial: "部分情节未能提取。",
+};
+const byteCount = new Intl.NumberFormat("zh-CN");
+
 async function acknowledge(id: string, result: any) {
   if (result.operation?.key)
     await desktop.author("acknowledge", {
@@ -69,10 +82,18 @@ export function DecisionPreview({
 
 export function AuthorAdoption({
   task_ref,
+  submissionId,
+  episodeDocumentId,
+  reviewDocumentId,
   notify,
+  onAdopted,
 }: {
   task_ref: any;
+  submissionId?: string;
+  episodeDocumentId?: string;
+  reviewDocumentId?: string;
   notify: (text: string) => void;
+  onAdopted?: (reference: AdoptedDocument) => Promise<void>;
 }) {
   const [candidates, setCandidates] = useState<any[]>([]),
     [selected, setSelected] = useState(""),
@@ -81,16 +102,28 @@ export function AuthorAdoption({
     [options, setOptions] = useState<any>(),
     [title, setTitle] = useState(""),
     [volume, setVolume] = useState(""),
-    [journal, setJournal] = useState<any>();
+    [adoptionError, setAdoptionError] = useState(""),
+    [journal, setJournal] = useState<any>(),
+    [existingJournal, setExistingJournal] = useState<any>();
+  const documentId = options?.document_id ?? (options?.is_new ? undefined : reviewDocumentId);
+  const originalAdoption = existingJournal?.document_id === documentId && existingJournal?.status !== "blocked"
+    ? existingJournal : undefined;
+  function batchAdoption(record: any) {
+    const fixed = record?.input?.preview?.request?.draft_ref;
+    return record?.action === "hetu.drafts.adopt" && fixed && candidates.some(({draft_ref}) =>
+      draft_ref.draft_id === fixed.draft_id && draft_ref.revision === fixed.revision && draft_ref.sha256 === fixed.sha256)
+      ? record : undefined;
+  }
   useEffect(() => {
     let active = true;
     setSelected("");
     setCandidates([]);
     setJournal(undefined);
+    setAdoptionError("");
     void Promise.all([
       desktop.tasks("call", task_ref, {
         name: "hetu_open_task_view",
-        arguments: { task_ref },
+        arguments: { task_ref, ...(submissionId ? {submission_id: submissionId} : {}) },
       }),
       desktop.author("new_adoption_journal", { task_ref }),
     ])
@@ -98,25 +131,26 @@ export function AuthorAdoption({
         const value = resultData(result.structuredContent);
         if (active) {
           setJournal(saved);
-          setCandidates(
-            value.submission?.candidates.filter(
-              (c: any) => c.kind === "text" && c.draft_ref,
-            ) ?? [],
-          );
+          const options = value.submission?.candidates.filter((candidate: any) =>
+            candidate.kind === "text" && candidate.draft_ref &&
+            (!episodeDocumentId || candidate.source_refs?.some((source: any) =>
+              source.kind === "document" && source.document_id === episodeDocumentId))) ?? [];
+          setCandidates(options);
+          if (episodeDocumentId && options.length === 1) setSelected(options[0].candidate_id);
         }
       })
       .catch((e) => notify(e.message));
     return () => {
       active = false;
     };
-  }, [task_ref]);
+  }, [task_ref, submissionId, episodeDocumentId]);
   useEffect(() => {
     let active = true;
     setOptions(undefined);
     setPreview(undefined);
     if (selected)
       void desktop
-        .author("adoption_options", { task_ref, candidate_id: selected })
+        .author("adoption_options", { task_ref, candidate_id: selected, ...(submissionId ? {submission_id: submissionId} : {}) })
         .then((value) => {
           if (active) {
             setOptions(value);
@@ -130,12 +164,44 @@ export function AuthorAdoption({
     return () => {
       active = false;
     };
-  }, [selected, task_ref]);
+  }, [selected, task_ref, submissionId]);
+  useEffect(() => {
+    if (!documentId || !candidates.length) return;
+    let active = true;
+    void desktop.author("journal", {document_id: documentId}).then(record => {
+      if (active) setExistingJournal(batchAdoption(record));
+    }).catch(error => {if (active) setAdoptionError(error.message);});
+    return () => {active = false;};
+  }, [documentId, candidates]);
   async function refreshJournal() {
     try {
       setJournal(await desktop.author("new_adoption_journal", { task_ref }));
     } catch (error) {
       notify("作者操作恢复状态未能回读：" + (error as Error).message);
+    }
+  }
+  async function finishExistingAdoption(id: string, result: any) {
+    const value = resultData(result);
+    setPreview(undefined);
+    await acknowledge(id, result);
+    setExistingJournal(undefined);
+    notify("已采纳为新的作者修订，尚未定稿。可继续阅读核对。");
+    if (value.revision.document_id === id) await onAdopted?.(value.revision);
+  }
+  async function recoverExistingAdoption() {
+    if (!originalAdoption || busy) return;
+    setBusy(true);
+    setAdoptionError("");
+    try {
+      const result = await desktop.author("recover", {
+        document_id: originalAdoption.document_id,
+        operation_key: originalAdoption.input.operation_key,
+      });
+      await finishExistingAdoption(originalAdoption.document_id, result);
+    } catch (error) {
+      setAdoptionError((error as Error).message);
+    } finally {
+      setBusy(false);
     }
   }
   if (!candidates.length && !journal) return null;
@@ -199,15 +265,24 @@ export function AuthorAdoption({
           )}
         </div>
       )}
+      {originalAdoption && (
+        <div className="recover">
+          <span>采纳结果待核对</span>
+          <button type="button" disabled={busy} onClick={() => void recoverExistingAdoption()}>
+            恢复原采纳
+          </button>
+        </div>
+      )}
       <label>
         参考方案{" "}
         <select
           aria-label="采纳参考方案"
           value={selected}
-          disabled={busy}
+          disabled={busy || !!originalAdoption}
           onChange={(e) => {
             setSelected(e.target.value);
             setPreview(undefined);
+            setAdoptionError("");
           }}
         >
           <option value="">选择参考方案</option>
@@ -221,6 +296,7 @@ export function AuthorAdoption({
       <button
         disabled={
           busy ||
+          !!originalAdoption ||
           !selected ||
           !options ||
           (options.is_new && (!title.trim() || journal?.status === "pending"))
@@ -228,18 +304,20 @@ export function AuthorAdoption({
         onClick={() =>
           void (async () => {
             setBusy(true);
+            setAdoptionError("");
             try {
               setPreview(
                 await desktop.author("adoption", {
                   task_ref,
                   candidate_id: selected,
+                  ...(submissionId ? {submission_id: submissionId} : {}),
                   ...(options?.is_new
                     ? { new_target: { title, volume_id: volume || null } }
                     : {}),
                 }),
               );
             } catch (error) {
-              notify((error as Error).message);
+              setAdoptionError((error as Error).message);
             } finally {
               setBusy(false);
             }
@@ -248,6 +326,7 @@ export function AuthorAdoption({
       >
         预览采纳变化
       </button>
+      {adoptionError && <p role="alert">{adoptionError}</p>}
       {options?.is_new && (
         <details>
           <summary>
@@ -297,12 +376,12 @@ export function AuthorAdoption({
           kind={options.kind}
           task_ref={task_ref}
           candidate_id={selected}
-          busy={busy}
-          notify={notify}
+          submissionId={submissionId}
+          busy={busy || !!originalAdoption}
           preview={setPreview}
         />
       )}
-      {preview && (
+      {preview && !originalAdoption && (
         <DecisionPreview
           value={preview}
           busy={busy}
@@ -310,21 +389,34 @@ export function AuthorAdoption({
           confirm={() =>
             void (async () => {
               setBusy(true);
+              setAdoptionError("");
               try {
                 const result = await desktop.author("commit", {
                   token: preview.token,
                 });
+                if (preview.document_id) {
+                  await finishExistingAdoption(preview.document_id, result);
+                  return;
+                }
                 resultData(result);
+                setPreview(undefined);
                 if (preview.recovery_scope)
                   await desktop.author("new_adoption_acknowledge", {
                     task_ref: preview.recovery_scope,
                     operation_key: result.operation.key,
                   });
-                else await acknowledge(preview.document_id, result);
-                setPreview(undefined);
                 notify("已采纳为新的作者修订，尚未定稿。可继续阅读核对。");
               } catch (error) {
-                notify(
+                if (preview.document_id) {
+                  const record = await desktop.author("journal", {document_id:preview.document_id}).catch(() => undefined);
+                  const original = batchAdoption(record);
+                  if (original && original.status !== "blocked") {
+                    setExistingJournal(original);
+                    setPreview(undefined);
+                    return;
+                  }
+                }
+                setAdoptionError(
                   (error as Error).message +
                     " 可从本任务或目标文稿核验原操作。",
                 );
@@ -339,6 +431,8 @@ export function AuthorAdoption({
     </details>
   );
 }
+
+export type AdoptedDocument = {document_id: string; revision_id: string; sha256: string};
 
 export function AuthorLifecycle({
   value,
@@ -460,11 +554,23 @@ export function AuthorLifecycle({
         </button>
         {check && (
           <>
-            <p>
-              {check.report.findings?.length
-                ? `发现 ${check.report.findings.length} 项需要核对的问题。`
-                : "本次检查没有发现规则问题。"}
-            </p>
+            <div role="status" aria-label="检查覆盖">
+              <p>
+                {check.report.status === "partial" ? "已完成部分检查。" : "本次检查已完成。"}
+                {" "}
+                {check.report.findings.length
+                  ? `发现 ${check.report.findings.length} 项需要核对的问题。`
+                  : "已检查范围内未发现规则问题。"}
+              </p>
+              <p className="muted">
+                正文扫描 {byteCount.format(check.report.coverage.scanned_bytes)} /{" "}
+                {byteCount.format(check.report.coverage.requested_refs.reduce(
+                  (total: number, source: {size_bytes: number}) => total + source.size_bytes, 0,
+                ))} 字节。{" "}
+                执行规则 {check.report.coverage.executed_rules.length} / {check.report.coverage.enabled_rules.length} 条。
+                {" "}{checkStopReasons[check.report.coverage.budget_stop] ?? ""}
+              </p>
+            </div>
             {check.report.findings?.map((finding: any) => (
               <div key={finding.finding_id} className="feedback-box">
                 <strong>
@@ -489,12 +595,7 @@ export function AuthorLifecycle({
               自动检查只覆盖已定义规则；请结合完整作品核对人物、语境和创作意图。
             </p>
             <p className="muted">
-              {check.report.status === "partial"
-                ? "检查覆盖不完整。"
-                : "本次检查已完成。"}{" "}
-              通过 {check.report.coverage?.counts?.passed ?? 0} 项；缺少前提{" "}
-              {check.report.coverage?.counts?.unknown ?? 0} 项；有发现或提示{" "}
-              {check.report.coverage?.counts?.finding ?? 0} 项。
+              通过 {check.report.coverage.counts.passed} 项。缺少前提 {check.report.coverage.counts.unknown} 项。
             </p>
             <label>
               定稿理由

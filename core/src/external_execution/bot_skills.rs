@@ -30,12 +30,101 @@ pub(super) fn profile(store:&Store,bot:&Bot)->Result<Value>{
     Ok(value)
 }
 fn reference(value:&Value)->Result<Value>{Ok(json!({"bot_id":value["bot_id"],"revision":value["revision"],"sha256":record_digest(value)?}))}
+
+pub(super) fn share_documents(store: &Store, bot: &Bot) -> Result<Value> {
+    let profile = profile(store, bot)?;
+    let mut sources = Vec::new();
+    let mut projects = Vec::new();
+    let mut total_bytes = 0;
+    for source in profile["sources"].as_array().unwrap() {
+        if source["kind"] == "project" {
+            projects.push(json!({"source_id":source["source_id"],"root":source["root"],"label":source["label"]}));
+            continue;
+        }
+        let root = format!("skill-packages/{}/{}", bot.bot_id, source["package_id"].as_str().unwrap());
+        let manifest = store.json(&format!("{root}/manifest.json"))?;
+        let files = manifest["files"].as_object().ok_or_else(|| Error::new("hetu.integrity_failure", "技能包缺少文件清单。"))?;
+        ensure(Some(files.len() as u64) == source["file_count"].as_u64() && manifest["package_sha256"] == source["package_sha256"]
+            && record_digest(files)? == source["package_sha256"], "hetu.integrity_failure", "技能包文件清单无法核对。")?;
+        let mut documents = Vec::new();
+        let mut skipped = 0;
+        for (path, sha256) in files {
+            ensure(safe_path(path), "hetu.integrity_failure", "技能包文稿路径无效。")?;
+            let parts: Vec<_> = path.split('/').collect();
+            let name = parts.last().unwrap().to_ascii_lowercase();
+            let allowed = parts.len() >= 3 && parts[0] == "skills"
+                && parts.iter().all(|part| !part.starts_with('.'))
+                && !(parts.len() > 3 && parts[2].eq_ignore_ascii_case("agents"))
+                && !matches!(name.as_str(), "agents.md" | "claude.md" | "gemini.md")
+                && [".md", ".markdown", ".txt"].iter().any(|suffix| name.ends_with(suffix));
+            if !allowed {
+                skipped += 1;
+                continue;
+            }
+            let raw = store.read(&format!("{root}/{path}"))?;
+            ensure(sha256 == &digest(&raw), "hetu.integrity_failure", "技能包文稿摘要不匹配。")?;
+            let Ok(content) = String::from_utf8(raw) else {
+                skipped += 1;
+                continue;
+            };
+            total_bytes += content.len();
+            ensure(total_bytes <= 768 * 1024, "hetu.budget_exceeded", "分享技能文稿超过预览预算。")?;
+            documents.push(json!({"path":path, "content":content}));
+        }
+        sources.push(json!({"source_id":source["source_id"], "documents":documents, "skipped":skipped}));
+    }
+    Ok(json!({"sources":sources,"projects":projects}))
+}
+
+pub(super) fn stage_shared_skills(bot: &Bot, files: BTreeMap<String, String>, writes: &mut BTreeMap<String, Vec<u8>>) -> Result<()> {
+    if files.is_empty() {
+        return Ok(());
+    }
+    ensure(files.len() <= 64, "hetu.budget_exceeded", "分享技能超过64份文件。")?;
+    let package_id = id("skillpackage");
+    let root = format!("skill-packages/{}/{package_id}", bot.bot_id);
+    let mut hashes = BTreeMap::new();
+    let mut folded = BTreeSet::new();
+    for (name, content) in files {
+        let parts: Vec<_> = name.split('/').collect();
+        let file = parts.last().unwrap().to_ascii_lowercase();
+        ensure(safe_path(&name) && parts.len() >= 3 && parts[0] == "skills"
+            && parts.iter().all(|part| !part.starts_with('.'))
+            && !(parts.len() > 3 && parts[2].eq_ignore_ascii_case("agents"))
+            && !matches!(file.as_str(), "agents.md" | "claude.md" | "gemini.md")
+            && [".md", ".markdown", ".txt"].iter().any(|suffix| file.ends_with(suffix))
+            && folded.insert(name.to_ascii_lowercase()) && !content.contains('\0'),
+            "invalid_input", "分享技能含不支持的文件。")?;
+        hashes.insert(name.clone(), digest(content.as_bytes()));
+        writes.insert(format!("{root}/{name}"), content.into_bytes());
+    }
+    for name in hashes.keys() {
+        let folder = name.split('/').take(2).collect::<Vec<_>>().join("/");
+        ensure(hashes.contains_key(&format!("{folder}/SKILL.md"))
+            && !name.match_indices('/').any(|(end, _)| folded.contains(&name[..end].to_ascii_lowercase())),
+            "invalid_input", "分享技能的目录或声明无效。")?;
+    }
+    let sha = record_digest(&hashes)?;
+    let directory = json!({"bot_id":bot.bot_id,"revision":1,"sources":[{
+        "source_id":"shared","label":"分享技能","kind":"own","package_id":package_id,
+        "package_sha256":sha,"file_count":hashes.len()
+    }]});
+    writes.insert(format!("{root}/manifest.json"), serde_json::to_vec(&json!({"files":hashes,"package_sha256":sha}))?);
+    writes.insert(path(bot), serde_json::to_vec(&directory)?);
+    Ok(())
+}
+fn supports_bot_skills(bot: &Bot) -> bool {
+    let execution = &bot.config.execution;
+    matches!(execution.provider_id.as_str(), "codex" | "claude-code" | "pi")
+        || bots::bot_skill_resource_status(&execution.provider_id, &execution.surface).is_some()
+}
+
 pub(super) fn read(store:&Store,bot:&Bot,author:bool)->Result<Value>{
     let _lock=store.read_lock()?;let value=profile(store,bot)?;
     let rows=value["sources"].as_array().unwrap().iter().map(|row|{
         let mut row=row.clone();if !author {row.as_object_mut().unwrap().remove("root");row.as_object_mut().unwrap().remove("package_id");}row
     }).collect::<Vec<_>>();
-    Ok(json!({"bot_ref":bot.reference()?,"skills_ref":reference(&value)?,"sources":rows,"supported":bot.config.execution.provider_id=="codex","read_only":bot.status=="archived"}))
+    Ok(json!({"bot_ref":bot.reference()?,"skills_ref":reference(&value)?,"sources":rows,"supported":supports_bot_skills(bot),"read_only":bot.status=="archived"}))
 }
 pub(super) fn configure(client:&str,store:&Store,input:&Value,verify:impl Fn(&Bot)->Result<()>)->Result<Value>{
     ensure(serde_json::to_vec(input)?.len()<=4*1024*1024,"hetu.budget_exceeded","Bot技能输入超过预算。")?;
@@ -45,7 +134,7 @@ pub(super) fn configure(client:&str,store:&Store,input:&Value,verify:impl Fn(&Bo
     let bot=bots::read_bot(store,input["expected_ref"]["bot_id"].as_str().unwrap())?;verify(&bot)?;
     ensure(bot.reference()?==input["expected_ref"],"revision_conflict","Bot配置已变化，请重新读取。")?;
     ensure(bot.status!="archived","revision_conflict","归档Bot的技能来源保持只读。")?;
-    ensure(bot.config.execution.provider_id=="codex","unsupported_capability","此引擎尚未接通Bot专属技能加载。")?;
+    ensure(supports_bot_skills(&bot),"unsupported_capability","此引擎尚未接通Bot专属技能加载。")?;
     let mut value=profile(store,&bot)?;ensure(reference(&value)?==input["expected_skills_ref"],"revision_conflict","Bot技能来源已变化，原输入已保留。")?;
     let source=input["source_id"].as_str().unwrap();ensure(valid_id(source),"invalid_input","技能来源标识无效。")?;
     let rows=value["sources"].as_array_mut().unwrap();let index=rows.iter().position(|row|row["source_id"]==source);let mut writes=BTreeMap::new();
@@ -134,5 +223,23 @@ mod tests{
         assert!(jsonschema::validator_for(&super::super::definition("bot_settings")).unwrap().is_valid(&input));assert!(!jsonschema::validator_for(&super::super::definition("bots")).unwrap().is_valid(&input));
         configure("author-settings",&store,&input,|_|Ok(())).unwrap();let public=read(&store,&bot,false).unwrap();assert!(public["sources"][0].get("root").is_none());assert!(read(&store,&bot,true).unwrap()["sources"][0]["root"].is_string());
         let mut replacement=put(&store,&bot,"collision");replacement["source_id"]=json!("project-1");assert_eq!(configure("generic",&store,&replacement,|_|Ok(())).unwrap_err().code,"revision_conflict");
+    }
+
+    #[test]
+    fn claude_uses_the_same_sources_and_original_receipt() {
+        let (_directory, store, mut bot) = setup();
+        bot.config.execution.provider_id = "claude-code".into();
+        store.install(
+            &format!("profiles/{}.json", bot.bot_id),
+            &serde_json::to_vec(&bot).unwrap(),
+            false,
+        ).unwrap();
+        let input = put(&store, &bot, "claude-source");
+        let result = configure("generic", &store, &input, |_| Ok(())).unwrap();
+        assert_eq!(result["skills_ref"]["revision"], 2);
+        assert_eq!(configure("generic", &store, &input, |_| Ok(())).unwrap(), result);
+        let projected = read(&store, &bot, false).unwrap();
+        assert_eq!(projected["supported"], true);
+        assert_eq!(projected["sources"][0]["source_id"], "own-reference");
     }
 }

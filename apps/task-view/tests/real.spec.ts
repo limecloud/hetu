@@ -435,13 +435,18 @@ test.beforeAll(async () => {
   const cargoTarget = resolve(process.env.HETU_CARGO_TARGET_DIR ?? "../../target");
   const folder = await mkdtemp(join(tmpdir(), "hetu-apps-integration-"));
   const collaboration = await mkdtemp(join(tmpdir(), "hetu-apps-collaboration-"));
-  const fixture = spawnSync(resolve(cargoTarget, "debug/examples/task_view_fixture"), [folder, collaboration], { encoding: "utf8" });
+  const profile = join(collaboration, "profile");
+  await mkdir(profile);
+  const settings = {HETU_LOCAL_SETTINGS_DIR: join(profile, "local-settings")};
+  const fixture = spawnSync(resolve(cargoTarget, "debug/examples/task_view_fixture"), [folder, collaboration], {
+    encoding: "utf8",
+    env: {...process.env, ...settings},
+  });
   if (fixture.status !== 0) throw new Error(fixture.error?.message || fixture.stderr || "Fixture failed");
   taskRef = JSON.parse(fixture.stdout).task_ref;
   managementRef = JSON.parse(fixture.stdout).management_ref;
   proposalID = JSON.parse(fixture.stdout).proposal_id;
-  const profile=join(collaboration,"profile");await mkdir(profile);
-  const env=Object.fromEntries(Object.entries({...process.env,HETU_DESKTOP_PROFILE:profile,HETU_LOCAL_SETTINGS_DIR:join(profile,"local-settings"),HETU_PLUGIN_STATE_DIR:profile,HETU_PLUGIN_NODE:process.execPath,CODEX_HOME:join(profile,"codex")} as Record<string,string|undefined>).filter((entry):entry is [string,string]=>typeof entry[1]==="string"));
+  const env=Object.fromEntries(Object.entries({...process.env,...settings,HETU_DESKTOP_PROFILE:profile,HETU_PLUGIN_STATE_DIR:profile,HETU_PLUGIN_NODE:process.execPath,CODEX_HOME:join(profile,"codex")} as Record<string,string|undefined>).filter((entry):entry is [string,string]=>typeof entry[1]==="string"));
 
   managementClient = new Client({ name: "hetu-operation-integration-test", version: "1" }, { versionNegotiation: { mode: { pin: "2026-07-28" } }, capabilities: { extensions: { "io.modelcontextprotocol/ui": { mimeTypes: ["text/html;profile=mcp-app"] } } } });
   await managementClient.connect(new StdioClientTransport({ command: resolve(cargoTarget, "debug/hetu-mcp"), args: ["--client", "codex", "--collaboration-dir", collaboration], env, stderr: "pipe" }));

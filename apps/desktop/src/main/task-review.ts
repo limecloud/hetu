@@ -72,12 +72,13 @@ export class TaskReview {
       .digest("hex");
     return path.join(this.directory, key + ".json");
   }
-  async list(cursor?: string) {
+  async list(cursor?: string, documentId?: string) {
     this.#check();
     const result = await this.core("hetu.creative_tasks.list", {
       work_ref: this.work,
       limit: 30,
       ...(cursor ? { cursor } : {}),
+      ...(documentId ? { target_document_id: documentId } : {}),
     });
     this.#check();
     for (const task of unwrap(result).tasks) {
@@ -86,6 +87,49 @@ export class TaskReview {
       this.#tasks.set(task.task_ref.task_id, task.task_ref);
     }
     return result;
+  }
+  async revisionTarget(input: {document_id: string; revision_id: string; range: {byte_start: number; byte_end: number; quote: string}}) {
+    const {document_id, revision_id, range} = input;
+    if (!["novel", "drama"].includes(this.work.kind) || !document_id || !revision_id || !range || typeof range.quote !== "string" ||
+        !Number.isSafeInteger(range.byte_start) || !Number.isSafeInteger(range.byte_end) ||
+        range.byte_start < 0 || range.byte_end - range.byte_start !== Buffer.byteLength(range.quote) ||
+        range.byte_end <= range.byte_start || Buffer.byteLength(range.quote) > 16 * 1024) {
+      throw Error("请选择原文中的有效修改范围。");
+    }
+    const seen = new Set<string>();
+    let cursor: string | undefined;
+    do {
+      const page = unwrap(await this.list(cursor, document_id));
+      for (const task of page.tasks) {
+        if (task.task_kind !== "revision" || task.state === "closed") continue;
+        const task_ref: TaskRef = task.task_ref;
+        const view = unwrap(await this.core("hetu.creative_tasks.get", {task_ref, detail: "review"}));
+        this.#check(task_ref);
+        const request = view.request;
+        if (!isDeepStrictEqual(request?.input_snapshot?.scope_context?.work_ref, this.work) ||
+            request?.task_id !== task_ref.task_id || request.request_revision !== task_ref.request_revision ||
+            view.request_sha256 !== task.request_sha256 || view.observation?.state === "closed") continue;
+        const edit = request.edit_scope;
+        if (edit?.document_id !== document_id || edit?.revision_id !== revision_id ||
+            !edit.ranges?.some((part: typeof range) => part.byte_start <= range.byte_start && range.byte_end <= part.byte_end)) continue;
+        const sourceIndex = request.input_snapshot.sources.findIndex((source: any) =>
+          source.reference?.kind === "document" && source.reference.document_id === document_id && source.reference.revision_id === revision_id);
+        if (sourceIndex < 0) continue;
+        const context_ref = {context_id: `context_${sourceIndex}`, sha256: request.input_snapshot.sources[sourceIndex].sha256};
+        const chunk = unwrap(await this.core("hetu.task_context.read", {
+          task_ref, context_ref, range: {byte_start: range.byte_start, byte_end: range.byte_end}, max_bytes: 16 * 1024,
+        }));
+        this.#check(task_ref);
+        if (chunk.complete !== true || chunk.content !== range.quote) throw Error("选区与原任务固定的正文不一致。");
+        return {task_ref, target: {kind: "context", context_ref, range}, feedback_head: view.feedback_head};
+      }
+      cursor = page.next_cursor ?? undefined;
+      if (cursor) {
+        if (seen.has(cursor)) throw Error("任务目录分页重复，请重新读取。");
+        seen.add(cursor);
+      }
+    } while (cursor);
+    throw Error("此选区暂无可继续的改稿任务。可从「让 AI 处理选区」开始。");
   }
   async journal(ref: TaskRef): Promise<Journal | null> {
     this.#check(ref);
@@ -127,6 +171,23 @@ export class TaskReview {
     if (!feedback) throw Error("请选择已保存的确切公开意见。");
     const fixedTask = {...ref, sha256: source.fixed_refs[0].sha256};
     return {work_ref: this.work, fixed_refs: source.fixed_refs, prompt: continuationText(fixedTask, feedback.feedback_ref, input.language ?? "zh-CN")};
+  }
+  async clip(ref: TaskRef, request: {context_id: string; sha256: string}) {
+    this.#check(ref);
+    if (this.work.kind !== "drama") throw Error("当前任务没有固定视频片段。");
+    const source = unwrap(await this.core("hetu.task_context.read", {task_ref: ref, context_ref: request}));
+    this.#check(ref);
+    const clip = source.video_clip;
+    if (source.fixed_ref?.kind !== "video_clip" || !isDeepStrictEqual(source.context_ref, request) || !clip)
+      throw Error("当前任务没有此固定视频片段。");
+    const fixed = unwrap(await this.core("hetu.video.media.get", {work_ref: clip.work_ref, media_ref: clip.media_ref}));
+    this.#check(ref);
+    if (!isDeepStrictEqual(fixed.media_ref, clip.media_ref) || !isDeepStrictEqual(fixed.media?.work_ref, clip.work_ref) ||
+        fixed.sha256 !== clip.media_ref.sha256 || !fixed.media?.asset_ref)
+      throw Error("视频来源与任务固定片段不一致。");
+    const secondsPerTick = clip.time_base.numerator / clip.time_base.denominator;
+    return {workRef: clip.work_ref, assetRef: fixed.media.asset_ref, title: clip.title as string,
+      start: clip.start_tick * secondsPerTick, end: clip.end_tick * secondsPerTick};
   }
   async call(ref: TaskRef, name: string, input: Record<string, any>) {
     this.#check(ref);
@@ -227,10 +288,10 @@ export class TaskReview {
       await this.recovery.write(this.#file(ref), null, 1024 * 1024);
     return repeated.structuredContent;
   }
-  async candidate(ref: TaskRef, candidate_id: string) {
+  async candidate(ref: TaskRef, candidate_id: string, submission_id?: string) {
     this.#check(ref);
     const value = unwrap(
-      await this.core("hetu.interactions.get", { task_ref: ref }),
+      await this.core("hetu.interactions.get", { task_ref: ref, ...(submission_id ? {submission_id} : {}) }),
     );
     this.#check(ref);
     const candidate = value.submission?.candidates.find(

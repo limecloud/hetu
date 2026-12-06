@@ -24,7 +24,7 @@ test("多引擎创建直接进入PTY，模型发现、会话切换及重开保�
     await expect(dialog.getByRole("tab",{name:"Codex",exact:true})).toHaveAttribute("data-available","true");
     const models=await page.evaluate(()=>window.hetuDesktop.agentSession("model_options",{client:"codex"}));expect(models.length).toBeGreaterThan(0);
     const firstModel=dialog.getByRole("option",{name:models[0].name,exact:true});await expect(firstModel).toBeVisible({timeout:45000});const modelName=await firstModel.innerText();await firstModel.click();
-    await expect(dialog.getByRole("group",{name:"推理强度",exact:true})).toBeVisible();
+    await expect(dialog.getByRole("slider",{name:"推理强度",exact:true})).toBeVisible();
     await dialog.getByRole("searchbox",{name:"搜索模型",exact:true}).fill("not-a-real-model");await expect(dialog.getByRole("status")).toHaveText("没有匹配的模型");
     await dialog.getByRole("searchbox",{name:"搜索模型",exact:true}).fill("");
     await dialog.getByRole("searchbox",{name:"搜索模型",exact:true}).press("ArrowDown");await expect(dialog.getByRole("option",{name:"使用已配置的默认模型",exact:true})).toBeFocused();

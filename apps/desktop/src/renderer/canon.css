@@ -35,7 +35,8 @@
 .canon-detail-heading h2 { margin: 0; font: 500 20px/1.5 "Songti SC", serif; overflow-wrap: anywhere; }
 .canon-detail-heading p { margin: 6px 0 0; color: var(--muted); font-size: 12px; }
 .canon-detail-heading button { flex: none; }
-.canon-detail-heading > div { flex: 1; min-width: 0; }
+.canon-detail-title { flex: 1; min-width: 0; }
+.canon-detail-actions { display: flex; flex-wrap: wrap; gap: 12px; }
 .canon-raw summary { cursor: pointer; color: var(--muted); }
 .canon-raw { margin-top: 28px; padding-top: 18px; border-top: .5px solid var(--line); font-size: 12px; }
 .canon-images { margin-top: 16px; }
@@ -54,5 +55,8 @@
 @media (max-width: 760px) {
   .canon-grid { grid-template-columns: repeat(auto-fill, minmax(min(230px, 100%), 1fr)); }
   .canon-detail { padding: 20px; }
+  .canon-detail-heading { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; }
+  .canon-detail-close { grid-column: 2; grid-row: 1; }
+  .canon-detail-actions { grid-column: 1 / -1; }
   .canon-status { align-items: flex-start; flex-wrap: wrap; }
 }

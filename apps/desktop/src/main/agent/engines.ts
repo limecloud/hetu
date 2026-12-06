@@ -1,7 +1,7 @@
 import {mkdir} from "node:fs/promises";
 import path from "node:path";
 import {engineSearchEnvironment,runnableCommand,executableCandidates} from "./command-resolution.ts";
-import {readLoginShellEnvironment} from "./shell-environment.ts";
+import {loginShell,readLoginShellEnvironment} from "./shell-environment.ts";
 import type {AgentEngine,AgentEngineId,AgentModel,SessionLaunch} from "../../agent-session-contract.ts";
 import {resolveCodexCommand} from "./codex-command.ts";
 import {CodexRpc} from "./codex-rpc.ts";
@@ -18,14 +18,24 @@ export function validEngineId(id:unknown):id is AgentEngineId{return typeof id==
 export const engineName=(id:string)=>definitions.find(item=>item.id===id)?.name??"终端";
 export const machineClient=(id:string)=>id==="codex"?"codex":["claude-code","claude-agent-teams"].includes(id)?"claude-code":"generic";
 
+function shellCommands() {
+  if (process.platform !== "win32") return [process.env.SHELL || loginShell()];
+  const commands = ["pwsh.exe", "powershell.exe"];
+  if (process.env.SystemRoot)
+    commands.push(path.join(process.env.SystemRoot, "System32", "WindowsPowerShell", "v1.0", "powershell.exe"));
+  const commandPrompt = process.env.ComSpec || process.env.COMSPEC;
+  if (commandPrompt) commands.push(commandPrompt);
+  return [...commands, "cmd.exe"];
+}
+
 /** 复用登录Shell寻址，只解析已安装入口，不修改全局配置或自动安装。 */
 export async function resolveEngine(id:AgentEngineId,runtimeDirectory?:string){
   if(!definitions.some(item=>item.id===id))throw Error("请选择有效的终端引擎。");
   if(id==="codex")return resolveCodexCommand(runtimeDirectory);
   const {paths,env}=await engineSearchEnvironment(runtimeDirectory);
-  const commands=id==="shell"?[process.platform==="win32"?process.env.COMSPEC??"powershell.exe":process.env.SHELL??"/bin/zsh"]:[...externalProvider(id).commands];
   const override=process.env["HETU_"+id.replaceAll("-","_").toUpperCase()+"_BIN"];
-  for(const command of override?[override]:commands)for(const candidate of executableCandidates(command,paths)){
+  const commands = override ? [override] : id === "shell" ? shellCommands() : externalProvider(id).commands;
+  for(const command of commands)for(const candidate of executableCandidates(command,paths)){
     if(await runnableCommand(candidate)){
       if(id!=="shell")for(const required of externalProvider(id).requiredCommands??[])if(!(await Promise.all(executableCandidates(required,paths).map(candidate=>runnableCommand(candidate)))).some(Boolean))throw Error(engineName(id)+"缺少必需命令。");
       return {binary:candidate,env:{...env,PATH:[path.dirname(candidate),...paths].join(path.delimiter)}};

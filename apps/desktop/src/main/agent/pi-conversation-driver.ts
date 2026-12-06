@@ -1,19 +1,24 @@
 import path from "node:path";
+import {randomUUID} from "node:crypto";
 import {JsonLineProcess} from "./json-line-process.ts";
 import type {ConversationEvent,ExternalConversationDriver} from "./external-conversation-driver.ts";
 import {boundedExternalQuestions,type ExternalAnswers,type ExternalModel} from "../../shared/external-session.ts";
 import type {ExternalImageAttachment} from "../../shared/external-attachment.ts";
+import type {ReportedSkill,ReportedSkillCatalog} from "../../shared/bot-resources.ts";
+import {validSkillName} from "../../shared/agent-skills.ts";
 
 export class PiConversationDriver implements ExternalConversationDriver {
   #connection?:JsonLineProcess;#sessionId?:string;#models:ExternalModel[]=[];#modelKeys=new Map<string,{provider:string;modelId:string}>();#selectedModel?:string;#selectedEffort?:string;#message=0;#messageId="";#idleCheck=0;
   #questions=new Map<string,{id:string|number;method:string}>();#interrupted=false;
+  #skills: ReportedSkillCatalog = {revision:0};
   readonly capabilities={questions:true,context:false,compact:true,images:true};
-  private options:{binary:string;args:string[];cwd:string;env:NodeJS.ProcessEnv;event(value:ConversationEvent):void};
+  private options:{binary:string;args:string[];cwd:string;env:NodeJS.ProcessEnv;reportPiSkills?:true;event(value:ConversationEvent):void};
   constructor(options:PiConversationDriver["options"]){this.options=options;}
   get connected(){return this.#connection?.connected??false;}
   get processId(){return this.#connection?.processId;}
   get sessionId(){return this.#sessionId;}
   get models(){return this.#models;}
+  get reportedSkills(){return this.connected && this.options.reportPiSkills ? this.#skills : undefined;}
   #verifyState(state:any){
     if(typeof state?.sessionId!=="string"||this.#sessionId&&state.sessionId!==this.#sessionId||typeof state.sessionFile!=="string"||path.resolve(state.sessionFile)!==path.join(this.options.cwd,"provider-session.jsonl"))throw Error("Pi状态不属于原会话身份或文件。");
     return state;
@@ -34,7 +39,25 @@ export class PiConversationDriver implements ExternalConversationDriver {
       });
       this.#selectedModel=state.model?.provider&&state.model?.id?state.model.provider+"/"+state.model.id:undefined;this.#selectedEffort=state.thinkingLevel;
       if(resumeId){const history=await this.#connection.request("get_messages",{},30000,"pi");for(const message of history.messages??[])this.#wholeMessage(message);}
+      if (this.options.reportPiSkills) await this.#readSkills();
     }catch(error){await this.close();throw error;}
+  }
+  async #readSkills() {
+    this.#skills = {revision:this.#skills.revision+1};
+    const connection = this.#connection!;
+    const result = await connection.request("get_commands",{},2000,"pi").catch(()=>undefined);
+    if (connection !== this.#connection || !connection.connected || !Array.isArray(result?.commands) || result.commands.length>4096) return;
+    const skills = new Map<string,ReportedSkill>();
+    for (const command of result.commands) {
+      if (command?.source !== "skill" || typeof command.name !== "string" || !command.name.startsWith("skill:")) continue;
+      const name = command.name.slice(6);
+      if (!validSkillName(name)) continue;
+      const location = command.sourceInfo?.path;
+      const description = typeof command.description === "string" ? command.description.replace(/[\u0000-\u0020\u007f]+/g," ").trim().slice(0,600) : "";
+      skills.set(name,{name,...(description ? {description} : {}),
+        ...(typeof location==="string" && location.length<=4096 && path.isAbsolute(location) && !/[\u0000-\u001f\u007f]/.test(location) ? {path:location} : {})});
+    }
+    this.#skills = {revision:this.#skills.revision+1,skills:[...skills.values()]};
   }
   #wholeMessage(message:any){const text=typeof message?.content==="string"?message.content:(message?.content??[]).filter((row:any)=>row.type==="text").map((row:any)=>row.text).join("\n");if(text&&["user","assistant"].includes(message.role))this.options.event({type:"message",message:{id:this.#messageId||"history-"+(++this.#message),role:message.role,text}});}
   #messageEvent(value:any){
@@ -56,7 +79,7 @@ export class PiConversationDriver implements ExternalConversationDriver {
       const check=++this.#idleCheck;void this.#connection?.request("get_state",{},10000,"pi").then(value=>{const state=this.#verifyState(value);if(check===this.#idleCheck&&!state.isStreaming&&!state.isCompacting&&(state.pendingMessageCount??0)===0){this.#questions.clear();this.options.event({type:"complete",outcome:this.#interrupted?"interrupted":"completed"});}}).catch(()=>this.options.event({type:"closed",error:"Pi运行结束状态待核对。"}));
     }
   }
-  async send(text:string,model?:string,effort?:string,images:ExternalImageAttachment[]=[]){
+  async send(text:string,model?:string,effort?:string,images:ExternalImageAttachment[]=[],inputId?:string){
     if(!this.#connection)throw Error("Pi会话未连接。");
     if(model&&model!==this.#selectedModel){
       const value=this.#modelKeys.get(model);if(!value)throw Error("Pi模型不可选。");await this.#connection.request("set_model",{provider:value.provider,modelId:value.modelId},30000,"pi");
@@ -66,7 +89,11 @@ export class PiConversationDriver implements ExternalConversationDriver {
       if(!this.#models.find(option=>option.id===(model??this.#selectedModel))?.efforts?.some(option=>option.id===effort))throw Error("Pi思考选项不在当前模型目录中。");
       if(effort!==this.#selectedEffort){await this.#connection.request("set_thinking_level",{level:effort},30000,"pi");const state=this.#verifyState(await this.#connection.request("get_state",{},10000,"pi"));if(state.thinkingLevel!==effort)throw Error("Pi实际思考选项与选择不一致，没有发送请求。");this.#selectedEffort=effort;}
     }
-    this.#idleCheck++;this.#interrupted=false;await this.#connection.request("prompt",{message:text,...(images.length?{images:images.map(image=>({type:"image",data:image.data,mimeType:image.mime_type}))}:{})},30000,"pi");
+    const turn=inputId??(images.length?"pi-turn-"+randomUUID():undefined);
+    if(turn)this.options.event({type:"turn",id:turn});
+    this.#idleCheck++;this.#interrupted=false;
+    await this.#connection.request("prompt",{message:text,...(images.length?{images:images.map(image=>({type:"image",data:image.data,mimeType:image.mime_type}))}:{})},30000,"pi",
+      ()=>{if(turn)this.options.event({type:"input_accepted",turn_id:turn});});
   }
   async interrupt(){if(!this.#connection)throw Error("Pi会话未连接。");this.#interrupted=true;await this.#connection.request("abort",{},30000,"pi");}
   async approve(){throw Error("Pi工具权限由提供方执行，宿主不冒充其批准入口。");}

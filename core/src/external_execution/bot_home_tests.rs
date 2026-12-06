@@ -49,6 +49,19 @@ fn memory_undo_keeps_later_facts_and_rejects_repeated_or_changed_targets(){
     let history=read(&store,&bot,&json!({"method":"home_history"})).unwrap();assert_eq!(history["total"],3);assert_eq!(history["history"][0]["undo_of"],first["history_id"]);assert_eq!(history["history"][0]["undoable"],false);
 }
 #[test]
+fn memory_undo_waits_for_a_short_bot_transaction_and_commits_the_original_key_once(){
+    let (_dir,store,bot)=setup();let first=change(&store,&bot,"原记忆","seed");
+    let input=json!({"method":"memory_undo","expected_ref":bot.reference().unwrap(),"expected_file_ref":get(&store,&bot,MEMORY)["file_ref"],"history_id":first["history_id"],"operation_key":"undo-during-poll"});
+    let held=store.lock().unwrap();let started=std::sync::Barrier::new(2);
+    let result=std::thread::scope(|scope|{
+        let attempt=scope.spawn(||{started.wait();configure("author-settings",&store,&input,|_|Ok(()))});
+        started.wait();std::thread::sleep(std::time::Duration::from_millis(50));drop(held);attempt.join().unwrap()
+    }).unwrap();
+    assert_eq!(result["state"],"succeeded");assert_eq!(get(&store,&bot,MEMORY)["content"],"");
+    assert_eq!(configure("author-settings",&store,&input,|_|panic!("原键回读不重新写入")).unwrap(),result);
+    assert_eq!(head(&store,&bot).unwrap().history.len(),2);
+}
+#[test]
 fn notes_and_old_unicode_pages_are_fixed_and_archive_keeps_versions(){
     let (_dir,store,bot)=setup();let text="🌿作者判断\n".repeat(1000);let result=write(&store,&bot,"memory/preferences.md",&text,"topic");
     let mut output=String::new();let mut offset=0;

@@ -3,6 +3,11 @@
 .execution-pane-layout { position:relative; flex:1; min-width:0; min-height:0; overflow:hidden; }
 .execution-pane { position:absolute; display:flex; min-width:0; min-height:0; }
 .execution-pane[hidden] { display:none; }
+.execution-pane-drop-preview { position:absolute; inset:0; z-index:9; pointer-events:none; border:.5px solid var(--focus); background:color-mix(in srgb,var(--focus) 14%,transparent); }
+.execution-pane-drop-preview[data-direction=left] { right:50%; }
+.execution-pane-drop-preview[data-direction=right] { left:50%; }
+.execution-pane-drop-preview[data-direction=up] { bottom:50%; }
+.execution-pane-drop-preview[data-direction=down] { top:50%; }
 .execution-pane > .codex-session { width:100%; gap:0; }
 .execution-pane[data-active=false] .codex-session-header { background:var(--hover); }
 html[data-window-chrome=inset] .execution-pane[data-window-origin=false] .codex-session-header,

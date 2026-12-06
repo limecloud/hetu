@@ -1,5 +1,6 @@
 use super::*;
-use std::collections::BTreeSet;
+use serde_json::Map;
+use std::collections::{BTreeMap, BTreeSet};
 
 mod assessment;
 mod checkpoint;
@@ -55,7 +56,13 @@ pub(super) fn definition(name: &str) -> Value {
         ))
         .expect("embedded creative task schema")
     });
-    works::bundle_reference(domain::schema::definition(schema, name))
+    let mut input = works::bundle_reference(domain::schema::definition(schema, name));
+    let video_resource = "https://hetu.limeai.run/schemas/video-review.schema.json";
+    if input.to_string().contains(video_resource) {
+        input["$defs"]["video_resource"] = json!({"$id":video_resource,
+            "$defs":{"media_ref":video_review::definition("media_ref")}});
+    }
+    input
 }
 pub(super) fn record_schema(record: &Value, name: &str) -> Result<()> {
     static VALIDATORS: OnceLock<BTreeMap<&str, OnceLock<jsonschema::Validator>>> = OnceLock::new();
@@ -214,6 +221,27 @@ impl Kernel {
         )?;
         let snapshot = self.scope_snapshot(input)?;
         self.validate_task_target(input)?;
+        let impact_owner = if input["task_kind"] == "drama_change_impact" {
+            let owner = self.task_work_reference(input)?;
+            ensure(
+                owner.as_ref().is_some_and(|work| work["kind"] == "drama")
+                    && input["target_ref"].is_object(),
+                "missing_context",
+                "比较改动影响需要选定当前剧本和已保存的分集。",
+            )?;
+            ensure(
+                input["input_refs"].as_array().unwrap().iter().any(|reference| {
+                    reference["kind"] == "document"
+                        && reference["document_id"] == input["target_ref"]["document_id"]
+                        && reference["revision_id"] == input["target_ref"]["revision_id"]
+                }),
+                "missing_context",
+                "当前分集的固定修订须包含在比较依据中。",
+            )?;
+            owner
+        } else {
+            None
+        };
         let mut sources = Vec::new();
         let mut seen = BTreeSet::new();
         for reference in input["input_refs"].as_array().unwrap() {
@@ -227,7 +255,16 @@ impl Kernel {
                 "invalid_input",
                 "输入引用不能重复。",
             )?;
-            if reference["kind"] == "document" {
+            if reference["kind"] == "video_clip" {
+                ensure(
+                    impact_owner.is_some() && self.author,
+                    "forbidden",
+                    "请由作者把确切视频片段附加到本次剧本比较。",
+                )?;
+                let clip = self.impact_clip(reference)?;
+                let (sha256, size_bytes) = context::clip_metadata_fingerprint(&clip)?;
+                sources.push(json!({"reference":reference,"title":clip["title"],"source_format":"json","sha256":sha256,"size_bytes":size_bytes}));
+            } else if reference["kind"] == "document" {
                 let doc = self.document_content(
                     text(reference, "document_id")?,
                     Some(text(reference, "revision_id")?),
@@ -237,6 +274,18 @@ impl Kernel {
                     "forbidden",
                     "请明确选择作者文档作为任务原文。",
                 )?;
+                if let Some(owner) = &impact_owner {
+                    ensure(
+                        self.document_work_ref(&doc["document"])?.as_ref() == Some(owner),
+                        "forbidden",
+                        "比较依据须属于当前剧本。",
+                    )?;
+                    ensure(
+                        doc["document"]["current_revision_id"] == reference["revision_id"],
+                        "revision_conflict",
+                        "比较所选分集已有新修订，请刷新分集目录后重新选择。",
+                    )?;
+                }
                 ensure(
                     text(&doc, "content")?.len() <= TEXT_LIMIT,
                     "hetu.budget_exceeded",
@@ -656,7 +705,7 @@ impl Kernel {
         };
         let continuation = if matches!(
             input["task_kind"].as_str(),
-            Some("resource_organize" | "cover" | "artwork")
+            Some("resource_organize" | "cover" | "artwork" | "drama_change_impact")
         ) {
             ""
         } else if english {
@@ -686,7 +735,7 @@ impl Kernel {
             "cover" => "hetu-cover",
             "artwork" => "hetu-artwork",
             "revision" => "hetu-revise",
-            "drama_draft" => "hetu-drama",
+            "drama_draft" | "drama_change_impact" => "hetu-drama",
             "resource_organize" => "hetu-resources",
             _ => "hetu-draft",
         }
@@ -696,6 +745,11 @@ impl Kernel {
             return Ok(
                 json!({"artifact_types":[],"candidate_limit":4,"text_byte_limit":TEXT_LIMIT,"image_byte_limit":IMAGE_LIMIT,"submission_mode":["mcp","cli"],"relative_inbox":null,"revision_requires_patches":false}),
             );
+        }
+        if input["task_kind"] == "drama_change_impact" {
+            return Ok(json!({"artifact_types":["outline"],"candidate_limit":2,"text_byte_limit":TEXT_LIMIT,
+                "image_byte_limit":IMAGE_LIMIT,"submission_mode":["mcp","cli","inbox"],
+                "relative_inbox":format!("{}/inbox",root(task_id)?),"revision_requires_patches":false}));
         }
         let kinds: &[&str] = match text(input, "task_kind")? {
             "book_concept" => &["concept", "title", "synopsis", "outline"],
@@ -734,6 +788,9 @@ impl Kernel {
         let mut request = json!({"schema_version":"1.1.0","task_id":task_id,"scope_ref":self.scope_ref(),"request_revision":1,"previous_sha256":null,"task_kind":input["task_kind"],"brief":input["brief"],"input_refs":input["input_refs"],"input_snapshot":fixed,"client_adapter":input["client_adapter"],"skill_ref":{"name":Self::task_skill(text(input,"task_kind")?),"contract_revision":"1"},"prompt":input["prompt"],"prompt_language":input["language_tag"],"output_contract":self.task_output_contract(input,task_id)?,"edit_scope":input["edit_scope"],"created_at":now()});
         if let Some(target) = input.get("target_ref") {
             request["target_ref"] = target.clone();
+        }
+        if let Some(range) = input.get("focus_range") {
+            request["focus_range"] = range.clone();
         }
         self.stage_context_manifest(&mut request, changes)?;
         if let Some(scope) = input.get("resource_scope") {
@@ -866,7 +923,7 @@ impl Kernel {
             .ok_or_else(|| Error::new("not_found", "此批次没有该候选。"))
     }
     pub(super) fn get_creative_task(&self, input: &Value) -> Result<Value> {
-        self.task_read_projection(self.creative_task_data(input)?, input)
+        self.task_read_projection(self.creative_task_data(input, false)?, input)
     }
     fn task_read_projection(&self, result: Value, input: &Value) -> Result<Value> {
         self.fixed_review_projection(result, input, "task")
@@ -887,10 +944,27 @@ impl Kernel {
             json!({format!("{kind}_page"):crate::machine::value_page(&result,input)?,format!("{kind}_page_sha256"):sha}),
         )
     }
-    fn creative_task_data(&self, input: &Value) -> Result<Value> {
+    fn creative_task_data(&self, input: &Value, include_work: bool) -> Result<Value> {
         let review = input["detail"] == "review";
         let (mut request, sha, mut state, state_sha) =
             self.task_for_reference(&input["task_ref"])?;
+        let impact_sources = self.impact_document_status(&request)?;
+        let mut impact_clip_time_bases = Map::new();
+        if impact_sources.is_some() && input["detail"] != "summary" {
+            let sources = request["input_snapshot"]["sources"].as_array().unwrap();
+            for (index, source) in sources.iter().enumerate() {
+                if source["reference"]["kind"] != "video_clip" {
+                    continue;
+                }
+                // 单个片段读不到时，保留其余方案和来源，按片段读取动作返回具体错误。
+                if let Ok(fixed) = self.fixed_context_source(source) {
+                    impact_clip_time_bases.insert(
+                        index.to_string(),
+                        fixed["video_clip"]["time_base"].clone(),
+                    );
+                }
+            }
+        }
         if let Some(field) = input["request_field"].as_str() {
             return Ok(json!({"request_sha256":sha,"request_field":field,
                 "page":crate::machine::text_page(text(&request,field)?,input)?}));
@@ -955,6 +1029,15 @@ impl Kernel {
         } else {
             self.read_task_feedback(&input["task_ref"], &feedback_head)?
         };
+        let work_ref = if include_work {
+            match self.task_work_owner(&request) {
+                Ok(work) => work,
+                Err(error) if error.code == "not_found" => None,
+                Err(error) => return Err(error),
+            }
+        } else {
+            None
+        };
         if review {
             // 审阅目录保留固定身份；正文沿原读取动作展开，不修改持久请求或摘要。
             let sources = context::entries(&request).into_iter().map(|entry| json!({
@@ -964,9 +1047,17 @@ impl Kernel {
             request["input_snapshot"] = json!({"scope_context":{"work_ref":request["input_snapshot"]["scope_context"]["work_ref"]},"sources":sources});
             request.as_object_mut().unwrap().remove("prompt");
             if let Some(candidates) = submission["candidates"].as_array_mut() {
+                let mut patch_budget = 8 * 1024;
                 for candidate in candidates {
                     if candidate["kind"] != "image" {
-                        candidate.as_object_mut().unwrap().remove("patches");
+                        if let Some(patches) = candidate.get("patches") {
+                            let size = bytes(patches)?.len();
+                            if size <= patch_budget {
+                                patch_budget -= size;
+                            } else {
+                                candidate.as_object_mut().unwrap().remove("patches");
+                            }
+                        }
                         candidate["content_read_action"] =
                             json!("hetu.creative_tasks.read_candidate");
                     }
@@ -999,9 +1090,17 @@ impl Kernel {
             checkpoint = json!({"expected":checkpoint["expected"],"phase":checkpoint["checkpoint"]["phase"],"authority":"agent_notes",
                 "read_action":"hetu.task_checkpoint.get"});
         }
-        Ok(
-            json!({"request":request,"request_sha256":sha,"observation":state,"expected":{"revision":state["revision"],"sha256":state_sha},"submission":submission,"submission_ref":submission_ref,"candidate_refs":candidate_references(&submission,&input["task_ref"]),"decision":decision,"working_copies":working["working_copies"],"working_copies_next_cursor":working["next_cursor"],"feedback_head":feedback_head,"last_feedback":last_feedback,"last_feedback_omitted":review&&!feedback_head.is_null(),"checkpoint":checkpoint,"detail":input["detail"].as_str().unwrap_or("full"),"working_limits":{"copies_per_task":100,"revisions_per_copy":100,"feedback_per_task":100,"text_bytes":TEXT_LIMIT}}),
-        )
+        let mut result = json!({"request":request,"request_sha256":sha,"observation":state,"expected":{"revision":state["revision"],"sha256":state_sha},"submission":submission,"submission_ref":submission_ref,"candidate_refs":candidate_references(&submission,&input["task_ref"]),"decision":decision,"working_copies":working["working_copies"],"working_copies_next_cursor":working["next_cursor"],"feedback_head":feedback_head,"last_feedback":last_feedback,"last_feedback_omitted":review&&!feedback_head.is_null(),"checkpoint":checkpoint,"detail":input["detail"].as_str().unwrap_or("full"),"working_limits":{"copies_per_task":100,"revisions_per_copy":100,"feedback_per_task":100,"text_bytes":TEXT_LIMIT}});
+        if let Some(work_ref) = work_ref {
+            result["work_ref"] = work_ref;
+        }
+        if let Some(sources) = impact_sources {
+            result["impact_sources"] = json!(sources);
+        }
+        if !impact_clip_time_bases.is_empty() {
+            result["impact_clip_time_bases"] = Value::Object(impact_clip_time_bases);
+        }
+        Ok(result)
     }
     pub(in crate::application) fn read_task_candidate(&self, input: &Value) -> Result<Value> {
         ensure(
@@ -1042,15 +1141,35 @@ impl Kernel {
                     continue;
                 }
                 let target = self.task_target_document(&request)?;
-                if let Some(required) = input["target_document_id"].as_str() {
-                    if target.as_deref() != Some(required) {
-                        continue;
+                let related_document = input["target_document_id"]
+                    .as_str()
+                    .filter(|required| target.as_deref() != Some(*required));
+                let related_source = related_document.and_then(|document_id| {
+                    if request["task_kind"] != "drama_change_impact" {
+                        return None;
                     }
+                    request["input_refs"].as_array()?.iter().find(|source| {
+                        source["kind"] == "document" && source["document_id"] == document_id
+                    })
+                });
+                if related_document.is_some() && related_source.is_none() {
+                    continue;
                 }
                 let (state, _) = self.task_state(&task_id)?;
                 if input.get("state").is_none_or(|v| *v == state["state"]) {
                     let locator = json!({"scope_ref":self.scope_ref(),"task_id":task_id});
-                    records.push(json!({"task_ref":{"scope_ref":self.scope_ref(),"task_id":task_id,"request_revision":1},"task_locator":locator,"work_ref":owner,"task_kind":request["task_kind"],"brief":request["brief"],"request_sha256":sha,"state":state["state"],"submission_count":state["submission_refs"].as_array().unwrap().len(),"working_copy_count":state["working_copy_refs"].as_array().map_or(0,Vec::len),"created_at":request["created_at"],"target_document_id":target}));
+                    let mut record = json!({"task_ref":{"scope_ref":self.scope_ref(),"task_id":task_id,"request_revision":1},"task_locator":locator,"work_ref":owner,"task_kind":request["task_kind"],"brief":request["brief"],"request_sha256":sha,"state":state["state"],"submission_count":state["submission_refs"].as_array().unwrap().len(),"working_copy_count":state["working_copy_refs"].as_array().map_or(0,Vec::len),"created_at":request["created_at"],"target_document_id":target});
+                    if let Some(source) = related_source {
+                        let Some(batch) = self.episode_revision_batch(&request, &state, source)? else {
+                            continue;
+                        };
+                        record["episode_revision"] = json!({
+                            "document_id": source["document_id"],
+                            "revision_id": source["revision_id"],
+                            "submission_ref": batch,
+                        });
+                    }
+                    records.push(record);
                 }
             }
         }
@@ -1060,13 +1179,35 @@ impl Kernel {
         }
         self.record_page(&page, records, "tasks")
     }
-    fn edited_reference_content(&self, task: &Value, candidate: &Value) -> Result<String> {
+    fn episode_revision_batch<'a>(
+        &self,
+        request: &Value,
+        state: &'a Value,
+        source: &Value,
+    ) -> Result<Option<&'a Value>> {
+        for reference in state["submission_refs"].as_array().unwrap().iter().rev() {
+            let batch = self.read_submission(request, state, text(reference, "submission_id")?, false)?;
+            if batch["candidates"].as_array().unwrap().iter().any(|candidate| {
+                candidate["kind"] == "text" && candidate["source_format"] == "fountain"
+                    && candidate["patches"].as_array().is_some_and(|patches| !patches.is_empty())
+                    && candidate["source_refs"].as_array().is_some_and(|sources| sources.contains(source))
+            }) {
+                return Ok(Some(reference));
+            }
+        }
+        Ok(None)
+    }
+    fn edited_reference_content(
+        &self,
+        task: &Value,
+        candidate: &Value,
+        edit: &Value,
+    ) -> Result<String> {
         ensure(
             candidate.get("patches").is_some() && candidate["kind"] == "text",
             "forbidden",
             "改稿只能提交授权范围内的补丁，不能用整章替换绕过选区。",
         )?;
-        let edit = &task["edit_scope"];
         let source = task["input_snapshot"]["sources"]
             .as_array()
             .unwrap()
@@ -1122,7 +1263,7 @@ impl Kernel {
     }
     fn text_candidate(&self, task: &Value, candidate: &Value) -> Result<String> {
         if task["task_kind"] == "revision" {
-            return self.edited_reference_content(task, candidate);
+            return self.edited_reference_content(task, candidate, &task["edit_scope"]);
         }
         ensure(
             candidate.get("patches").is_none(),
@@ -1224,6 +1365,7 @@ impl Kernel {
         task: &Value,
         candidate: &Value,
         content: &str,
+        target: Option<&Value>,
         changes: &mut Changes,
     ) -> Result<Value> {
         let draft_id = id("draft");
@@ -1242,10 +1384,10 @@ impl Kernel {
             draft["blueprint_ref"] =
                 task["input_snapshot"]["scope_context"]["blueprint_ref"].clone();
         }
-        if !task["edit_scope"].is_null() {
-            draft["target_document_id"] = task["edit_scope"]["document_id"].clone();
-            draft["base_revision_id"] = task["edit_scope"]["revision_id"].clone();
-        } else if let Some(target) = task.get("target_ref") {
+        if let Some(target) = target
+            .or_else(|| task.get("edit_scope").filter(|scope| !scope.is_null()))
+            .or_else(|| task.get("target_ref"))
+        {
             draft["target_document_id"] = target["document_id"].clone();
             draft["base_revision_id"] = target["revision_id"].clone();
         }
@@ -1253,6 +1395,82 @@ impl Kernel {
         self.stage_draft(&draft, changes)?;
         changes.insert(path, content.as_bytes().to_vec());
         Ok(json!({"draft_id":draft_id,"revision":1,"sha256":digest(content)}))
+    }
+    pub(super) fn impact_feedback_contains_scene(
+        &self,
+        task: &Value,
+        candidate: &Value,
+        feedback: &Value,
+        scene: &Value,
+    ) -> Result<bool> {
+        if scene["work_ref"] != task["input_snapshot"]["scope_context"]["work_ref"] {
+            return Ok(false);
+        }
+        let document = &scene["document_ref"];
+        let entry = context::entries(task).into_iter().find(|entry| {
+            entry["kind"] == "document"
+                && entry["fixed_ref"]["document_id"] == document["document_id"]
+                && entry["fixed_ref"]["revision_id"] == document["revision_id"]
+                && entry["sha256"] == document["sha256"]
+                && candidate["source_refs"].as_array()
+                    .is_some_and(|sources| sources.contains(&entry["fixed_ref"]))
+        });
+        let Some(entry) = entry else { return Ok(false); };
+        let start = integer(&scene["range"], "byte_start")?;
+        let end = integer(&scene["range"], "byte_end")?;
+        Ok(feedback["target_refs"].as_array().unwrap().iter().any(|target| {
+            target["kind"] == "context"
+                && target["context_ref"]["context_id"] == entry["context_id"]
+                && target["context_ref"]["sha256"] == entry["sha256"]
+                && target["range"]["byte_start"].as_u64().is_some_and(|offset| offset < end)
+                && target["range"]["byte_end"].as_u64().is_some_and(|offset| start < offset)
+        }))
+    }
+
+    fn impact_revision_scopes(
+        &self,
+        task: &Value,
+        task_ref: &Value,
+        feedback_refs: &Value,
+    ) -> Result<BTreeMap<u64, Value>> {
+        let mut scopes = BTreeMap::new();
+        if task["task_kind"] != "drama_change_impact" {
+            return Ok(scopes);
+        }
+        let entries = context::entries(task);
+        for reference in feedback_refs.as_array().unwrap() {
+            let feedback = self.read_task_feedback(task_ref, reference)?;
+            if feedback.get("reuse_clips").is_none() {
+                continue;
+            }
+            let targets = feedback["target_refs"].as_array().unwrap();
+            if !targets.iter().any(|target| target["kind"] == "context") {
+                continue;
+            }
+            ensure(scopes.is_empty(), "invalid_input", "一次返工批次只处理一条含原文选区的继续意见。")?;
+            for target in targets.iter().filter(|target| target["kind"] == "context") {
+                let (index, entry) = entries.iter().enumerate().find(|(_, entry)| {
+                    entry["kind"] == "document"
+                        && entry["context_id"] == target["context_ref"]["context_id"]
+                        && entry["sha256"] == target["context_ref"]["sha256"]
+                }).ok_or_else(|| Error::new("hetu.invalid_source_ref", "返工原文不在本任务的固定剧本中。"))?;
+                let scope = scopes.entry(index as u64).or_insert_with(|| json!({
+                    "document_id":entry["fixed_ref"]["document_id"],
+                    "revision_id":entry["fixed_ref"]["revision_id"],
+                    "ranges":[]
+                }));
+                scope["ranges"].as_array_mut().unwrap().push(target["range"].clone());
+            }
+        }
+        if !scopes.is_empty() {
+            ensure(
+                self.impact_document_status(task)?.unwrap_or_default().iter()
+                    .all(|source| source["status"] == "current"),
+                "revision_conflict",
+                "剧本依据已变化或无法读取，请重新核对后返工。",
+            )?;
+        }
+        Ok(scopes)
     }
     pub(super) fn submit_creative_result(
         &self,
@@ -1284,8 +1502,10 @@ impl Kernel {
         };
         let feedback_refs = input.get("feedback_refs").cloned().unwrap_or(json!([]));
         self.check_feedback_refs(&input["task_ref"], &feedback_refs)?;
+        let revision_scopes = self.impact_revision_scopes(&task, &input["task_ref"], &feedback_refs)?;
+        let scoped_revision = !revision_scopes.is_empty();
         ensure(
-            candidates.len() as u64 <= integer(&task["output_contract"], "candidate_limit")?
+            (scoped_revision || candidates.len() as u64 <= integer(&task["output_contract"], "candidate_limit")?)
                 && state["submission_refs"].as_array().unwrap().len() < 100,
             "hetu.budget_exceeded",
             "候选数量或批次数超过任务预算。",
@@ -1295,12 +1515,32 @@ impl Kernel {
             "invalid_input",
             "完整结果不能同时声明缺项。",
         )?;
+        if task["task_kind"] == "drama_change_impact" && input["complete"] == true && !scoped_revision {
+            ensure(candidates.len() == 2, "invalid_input", "请在同一批次交回两种可比较的方案。")?;
+        }
+        let mut revisions = BTreeMap::new();
+        if scoped_revision {
+            for candidate in &candidates {
+                let indices = candidate["source_ref_indices"].as_array().unwrap();
+                let [only] = indices.as_slice() else {
+                    return Err(Error::new("hetu.invalid_source_ref", "每份返工稿须引用一个固定分集原稿。"));
+                };
+                let source_index = only.as_u64().unwrap();
+                let edit = revision_scopes.get(&source_index)
+                    .ok_or_else(|| Error::new("hetu.invalid_source_ref", "这个分集没有选定返工范围。"))?;
+                ensure(!revisions.contains_key(&source_index), "invalid_input", "每集只交回一份返工稿。")?;
+                let content = self.edited_reference_content(&task, candidate, edit)?;
+                revisions.insert(source_index, (edit, content));
+            }
+            ensure(input["complete"] != true || revisions.len() == revision_scopes.len(),
+                "invalid_input", "完整返工批次须覆盖所选的每个分集。")?;
+        }
         let folder = root(text(&task, "task_id")?)?;
         let submission_id = id("submission");
         let mut saved = Vec::new();
         for (index, candidate) in candidates.iter().enumerate() {
             ensure(
-                task["output_contract"]["artifact_types"]
+                scoped_revision || task["output_contract"]["artifact_types"]
                     .as_array()
                     .unwrap()
                     .contains(&candidate["kind"]),
@@ -1325,6 +1565,27 @@ impl Kernel {
             }
             let candidate_id = id("candidate");
             let mut record = json!({"candidate_id":candidate_id,"kind":candidate["kind"],"title":candidate["title"],"source_format":candidate["source_format"],"language_tag":task["prompt_language"],"source_refs":sources});
+            if let Some(costs) = candidate.get("impact_costs") {
+                ensure(
+                    task["task_kind"] == "drama_change_impact" && candidate["kind"] == "outline",
+                    "invalid_input",
+                    "只有剧本改动影响方案可附加费用依据。",
+                )?;
+                for cost in costs.as_object().unwrap().values() {
+                    ensure(
+                        candidate["source_ref_indices"].as_array().unwrap().contains(&cost["source_ref_index"]),
+                        "hetu.invalid_source_ref",
+                        "费用依据须来自此方案引用的固定资料。",
+                    )?;
+                    let basis = text(cost, "basis")?;
+                    ensure(
+                        !basis.trim().is_empty() && !basis.contains('\0'),
+                        "invalid_input",
+                        "请说明费用的估算依据或凭证。",
+                    )?;
+                }
+                record["impact_costs"] = costs.clone();
+            }
             if let Some(reference) = working_refs.as_array().unwrap().get(index) {
                 record["working_copy_ref"] = reference.clone();
             }
@@ -1422,7 +1683,13 @@ impl Kernel {
                     record[key] = value.clone();
                 }
             } else {
-                let content = self.text_candidate(&task, candidate)?;
+                let (target, content) = if scoped_revision {
+                    let source_index = candidate["source_ref_indices"][0].as_u64().unwrap();
+                    let (target, content) = revisions.remove(&source_index).unwrap();
+                    (Some(target), content)
+                } else {
+                    (None, self.text_candidate(&task, candidate)?)
+                };
                 let path = format!("{folder}/candidates/{candidate_id}.txt");
                 record["relative_path"] = json!(path);
                 record["sha256"] = json!(digest(&content));
@@ -1434,7 +1701,7 @@ impl Kernel {
                     && matches!(candidate["kind"].as_str(), Some("text" | "outline"))
                 {
                     record["draft_ref"] =
-                        self.stage_task_draft(&task, candidate, &content, changes)?;
+                        self.stage_task_draft(&task, candidate, &content, target, changes)?;
                 }
                 changes.insert(path, content.into_bytes());
             }
@@ -1523,11 +1790,11 @@ impl Kernel {
         )
     }
     pub(super) fn get_task_interaction(&self, input: &Value) -> Result<Value> {
-        let mut result = self.creative_task_data(input)?;
+        let mut result = self.creative_task_data(input, true)?;
         if input.get("detail").is_none() && bytes(&result)?.len() > 32 * 1024 {
             let mut review = input.clone();
             review["detail"] = json!("review");
-            result = self.creative_task_data(&review)?;
+            result = self.creative_task_data(&review, true)?;
         }
         result["allowed_actions"] = json!([
             "hetu.interactions.save_selection",
@@ -1564,6 +1831,18 @@ impl Kernel {
             "revision_conflict",
             "任务已变化或关闭，请重新比较。",
         )?;
+        if let Some(sources) = self.impact_document_status(&task)? {
+            ensure(
+                input["candidate_refs"].as_array().unwrap().len() <= 1,
+                "invalid_input",
+                "请选择一个方案。",
+            )?;
+            ensure(
+                sources.iter().all(|source| source["status"] == "current"),
+                "revision_conflict",
+                "剧本依据已有变化或无法读取，请重新核对后选择。",
+            )?;
+        }
         let mut seen = BTreeSet::new();
         for reference in input["candidate_refs"].as_array().unwrap() {
             ensure(
@@ -1590,5 +1869,25 @@ impl Kernel {
         Ok(
             json!({"decision":decision,"decision_ref":reference,"expected":{"revision":integer(&state,"revision")?,"sha256":sha},"effect":"preference_only"}),
         )
+    }
+
+    pub(super) fn impact_document_status(&self, request: &Value) -> Result<Option<Vec<Value>>> {
+        if request["task_kind"] != "drama_change_impact" {
+            return Ok(None);
+        }
+        let mut sources = Vec::new();
+        for (index, reference) in request["input_refs"].as_array().unwrap().iter().enumerate() {
+            if reference["kind"] != "document" {
+                continue;
+            }
+            let document_id = text(reference, "document_id")?;
+            let status = match self.document(document_id) {
+                Ok(document) if document["current_revision_id"] == reference["revision_id"] => "current",
+                Ok(_) => "changed",
+                Err(_) => "unavailable",
+            };
+            sources.push(json!({"source_index":index,"status":status}));
+        }
+        Ok(Some(sources))
     }
 }

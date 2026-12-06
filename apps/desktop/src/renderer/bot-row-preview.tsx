@@ -1,0 +1,24 @@
+import React,{useCallback,useEffect,useId,useRef,useState} from "react";
+import {createPortal} from "react-dom";
+import "./bot-row-preview.css";
+
+type Point={x:number;y:number};
+const cross=(o:Point,a:Point,b:Point)=>(a.x-o.x)*(b.y-o.y)-(a.y-o.y)*(b.x-o.x);
+/** 行与左侧预览之间保留四像素出口及凸包通道，跨越间隙时不闪退。 */
+export function inRowPreviewGap(pointer:Point,exit:Point,box:Pick<DOMRect,"left"|"top"|"right"|"bottom">){
+ const points=[{x:exit.x-4,y:exit.y-4},{x:exit.x+4,y:exit.y-4},{x:exit.x+4,y:exit.y+4},{x:exit.x-4,y:exit.y+4},{x:box.left,y:box.top},{x:box.right,y:box.top},{x:box.right,y:box.bottom},{x:box.left,y:box.bottom}].sort((a,b)=>a.x-b.x||a.y-b.y);
+ const half=(list:Point[])=>{const hull:Point[]=[];for(const point of list){while(hull.length>=2&&cross(hull.at(-2)!,hull.at(-1)!,point)<=0)hull.pop();hull.push(point);}hull.pop();return hull;},hull=[...half(points),...half([...points].reverse())];
+ return hull.every((point,i)=>cross(point,hull[(i+1)%hull.length],pointer)>=0);
+}
+/** Bot行使用 400/80ms延迟、侧栏外预览及键盘焦点规则。 */
+export function useBotRowPreview(content:React.ReactNode,visible:boolean){
+ const id=useId(),trigger=useRef<HTMLElement|null>(null),card=useRef<HTMLDivElement>(null),timer=useRef<ReturnType<typeof setTimeout>>(),exit=useRef<Point>(),pointer=useRef<Point>(),[placement,setPlacement]=useState<React.CSSProperties>();
+ const close=()=>{clearTimeout(timer.current);exit.current=undefined;pointer.current=undefined;setPlacement(undefined);};
+ const show=()=>{clearTimeout(timer.current);const row=trigger.current,rect=row?.getBoundingClientRect();if(!content||!visible||!row?.checkVisibility()||!rect)return;exit.current=undefined;const panel=row.closest(".bot-inspector"),left=panel?.getBoundingClientRect().left??rect.left,side=left>=136,width=Math.max(1,Math.min(256,side?left-16:innerWidth-16)),top=side?Math.max(8,Math.min(innerHeight-88,rect.top)):rect.bottom+96<innerHeight?rect.bottom+8:Math.max(8,rect.top-200);setPlacement({width,left:side?left-width-8:Math.max(8,Math.min(innerWidth-width-8,rect.left)),top,maxHeight:Math.max(80,innerHeight-top-8)});};
+ const inGap=()=>!!(pointer.current&&exit.current&&card.current&&inRowPreviewGap(pointer.current,exit.current,card.current.getBoundingClientRect()));
+ useEffect(()=>()=>clearTimeout(timer.current),[]);
+ useEffect(()=>{if(!visible||!content)close();},[visible,!!content]);
+ useEffect(()=>{if(!placement)return;const move=(event:PointerEvent)=>{pointer.current={x:event.clientX,y:event.clientY};const target=event.target as Node;if(exit.current&&!trigger.current?.contains(target)&&!card.current?.contains(target)&&!inGap())close();},scroll=(event:Event)=>{if(!card.current?.contains(event.target as Node))close();},key=(event:KeyboardEvent)=>{if(event.key==="Escape"){event.preventDefault();event.stopPropagation();close();}};window.addEventListener("resize",close);window.addEventListener("blur",close);window.addEventListener("scroll",scroll,true);document.addEventListener("keydown",key,true);document.addEventListener("pointermove",move,{capture:true,passive:true});document.documentElement.addEventListener("pointerleave",close);return()=>{window.removeEventListener("resize",close);window.removeEventListener("blur",close);window.removeEventListener("scroll",scroll,true);document.removeEventListener("keydown",key,true);document.removeEventListener("pointermove",move,true);document.documentElement.removeEventListener("pointerleave",close);};},[!!placement]);
+ const leave=(event:React.PointerEvent<HTMLElement>)=>{clearTimeout(timer.current);if(event.pointerType==="touch")return;const box=trigger.current?.getBoundingClientRect();if(box){exit.current={x:box.left,y:Math.max(box.top,Math.min(box.bottom,event.clientY))};pointer.current={x:event.clientX,y:event.clientY};}timer.current=setTimeout(()=>{if(!inGap())close();},80);};
+ return {trigger:useCallback((node:HTMLElement|null)=>{trigger.current=node;},[]),describedBy:placement?id:undefined,close,events:{onPointerEnter:(event:React.PointerEvent<HTMLElement>)=>{clearTimeout(timer.current);exit.current=undefined;if(event.pointerType!=="touch")timer.current=setTimeout(show,400);},onPointerLeave:leave,onFocus:(event:React.FocusEvent<HTMLElement>)=>{if(event.target.matches(":focus-visible"))show();},onBlur:(event:React.FocusEvent<HTMLElement>)=>{if(!card.current?.contains(event.relatedTarget as Node))close();},onKeyDown:(event:React.KeyboardEvent)=>{if(event.key==="Escape")close();}},node:visible&&placement&&createPortal(<div ref={card} id={id} role="tooltip" className="bot-row-preview" style={placement} onPointerEnter={()=>{clearTimeout(timer.current);exit.current=undefined;}} onPointerLeave={()=>{clearTimeout(timer.current);timer.current=setTimeout(close,80);}} onKeyDown={event=>{if(event.key==="Escape"){close();trigger.current?.focus({preventScroll:true});}}}>{content}</div>,document.body)};
+}

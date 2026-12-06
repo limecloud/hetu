@@ -310,6 +310,17 @@ impl Kernel {
                 "invalid_input",
                 "候选与目标文档的归属或格式不符。",
             )?;
+            if draft["source_format"] == "fountain"
+                && draft["base_revision_id"] != target["revision"]["revision_id"]
+                && let Some(task_id) = draft["creative_task_ref"]["task_id"].as_str()
+            {
+                let (task, _) = self.task_request(task_id)?;
+                ensure(
+                    task["task_kind"] != "drama_change_impact",
+                    "revision_conflict",
+                    "本集正文已有新修订，请按当前正文重新核对改动后再采纳。",
+                )?;
+            }
             self.lifecycle_history(&target["document"], "adoption")?;
             target
         };

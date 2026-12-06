@@ -4,6 +4,8 @@ use std::{
     fs,
     path::{Path, PathBuf},
 };
+#[cfg(unix)]
+use std::os::unix::fs::PermissionsExt;
 
 fn call(k: &Kernel, name: &str, input: Value) -> Value {
     k.request(json!({"action":format!("hetu.git.{name}"),"contract_revision":"1","input":input}))
@@ -167,7 +169,6 @@ fn snapshots_preserve_the_real_index_and_only_commit_selected_worktree_bytes() {
 
 #[test]
 fn agent_prepare_requires_exact_local_author_approval_and_never_executes_hooks() {
-    use std::os::unix::fs::PermissionsExt;
     let (root, k, path) = setup();
     init(&k);
     fs::write(
@@ -178,6 +179,7 @@ fn agent_prepare_requires_exact_local_author_approval_and_never_executes_hooks()
         ),
     )
     .unwrap();
+    #[cfg(unix)]
     fs::set_permissions(
         path.join(".git/hooks/post-commit"),
         fs::Permissions::from_mode(0o700),
@@ -312,12 +314,18 @@ fn sensitive_fields_symlinks_and_snapshot_tampering_are_rejected() {
         "hetu.secret_detected"
     );
     fs::remove_file(path.join("packages/novel/credentials.json")).unwrap();
-    std::os::unix::fs::symlink("/etc/passwd", path.join("packages/novel/link.md")).unwrap();
-    assert_eq!(
-        call(&k, "diff", json!({"path":"packages/novel/link.md"}))["error"]["code"],
-        "hetu.unsafe_path"
-    );
-    fs::remove_file(path.join("packages/novel/link.md")).unwrap();
+    #[cfg(unix)]
+    {
+        let outside = _root.path().join("outside.md");
+        let link = path.join("packages/novel/link.md");
+        fs::write(&outside, "outside workspace").unwrap();
+        std::os::unix::fs::symlink(&outside, &link).unwrap();
+        assert_eq!(
+            call(&k, "diff", json!({"path":"packages/novel/link.md"}))["error"]["code"],
+            "hetu.unsafe_path"
+        );
+        fs::remove_file(link).unwrap();
+    }
     let p = prepare(&k, "prepare", None);
     let file = path.join(format!(
         ".hetu/git/snapshots/{}.json",
@@ -474,7 +482,6 @@ fn delivery_runtime_records_never_enter_snapshots_even_if_externally_staged() {
 
 #[test]
 fn ignored_files_are_not_selected_and_binary_deletion_and_modes_preserve_raw_content() {
-    use std::os::unix::fs::PermissionsExt;
     let (_root, k, path) = setup();
     init(&k);
     fs::write(path.join(".gitignore"), "packages/novel/private.md\n").unwrap();
@@ -497,6 +504,7 @@ fn ignored_files_are_not_selected_and_binary_deletion_and_modes_preserve_raw_con
     );
     fs::remove_file(path.join("README.md")).unwrap();
     fs::write(path.join("packages/novel/payload.bin"), [4, 0, 255, 3]).unwrap();
+    #[cfg(unix)]
     fs::set_permissions(
         path.join("packages/novel/payload.bin"),
         fs::Permissions::from_mode(0o700),
@@ -525,7 +533,10 @@ fn ignored_files_are_not_selected_and_binary_deletion_and_modes_preserve_raw_con
     let binary = tree
         .get_path(Path::new("packages/novel/payload.bin"))
         .unwrap();
+    #[cfg(unix)]
     assert_eq!(binary.filemode(), 0o100755);
+    #[cfg(windows)]
+    assert_eq!(binary.filemode(), 0o100644);
     assert_eq!(
         repo.find_blob(binary.id()).unwrap().content(),
         [4, 0, 255, 3]

@@ -9,7 +9,7 @@ type Key=Pick<KeyboardEvent,"key"|"metaKey"|"ctrlKey"|"altKey"|"shiftKey"|"keyCo
 const element=(target:EventTarget|null)=>target instanceof Element?target:target instanceof Node?target.parentElement:null;
 const visible=(root:HTMLElement)=>root.checkVisibility({visibilityProperty:true})&&!root.closest('[inert],[aria-hidden="true"]');
 
-/** 沿Orca的显示边界恢复当前窗格焦点，用户点击、Tab、浮层和其他文字输入优先。 */
+/** 在窗格可见时恢复当前窗格焦点，用户点击、Tab、浮层和其他文字输入优先。 */
 export function useExecutionRevealFocus(root:RefObject<HTMLElement>,focus:()=>void,shown:boolean,active:boolean){
  const current=useRef(focus);current.current=focus;
  useEffect(()=>{

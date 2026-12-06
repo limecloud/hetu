@@ -1,0 +1,38 @@
+.agent-crew-message {
+  margin: 14px 0;
+  padding: 8px 12px;
+  border: .5px solid var(--agent-workbench-border);
+  border-radius: 6px;
+  background: var(--agent-workbench-background);
+  overflow-wrap: anywhere;
+}
+
+.agent-crew-message header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  font-size: 12px;
+}
+
+.agent-crew-message header span { color: var(--agent-chat-muted); }
+.agent-crew-message header button { margin-left: auto; }
+.agent-crew-message p { margin: 6px 0 0; white-space: pre-wrap; }
+.agent-crew-message > [role="status"] {
+  display: block;
+  margin-top: 6px;
+  color: var(--agent-chat-muted);
+  font-size: 12px;
+}
+
+.agent-crew-mailbox summary[data-pending="true"] { background: var(--agent-workbench-accent); }
+.agent-crew-mailbox .agent-crew-mailbox-panel {
+  box-sizing: border-box;
+  width: min(320px, calc(100cqw - 24px));
+  min-width: 0;
+  max-height: min(420px, calc(100dvh - 100px));
+  overflow: auto;
+  padding: 8px;
+}
+.agent-crew-mailbox-panel .agent-crew-message { margin: 0; }
+.agent-crew-mailbox-panel .agent-crew-message + .agent-crew-message { margin-top: 8px; }

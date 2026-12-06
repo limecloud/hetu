@@ -7,7 +7,7 @@ import {createPortal} from "react-dom";
 import type { SurfaceContext } from "./contributions.tsx";
 import { desktop, data } from "./bridge.ts";
 import { AuthorEditor, selectedSource, type AuthorEditorHandle, type EditorContext } from "./editor.tsx";
-import { AuthorLifecycle } from "./author-review.tsx";
+import { AuthorLifecycle, type AdoptedDocument } from "./author-review.tsx";
 import { ArtworkLibrary } from "./artwork.tsx";
 import { usePreferences } from "./preferences.tsx";
 import { readWorkContent, type DocumentGroup } from "./work-content.ts";
@@ -32,8 +32,9 @@ import type {EditorContextTarget} from "./editor-context-target.ts";
 import {NovelEditor} from "./novel-editors.tsx";
 import {manuscriptVisibleText} from "@hetu/workbench-ui/manuscript-format";
 import {documentTitleInSource} from "./document-title.ts";
-import {WritingTools} from "./writing-tools.tsx";
+import {WritingTools, impactEpisodeOptions, type ImpactReselectionDraft} from "./writing-tools.tsx";
 import {SavedDocument} from "./saved-document.tsx";
+import {RevisionReviewLink, useRevisionReview} from "./revision-review.tsx";
 
 export type DocumentsHost={active:boolean;initialRevisionId?:string;searchMatch?:WorkTextMatch;dirty(value:boolean):Promise<void>;loaded?(value:any):void;saved(value:any):void;openDocument?(id:string,match?:WorkTextMatch):void|Promise<void>};
 export function Documents(props:SurfaceContext&{host?:DocumentsHost}) {
@@ -99,9 +100,25 @@ function CurrentDocuments({ work, documentId, notify, ai, reviewTask,host }: Sur
     [quote, setQuote] = useState<ReturnType<typeof selectedSource>>(null),
     [noteRecovery, setNoteRecovery] = useState<any>();
   const typography = readingStyle(profile, zoom, sourceMode);
+  const comparisonEpisodes = impactEpisodeOptions(groups).filter(doc => doc.document_id !== selected?.document.document_id);
+  const revisionReview = useRevisionReview(work, selected?.document.document_id, !!selected && !reference && host?.active !== false);
+  const [revisionDelivery, setRevisionDelivery] = useState<{documentId: string; label: string}>();
   const restoreReady = useRef(false);
   const busy = busyState !== false, editorLocked = busyState === "loading" && !restoreReady.current;
   const reader = useRef<HTMLElement>(null);
+  const [impactReselection, setImpactReselection] = useState<{
+    workKey: string; documentId: string; draft: ImpactReselectionDraft;
+  }>();
+  const focusImpactReselection = useRef(false);
+  const impactDraft = impactReselection?.workKey === selectionKey &&
+    impactReselection.documentId === selected?.document.document_id ? impactReselection.draft : undefined;
+  useEffect(() => {
+    if (!focusImpactReselection.current || !impactDraft || busy || selected.revision.revision_id === impactDraft.previousRevision ||
+        host?.active === false || !reader.current) return;
+    focusImpactReselection.current = false;
+    reader.current.tabIndex = -1;
+    reader.current.focus({preventScroll: true});
+  }, [impactDraft, busy, selected, host?.active]);
   const comparison = useRef<HTMLDialogElement>(null);
   useEffect(() => { if (compare !== undefined) comparison.current?.showModal(); }, [compare]);
   const current = useRef<any>(),
@@ -117,15 +134,21 @@ function CurrentDocuments({ work, documentId, notify, ai, reviewTask,host }: Sur
     setLoading(true);
     setLoadError("");
     const restored=restoreReadingState(work, selectionKey, positionKey).catch(error=>{if(active)notify("阅读位置未能恢复："+error.message);});
-    Promise.all([readWorkContent(work,{active:()=>active,onSnapshot:snapshot=>{
-      // 已核验的小说结构可定位首稿；完整目录在后台继续，不阻止阅读与输入。
-      void restored.then(()=>{
-        if(!active||generation.current!==selectionGeneration||work.kind!=="novel"||current.current||requested.current)return;
-        const chapters=snapshot.record.chapters,previous=documentId??viewStorage.getItem(selectionKey);
-        const chapter=chapters.find((item:any)=>item.document_id===previous)??(!documentId?chapters[0]:undefined);
-        if(chapter)void load({document_id:chapter.document_id});
-      });
-    }}), restored])
+    Promise.all([readWorkContent(work,{
+      active: () => active,
+      async onSnapshot(snapshot) {
+        if (work.kind !== "novel") return;
+        await restored;
+        if (!active || generation.current !== selectionGeneration || current.current || requested.current) return;
+        const chapters = snapshot.record.chapters;
+        const previous = documentId ?? viewStorage.getItem(selectionKey);
+        const chapter = chapters.find((item: any) => item.document_id === previous) ?? (!documentId ? chapters[0] : undefined);
+        if (!chapter) return;
+        const opening = load({document_id: chapter.document_id});
+        // 首章读完后再分页，避免目录请求占用正文读取的宿主队列。
+        if (chapter === chapters[0]) await opening;
+      },
+    }), restored])
       .then(([result]) => {
         if (active) {
           setDocuments(result.documents);
@@ -150,9 +173,11 @@ function CurrentDocuments({ work, documentId, notify, ai, reviewTask,host }: Sur
       active = false;
     };
   }, [work, reload]);
-  async function load(document: any, selectedByAuthor = false, expectedRevision?: string) {
+  async function load(document: any, selectedByAuthor = false, expectedRevision?: string | AdoptedDocument) {
     if(host?.openDocument&&documentId&&document.document_id!==documentId){await host.openDocument(document.document_id);return;}
-    if (current.current && text.current !== current.current.content) {
+    const adoption = typeof expectedRevision === "object" ? expectedRevision : undefined;
+    const previous = current.current;
+    if (previous && (text.current !== previous.content || adoption && (pending.current || composition.current || saving.current))) {
       notify("请先保存当前修改。");
       return;
     }
@@ -167,8 +192,12 @@ function CurrentDocuments({ work, documentId, notify, ai, reviewTask,host }: Sur
           document_id: document.document_id,
         }),
       );
-      const requiredRevision=expectedRevision??(initialLoad.current?host?.initialRevisionId:undefined);initialLoad.current=false;
+      const requestedRevision = typeof expectedRevision === "string" ? expectedRevision : adoption?.revision_id;
+      const requiredRevision = requestedRevision ?? (initialLoad.current ? host?.initialRevisionId : undefined);
+      initialLoad.current = false;
       if (requiredRevision && result.revision.revision_id !== requiredRevision) throw new Error("所选修订已有变化，请核对当前修订；原编辑内容已保留。");
+      if (adoption && (result.revision.document_id !== adoption.document_id || result.revision.sha256 !== adoption.sha256))
+        throw new Error("采纳回执与读到的正文修订不一致，请重新读取正文。");
       const [annotations, saved, historyResult, noteBuffer, authorOperation, episode] = await Promise.all(
         [
           desktop.read("hetu.annotations.list", {
@@ -188,6 +217,11 @@ function CurrentDocuments({ work, documentId, notify, ai, reviewTask,host }: Sur
         ? episode.manuscript.references.find((item: any) => item.kind === "submitted") ?? episode.manuscript.references[0] : undefined;
       const preferredContent = preferred ? await readEpisodeReference(document.episode_id, preferred) : "";
       if (epoch !== generation.current) return;
+      if (adoption) {
+        if (current.current !== previous || text.current !== previous?.content || pending.current || composition.current || saving.current)
+          throw new Error("正文已有新的编辑内容，请保存后核对采纳修订。");
+        capturePosition(JSON.stringify([document.document_id, adoption.revision_id]));
+      }
       current.current = result;
       text.current = result.content;
       setSelected({ ...result, episode_id: document.episode_id });
@@ -201,21 +235,30 @@ function CurrentDocuments({ work, documentId, notify, ai, reviewTask,host }: Sur
       viewStorage.setItem(selectionKey, document.document_id);
       remember.document(document.document_id);
       setContent(result.content);
-      setEditing(work.kind!=="drama");
-      setSourceMode(false);
+      if (!adoption) {
+        setEditing(work.kind !== "drama");
+        setSourceMode(false);
+      }
       setSceneJump(undefined);
       setShowImages(false);
       setCompare(undefined);
       setQuote(null);
       setCommentRequest(undefined); setAnnotationError("");
-      setTextSelection(null); setShowSearch(false);
+      setTextSelection(null);
+      if (!adoption) setShowSearch(false);
       setAnnotationList(0);
       setNotes(data(annotations));
       setNoteRecovery(noteBuffer);
       pending.current = undefined;
       setRecovery(saved);
       setHistory(data(historyResult).revisions ?? []);
-      host?.loaded?.(result);
+      if (adoption) {
+        const refreshDocument = (item: any) => item.document_id === document.document_id
+          ? {...item, current_revision_id: adoption.revision_id} : item;
+        setDocuments(items => items.map(refreshDocument));
+        setGroups(items => items.map(group => ({...group, documents: group.documents.map(refreshDocument)})));
+        host?.saved(result);
+      } else host?.loaded?.(result);
       if (authorOperation?.status === "pending" || authorOperation?.status === "blocked") shell.setInspector(true);
       return result;
     } catch (error) {
@@ -226,6 +269,11 @@ function CurrentDocuments({ work, documentId, notify, ai, reviewTask,host }: Sur
     } finally {
       if (epoch === generation.current) setBusy(false);
     }
+  }
+  function reselectImpact(draft: ImpactReselectionDraft) {
+    setImpactReselection({workKey: selectionKey, documentId: selected.document.document_id, draft});
+    focusImpactReselection.current = true;
+    void load({...selected.document, episode_id: selected.episode_id});
   }
   useEffect(() => {
     if (!documentId || documentId === current.current?.document.document_id || documentId === requested.current?.document_id || !documents.length) return;
@@ -650,7 +698,7 @@ function CurrentDocuments({ work, documentId, notify, ai, reviewTask,host }: Sur
                 {titleFromSource && <span className="manuscript-source-state">{final ? "已定稿" : "未定稿"}</span>}
                 {manuscript && <div className="episode-manuscript-selector"><select aria-label="分集稿件版本" title={reference?.title ?? "作者稿"} value={reference ? manuscriptKey(reference) : "author"} disabled={busy} onChange={(event) => void selectManuscript(event.target.value)}><option value="author">作者稿{manuscript.author_has_content ? "" : "（空）"}</option>{manuscript.references.map((item: any) => <option key={manuscriptKey(item)} value={manuscriptKey(item)} title={item.title}>{item.kind === "submitted" ? "参考稿" : "未提交工作稿"} {item.title}</option>)}</select>{reference && reviewTask && <button onClick={() => reviewTask(reference.task_ref.task_id)}>审阅与提意见</button>}</div>}
                 {isScreenplay && <div className="screenplay-controls"><div role="tablist" aria-label="稿件显示"><button role="tab" disabled={busyState === "loading"} aria-selected={!sourceMode && !editing} onClick={() => display(false)}>阅读</button>{!reference && <button role="tab" disabled={busyState === "loading"} aria-selected={!sourceMode && editing} onClick={() => display(true)}>编辑</button>}</div>{screenplay && <ScreenplayMetadata script={screenplay}/>}</div>}
-                <div className="paper-toolbar"><div className="paper-actions">{editing && !reference && <EditorControls surface={editorSurface} context={editorContext} format={selected.revision.source_format === "markdown" ? "markdown" : selected.revision.source_format === "fountain" ? "fountain" : "plain"} disabled={editorLocked || composing} language={readingPreferences.language} notify={notify}/>}<WritingTools key={selected.document.document_id + ":" + selected.revision.revision_id} work={work} documentId={selected.document.document_id} revisionId={selected.revision.revision_id} selection={quote} disabled={busy || !!reference} blocked={composing ? "请完成输入后生成提示词" : content !== selected.content || pending.current ? "请先保存正文，再生成提示词" : undefined}/><ReadingOptions kind={work.kind === "drama" ? "screenplay" : "novel"} composing={composing} zoom={zoom} beforeChange={() => capturePosition()} onPreview={setReadingPreview} onZoom={value => { setZoom(value); viewStorage.setItem(selectionKey + ":zoom", String(value)); }}/><IconButton icon="refresh" label="刷新当前稿件" disabled={busy} onClick={() => void load({ ...selected.document, episode_id: selected.episode_id })}/><IconButton icon="search" label="搜索正文" onClick={() => searchVisible ? closeSearch() : openSearch()}/><IconButton icon="comment" label="原文批注" disabled={!!reference} onClick={() => setAnnotationList(value => value + 1)}/><details className="popover-menu"><summary aria-label="文稿操作" title="文稿操作"><Icon name="more"/></summary><div className="menu-panel">
+                <div className="paper-toolbar"><div className="paper-actions">{editing && !reference && <EditorControls surface={editorSurface} context={editorContext} format={selected.revision.source_format === "markdown" ? "markdown" : selected.revision.source_format === "fountain" ? "fountain" : "plain"} disabled={editorLocked || composing} language={readingPreferences.language} notify={notify}/>}<WritingTools key={selected.document.document_id + ":" + selected.revision.revision_id} work={work} documentId={selected.document.document_id} revisionId={selected.revision.revision_id} selection={quote} episodes={comparisonEpisodes} impactDraft={impactDraft} onReselect={reselectImpact} onResume={() => setImpactReselection(undefined)} disabled={busy || !!reference} blocked={composing ? "请完成输入后生成提示词" : content !== selected.content || pending.current ? "请先保存正文，再生成提示词" : undefined}/><ReadingOptions kind={work.kind === "drama" ? "screenplay" : "novel"} composing={composing} zoom={zoom} beforeChange={() => capturePosition()} onPreview={setReadingPreview} onZoom={value => { setZoom(value); viewStorage.setItem(selectionKey + ":zoom", String(value)); }}/><IconButton icon="refresh" label="刷新当前稿件" disabled={busy} onClick={() => {revisionReview.refresh(); void load({ ...selected.document, episode_id: selected.episode_id });}}/><IconButton icon="search" label="搜索正文" onClick={() => searchVisible ? closeSearch() : openSearch()}/><IconButton icon="comment" label="原文批注" disabled={!!reference} onClick={() => setAnnotationList(value => value + 1)}/><details className="popover-menu"><summary aria-label="文稿操作" title="文稿操作"><Icon name="more"/></summary><div className="menu-panel">
                   <button disabled={!!reference || busyState === "loading"} onClick={() => display(true)}>编辑</button><button disabled={busyState === "loading"} onClick={() => display(false)}>阅读</button>
                   <button disabled={busyState === "loading"} onClick={() => display(!reference, true)}>查看原稿</button>
                   <button disabled={busy || !!reference || content !== selected.content} onClick={() => setRenaming({...selected.document,current_revision_id:selected.revision.revision_id})}>重命名</button>
@@ -662,6 +710,12 @@ function CurrentDocuments({ work, documentId, notify, ai, reviewTask,host }: Sur
                   <button disabled={!!reference} onClick={() => shell.setInspector(true)}>文稿信息</button>
                 </div></details></div></div>
               </header>
+              <RevisionReviewLink documentId={selected.document.document_id} review={revisionReview} work={work} notify={notify}
+                waiting={revisionDelivery?.documentId === selected.document.document_id ? revisionDelivery?.label : undefined}
+                onAdopted={async revision => {
+                  if (workspace.current && current.current?.document.document_id === revision.document_id)
+                    await load({...selected.document, episode_id: selected.episode_id}, false, revision);
+                }}/>
           <div className="manuscript-stage" ref={scroll} tabIndex={0} aria-label="正文滚动区" onScroll={() => capturePosition()}>
             <section className={"manuscript-paper"+(isScreenplay?" screenplay-paper":"")}>
               {readFailure}
@@ -705,6 +759,8 @@ function CurrentDocuments({ work, documentId, notify, ai, reviewTask,host }: Sur
           {!reference && <ManuscriptAnnotations key={selected.document.document_id} container={workspace} surface={annotationSurface} quote={editing ? textSelection : quote} notes={notes.items} revision={selected.revision.revision_id} documentId={selected.document.document_id} current={content === selected.content} busy={busy} recovery={!!noteRecovery?.pending} listRequest={annotationList}
             saveError={annotationError}
             composeRequest={commentRequest}
+            revisionFeedback={work.kind === "novel" || work.kind === "drama" ? {work, title: selected.document.title,
+              onDelivery: label => setRevisionDelivery({documentId: selected.document.document_id, label})} : undefined}
             formatting={editing && selected.revision.source_format !== "plain" ? <EditorInlineControls surface={editorSurface} context={editorContext} format={selected.revision.source_format === "fountain" ? "fountain" : "markdown"} disabled={editorLocked || composing} language={readingPreferences.language} notify={notify}/> : undefined}
             save={items => saveNote({document_id: selected.document.document_id, expected: {revision: notes.revision, sha256: notes.sha256}, items, operation_key: crypto.randomUUID()})}
             recover={() => void saveNote(noteRecovery.pending)} ai={source => ai({document_id: selected.document.document_id, revision_id: selected.revision.revision_id, ...source})}/>}

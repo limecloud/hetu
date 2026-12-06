@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import {
   unwrap,
   type PluginBridge,
+  type PluginPreferences,
   type ObjectResult,
   sameWork,
 } from "@hetu/plugin-sdk";
@@ -34,6 +35,24 @@ export function mountPlugin(options: {
     };
     const fixed = useRef<Pending>();
     const [recoverable, setRecoverable] = useState(false);
+    useEffect(() => {
+      let active = true;
+      let receivedUpdate = false;
+      const applyTheme = (preferences: PluginPreferences) => {
+        if (preferences.theme === "light" || preferences.theme === "dark")
+          document.documentElement.dataset.effectiveAppearance = preferences.theme;
+      };
+      const unsubscribe = window.hetu.onPreferences?.(preferences => {
+        receivedUpdate = true;
+        applyTheme(preferences);
+      });
+      void window.hetu.host?.("preferences", {}).then(value => {
+        if (active && !receivedUpdate) applyTheme(value as PluginPreferences);
+      }).catch(() => {
+        // 旧宿主未提供外观时使用共享样式的系统主题。
+      });
+      return () => { active = false; unsubscribe?.(); };
+    }, []);
     async function list(preferred?: string) {
       const context = await window.hetu.context();
       const result = unwrap<any>(

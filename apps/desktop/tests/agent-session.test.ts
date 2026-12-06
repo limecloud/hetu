@@ -5,6 +5,36 @@ import path from "node:path";
 import fs from "node:fs/promises";
 import {syncBuiltinESMExports} from "node:module";
 import { AcpSession, AgentSession, ClaudeSession, agentSessionPersistPath, agentSessionSandbox, buildAgentSessionPrompt, buildCodexAppServerArgs, serializeAgentSessionContext } from "../src/main/agent-session.ts";
+import { CrewMcpCaller, crewAnswerTool, crewListTool, crewMcpCall, crewMcpOperation, crewMcpServer } from "../src/main/agent/crew-mcp-caller.ts";
+
+test("Crew MCP 需要 App Server 的同轮次工具事件，重复和变化的输入权都不能使用", async () => {
+  const gate = new CrewMcpCaller();
+  const scope = { session_id: "coordinator", thread_id: "thread-original", turn_id: "turn-original", generation: 1 };
+  const item = { type: "mcpToolCall", server: crewMcpServer, tool: crewListTool, id: "call-original", arguments: {} };
+  const meta = { threadId: scope.thread_id, callId: item.id, itemId: "provider-item",
+    "x-codex-turn-metadata": { thread_id: scope.thread_id, turn_id: scope.turn_id } };
+  assert.throws(() => crewMcpCall({ threadId: scope.thread_id }), /调用身份/);
+  const call = crewMcpCall(meta);
+  gate.observe("different-thread", scope.turn_id, item, scope.generation);
+  const current = () => scope;
+  await assert.rejects(gate.claim(call, current), /未在原协调聊天核到/);
+  gate.clear();
+  const observedLater = gate.claim(call, current);
+  gate.observe(scope.thread_id, scope.turn_id, item, scope.generation);
+  const { turn_id, ...coordinator } = scope;
+  assert.deepEqual(await observedLater, { coordinator, turn_id });
+  gate.observe(scope.thread_id, scope.turn_id, item, scope.generation);
+  await assert.rejects(gate.claim(call, current), /已处理/);
+  await assert.rejects(gate.claim(call, () => ({ ...scope, turn_id: "new-turn" })), /输入权已变化/);
+  const answer = { operation_key: "dispatch-key", approval_token: "0".repeat(64), decision: "deny", reason: "先核对当前修订。" };
+  assert.throws(() => crewMcpOperation(crewAnswerTool, { ...answer, reason: "  " }), /理由/);
+  const fixed = crewMcpOperation(crewAnswerTool, answer);
+  const writeMeta = { ...meta, callId: "approve-original" };
+  gate.observe(scope.thread_id, scope.turn_id, { ...item, id: writeMeta.callId, tool: crewAnswerTool, arguments: answer }, scope.generation);
+  const edited = crewMcpOperation(crewAnswerTool, { ...answer, decision: "allow" });
+  await assert.rejects(gate.claim(crewMcpCall(writeMeta, edited), current), /参数与原调用不一致/);
+  assert.deepEqual(await gate.claim(crewMcpCall(writeMeta, fixed), current), { coordinator, turn_id });
+});
 
 test("Agent会话上下文是类型化作品引用，不暴露工作区绝对路径", () => {
   const context = JSON.parse(serializeAgentSessionContext({
@@ -91,8 +121,9 @@ exec ${process.execPath} "$0.mjs"
     assert.equal((await session.start()).thread_id, "thread-test");
     await session.send("你好");
     const deadline=Date.now()+5000;while(session.snapshot().pending_request?.id!==77&&Date.now()<deadline)await new Promise(resolve=>setTimeout(resolve,10));
-    assert.equal(session.snapshot().pending_request?.id, 77);
-    await session.respond(77, { decision: "cancel" });
+    const pending = session.snapshot().pending_request;
+    assert.equal(pending?.id, 77);
+    await session.respond(77, { decision: "cancel" }, pending?.generation);
     let response: string | undefined;
     for (let attempt = 0; attempt < 20 && !response; attempt++) {
       response = await readFile(responsePath, "utf8").catch(() => undefined);

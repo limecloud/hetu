@@ -42,8 +42,11 @@ test("跨文稿移动固定双端及范围，丢回执后重开恢复同一操�
   assert.equal(writes, 0); assert.equal("content" in prepared, false);
   await assert.rejects(author.commit(prepared.token), /response lost/);
   author = new Authoring(work, directory, recovery, core, () => true);
-  assert.deepEqual((await author.recover("source")).data.move_ref, move_ref); assert.equal(writes, 1);
-  let journal = await author.journal("source"); await author.acknowledge("source", journal.input.operation_key);
+  let journal = await author.journal("source");
+  await assert.rejects(author.recover("source", "different-operation"), /待恢复的作者操作已变化/);
+  assert.deepEqual((await author.recover("source", journal.input.operation_key)).data.move_ref, move_ref);
+  assert.equal(writes, 1);
+  await author.acknowledge("source", journal.input.operation_key);
   await assert.rejects(author.restoreMove("target", move_ref), /不属于当前来源/);
   const restore = await author.restoreMove("source", move_ref);
   await assert.rejects(author.commit(restore.token), /response lost/);

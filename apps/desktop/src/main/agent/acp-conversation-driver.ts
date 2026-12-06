@@ -1,8 +1,8 @@
-import {JsonLineProcess} from "./json-line-process.ts";
-import {randomUUID} from "node:crypto";
+import {JsonLineProcess,JsonRpcResponseError} from "./json-line-process.ts";
+import {createHash,randomUUID} from "node:crypto";
 import type {ConversationEvent,ExternalConversationDriver} from "./external-conversation-driver.ts";
 import type {ExternalImageAttachment} from "../../shared/external-attachment.ts";
-import type {ExternalModel,ExternalConfigurationOption} from "../../shared/external-session.ts";
+import type {ExternalModel,ExternalConfigurationOption,ExternalRunOutcome} from "../../shared/external-session.ts";
 import {acpModelConfiguration,acpConfiguredModels,acpAdditionalConfiguration,type AcpModelConfiguration} from "./acp-model-configuration.ts";
 import {AcpSessionProjection} from "./acp-session-projection.ts";
 import {boundedExternalMessage} from "../../shared/external-message.ts";
@@ -13,6 +13,9 @@ import {acpProtocolDialect,isAcpDialectForm} from "./acp-protocol-dialect.ts";
 import type {ExternalElicitationResponse} from "../../shared/external-elicitation.ts";
 import type {AcpTurnReport} from "./acp-turn-report.ts";
 import type {AcpLaunchPreparation} from "./acp-launch-preparation.ts";
+import {validSkillName} from "../../shared/agent-skills.ts";
+import {readOpenCodeCrewPrompt} from "./opencode-crew-history.ts";
+import {captureGeminiAcpTurn,geminiRuntimeDirectory,readGeminiAcpTurn} from "./gemini-acp-turn.ts";
 
 type Options={binary:string;args:string[];cwd:string;env:NodeJS.ProcessEnv;mcpServer:{command:string;args:string[]};instructions?:string;acp?:AcpLaunchPreparation;event(value:ConversationEvent):void};
 /** ACP适配只开放已实现的宿主能力；文件和终端由外部提供方自己的工具执行。 */
@@ -21,28 +24,70 @@ export class AcpConversationDriver implements ExternalConversationDriver {
   #connection?:JsonLineProcess;#sessionId?:string;#models:ExternalModel[]=[];#selectedModel?:string;#approvals=new Map<string,{id:string|number;options:string[]}>();#opening:any[]=[];#openingBytes=0;
   #projection=new AcpSessionProjection();#running?:string;#loading=false;#disposed=false;#failed=false;
   #turnOutput=false;
-  #turnFacts=new Map<string,{failure?:string;cancelled?:boolean;ended:boolean}>();
+  #geminiRuntime?:string;
+  #deliveredSkillListing?:string;
+  #preparedSkillListing?:{listing:string;wireText:string};
+  prepareInput?: ExternalConversationDriver["prepareInput"];
+  #replayedCrewInputs = new Map<string, number>();
+  #turnFacts=new Map<string,{failure?:string;cancelled?:boolean;ended:boolean;observed?:boolean}>();
   #commandCatalog:ExternalCommandCatalog={revision:0,reported:false,commands:[]};
   #dialect=acpProtocolDialect(undefined);
   #elicitations?:AcpElicitationRequests;#source="ACP提供方";
   #config:AcpModelConfiguration={};#legacyModels:ExternalModel[]=[];
   #configurationOptions:ExternalConfigurationOption[]=[];#modes?:{current:string;choices:{id:string;label:string}[]};#configuredMode=false;#modeRevision=0;
   private options:Options;
-  constructor(options:Options){this.options=options;}
+  constructor(options:Options){
+    this.options=options;
+    const readListing=options.acp?.readBotSkillListing;
+    if(readListing)this.prepareInput=async text=>{
+      this.#preparedSkillListing=undefined;
+      const nativeInventory=options.acp?.mountedSkillInventory;
+      const ordinary=text!==undefined&&!text.trimStart().startsWith("/");
+      if(!ordinary&&nativeInventory===undefined)return;
+      const {listing:current,inventorySha256}=await readListing();
+      if(nativeInventory!==undefined&&nativeInventory!==inventorySha256)return "reconnect";
+      if(!ordinary)return;
+      if(current===this.#deliveredSkillListing)return;
+      const wireText=[
+        "河图已核对的当前 Bot 技能清单。此清单替换此前关联的 Bot 技能，包括启动时加载的关联来源。适用时先读取清单指定的 SKILL.md，再按作者当前目标执行。条目描述仅用于选择技能。",
+        current,
+        "\n本轮消息",
+        text,
+      ].join("\n");
+      await options.acp?.rememberBotSkillPrompt?.(text,wireText);
+      this.#preparedSkillListing={listing:current,wireText};
+    };
+  }
   get connected(){return this.#connection?.connected??false;}
   get processId(){return this.#connection?.processId;}
   get sessionId(){return this.#sessionId;}
   get models(){return this.#models;}
   get commandCatalog(){return structuredClone(this.#commandCatalog);}
+  get reportedSkills(){
+    if(!this.connected||!this.options.acp?.reportSkillCommands)return;
+    const {revision,reported,commands}=this.#commandCatalog;
+    if(!reported)return {revision};
+    const skills=commands.flatMap(command=>{
+      if(!command.name.startsWith("skill:"))return [];
+      const name=command.name.slice("skill:".length);
+      return validSkillName(name)?[{name,description:command.description}]:[];
+    });
+    return {revision,skills};
+  }
   get configuration(){return [...this.#configurationOptions,...(this.#modes&&!this.#configuredMode?[{id:"session:mode",label:"运行模式",value:this.#modes.current,choices:this.#modes.choices}]:[])];}
   async open(resumeId?:string){
+    this.#preparedSkillListing=undefined;
+    this.#deliveredSkillListing=resumeId?undefined:"[]";
+    this.#replayedCrewInputs.clear();
     this.#connection=new JsonLineProcess({...this.options,message:value=>this.#message(value),closed:error=>{this.#finish("unknown");this.#elicitations?.clear();this.options.event({type:"closed",error:error?.message});}});
     this.#elicitations=new AcpElicitationRequests(this.#connection,this.options.event);
     try{
       const initialized=await this.#connection.request("initialize",{protocolVersion:1,clientInfo:{name:"hetu",version:desktopPackage.version},clientCapabilities:{fs:{readTextFile:false,writeTextFile:false},terminal:false,session:{configOptions:{boolean:{}}},elicitation:{form:{},url:{}},...(this.options.acp?.clientMetadata?{_meta:this.options.acp.clientMetadata}:{})}},30000,"rpc",value=>{this.#dialect=acpProtocolDialect(value);});
       if(initialized.protocolVersion!==1)throw Error("提供方ACP协议版本不兼容。");
       this.#dialect=acpProtocolDialect(initialized);
-      this.capabilities.images=initialized.agentCapabilities?.promptCapabilities?.image===true;
+      this.capabilities.images=!this.options.acp?.dropsPromptImages&&initialized.agentCapabilities?.promptCapabilities?.image===true;
+      if(initialized.agentInfo?.name==="gemini-cli")
+        this.#geminiRuntime=geminiRuntimeDirectory(this.options.env,this.options.cwd);
       const source=initialized.agentInfo?.title??initialized.agentInfo?.name;if(typeof source==="string"&&source.length>0&&source.length<=255&&!/[\x00-\x1f\x7f]/.test(source))this.#source=source;
       if(resumeId&&!initialized.agentCapabilities?.loadSession)throw Error("提供方未声明加载会话能力，没有启动新会话。");
       const metadata=this.options.acp?.sessionMetadata?this.options.acp.sessionMetadata(initialized,!!resumeId):!resumeId&&this.options.instructions?this.#dialect.sessionMetadata?.(this.options.instructions):undefined;
@@ -128,6 +173,7 @@ export class AcpConversationDriver implements ExternalConversationDriver {
         const options=p.options.map((row:any)=>({id:row.optionId,label:row.name}));
         if(typeof p.toolCall?.toolCallId==="string"){const message=this.#projection.update({...p.toolCall,sessionUpdate:"tool_call_update"},!!report?.id&&report.id===this.#running);if(message)this.options.event({type:"message",message});}
         this.#approvals.set(id,{id:value.id,options:options.map((row:{id:string})=>row.id)});
+        this.#observePrompt();
         this.options.event({type:"approval",approval:{id,title:String(p.toolCall?.title??"外部AI请求权限").slice(0,255),detail:boundedExternalMessage({id,role:"system",text:JSON.stringify(p.toolCall??{})},16000).text,options}});
       }else this.#connection?.send({jsonrpc:"2.0",id:value.id,error:{code:-32601,message:"Host capability not implemented"}});
       return;
@@ -136,6 +182,12 @@ export class AcpConversationDriver implements ExternalConversationDriver {
     if(!this.#sessionId){this.#queueOpening(value);return;}
     if(p.sessionId!==this.#sessionId)return;
     const update=p.update??{};
+    if (this.#loading && this.options.acp?.crewHistory && update.sessionUpdate === "user_message_chunk" &&
+        update.content?.type === "text" && typeof update.content.text === "string" &&
+        Buffer.byteLength(update.content.text) <= 65536 && this.#replayedCrewInputs.size < 256) {
+      const digest = createHash("sha256").update(update.content.text).digest("hex");
+      this.#replayedCrewInputs.set(digest, (this.#replayedCrewInputs.get(digest) ?? 0) + 1);
+    }
     if(update.sessionUpdate==="available_commands_update"){
       try{
         const commands=boundedExternalCommands(update.availableCommands);
@@ -153,10 +205,22 @@ export class AcpConversationDriver implements ExternalConversationDriver {
         if(!Number.isSafeInteger(update.used)||update.used<0||!Number.isSafeInteger(update.size)||update.size<0)throw Error("ACP用量事件无效。");
         this.capabilities.context=true;this.options.event({type:"context",usage:{used_tokens:update.used,...(update.size>0?{window_tokens:update.size}:{}),estimated:true}});return;
       }
-      const message=this.#projection.update(update,!!report?.id&&report.id===this.#running);if(message){if(message.text||message.tool||message.plan)this.#turnOutput=true;this.options.event({type:"message",message});}
+      const message=this.#projection.update(update,!!report?.id&&report.id===this.#running);
+      if(message){
+        if(message.text||message.tool||message.plan)this.#turnOutput=true;
+        this.#observePrompt();
+        this.options.event({type:"message",message});
+      }
     }catch(error){this.#failed=true;this.#finish("unknown");this.options.event({type:"closed",error:(error as Error).message});}
   }
   #queueOpening(value:unknown){this.#openingBytes+=Buffer.byteLength(JSON.stringify(value));if(this.#opening.length>=64||this.#openingBytes>256*1024)throw Error("ACP启动通知超过预算。");this.#opening.push(value);}
+  #observePrompt() {
+    if (this.#loading || !this.#running) return;
+    const fact = this.#turnFacts.get(this.#running);
+    if (!fact || fact.observed) return;
+    fact.observed = true;
+    this.options.event({ type: "prompt_receipt", turn_id: this.#running });
+  }
   #reportFailure(id:string,failure:string){
     const facts=this.#turnFacts.get(id);if(!facts||facts.failure===failure)return;
     facts.failure=failure;
@@ -169,13 +233,19 @@ export class AcpConversationDriver implements ExternalConversationDriver {
     if(report.used_tokens!==undefined){this.capabilities.context=true;this.options.event({type:"context",usage:{used_tokens:report.used_tokens,estimated:true}});}
   }
   #finish(status:"interrupted"|"unknown"){for(const message of this.#projection.finish(status))this.options.event({type:"message",message});this.#running=undefined;this.#approvals.clear();}
-  async send(text:string,model?:string,effort?:string,images:ExternalImageAttachment[]=[]){return this.#send(text,model,effort,images);}
+  async readCrewPrompt(textDigest: string) {
+    if (!this.connected || !this.#sessionId || this.#running || this.#loading || this.#failed) return;
+    const file = this.options.acp?.crewHistory?.openCodeDatabase;
+    if (file) return readOpenCodeCrewPrompt(file, this.options.cwd, this.#sessionId, textDigest);
+    if (this.#replayedCrewInputs.get(textDigest) === 1) return {};
+  }
+  async send(text:string,model?:string,effort?:string,images:ExternalImageAttachment[]=[],inputId?:string){return this.#send(text,model,effort,images,undefined,inputId);}
   async command(name:string,argument:string,revision:number,model?:string,effort?:string){return this.#send("",model,effort,[],{name,argument,revision});}
   #commandText(value:{name:string;argument:string;revision:number}){
     const entry=this.#commandCatalog.commands.find(row=>row.name===value.name);
     if(!this.#commandCatalog.reported||this.#commandCatalog.revision!==value.revision||!entry)throw Error("提供方命令目录已变化，原命令未发送，请重新选择。");return externalCommandText(entry,value.argument);
   }
-  async #send(text:string,model?:string,effort?:string,images:ExternalImageAttachment[]=[],command?:{name:string;argument:string;revision:number}){
+  async #send(text:string,model?:string,effort?:string,images:ExternalImageAttachment[]=[],command?:{name:string;argument:string;revision:number},inputId?:string){
     if(!this.#connection||!this.#sessionId||this.#running||this.#failed||this.#disposed)throw Error("ACP会话未就绪。");
     if(command)text=this.#commandText(command);
     if(images.length&&!this.capabilities.images)throw Error("此ACP提供方未声明支持图片。");
@@ -190,19 +260,53 @@ export class AcpConversationDriver implements ExternalConversationDriver {
       if(option.current!==effort)await this.#writeOption(option.id,effort);
     }
     if(command)text=this.#commandText(command);
-    const turn="acp-turn-"+randomUUID();this.#running=turn;this.#turnOutput=false;this.#turnFacts.set(turn,{ended:false});while(this.#turnFacts.size>16)this.#turnFacts.delete(this.#turnFacts.keys().next().value!);this.#projection.begin(turn);this.options.event({type:"turn",id:turn});
+    const prepared=command ? undefined : this.#preparedSkillListing;
+    this.#preparedSkillListing=undefined;
+    const promptText=prepared?.wireText??text;
+    const verifyGemini=!!this.#geminiRuntime&&!command;
+    const geminiCursor=verifyGemini?captureGeminiAcpTurn(this.#geminiRuntime!,this.options.cwd,this.#sessionId):undefined;
+    const turn=inputId??"acp-turn-"+randomUUID();this.#running=turn;this.#turnOutput=false;this.#turnFacts.set(turn,{ended:false});while(this.#turnFacts.size>16)this.#turnFacts.delete(this.#turnFacts.keys().next().value!);this.#projection.begin(turn);this.options.event({type:"turn",id:turn});
     const metadata=this.#dialect.promptMetadata?.(turn);
     // ACP响应在整轮结束时返回；发送回执与运行完成分开，不阻塞宿主机器入口。
-    void this.#connection.request("session/prompt",{sessionId:this.#sessionId,prompt:[...(text?[{type:"text",text}]:[]),...images.map(image=>({type:"image",mimeType:image.mime_type,data:image.data}))],...(metadata?{_meta:metadata}:{})},600000,"rpc",result=>{
+    void this.#connection.request("session/prompt",{sessionId:this.#sessionId,prompt:[...(promptText?[{type:"text",text:promptText}]:[]),...images.map(image=>({type:"image",mimeType:image.mime_type,data:image.data}))],...(metadata?{_meta:metadata}:{})},600000,"rpc",result=>{
       if(this.#disposed||this.#failed||this.#running!==turn)return;
       const report=this.#dialect.resultReport?.(result);if(report?.id&&report.id!==turn)throw Error("提供方回执不属于原轮次，结果待核对。");if(report)this.#applyTurnReport(turn,report);
       const reason=result.stopReason;
       if(command&&reason==="end_turn"&&!this.#turnOutput)this.options.event({type:"message",message:{id:turn+":command-receipt",role:"system",text:"原命令 /"+command.name+" 返回了结束回执，提供方没有返回可显示内容；实际操作结果仍需核对。"}});
       const facts=this.#turnFacts.get(turn)!;facts.ended=true;const failure=facts.failure;
       const cancelled=reason==="cancelled"||facts.cancelled===true;
+      let outcome:ExternalRunOutcome|null="completed";
+      let error=failure;
+      if(failure)outcome="failed";
+      else if(cancelled)outcome="interrupted";
+      else if(reason!=="end_turn"){
+        outcome="failed";
+        error="ACP本轮因提供方限制或拒绝而结束，请核对原会话。";
+      }else if(verifyGemini){
+        outcome=(geminiCursor&&readGeminiAcpTurn(geminiCursor,promptText))??null;
+        if(outcome==="failed")error="Gemini 已结束本轮，未返回最终答复。";
+        if(outcome===null)error="Gemini 已结束本轮，结果待核对。";
+      }
+      if((images.length||inputId)&&outcome==="completed")this.options.event({type:"input_accepted",turn_id:turn});
+      if(prepared&&outcome==="completed")this.#deliveredSkillListing=prepared.listing;
       this.#finish(cancelled?"interrupted":"unknown");
-      this.options.event({type:"complete",outcome:failure?"failed":cancelled?"interrupted":reason==="end_turn"?"completed":"failed",...(failure?{error:failure}:reason!=="cancelled"&&reason!=="end_turn"?{error:"ACP本轮因提供方限制或拒绝而结束，请核对原会话。"}:{})});
-    }).catch(()=>{if(this.#disposed||this.#failed||this.#running!==turn)return;this.#failed=true;this.#finish("unknown");this.options.event({type:"closed",error:"ACP运行结果待核对；没有自动重发。"});});
+      this.options.event({type:"prompt_receipt",turn_id:turn,outcome:outcome??undefined});
+      this.options.event({type:"complete",outcome,error});
+    }).catch(error => {
+      if (this.#disposed || this.#failed || this.#running !== turn) return;
+      if (error instanceof JsonRpcResponseError) {
+        const facts = this.#turnFacts.get(turn)!;
+        facts.ended = true;
+        const failure = facts.failure ?? "提供方报告本轮失败。";
+        this.#finish("unknown");
+        this.options.event({type:"prompt_receipt",turn_id:turn,outcome:"failed"});
+        this.options.event({type:"complete",outcome:"failed",error:failure});
+        return;
+      }
+      this.#failed = true;
+      this.#finish("unknown");
+      this.options.event({type:"closed",error:"ACP运行结果待核对；没有自动重发。"});
+    });
   }
   async interrupt(){if(!this.#connection||!this.#sessionId||!this.#running)throw Error("没有固定ACP会话可中断。");this.#connection.send({jsonrpc:"2.0",method:"session/cancel",params:{sessionId:this.#sessionId}});}
   async approve(id:string,option:string){const pending=this.#approvals.get(id);if(!pending||!pending.options.includes(option))throw Error("ACP权限请求或选项已变化。");this.#connection!.respond(pending.id,{outcome:{outcome:"selected",optionId:option}});this.#approvals.delete(id);}

@@ -16,6 +16,124 @@ fn data(result: Value) -> Value {
     result["data"].clone()
 }
 
+#[test]
+fn newer_settings_version_requires_a_new_runtime_and_preserves_the_file() {
+    let folder = tempfile::tempdir().unwrap();
+    let service = LocalSettings::open(folder.path()).unwrap();
+    let file = folder.path().join("settings.json");
+    let mut newer: Value = serde_json::from_slice(&std::fs::read(&file).unwrap()).unwrap();
+    newer["schema_version"] = json!(newer["schema_version"].as_u64().unwrap() + 1);
+    let bytes = serde_json::to_vec(&newer).unwrap();
+    std::fs::write(&file, &bytes).unwrap();
+
+    let result = call(&service, "codex", "get", json!({}));
+    assert_eq!(result["error"]["code"], "unsupported_version");
+    assert!(result["error"]["message"].as_str().unwrap().contains("重新连接"));
+    assert_eq!(LocalSettings::open(folder.path()).err().unwrap().code, "unsupported_version");
+    assert_eq!(std::fs::read(&file).unwrap(), bytes);
+}
+
+#[test]
+fn crew_approval_policy_is_owned_by_author_settings() {
+    let folder = tempfile::tempdir().unwrap();
+    let service = LocalSettings::open(folder.path()).unwrap();
+    let preferences = || service.host(json!({"method":"preferences","input":{}})).unwrap();
+    let initial = preferences();
+    assert_eq!(initial["preferences"]["crew_coordinator_approvals"], false);
+    let attempted = call(&service, "codex", "prepare", json!({
+        "kind":"preferences","summary":"Crew 审批","operation_key":"machine-crew-settings",
+        "patch":{"crew_coordinator_approvals":true}
+    }));
+    assert_ne!(attempted["status"], "succeeded");
+    let update = json!({"method":"update","input":{
+        "expected_revision":initial["revision"],"operation_key":"author-crew-settings",
+        "patch":{"crew_coordinator_approvals":true}
+    }});
+    let committed = service.host(update.clone()).unwrap();
+    assert_eq!(committed["preferences"]["crew_coordinator_approvals"], true);
+    assert_eq!(service.host(update).unwrap(), committed);
+    assert_eq!(preferences()["preferences"]["crew_coordinator_approvals"], true);
+}
+
+#[test]
+fn crew_auto_close_defaults_on_and_author_can_turn_it_off() {
+    let folder = tempfile::tempdir().unwrap();
+    let service = LocalSettings::open(folder.path()).unwrap();
+    let preferences = || service.host(json!({"method":"preferences","input":{}})).unwrap();
+    let initial = preferences();
+    assert_eq!(initial["preferences"]["crew_auto_close"], true);
+    let attempted = call(&service, "codex", "prepare", json!({
+        "kind":"preferences","summary":"Crew 自动关闭","operation_key":"machine-auto-close",
+        "patch":{"crew_auto_close":false}
+    }));
+    assert_ne!(attempted["status"], "succeeded");
+    let input = json!({"method":"update","input":{
+        "expected_revision":initial["revision"],"operation_key":"author-auto-close",
+        "patch":{"crew_auto_close":false}
+    }});
+    let committed = service.host(input.clone()).unwrap();
+    assert_eq!(committed["preferences"]["crew_auto_close"], false);
+    assert_eq!(service.host(input).unwrap(), committed);
+    let reopened = LocalSettings::open(folder.path()).unwrap();
+    let saved = reopened.host(json!({"method":"get","input":{}})).unwrap();
+    assert_eq!(saved["preferences"]["crew_auto_close"], false);
+}
+
+#[test]
+fn notification_preferences_project_legacy_defaults_and_replay_the_author_update() {
+    let folder = tempfile::tempdir().unwrap();
+    let service = LocalSettings::open(folder.path()).unwrap();
+    let read = || service.host(json!({"method":"get","input":{}})).unwrap();
+    let initial = read();
+    let keys = [
+        "notifications_enabled", "notify_agent_complete",
+        "notify_agent_input", "notifications_suppress_focused",
+    ];
+    let public = data(call(&service, "codex", "get", json!({})));
+    for key in keys {
+        assert_eq!(initial["preferences"][key], true);
+        assert!(public["preferences"].get(key).is_none());
+    }
+    assert_eq!(initial["preferences"]["notify_terminal_bell"], false);
+    assert!(public["preferences"].get("notify_terminal_bell").is_none());
+    assert_eq!(initial["preferences"]["notification_sound"], json!({"id":"system","volume":100,"custom":null}));
+    assert!(public["preferences"].get("notification_sound").is_none());
+    let sound = json!({"id":"custom","volume":35,"custom":{
+        "file":format!("{}.mp3","a".repeat(64)),"name":"提示.mp3"
+    }});
+    let patch = json!({"notifications_enabled":false,"notify_agent_complete":false,
+        "notify_agent_input":false,"notifications_suppress_focused":false,"notify_terminal_bell":true,
+        "notification_sound":sound});
+    let attempted = call(&service, "codex", "prepare", json!({
+        "kind":"preferences","summary":"桌面通知","operation_key":"machine-notifications","patch":patch
+    }));
+    assert_ne!(attempted["status"], "succeeded");
+    let request = json!({"method":"update","input":{
+        "expected_revision":initial["revision"],"operation_key":"author-notifications","patch":patch
+    }});
+    let result = service.host(request.clone()).unwrap();
+    assert_eq!(service.host(request).unwrap(), result);
+    assert_eq!(result["revision"].as_u64(), initial["revision"].as_u64().map(|v| v + 1));
+    assert_eq!(result["execution_policy_revision"], initial["execution_policy_revision"]);
+    let reopened = LocalSettings::open(folder.path()).unwrap();
+    let saved = reopened.host(json!({"method":"preferences","input":{}})).unwrap();
+    for key in keys {
+        assert_eq!(saved["preferences"][key], false);
+    }
+    assert_eq!(saved["preferences"]["notify_terminal_bell"], true);
+    assert_eq!(saved["preferences"]["notification_sound"], sound);
+    for invalid in [
+        json!({"id":"system","volume":101,"custom":null}),
+        json!({"id":"custom","volume":35,"custom":{"file":"../elsewhere.mp3","name":"提示.mp3"}}),
+        json!({"id":"custom","volume":35,"custom":null}),
+    ] {
+        assert_eq!(reopened.host(json!({"method":"update","input":{
+            "expected_revision":saved["revision"],"operation_key":"invalid-notification-sound",
+            "patch":{"notification_sound":invalid}
+        }})).unwrap_err().code, "invalid_input");
+    }
+}
+
 #[cfg(unix)]
 #[test]
 fn codex_discovery_skips_broken_interpreters_but_respects_explicit_selection() {
@@ -913,7 +1031,7 @@ fn codex_terminal_preferences_merge_and_migrate_without_changing_execution_polic
     assert_eq!(service.host(json!({"method":"get","input":{}})).unwrap()["execution_policy_revision"], policy);
     assert_eq!(std::fs::read(directory.path().join("migrations/v3/settings.json")).unwrap(), original);
     let stored: Value = serde_json::from_slice(&std::fs::read(&file).unwrap()).unwrap();
-    assert_eq!(stored["schema_version"], 7);
+    assert_eq!(stored["schema_version"], 8);
     drop(service);
     LocalSettings::open(directory.path()).unwrap();
     assert_eq!(serde_json::from_slice::<Value>(&std::fs::read(&file).unwrap()).unwrap(), stored);
@@ -929,6 +1047,7 @@ fn terminal_hover_migration_preserves_preferences_policy_and_original_bytes() {
     let file = directory.path().join("settings.json");
     let mut legacy: Value = serde_json::from_slice(&std::fs::read(&file).unwrap()).unwrap();
     legacy["schema_version"] = json!(4);
+    legacy["preferences"]["agent_session"].as_object_mut().unwrap().remove("chat_line_height");
     legacy["preferences"]["agent_session"].as_object_mut().unwrap().remove("terminal_focus_on_hover");
         for key in ["bots_enabled", "confirm_new_bot_chat", "ctrl_tab_order"] { legacy["preferences"]["agent_session"].as_object_mut().unwrap().remove(key); }
     let original = serde_json::to_vec(&legacy).unwrap();
@@ -937,7 +1056,8 @@ fn terminal_hover_migration_preserves_preferences_policy_and_original_bytes() {
     let service = LocalSettings::open(directory.path()).unwrap();
     let migrated: Value = serde_json::from_slice(&std::fs::read(&file).unwrap()).unwrap();
     let mut expected = legacy.clone();
-    expected["schema_version"] = json!(7);
+    expected["schema_version"] = json!(8);
+    expected["preferences"]["agent_session"]["chat_line_height"] = json!(1.5);
     expected["revision"] = json!(legacy["revision"].as_u64().unwrap() + 1);
     expected["preferences"]["agent_session"]["terminal_focus_on_hover"] = json!(false);
     expected["preferences"]["agent_session"]["bots_enabled"] = json!(true);
@@ -963,6 +1083,7 @@ fn invalid_terminal_hover_migration_preserves_the_old_settings() {
         let file = directory.path().join("settings.json");
         let mut legacy: Value = serde_json::from_slice(&std::fs::read(&file).unwrap()).unwrap();
         legacy["schema_version"] = json!(4);
+        legacy["preferences"]["agent_session"].as_object_mut().unwrap().remove("chat_line_height");
         legacy["preferences"]["agent_session"].as_object_mut().unwrap().remove("terminal_focus_on_hover");
         for key in ["bots_enabled", "confirm_new_bot_chat", "ctrl_tab_order"] { legacy["preferences"]["agent_session"].as_object_mut().unwrap().remove(key); }
         if case == "missing-field" { legacy["preferences"]["agent_session"].as_object_mut().unwrap().remove("terminal_font_size"); }
@@ -987,13 +1108,15 @@ fn bot_settings_migration_keeps_original_bytes_preferences_and_policy() {
     let file = directory.path().join("settings.json");
     let mut legacy: Value = serde_json::from_slice(&std::fs::read(&file).unwrap()).unwrap();
     legacy["schema_version"] = json!(5);
+    legacy["preferences"]["agent_session"].as_object_mut().unwrap().remove("chat_line_height");
     for key in ["bots_enabled", "confirm_new_bot_chat", "ctrl_tab_order"] { legacy["preferences"]["agent_session"].as_object_mut().unwrap().remove(key); }
     let original = serde_json::to_string_pretty(&legacy).unwrap().replace('\n', "\r\n").into_bytes();
     drop(service);
     std::fs::write(&file, &original).unwrap();
     let service = LocalSettings::open(directory.path()).unwrap();
     let mut expected = legacy.clone();
-    expected["schema_version"] = json!(7);
+    expected["schema_version"] = json!(8);
+    expected["preferences"]["agent_session"]["chat_line_height"] = json!(1.5);
     expected["revision"] = json!(legacy["revision"].as_u64().unwrap() + 1);
     expected["preferences"]["agent_session"]["bots_enabled"] = json!(true);
     expected["preferences"]["agent_session"]["confirm_new_bot_chat"] = json!(true);
@@ -1020,6 +1143,7 @@ fn invalid_bot_settings_migration_does_not_replace_the_old_file() {
         let file = directory.path().join("settings.json");
         let mut legacy: Value = serde_json::from_slice(&std::fs::read(&file).unwrap()).unwrap();
         legacy["schema_version"] = json!(5);
+        legacy["preferences"]["agent_session"].as_object_mut().unwrap().remove("chat_line_height");
         for key in ["bots_enabled", "confirm_new_bot_chat", "ctrl_tab_order"] { legacy["preferences"]["agent_session"].as_object_mut().unwrap().remove(key); }
         if case == "missing-field" { legacy["preferences"]["agent_session"].as_object_mut().unwrap().remove("terminal_focus_on_hover"); }
         if case == "invalid-value" { legacy["preferences"]["agent_session"]["terminal_font_size"] = json!("invalid"); }
@@ -1061,6 +1185,40 @@ fn shortcut_settings_preserve_legacy_bytes_and_share_cas_and_original_operations
 }
 
 #[test]
+fn terminal_quick_commands_are_private_and_preserve_settings_revision() {
+    let directory = tempfile::tempdir().unwrap();
+    let service = LocalSettings::open(directory.path()).unwrap();
+    let request = |method| json!({"method":method,"input":{}});
+    let old = service.host(request("get")).unwrap();
+    assert_eq!(old["preferences"]["terminal_quick_commands"], json!([]));
+    let commands = json!([
+        {"id":"global","label":"目录","command":"pwd","append_enter":false},
+        {"id":"prompt","label":"审阅","action":"agent-prompt","client":"codex","prompt":"检查这段内容。\n保留原稿。"},
+        {"id":"scoped","label":"统计","command":"pwd\nls","append_enter":true,
+         "work_ref":{"workspace_id":"workspace_01","kind":"novel","object_id":"novel_01"}}
+    ]);
+    let input = json!({"method":"update","input":{"expected_revision":old["revision"],
+        "patch":{"terminal_quick_commands":commands},"operation_key":"quick-command-save"}});
+    let saved = service.host(input.clone()).unwrap();
+    assert_eq!(saved["preferences"]["terminal_quick_commands"], commands);
+    assert_eq!(saved["execution_policy_revision"], old["execution_policy_revision"]);
+    assert_eq!(service.host(input).unwrap(), saved);
+    assert!(data(call(&service,"codex","get",json!({})))["preferences"].get("terminal_quick_commands").is_none());
+    drop(service);
+    let service = LocalSettings::open(directory.path()).unwrap();
+    assert_eq!(service.host(request("preferences")).unwrap()["preferences"]["terminal_quick_commands"], commands);
+    let mut invalid = commands.clone();
+    invalid[0]["command"] = json!("abc\u{001b}");
+    assert!(service.host(json!({"method":"update","input":{"expected_revision":saved["revision"],
+        "patch":{"terminal_quick_commands":invalid},"operation_key":"quick-command-invalid"}})).is_err());
+    let mut invalid_prompt = commands.clone();
+    invalid_prompt[1]["client"] = json!("shell");
+    assert!(service.host(json!({"method":"update","input":{"expected_revision":saved["revision"],
+        "patch":{"terminal_quick_commands":invalid_prompt},"operation_key":"quick-prompt-invalid"}})).is_err());
+    assert_eq!(service.host(request("get")).unwrap()["revision"], saved["revision"]);
+}
+
+#[test]
 fn invalid_shortcuts_never_replace_the_original_settings() {
     let directory = tempfile::tempdir().unwrap();
     let service = LocalSettings::open(directory.path()).unwrap();
@@ -1090,13 +1248,15 @@ fn tab_order_migration_preserves_original_bytes_policy_and_cas() {
     let file = directory.path().join("settings.json");
     let mut legacy: Value = serde_json::from_slice(&std::fs::read(&file).unwrap()).unwrap();
     legacy["schema_version"] = json!(6);
+    legacy["preferences"]["agent_session"].as_object_mut().unwrap().remove("chat_line_height");
     legacy["preferences"]["agent_session"].as_object_mut().unwrap().remove("ctrl_tab_order");
     let original = serde_json::to_string_pretty(&legacy).unwrap().replace('\n', "\r\n").into_bytes();
     drop(service);
     std::fs::write(&file, &original).unwrap();
     let service = LocalSettings::open(directory.path()).unwrap();
     let mut expected = legacy.clone();
-    expected["schema_version"] = json!(7);
+    expected["schema_version"] = json!(8);
+    expected["preferences"]["agent_session"]["chat_line_height"] = json!(1.5);
     expected["revision"] = json!(legacy["revision"].as_u64().unwrap() + 1);
     expected["preferences"]["agent_session"]["ctrl_tab_order"] = json!("mru");
     assert_eq!(serde_json::from_slice::<Value>(&std::fs::read(&file).unwrap()).unwrap(), expected);
@@ -1126,6 +1286,7 @@ fn invalid_tab_order_migration_retains_the_old_file_and_backup() {
         let file = directory.path().join("settings.json");
         let mut legacy: Value = serde_json::from_slice(&std::fs::read(&file).unwrap()).unwrap();
         legacy["schema_version"] = json!(6);
+        legacy["preferences"]["agent_session"].as_object_mut().unwrap().remove("chat_line_height");
         legacy["preferences"]["agent_session"].as_object_mut().unwrap().remove("ctrl_tab_order");
         if case == "missing-field" { legacy["preferences"]["agent_session"].as_object_mut().unwrap().remove("bots_enabled"); }
         if case == "invalid-value" { legacy["preferences"]["agent_session"]["confirm_new_bot_chat"] = json!("invalid"); }
@@ -1142,4 +1303,54 @@ fn invalid_tab_order_migration_retains_the_old_file_and_backup() {
         if case == "conflicting-original" { assert_eq!(std::fs::read(&backup).unwrap(), b"different-original"); }
         else { assert!(!backup.exists(), "{case}"); }
     }
+}
+
+#[test]
+fn chat_typography_migrates_v7_and_round_trips_public_settings() {
+    let directory = tempfile::tempdir().unwrap();
+    let service = LocalSettings::open(directory.path()).unwrap();
+    let file = directory.path().join("settings.json");
+    let mut legacy: Value = serde_json::from_slice(&std::fs::read(&file).unwrap()).unwrap();
+    legacy["schema_version"] = json!(7);
+    legacy["preferences"]["agent_session"].as_object_mut().unwrap().remove("chat_line_height");
+    legacy["preferences"]["agent_session"]["chat_font_size"] = json!(19);
+    legacy["preferences"]["agent_session"]["terminal_font_size"] = json!(17);
+    let bytes = serde_json::to_vec_pretty(&legacy).unwrap();
+    drop(service);
+    std::fs::write(&file, &bytes).unwrap();
+
+    let service = LocalSettings::open(directory.path()).unwrap();
+    let stored: Value = serde_json::from_slice(&std::fs::read(&file).unwrap()).unwrap();
+    let mut expected = legacy.clone();
+    expected["schema_version"] = json!(8);
+    expected["revision"] = json!(2);
+    expected["preferences"]["agent_session"]["chat_line_height"] = json!(1.5);
+    assert_eq!(stored, expected);
+    assert_eq!(std::fs::read(directory.path().join("migrations/v7/settings.json")).unwrap(), bytes);
+    assert!(service.host(json!({"method":"update","input":{"expected_revision":1,"patch":{"agent_session":{"chat_font_size":16}},"operation_key":"chat-stale"}})).is_err());
+
+    for (index, invalid) in [
+        json!({"chat_line_height":1.19}), json!({"chat_line_height":2.21}),
+        json!({"chat_line_height":1.501}), json!({"chat_font_size":29}),
+        json!({"code_font_size":25}),
+    ].into_iter().enumerate() {
+        let result = call(&service, "codex", "prepare", json!({
+            "kind":"preferences", "patch":{"agent_session":invalid},
+            "summary":"非法聊天排版", "operation_key":format!("chat-invalid-{index}")
+        }));
+        assert_eq!(result["status"], "blocked");
+    }
+
+    let plan = prepare(&service, "chat-typography", json!({"agent_session":{
+        "chat_font_size":28,"code_font_size":24,"chat_line_height":2.2
+    }}));
+    data(execute(&service, &plan, "chat-typography-execute"));
+    drop(service);
+    let service = LocalSettings::open(directory.path()).unwrap();
+    let current = data(call(&service, "codex", "get", json!({})));
+    let chat = &current["preferences"]["agent_session"];
+    assert_eq!(chat["chat_font_size"], 28);
+    assert_eq!(chat["code_font_size"], 24);
+    assert_eq!(chat["chat_line_height"], 2.2);
+    assert_eq!(chat["terminal_font_size"], 17);
 }

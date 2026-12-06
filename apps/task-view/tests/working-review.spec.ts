@@ -5,13 +5,14 @@ import path from "node:path";
 import {spawnSync} from "node:child_process";
 import {AppServer} from "../../desktop/src/main/rpc.ts";
 import {navigate} from "../../desktop/tests/navigation.ts";
+import {fixtureBinary,machineBinary} from "../../desktop/tests/acceptance-paths.ts";
 import {openWorkbenchHost,type WorkbenchSurface} from "./workbench-host.ts";
 
 for(const surface of ["desktop","stdio","codex"] as WorkbenchSurface[])test(`${surface} 尚未提交工作稿可读，历史原位意见沿原副本返工`,async({page},info)=>{
  test.skip(surface==="codex"&&!process.env.HETU_ACCEPT_CODEX_BINARY,"需指定官方Codex CLI");test.setTimeout(180000);
- const root=path.resolve("../.."),folder=await mkdtemp(path.join(tmpdir(),"hetu-working-review-")),workspace=path.join(folder,"work"),profile=path.join(folder,"profile"),collaboration=path.join(folder,"collaboration");
- const seeded=spawnSync(path.join(root,"target/debug/examples/baseline_fixture"),[workspace,collaboration],{encoding:"utf8"});expect(seeded.status,seeded.error?.message??seeded.stderr).toBe(0);const work=JSON.parse(seeded.stdout).novel;
- const core=await AppServer.open(process.env.HETU_PACKAGED_APP?path.resolve(process.env.HETU_PACKAGED_APP,"../../Resources/bin/hetu-app-server"):path.join(root,"target/debug/hetu-app-server"),workspace);
+ const folder=await mkdtemp(path.join(tmpdir(),"hetu-working-review-")),workspace=path.join(folder,"work"),profile=path.join(folder,"profile"),collaboration=path.join(folder,"collaboration");
+ const seeded=spawnSync(fixtureBinary("baseline_fixture"),[workspace,collaboration],{encoding:"utf8"});expect(seeded.status,seeded.error?.message??seeded.stderr).toBe(0);const work=JSON.parse(seeded.stdout).novel;
+ const core=await AppServer.open(machineBinary("hetu-app-server"),workspace);
  const call=async(action:string,input:any)=>{const result=await core.request("workspace/request",{action,input,contract_revision:"1"});expect(result.status,JSON.stringify(result)).toBe("succeeded");return result.data;};
  const baseline=(await call("hetu.documents.list",{work_ref:work})).documents[0],before=await call("hetu.documents.get",{document_id:baseline.document_id});
  const preview=await call("hetu.creative_tasks.preview_prompt",{scope_ref:{kind:"workspace",id:work.workspace_id},work_ref:work,task_kind:"chapter_draft",brief:"工作稿持续阅读与原任务返工",input_refs:[],client_adapter:"codex",language_tag:"zh-CN"});

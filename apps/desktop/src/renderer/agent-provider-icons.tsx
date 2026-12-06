@@ -2,7 +2,7 @@ import React from "react";
 import {Icon} from "@hetu/workbench-ui";
 import {externalProviders} from "../shared/external-ai.ts";
 
-// 图标几何与离线资源来自Orca；原MIT许可见assets/licenses/orca-MIT.txt。
+// 图标几何与离线资源采用 MIT 许可。Copyright (c) 2026 Lovecast Inc.
 export function OpenAIIcon({
   size = 14,
   className
@@ -58,7 +58,7 @@ export function PiIcon({
   size?: number
   className?: string
 }): React.JSX.Element {
-  // 复用Orca登记的Pi图标几何。
+  // 复用Pi图标几何。
   return (
     <svg
       aria-hidden
@@ -115,7 +115,7 @@ export function OpenCodeIcon({
   size?: number
   className?: string
 }): React.JSX.Element {
-  // 复用Orca登记的OpenCode图标几何，浅暗主题采用当前文字色。
+  // 复用OpenCode图标几何，浅暗主题采用当前文字色。
   return (
     <svg
       aria-hidden

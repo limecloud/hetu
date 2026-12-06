@@ -11,7 +11,7 @@
 | 模型目录 | `EngineCatalog` | 来自真实发现结果；不把硬编码选项或终端文字当动态目录 |
 | 线程恢复 | 原生协议、`session-storage.ts`、`SessionLease` | 需原生线程标识与恢复语义；PTY屏幕回放只恢复显示 |
 | GUI/TUI切换 | `CodexSession`、`codex-terminal-bridge.ts` | 需同一服务/线程的安全接管协议；无此能力时不能假装无缝切换 |
-| 作品业务 | `prepareBusinessContext`、既有CLI/MCP、Core成果回读 | 配置能加载不等于实际作品动作可执行，必须验证原Owner保存与回读 |
+| 作品业务 | `prepareExternalLaunch`、既有CLI/MCP、Core成果回读 | 配置能加载不等于实际作品动作可执行，必须验证原Owner保存与回读 |
 
 引擎身份和启动参数由`contracts/external-ai/providers.json`唯一维护，`engines.ts`负责实际安装发现。Codex保留受管App Server；Claude流式、ACP和Pi RPC经已接通驱动提供GUI，其余CLI使用真实PTY。目录、安装和协议握手是三个证据层。Shell不承接创作请求。
 

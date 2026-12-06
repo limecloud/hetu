@@ -72,7 +72,7 @@ test("标签固定、颜色、改名和批量关闭保留原会话与草稿，�
         return original(event,method,input);
       });
     },b.session_id);
-    await (await context(r.page,tab(pane,b.session_id))).getByRole("menuitem",{name:"关闭其他标签",exact:true}).click();
+    await (await context(r.page,tab(pane,b.session_id))).getByRole("menuitem",{name:"关闭其他标签",exact:true}).click(); await r.page.getByRole("dialog",{name:"关闭其他标签？",exact:true}).getByRole("button",{name:"关闭标签",exact:true}).click();
     await expect.poll(()=>r.application.evaluate(()=>(globalThis as any).__tabCloseConnecting)).toBe(true);
     await expect(tab(pane,b.session_id).getByRole("tab")).toBeDisabled();await r.application.evaluate(()=>(globalThis as any).__tabCloseRelease());
     await expect(pane.locator(".execution-tab")).toHaveCount(2);await expect(input).toHavePromptText("普通标签的未发送草稿 B");
@@ -84,7 +84,7 @@ test("标签固定、颜色、改名和批量关闭保留原会话与草稿，�
     await r.page.reload();await expect(r.page.getByRole("button",{name:"刷新创作库",exact:true})).toBeEnabled({timeout:30000});await r.page.getByRole("button",{name:"AI 工作区",exact:true}).click();await expect(tab(pane,a.session_id)).toHaveAttribute("data-pinned","true",{timeout:30000});
     await expect(tab(pane,a.session_id).locator('[data-tab-color-dot]')).toHaveCount(1);await expect(input).toHavePromptText("固定标签的未发送草稿 A");
     await (await context(r.page,tab(pane,a.session_id))).getByRole("menuitem",{name:"取消固定标签",exact:true}).click();await expect(tab(pane,a.session_id)).toHaveAttribute("data-pinned","false");
-    await (await context(r.page,tab(pane,a.session_id))).getByRole("menuitem",{name:"关闭所有标签",exact:true}).click();await expect(pane.locator(".agent-session-closed")).toBeVisible();
+    await (await context(r.page,tab(pane,a.session_id))).getByRole("menuitem",{name:"关闭所有会话标签",exact:true}).click();await expect(pane.locator(".agent-session-closed")).toBeVisible();
     for(const row of [a,b,c]){const saved=await snapshot(r.page,row.session_id);expect(saved.session_id).toBe(row.session_id);expect(saved.thread_id).toBe(row.thread_id);expect(saved.state).toBe("ready");}
     expect(await readFile(r.wire,"utf8")).not.toContain('"method":"session/prompt"');
     await r.page.screenshot({path:info.outputPath("closed-tabs-retain-sessions.png")});

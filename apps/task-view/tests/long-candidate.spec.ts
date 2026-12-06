@@ -5,13 +5,14 @@ import path from "node:path";
 import {spawnSync} from "node:child_process";
 import {AppServer} from "../../desktop/src/main/rpc.ts";
 import {navigate} from "../../desktop/tests/navigation.ts";
+import {fixtureBinary,machineBinary} from "../../desktop/tests/acceptance-paths.ts";
 import {openWorkbenchHost,type WorkbenchSurface} from "./workbench-host.ts";
 
 for(const surface of ["desktop","stdio","codex"] as WorkbenchSurface[])test(`${surface} 长参考稿按固定候选翻页，意见及页内选区保持`,async({page},info)=>{
  test.skip(surface==="codex"&&!process.env.HETU_ACCEPT_CODEX_BINARY,"需指定官方Codex CLI");test.setTimeout(150000);
- const root=path.resolve("../.."),folder=await mkdtemp(path.join(tmpdir(),"hetu-long-review-")),workspace=path.join(folder,"work"),profile=path.join(folder,"profile"),collaboration=path.join(folder,"collaboration");
- const fixture=spawnSync(path.join(root,"target/debug/examples/baseline_fixture"),[workspace,collaboration],{encoding:"utf8"});expect(fixture.status,fixture.error?.message??fixture.stderr).toBe(0);const work=JSON.parse(fixture.stdout).novel;
- const core=await AppServer.open(process.env.HETU_PACKAGED_APP?path.resolve(process.env.HETU_PACKAGED_APP,"../../Resources/bin/hetu-app-server"):path.join(root,"target/debug/hetu-app-server"),workspace);
+ const folder=await mkdtemp(path.join(tmpdir(),"hetu-long-review-")),workspace=path.join(folder,"work"),profile=path.join(folder,"profile"),collaboration=path.join(folder,"collaboration");
+ const fixture=spawnSync(fixtureBinary("baseline_fixture"),[workspace,collaboration],{encoding:"utf8"});expect(fixture.status,fixture.error?.message??fixture.stderr).toBe(0);const work=JSON.parse(fixture.stdout).novel;
+ const core=await AppServer.open(machineBinary("hetu-app-server"),workspace);
  const call=async(action:string,input:any)=>{const result=await core.request("workspace/request",{action,input,contract_revision:"1"});expect(result.status,JSON.stringify(result)).toBe("succeeded");return result.data;};
  const prepared=await call("hetu.creative_tasks.preview_prompt",{scope_ref:{kind:"workspace",id:work.workspace_id},work_ref:work,task_kind:"chapter_draft",brief:"长参考稿审阅，不修改正式章节。",input_refs:[],client_adapter:"codex",language_tag:"zh-CN"});
  const task=await call("hetu.creative_tasks.prepare",{...prepared.prepare_input,operation_key:"long-task"}),content=Array.from({length:1800},(_,index)=>`第${index+1}段 江岚核对来信🌿，保留旧版线索和结尾。`).join("\r\n\r\n");

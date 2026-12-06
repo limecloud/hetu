@@ -7,6 +7,13 @@ export function requestKind(request:AgentRequest){
  if(request.method==="mcpServer/elicitation/request")return "elicitation";
  return "unsupported";
 }
+export function oneTimeApprovalOption(request: AgentRequest, allow: boolean) {
+ const options = (request.params as { availableDecisions?: unknown })?.availableDecisions;
+ if (!Array.isArray(options)) return allow ? "accept" : "decline";
+ if (allow) return options.includes("accept") ? "accept" : undefined;
+ if (options.includes("decline")) return "decline";
+ if (options.includes("cancel")) return "cancel";
+}
 export function enumOptions(schema:any):{value:string;label:string}[]{
  const source=schema?.type==="array"?schema.items:schema;
  if(Array.isArray(source?.enum))return source.enum.map((value:string,index:number)=>({value,label:source.enumNames?.[index]??value}));

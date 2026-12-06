@@ -36,7 +36,7 @@ export type ExecutionNavigationProps = {
   botSessionId?: string;
   busy?: boolean;
   error?: string;
-  onSession(id: string): Promise<void>;
+  onSession(id: string, connect?: boolean): Promise<void>;
   onBot(id: string): Promise<void>;
   onBotSession?(id: string): Promise<void>;
   onSessions(): void;
@@ -47,6 +47,8 @@ export type ExecutionNavigationProps = {
   notify(message: string): void;
 };
 type NavigationState={query:string;setQuery(value:string):void;botsOpen:boolean;setBotsOpen(value:boolean):void;worksOpen:boolean;setWorksOpen(value:boolean):void;layer:"project"|"document";setLayer(value:"project"|"document"):void;directoryTarget:HTMLDivElement|null;setDirectoryTarget(value:HTMLDivElement|null):void;revealDirectory:React.MutableRefObject<(()=>void)|undefined>};
+import { ActivityInboxButton, ActivityInboxSidebar, useActivityInbox } from "./activity-inbox.tsx";
+
 const NavigationContext=createContext<NavigationState|undefined>(undefined);
 export const useExecutionDirectory=()=>useContext(NavigationContext);
 export function ExecutionNavigationProvider({children}:{children:React.ReactNode}) {
@@ -61,6 +63,8 @@ export function ExecutionNavigationProvider({children}:{children:React.ReactNode
 export function ExecutionNavigation(props: ExecutionNavigationProps) {
   const {layout, active, sessions, sessionId, bots, botId, botSessions = [], botSessionId, busy, error, notify} = props;
   const context=useContext(NavigationContext);
+  const activity = useActivityInbox();
+  const navigationVisible = layout.navigationVisible || !!activity?.open;
   if(!context)throw Error("会话导航缺少所属工作面。");
   const {query,setQuery,botsOpen,setBotsOpen,worksOpen,setWorksOpen,layer,setLayer,setDirectoryTarget,revealDirectory}=context;
   if(active==="sessions")revealDirectory.current=()=>layout.onNavigation(true);
@@ -83,9 +87,11 @@ export function ExecutionNavigation(props: ExecutionNavigationProps) {
   const works = layout.works.filter(item => !item.archived && (matches(item.title) || !!layout.work && sameWork(layout.work,item.work_ref) && currentSessions.length>0));
   return <>
     {jumpOpen&&<ExecutionJumpPalette navigation={props} onClose={()=>setJumpOpen(false)}/>}
-    {layout.navigationVisible && <button className="execution-navigation-backdrop" aria-label="关闭会话导航" onClick={()=>layout.onNavigation(false)}/>}
-    <aside className="execution-navigation" aria-label="会话导航" hidden={!layout.navigationVisible} style={{"--execution-navigation-width": `${layout.navigationWidth}px`} as React.CSSProperties} onKeyDown={event=>{if(event.key==="Escape"&&!event.defaultPrevented&&!event.nativeEvent.isComposing&&window.matchMedia("(max-width:760px)").matches){event.preventDefault();event.stopPropagation();layout.onNavigation(false);}}}>
-      <header className="execution-navigation-header"><strong>河图洛书</strong><IconButton icon="sidebar" label="折叠左侧栏" onClick={()=>layout.onNavigation(false)}/></header>
+    {navigationVisible && <button className="execution-navigation-backdrop" aria-label="关闭会话导航" onClick={()=>{activity?.close(false);layout.onNavigation(false);}}/>}
+    <aside className="execution-navigation" aria-label="会话导航" hidden={!navigationVisible} style={{"--execution-navigation-width": `${layout.navigationWidth}px`} as React.CSSProperties} onKeyDown={event=>{if(event.key==="Escape"&&!event.defaultPrevented&&!event.nativeEvent.isComposing&&window.matchMedia("(max-width:760px)").matches){event.preventDefault();event.stopPropagation();layout.onNavigation(false);}}}>
+      <header className="execution-navigation-header"><strong>河图洛书</strong><div className="execution-navigation-header-actions"><ActivityInboxButton/><IconButton icon="sidebar" label="折叠左侧栏" onClick={()=>{activity?.close(false);layout.onNavigation(false);}}/></div></header>
+      {activity?.open && <ActivityInboxSidebar/>}
+      <div className="activity-other-navigation" hidden={activity?.open}>
       {layer==="project"&&<div className="execution-search"><Icon name="search" size={14}/><input ref={input} type="search" aria-label="搜索 bots、作品和会话" placeholder="搜索" value={query} onChange={event => setQuery(event.target.value)} onKeyDown={event => { if(event.key === "Escape" && query) {event.preventDefault(); event.stopPropagation(); setQuery("");} }}/><button type="button" className="execution-jump-trigger" aria-label="快速跳转" title="快速跳转" onClick={()=>setJumpOpen(true)}><kbd aria-hidden>{navigator.platform.includes("Mac") ? "⌘" : "Ctrl"} K</kbd></button></div>}
       <nav className="execution-navigation-scroll" aria-label="会话与作品" hidden={layer!=="project"}>
         <WorkspaceNavigation active="ai" busy={busy} onLibrary={layout.onLibrary} onAIWorkspace={props.onSessions} aiChildren={<>
@@ -114,6 +120,7 @@ export function ExecutionNavigation(props: ExecutionNavigationProps) {
       {active==="sessions"&&<div ref={setDirectoryTarget} className="execution-directory-target" hidden={layer!=="document"}/>}
       <footer><IconButton icon="settings" label="本机设置" onClick={() => void desktop.settingsWindow("open").catch(error => notify(error.message))}/><span/><IconButton icon="refresh" label="刷新会话导航" disabled={busy} onClick={props.onRefresh}/></footer>
       <div className="sidebar-levels" role="group" aria-label="侧栏层级">{(["project","document"] as const).map((id,index)=><button key={id} type="button" title={id==="project"?"项目导航":"当前作品"} aria-label={id==="project"?"显示项目导航":"显示当前作品"} aria-pressed={layer===id} disabled={id==="document"&&!layout.work} onClick={()=>{if(active!=="sessions")props.onSessions();setLayer(id);}} onKeyDown={event=>{if(!["ArrowLeft","ArrowRight","Home","End"].includes(event.key))return;const next=event.key==="Home"?0:event.key==="End"?1:1-index;if(next===1&&!layout.work)return;event.preventDefault();setLayer(next===0?"project":"document");(event.currentTarget.parentElement?.children[next] as HTMLElement)?.focus();}}><span/></button>)}</div>
+      </div>
       <NavigationResize width={layout.navigationWidth} onWidth={layout.onNavigationWidth} onCollapse={()=>layout.onNavigation(false)}/>
     </aside>
   </>;

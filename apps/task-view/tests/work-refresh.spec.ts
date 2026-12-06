@@ -1,17 +1,14 @@
 import {test,expect,_electron as electron,type ElectronApplication,type Page,type FrameLocator} from "@playwright/test";
-import {Client} from "@modelcontextprotocol/client";
-import {StdioClientTransport} from "@modelcontextprotocol/client/stdio";
-import {build} from "esbuild";
 import {mkdtemp,mkdir,writeFile} from "node:fs/promises";
 import {tmpdir} from "node:os";
 import path from "node:path";
 import {spawnSync} from "node:child_process";
-import {createServer,type Server} from "node:http";
-import {codexWorkbench} from "./codex-workbench.ts";
 import {navigate,closeApplication} from "../../desktop/tests/navigation.ts";
+import {openWorkbenchHost,requireDesktopWorkbench} from "./workbench-host.ts";
 
 type Call={method:string;action?:string;work_ref?:unknown;started:number;read_finished?:number;finished?:number};
 for(const surface of ["desktop","stdio","codex"] as const)test(`${surface} 复制只刷新当前工作区，延迟回包不重载正文或覆盖新作品`,async({page},info)=>{
+ requireDesktopWorkbench(surface);
  test.skip(surface==="codex"&&!process.env.HETU_ACCEPT_CODEX_BINARY,"需指定官方Codex CLI");test.setTimeout(180000);
  const root=path.resolve("../.."),folder=await mkdtemp(path.join(tmpdir(),"hetu-local-refresh-")),workspace=path.join(folder,"work"),profile=path.join(folder,"profile"),collaboration=path.join(folder,"collaboration");
  await mkdir(profile);
@@ -19,7 +16,7 @@ for(const surface of ["desktop","stdio","codex"] as const)test(`${surface} 复�
  expect(fixture.status,fixture.stderr).toBe(0);const refs=JSON.parse(fixture.stdout),source=refs.document;
  await writeFile(path.join(profile,"creative-library.json"),JSON.stringify({schema_version:1,roots:[{path:workspace,workspace_id:refs.novel.workspace_id,works:[{work_ref:refs.novel,title:"默认小说"},{work_ref:refs.drama,title:"默认剧本"},{work_ref:refs.video,title:"默认视频"}]}]}));
  const env={...process.env,HETU_DESKTOP_PROFILE:profile,HETU_PLUGIN_STATE_DIR:profile,HETU_LOCAL_SETTINGS_DIR:path.join(profile,"local-settings"),HETU_COLLABORATION_DIR:collaboration,HETU_PLUGIN_NODE:process.execPath,HETU_CODEX_BIN:path.join(folder,"no-agent")};
- let app:ElectronApplication|undefined,client:{callTool(input:any):Promise<any>;readResource(input:any):Promise<any>;close():Promise<any>}|undefined,server:Server|undefined;
+ let app:ElectronApplication|undefined,host:Awaited<ReturnType<typeof openWorkbenchHost>>|undefined;
  let view:Page|FrameLocator,calls:Call[]=[],hold=false,release:(()=>void)|undefined,invalidReply=false;
  const observe=async(method:string,args:any[],run:()=>Promise<any>)=>{
   const item:Call={method,action:typeof args[0]==="string"?args[0]:undefined,work_ref:args[1]?.work_ref,started:performance.now()};calls.push(item);
@@ -46,24 +43,8 @@ for(const surface of ["desktop","stdio","codex"] as const)test(`${surface} 复�
    app=await electron.launch(process.env.HETU_PACKAGED_APP?{executablePath:process.env.HETU_PACKAGED_APP,args:[],env}:{args:[path.join(root,"apps/desktop")],env:{...env,HETU_APP_SERVER:path.join(root,"target/debug/hetu-app-server")}});
    page=await app.firstWindow();view=page;
   }else{
-   const binary=process.env.HETU_ACCEPT_MCP_BINARY??path.join(root,"target/debug/hetu-mcp");
-   if(surface==="codex")client=await codexWorkbench(process.env.HETU_ACCEPT_CODEX_BINARY!,binary,env);
-   else{const direct=new Client({name:"hetu-local-refresh",version:"1"},{capabilities:{extensions:{"io.modelcontextprotocol/ui":{mimeTypes:["text/html;profile=mcp-app"]}}}});await direct.connect(new StdioClientTransport({command:binary,args:["--client","codex","--collaboration-dir",collaboration],env,stderr:"pipe"}));client=direct;}
-   const opened=await client.callTool({name:"hetu_open_app",arguments:{}}),tools=await (client as any).listTools();
-   const resource=await client.readResource({uri:tools.tools.find((tool:any)=>tool.name==="hetu_open_app")._meta.ui.resourceUri}),html=resource.contents[0].text;
-   const host=await build({entryPoints:["tests/host.ts"],bundle:true,write:false,format:"esm",target:"es2022"});
-   server=createServer(async(request,response)=>{
-    try{
-     if(request.url==="/rpc"){
-      const chunks:Buffer[]=[];for await(const chunk of request)chunks.push(Buffer.from(chunk));const {method,params}=JSON.parse(Buffer.concat(chunks).toString());
-      const value=method==="tools/call"?await observe(params.arguments?.method??params.name,params.arguments?.args??[],()=>client!.callTool(params)):await client!.readResource(params);
-      response.setHeader("Content-Type","application/json");response.end(JSON.stringify(value));
-     }else{response.setHeader("Content-Type",request.url==="/host.js"?"application/javascript":"text/html");response.end(request.url==="/host.js"?host.outputFiles[0].text:'<!doctype html><meta charset="utf-8"><script type="module" src="/host.js"></script>');}
-    }catch(error){response.writeHead(500);response.end(String(error));}
-   });
-   await new Promise<void>(resolve=>server!.listen(0,"127.0.0.1",resolve));
-   await page.addInitScript(value=>Object.assign(window,value),{viewHtml:html,initialTask:opened,realTask:true,workbenchMode:true});
-   await page.goto("http://127.0.0.1:"+(server.address() as {port:number}).port);view=page.frameLocator("iframe");
+   host=await openWorkbenchHost(surface,page,env,observe);
+   view=host.view;
   }
   await page.setViewportSize({width:1440,height:1000});
   await view.getByRole("button",{name:"打开作品 默认小说",exact:true}).click();await navigate(view,"小说");
@@ -129,6 +110,10 @@ for(const surface of ["desktop","stdio","codex"] as const)test(`${surface} 复�
   await page.screenshot({path:info.outputPath("scoped-refresh-return.png")});
   await writeFile(info.outputPath("refresh-timing.json"),JSON.stringify({surface,calls:beforeSwitch,copy_directory_reads:copyDirectoryReads,injection:"refresh response intentionally held after actual backend completion; read_finished excludes this gate; one response deliberately has another work and epoch; final readback separately enumerates documents",formal_unchanged:true,unique_copy:true,new_input_saved:true,mismatched_result_ignored:true,late_refresh_keeps_new_work:true,model_turns:0},null,2));
  }finally{
-  await resume().catch(()=>{});if(app){await app.evaluate(({dialog})=>{dialog.showMessageBox=async()=>({response:1,checkboxChecked:false});}).catch(()=>{});await closeApplication(app,"window");}await client?.close();if(server)await new Promise<void>(resolve=>server!.close(()=>resolve()));
+  await resume().catch(()=>{});
+  if(app){
+   await app.evaluate(({dialog})=>{dialog.showMessageBox=async()=>({response:1,checkboxChecked:false});}).catch(()=>{});
+   await closeApplication(app,"window");
+  }else await host?.close();
  }
 });
