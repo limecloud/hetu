@@ -264,7 +264,7 @@ test("GUI展示真实协议时间线，历史锚点、Markdown、输入与偏好
   const current=await page.evaluate(()=>window.hetuDesktop.agentSession("get"));expect(current.thread_id).toBe(before.thread_id);expect(current.generation).toBe(before.generation);
   await page.setViewportSize({width:800,height:760});await expect(chat).toBeVisible();expect(await chat.evaluate(element=>element.scrollWidth<=element.clientWidth)).toBe(true);
   const narrowTabs=page.getByRole("tablist",{name:"会话标签",exact:true});
-  await writeFile(info.outputPath("narrow-header-geometry.json"),JSON.stringify(await page.locator(".codex-session-header").evaluate(element=>Object.fromEntries([".execution-tab-strip",".codex-header-tabs",".codex-session-actions"].map(selector=>{const node=element.querySelector<HTMLElement>(selector)!,bounds=node.getBoundingClientRect();return [selector,{left:bounds.left,right:bounds.right,width:bounds.width}];}))),null,2)+"\n");
+  await writeFile(info.outputPath("narrow-header-geometry.json"),JSON.stringify(await page.locator(".codex-session-header").evaluate(element=>Object.fromEntries([".execution-tab-strip",".execution-tab-track",".codex-session-actions"].map(selector=>{const node=element.querySelector<HTMLElement>(selector)!,bounds=node.getBoundingClientRect();return [selector,{left:bounds.left,right:bounds.right,width:bounds.width}];}))),null,2)+"\n");
   expect(await narrowTabs.evaluate(element=>element.clientWidth)).toBeGreaterThanOrEqual(128);
   expect(await page.locator(".codex-session-header").evaluate(element=>element.scrollWidth<=element.clientWidth)).toBe(true);
   await expect(page.getByLabel("工作区布局",{exact:true})).toBeInViewport({ratio:1});

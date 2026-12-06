@@ -87,6 +87,10 @@ for (const transport of ["MCP", "CLI"] as const) {
       app = await start();
       const page = await app.firstWindow();
       await openChapter(page);
+      await page.evaluate(async () => {
+        const settings = await window.hetuDesktop.settings("preferences");
+        await window.hetuDesktop.settings("update", {expected_revision: settings.revision, patch: {autosave: false}});
+      });
       // 截取隔离工作台的复制请求，避免覆盖作者的系统剪贴板。
       await app.evaluate(({ipcMain}) => {
         (ipcMain as any)._invokeHandlers.set("desktop:copy", (_event: unknown, text: string) => {

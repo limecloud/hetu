@@ -11,11 +11,14 @@ function App(){
  const items=[{session_id:"original-session",title:"你好",client:"codex",surface:"gui" as const}];
  w.mixedTabs={setTabs};
  const select=(id?:string)=>{w.lastSelected=id??"original-session";setActive(id);};
+ const close=(ids:string[])=>{
+  const next=tabs.filter(tab=>!ids.includes(tab.id)),selected=next.at(-1)?.id;
+  setTabs(next);setActive(selected);return selected;
+ };
  return <section className="execution-pane" data-active="true"><header className="codex-session-header">
   <ExecutionTabs items={items} activeId={active?undefined:"original-session"} onSelect={()=>select()} onClose={()=>{w.sessionClosed=true;}} onNew={()=>{w.created=true;}}
-   preview={{items:tabs.map(tab=>({id:tab.id,title:tab.title,type:"document" as const})),activeId:active,select,closedAt:0,onSession:()=>select(),reopen:async()=>undefined}}>
-   <div className="codex-header-tabs"><AgentPreviewTabs includeSession={false} sessionTitle="Codex" tabs={tabs} activeId={active} onSelect={select} onClose={ids=>{const next=tabs.filter(tab=>!ids.includes(tab.id));setTabs(next);setActive(next.at(-1)?.id);return next.at(-1)?.id;}} onKeep={id=>setTabs(tabs.map(tab=>tab.id===id?{...tab,preview:false}:tab))} onReveal={()=>{}} notify={message=>w.error=message}/></div>
-  </ExecutionTabs>
+   preview={{items:tabs.map(tab=>({id:tab.id,title:tab.title,type:"document" as const})),activeId:active,select,closedAt:0,onSession:()=>select(),reopen:async()=>undefined,
+    renderTab:(id,dropEdge)=><AgentPreviewTabs onlyId={id} dropEdge={dropEdge} includeSession={false} sessionTitle="Codex" tabs={tabs} activeId={active} onSelect={select} onClose={close} onKeep={id=>setTabs(tabs.map(tab=>tab.id===id?{...tab,preview:false}:tab))} onReveal={()=>{}} notify={message=>w.error=message}/>}}/>
   <div className="codex-session-actions"><IconButton icon="more" label="会话操作" onClick={()=>{}}/></div>
  </header><main>原会话与文稿保持</main></section>;
 }

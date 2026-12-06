@@ -32,7 +32,7 @@ test("默认打开方式保存后决定新会话表面，原线程不切换且Sh
     await r.page.keyboard.press("Escape");
     await creation.getByRole("button",{name:"创建",exact:true}).click();
     await expect(creation).toHaveCount(0);
-    await expect.poll(()=>r.page.evaluate(()=>window.hetuDesktop.agentSession("get"))).toMatchObject({client:"kilo",surface:"gui",state:"ready"});
+    await expect.poll(()=>r.page.evaluate(()=>window.hetuDesktop.agentSession("get"))).toMatchObject({client:"kilo",surface:"gui",state:"ready",thread_id:"session-fixed"});
     const original=await r.page.evaluate(()=>window.hetuDesktop.agentSession("get"));
     const again=await openSettings(r.application,r.page);
     await again.getByRole("tab",{name:"智能体",exact:true}).click();
