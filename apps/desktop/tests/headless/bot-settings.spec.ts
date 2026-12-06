@@ -173,9 +173,9 @@ test("Bot主页使用原活动状态和待答，异常不落成无事项且不�
   await page.goto(url+"?surface=home");
   const status=page.getByRole("status",{name:"Bot 当前状态",exact:true}),items=page.getByRole("region",{name:"Bot 当前事项",exact:true});
   const cases=[
-    {session:undefined,label:"尚未开始",heading:"还没有事项",mark:undefined},
-    {session:"idle",label:"尚未启动",heading:"还没有事项",mark:undefined},
-    {session:"ready",label:"空闲",heading:"还没有事项",mark:"idle"},
+    {session:undefined,label:"尚未开始",mark:undefined},
+    {session:"idle",label:"尚未启动",mark:undefined},
+    {session:"ready",label:"空闲",mark:"idle"},
     {session:"running",label:"处理中",heading:"正在处理当前任务",mark:"working"},
     {session:"failed",label:"连接失败",heading:"连接失败",mark:"failed"},
     {session:"disconnected",label:"连接中断",heading:"连接中断",mark:"failed"},
@@ -186,7 +186,8 @@ test("Bot主页使用原活动状态和待答，异常不落成无事项且不�
   ];
   for(const value of cases){
     await page.evaluate(value=>(window as any).botFixture.activity(value.session),value);
-    await expect(status).toHaveText(value.label);await expect(items.getByRole("heading")).toHaveText(value.heading);
+    await expect(status).toHaveText(value.label);
+    if(value.heading)await expect(items.getByRole("heading")).toHaveText(value.heading);else await expect(items).toHaveCount(0);
     if(value.mark)await expect(page.locator(".bot-activity-mark")).toHaveAttribute("data-state",value.mark);else await expect(page.locator(".bot-activity-mark")).toHaveCount(0);
     if(value.session==="running"){
       await page.emulateMedia({reducedMotion:"reduce"});const ring=page.locator(".bot-activity-mark .bot-state-dot");await expect(ring).toHaveCSS("animation-name","none");

@@ -108,6 +108,7 @@ for (const provider of [
   {id:"omp",version:"18.1.9",mode:"ready",label:"运行中更新的来源随聊天消息交付"},
 ] as const) test(`ACP Bot ${provider.id} ${provider.version} 在原聊天交付技能清单`, async ({page}) => {
   test.setTimeout(60_000);
+  const nativeSkillRefresh = provider.id==="opencode" && provider.version==="2.0.18";
   const nativeCommands=[{name:"inspect",description:"查看原生状态"}];
   if(provider.id==="omp")nativeCommands.push({name:"skill:omp-example",description:"OMP 原生技能"},
     {name:"skill:omp-second",description:"OMP 第二项技能"});
@@ -155,6 +156,9 @@ for (const provider of [
     const send = async (operation_key: string, data: string) => {
       await request({method:"session_send",session_id:sessionId,generation,operation_key,data});
       await expect.poll(async()=>(await read()).state).toBe("ready");
+      const current=await read();
+      expect(current.thread_id).toBe(started.thread_id);
+      generation=current.generation;
     };
     await connectSessionWorkspacePage(page,host,{view:"settings"});
     await page.getByRole("tab",{name:"Bots",exact:true}).click();
@@ -193,7 +197,15 @@ for (const provider of [
     expect(await prompts()).toHaveLength(0);
     await writeFile(skillFile,originalSkill);
 
+    const initialGeneration=generation;
     await send("acp-skill-first","第一条作者消息");
+    if(nativeSkillRefresh) {
+      expect(generation).toBeGreaterThan(initialGeneration);
+      const stale=await host.botRequest({method:"session_send",session_id:sessionId,generation:initialGeneration,
+        operation_key:"acp-stale-skill-generation",data:"旧代次不会发出"});
+      expect(stale.error?.message).toContain("会话代次已变化");
+      expect(await prompts()).toHaveLength(1);
+    } else expect(generation).toBe(initialGeneration);
     await send("acp-skill-unchanged","目录保持");
     const source = settings.locator(".bot-skill-source-row").filter({hasText:"隔离小说"});
     await source.locator("summary").click();
@@ -226,7 +238,8 @@ for (const provider of [
     await send("acp-skill-after-restore","恢复后的作者消息");
     expect((await prompts())[4].params.prompt[0].text).toContain("\n[]\n");
     expect((await wire()).filter(row=>row.method==="session/new")).toHaveLength(1);
-    expect((await wire()).filter(row=>row.method==="session/load").map(row=>row.params.sessionId)).toEqual(["session-fixed"]);
+    expect((await wire()).filter(row=>row.method==="session/load").map(row=>row.params.sessionId))
+      .toEqual(Array(nativeSkillRefresh?3:1).fill("session-fixed"));
     expect((await prompts()).map(row=>row.params.sessionId)).toEqual(Array(5).fill("session-fixed"));
     expect(await readFile(skillFile,"utf8")).toBe(originalSkill);
   } finally {
