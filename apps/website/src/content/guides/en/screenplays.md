@@ -40,13 +40,13 @@ Open the episode 4 script and choose the change comparison tool from the externa
 
 > Compare revealing the truth in episode 4 with moving the reveal to episode 6. List the scenes to revise, the lines that might give it away early and the shots we could try in a rough cut. Give me the episode and scene for each point, plus the clip version and interval where you can locate them. Flag any missing material.
 
-If an episode changes as you prepare the request, select **刷新分集** (Refresh episodes). Your description and selected clips stay in place. Check the episodes before preparing the request again. If you started with a passage from an episode that has changed, compare the current full episode or return to the script and select the passage again.
+If an episode changes as you prepare the request, select **Refresh episodes**. Your description and selected clips stay in place. Check the episodes before preparing the request again. If you started with a passage from an episode that has changed, compare the current full episode or return to the script and select the passage again.
 
 When the comparison arrives, open it from the original episode. Read the scenes and play the attached footage to see what the audience knows at the end of each episode. Choose a direction, highlight the lines or action to revise, and click **Include in this revision**. Select any clips for the rough cut, add your feedback and continue with the selected plan. To carry the decision into later scenes, open **Use in future drafts** in the project review, specify the episodes or storyline and save it as a project draft.
 
-When the revised drafts arrive, open the original task to compare the changes across episodes. From the script, choose **查看本集改动** (View this episode’s changes) to see that episode’s draft. Select **View original plan** to revisit the two directions you considered.
+When the revised drafts arrive, open the original task to compare the changes across episodes. From the script, choose **View this episode’s changes** to see that episode’s draft. Select **View original plan** to revisit the two directions you considered.
 
-To apply the draft to this episode, open **采纳到作者正文** (Adopt into the script), preview the changes, then confirm. If you edited the episode while waiting, ask your Agent to recheck the current script first.
+To apply the draft to this episode, open **Adopt into the script**, preview the changes, then confirm. If you edited the episode while waiting, ask your Agent to recheck the current script first.
 
 ## Choose text, finalize it and prepare production separately
 
