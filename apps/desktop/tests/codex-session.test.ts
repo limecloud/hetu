@@ -582,7 +582,7 @@ test("Codex控制代次交接保持原服务端待答与线程，旧答复拒绝
     await assert.rejects(r.value.respond(678, { action: "cancel" }, before.pending_request?.generation), /答复权/);
     await r.value.respond(678, { action: "cancel" }, renewed.pending_request?.generation);
     await assert.rejects(r.value.respond(678, { action: "cancel" }, renewed.pending_request?.generation), /已经结束/);
-    const wire = await serviceWire(r.profile);
+    const wire = await waitForNativeAnswer(r.profile, 678);
     assert.equal(wire.filter(row => row.method === "thread/start").length, 1);
     assert.equal(wire.filter(row => row.method === "thread/resume" || row.method === "turn/start").length, 0);
     assert.deepEqual(wire.filter(row => row.kind === "native-answer"), [{ kind: "native-answer", id: 678, result: { action: "cancel" } }]);
@@ -755,10 +755,10 @@ test("Codex 控制进程被强制退出后，原宿主接回同一引擎与待�
     }
     await assert.rejects(reader.call("respond", pending.id, { action: "cancel" }, snapshot.generation), /答复权/);
     await reader.call("respond", pending.id, { action: "cancel" }, pending.generation);
-    const wire = await serviceWire(profile);
+    const wire = await waitForNativeAnswer(profile, pending.id);
     assert.equal(wire.filter(row => row.method === "thread/start").length, 1);
     assert.equal(wire.filter(row => row.method === "thread/resume" || row.method === "turn/start").length, 0);
-    assert.equal(wire.filter(row => row.kind === "native-answer" && row.id === pending!.id).length, 1);
+    assert.deepEqual(wire.filter(row => row.kind === "native-answer"), [{ kind: "native-answer", id: pending.id, result: { action: "cancel" } }]);
     await reader.call("stop");
     assert.throws(() => process.kill(enginePid, 0), { code: "ESRCH" });
   } finally {
@@ -906,7 +906,7 @@ test("子代理待答固定父子关系和原 RPC，请求结束与桌面接管�
     await r.value.workerRespond(fixed);
     await r.value.workerRespond(fixed);
     assert.equal((await r.value.workerRequests(fixed))[0].checking,true);
-    const answers = (await serviceWire(r.profile)).filter(event=>event.kind==="native-answer");
+    const answers = (await waitForNativeAnswer(r.profile, 901)).filter(event=>event.kind==="native-answer");
     assert.deepEqual(answers,[{kind:"native-answer",id:901,result:reply.response}]);
     await atomicJson(r.control,{action:"worker-events",worker_threads,record_answers:true,hold_worker_answer:true,events:[
       {method:"serverRequest/resolved",params:{threadId:child,requestId:901}},
@@ -993,6 +993,17 @@ test("Bot固定权限在创建、原线程恢复和下一轮生效；策略缺�
 
 const goalInput=(value:CodexSession,argument:string,key:string)=>({command_name:"goal",command_arguments:argument,command_revision:3,generation:value.snapshot().generation!,draft_version:value.snapshot().draft_version,attempt_id:key});
 const serviceWire=async(profile:string)=>(await readFile(path.join(profile,"wire.jsonl"),"utf8")).split("\n").filter(Boolean).map(line=>JSON.parse(line));
+
+async function waitForNativeAnswer(profile: string, id: number | string) {
+  const deadline = Date.now() + 5000;
+  let wire = await serviceWire(profile);
+  while (!wire.some(row => row.kind === "native-answer" && row.id === id)) {
+    assert(Date.now() < deadline, "原引擎未收到待答请求的答复");
+    await new Promise(resolve => setTimeout(resolve, 20));
+    wire = await serviceWire(profile);
+  }
+  return wire;
+}
 
 test("原生目标在原线程与设置上执行，运行中暂停不混同轮次停止，恢复与清除不发普通消息",{skip:process.platform==="win32"},async()=>{
  const r=await serviceSession({client:"codex",surface:"gui",model:"gpt-6.1-sol",reasoning_effort:"xhigh",service_tier:"fast"});
