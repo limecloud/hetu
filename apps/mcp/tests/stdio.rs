@@ -539,7 +539,10 @@ async fn stable_passage_search_fixes_only_selected_current_sources_for_trial() {
     client.rpc("server/discover", json!({})).await;
     let discovered = client.tool("hetu_inspect_collaboration", json!({"action":find,"include_schema":true})).await;
     assert_eq!(discovered["data"]["actions"][0]["effect"], "read", "{discovered}");
-    assert!(discovered["data"]["actions"][0]["method_resource"].is_object(), "{discovered}");
+    let method = &discovered["data"]["actions"][0]["method_resource"];
+    let instructions = client.tool("hetu_call_action", action("hetu.methods.read", method["input"].clone())).await;
+    assert!(instructions["data"]["page"]["content"].as_str().is_some_and(|content|
+        content.contains("hetu.documents.find_passages")), "{instructions}");
     let input = json!({"work_ref":work,"management_ref":novel_grant,"phrases":phrases,"limit":1});
     let first = client.tool("hetu_call_action", action(find, input.clone())).await;
     assert_eq!(first["status"], "succeeded", "{first}");

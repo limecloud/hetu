@@ -18,8 +18,6 @@
 
 跨作品影响路径中的大型专业工程可用 `impact_plugin_fields`。先从 `impact` 找到已匹配工程，再选定其 `work_ref`、`owner_plugin_id`、`object_id` 和字段 `path`。脚本从 `state.impact_plugin_details[].fields` 读取所选字段，并用对应 `object_ref` 核对完整修订。局部字段与全文展开互斥，继续携带原路径各端的精确授权。
 
-需要从问题定位章节或分集时，先发现 `hetu.documents.find_passages`。按当前作品提交人物、事件或原词变体，沿 `next_cursor` 读取后续页，直到覆盖目标范围。用上下文判断哪些命中与目标有关。将确认命中的 `range` 连同其文稿 ID 加入试算基线。保持命中返回的固定 `document_ref`，发生修订冲突时重新定位原句。
-
 需要按条件挑选专业结果时，将备选引用放入基线的 `selection.plugin_candidates`。脚本从 `state.plugin_candidates` 读取差异与引用，并在输出的 `plugin_candidates` 给出所选引用。每个专业对象最多选一个结果。差异标记为缩略时，用候选的原操作定位完整内容，再核对选择依据。
 
 用外部工具处理视频时，先用 `hetu.assets.read_blob` 下载所选固定素材，核对各页引用及最终字节摘要。在当前环境处理并解码检查输出后，通过原素材导入方案提交 `inline_source` 和 `derivation`。来源填入实际使用的固定 `asset_refs`，并记录工具和方法摘要。基线同时选择当前 `media_ids` 和新 `derived_asset_refs`，在 `media_changes` 提交选中的 `replacement_asset_ref`。剪短、改速或重排时填写 `replacement_timing` 和按新时间坐标组织的镜头映射及字幕。原版已定位的返工意见也要提供新落点或标明未定位。让作者播放前后版本，并沿同一整组方案决定。
@@ -71,6 +69,8 @@
 ## 同组修改正文、目录和设定
 
 从稳定 CLI 或 MCP 使用 `hetu.collaboration.inspect` 按动作发现当前 Schema，沿描述中的 `method_resource` 读取该版本随包工作法。分段读取保留原摘要。先用 `baseline` 固定选定的依据，再用 `state` 读取实际投影和摘要。按本次任务选择各项输入，核对基线的覆盖及影响返回的缺项。
+
+需要从问题定位章节或分集时，先发现 `hetu.documents.find_passages`。按当前作品提交人物、事件或原词变体，沿 `next_cursor` 读取后续页，直到覆盖目标范围。用上下文判断哪些命中与目标有关。将确认命中的 `range` 放入 `selection.document_ranges`，同时把文稿 ID 放入 `selection.document_ids`。保持命中的 `document_ref`，发生修订冲突时重新定位原句。
 
 通过当前工作区的 `hetu.capabilities.get` 或运行时能力目录核对 `hetu.work_changes.preview` 的合同修订。以下示例使用合同修订 `1`。用 `hetu.work_changes.baseline` 固定参与推导的文稿、资料和媒体，并取得作品目录和设定修订。逐篇用固定引用回读已保存正文。另一个作品的证据沿相应授权读取，并明确标注未覆盖范围。
 

@@ -480,9 +480,25 @@ test("stdio 工作台跨三个工作区审阅整组方案并离线回读原句",
   expect(saved.status, JSON.stringify(saved.error)).toBe("succeeded");
   const professionalField = {work_ref: destination.drama, owner_plugin_id: plugin_id,
     object_id: saved.data.object.object_id, path: "/events/0/title"};
-  const {document_id, revision_id, sha256} = origin.document.revision;
+  const search = {work_ref: origin.novel, management_ref: origin.grants.novel,
+    phrases: ["灯塔在黎明前亮起。"]};
+  const cliHits = agent("documents.find_passages", search);
+  const searchMcp = new Client({name: "work-change-passage-search", version: "1"});
+  const transport = new StdioClientTransport({command: machineBinary("hetu-mcp"),
+    args: ["--client", "codex", "--collaboration-dir", collaboration], env, stderr: "pipe"} as any);
+  transport.stderr?.on("data", () => {});
+  try {
+    await searchMcp.connect(transport);
+    const mcpHits = await searchMcp.callTool({name: "hetu_call_action",
+      arguments: {action: "hetu.documents.find_passages", input: search}});
+    expect(mcpHits.structuredContent).toMatchObject({status: "succeeded", data: cliHits});
+  } finally {await searchMcp.close();}
+  expect(cliHits.passages).toHaveLength(1);
+  const selectedPassage = cliHits.passages[0].range;
+  const {document_id, document_ref, byte_start, byte_end} = selectedPassage;
+  expect(document_id).toBe(origin.document.revision.document_id);
   const passage_mappings = [{
-    source: {document_ref: {document_id, revision_id, sha256}, range: {byte_start: 0, byte_end: Buffer.byteLength("灯塔在黎明前亮起。")}},
+    source: {document_ref, range: {byte_start, byte_end}},
     scene: {document_ref: scene.document_ref, range: scene.range},
   }];
   const proposal = agent("agent_operations.prepare", {
@@ -544,6 +560,7 @@ test("stdio 工作台跨三个工作区审阅整组方案并离线回读原句",
   const machineScope = {management_ref:origin.grants.novel,related_management_refs:[destination.grants.drama,production.grants.video]};
   const basis = agent("work_changes.baseline", {...machineScope, work_ref: origin.novel, selection: {
       document_ids: [document_id],
+      document_ranges: [selectedPassage],
       impact_plugin_fields: [professionalField],
       impact: [{document_ref: passage_mappings[0].source.document_ref, ...passage_mappings[0].source.range,
         registered_targets: {drama_work_ref: destination.drama, video_work_ref: production.video},
