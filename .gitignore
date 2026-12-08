@@ -9,6 +9,9 @@ apps/website/public/resources/
 apps/website/public/sources/
 .wrangler/
 **/.wrangler/
+.dev.vars
+.dev.vars.*
+!.dev.vars.example
 .DS_Store
 .env
 .env.*
@@ -16,6 +19,7 @@ apps/website/public/sources/
 *.log
 test-results/
 playwright-report/
+**/playwright/.auth/
 coverage/
 build/
 .build/
@@ -24,6 +28,8 @@ dist/
 target/
 output/
 .cache/
+.vite/
+.vite-temp/
 *.tsbuildinfo
 __pycache__/
 *.py[cod]
