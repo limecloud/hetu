@@ -1,5 +1,6 @@
 //! 页面交接消费真实领域动作，不将页面按钮或提示词当作执行能力。
 use super::*;
+use std::collections::BTreeSet;
 
 impl Kernel {
     fn handoff_blueprint(&self, object: &Value) -> Result<Option<(Value, String)>> {
@@ -24,6 +25,131 @@ impl Kernel {
         let page = text(input, "view_kind")?;
         let mut fixed = Vec::new();
         let object = &input["object_ref"];
+        let trial_range = page == "work_change_trial"
+            && ["byte_start", "byte_end", "quote"].iter().any(|key| object.get(key).is_some());
+        if trial_range {
+            ensure(
+                object["work_ref"].is_object()
+                    && object["document_id"].is_string()
+                    && object["revision_id"].is_string()
+                    && object.get("quote").is_none()
+                    && object.get("draft_refs").is_none(),
+                "invalid_input",
+                "选区试算须固定一篇文稿的修订及字节位置。",
+            )?;
+            let work = &object["work_ref"];
+            let document = self.document(text(object, "document_id")?)?;
+            ensure(
+                self.document_in_work(&document, work)?,
+                "forbidden",
+                "所选文稿不属于当前作品。",
+            )?;
+            ensure(
+                document["current_revision_id"] == object["revision_id"],
+                "revision_conflict",
+                "所选文稿已有新修订，请重新选择正文。",
+            )?;
+            let mut selection = json!({
+                "document_ids":[object["document_id"]],
+                "document_ranges":[{
+                    "document_id":object["document_id"],
+                    "byte_start":integer(object, "byte_start")?,
+                    "byte_end":integer(object, "byte_end")?
+                }]
+            });
+            if let Some(draft) = object.get("draft_ref") {
+                selection["draft_refs"] = json!([draft]);
+            }
+            let request = json!({"work_ref":work,"selection":selection});
+            validate_action_input("hetu.work_changes.baseline", &request)?;
+            let fixed_state = self.manuscript_baseline(work, &request["selection"])?;
+            fixed.push(json!({
+                "kind":"work_change_baseline","work_ref":work,"baseline":fixed_state["baseline"],
+                "read_action":"hetu.work_changes.state"
+            }));
+        }
+        if let Some(reference) = object.get("draft_ref") {
+            ensure(
+                page == "work_change_trial" && object["work_ref"].is_object(),
+                "invalid_input",
+                "草稿交接须定位当前作品。",
+            )?;
+            let draft = self.read_work_change_draft(&json!({"work_ref":object["work_ref"],"draft_ref":reference}))?;
+            ensure(
+                draft["document_ref"]["document_id"] == object["document_id"]
+                    && draft["document_ref"]["revision_id"] == object["revision_id"],
+                "invalid_input",
+                "草稿与所选文稿修订不符。",
+            )?;
+            ensure(draft["base_current"] == true, "revision_conflict", "草稿的已保存基线已变化，请先处理当前文稿。")?;
+            fixed.push(json!({
+                "kind":"work_change_draft","draft_ref":reference,
+                "document_ref":draft["document_ref"],"read_action":"hetu.work_changes.drafts.read"
+            }));
+        }
+        if let Some(references) = object["draft_refs"].as_array() {
+            ensure(
+                page == "work_change_trial" && object["work_ref"].is_object()
+                    && object.get("draft_ref").is_none() && object.get("document_id").is_none()
+                    && object.get("revision_id").is_none(),
+                "invalid_input",
+                "多稿试算须定位当前作品并使用同一组草稿引用。",
+            )?;
+            let mut documents = BTreeSet::new();
+            for reference in references {
+                let draft = self.read_work_change_draft(&json!({
+                    "work_ref":object["work_ref"],"draft_ref":reference
+                }))?;
+                ensure(
+                    documents.insert(text(&draft["document_ref"], "document_id")?.to_owned()),
+                    "invalid_input",
+                    "每篇文稿只能选入一份未保存稿。",
+                )?;
+                ensure(
+                    draft["base_current"] == true,
+                    "revision_conflict",
+                    &format!("「{}」的正式基线已更新，请先处理草稿。", draft["title"].as_str().unwrap_or("文稿")),
+                )?;
+                fixed.push(json!({
+                    "kind":"work_change_draft","draft_ref":reference,
+                    "document_ref":draft["document_ref"],"read_action":"hetu.work_changes.drafts.read"
+                }));
+            }
+        }
+        if let Some(revises) = object.get("revises") {
+            ensure(
+                page == "work_change_review" && object["work_ref"].is_object(),
+                "invalid_input",
+                "返工交接须定位当前作品的整组方案。",
+            )?;
+            let (summary, clip) = self.work_change_revision_parent(&object["work_ref"], revises)?;
+            let mut reference = json!({
+                "kind":"work_change_proposal","proposal_id":revises["proposal_id"],
+                "proposal_sha256":revises["proposal_sha256"],"summary":summary,
+                "read_action":"hetu.agent_operations.get"
+            });
+            if let Some(clip) = clip {
+                reference["video_clip"] = clip;
+            }
+            fixed.push(reference);
+        }
+        if let Some(reference) = object.get("change_ref") {
+            ensure(
+                page == "work_changes" && object["work_ref"].is_object(),
+                "invalid_input",
+                "变更交接须定位当前作品。",
+            )?;
+            let request = json!({"work_ref":object["work_ref"],"change_ref":reference});
+            let mut handoff = json!({"kind":"work_change","change_ref":reference,"read_action":"hetu.work_changes.review"});
+            let result = self.get_work_change(&request)?;
+            if let Some(candidate) = object.get("method_candidate_ref") {
+                Self::select_historical_calculation(&result["change"], Some(candidate))?;
+                handoff["method_candidate_ref"] = candidate.clone();
+            }
+            fixed.push(handoff);
+        }
+        ensure(object.get("method_candidate_ref").is_none() || object.get("change_ref").is_some(),
+            "invalid_input", "留存方法须定位原变更。")?;
         ensure(
             object["link_revision"].is_null() || object["link_id"].is_string(),
             "invalid_input",
@@ -65,14 +191,27 @@ impl Kernel {
         }
         if object["media_ref"].is_object() {
             let (media, sha) = self.fixed_video_media(&object["work_ref"], &object["media_ref"])?;
-            ensure(object["video_episode_id"].is_null() || object["video_episode_id"] == media["video_episode_id"], "forbidden", "交接媒体不属于所选分集。")?;
+            ensure(
+                object["video_episode_id"].is_null()
+                    || object["video_episode_id"] == media["video_episode_id"],
+                "forbidden",
+                "交接媒体不属于所选分集。",
+            )?;
             fixed.push(json!({"kind":"video_media","media_ref":object["media_ref"],"sha256":sha,"asset_ref":media["asset_ref"],"read_action":"hetu.video.media.get","feedback_action":"hetu.video.feedback.list"}));
         }
         if let Some(reference) = object.get("video_feedback_ref") {
-            ensure(page == "video", "invalid_input", "视频意见须从视频作品交接。")?;
+            ensure(
+                page == "video",
+                "invalid_input",
+                "视频意见须从视频作品交接。",
+            )?;
             let fixed_feedback = self.fixed_video_feedback(&object["work_ref"], reference)?;
             let feedback = &fixed_feedback["feedback"];
-            ensure(feedback["media_ref"] == object["media_ref"], "forbidden", "意见不属于所选视频版本。")?;
+            ensure(
+                feedback["media_ref"] == object["media_ref"],
+                "forbidden",
+                "意见不属于所选视频版本。",
+            )?;
             fixed.push(json!({
                 "kind":"video_feedback","feedback_ref":reference,"media_ref":feedback["media_ref"],
                 "range":feedback["range"],"time_base":feedback["time_base"],"comment":feedback["comment"],
@@ -82,9 +221,9 @@ impl Kernel {
         if let Some(document) = object["document_id"].as_str() {
             let value = self.document_content(document, object["revision_id"].as_str())?;
             fixed.push(json!({"kind":"document","document_id":document,"revision_id":value["revision"]["revision_id"],"sha256":value["revision"]["sha256"]}));
-            if object.get("byte_start").is_some()
+            if !trial_range && (object.get("byte_start").is_some()
                 || object.get("byte_end").is_some()
-                || object.get("quote").is_some()
+                || object.get("quote").is_some())
             {
                 let content = text(&value, "content")?;
                 let start = integer(object, "byte_start")? as usize;
@@ -104,9 +243,15 @@ impl Kernel {
                 if let Some(sha) = object.get("outline_sha256") { input["sha256"] = sha.clone(); }
                 input
             })?;
-            ensure(object["work_ref"]["kind"] == "novel", "forbidden", "正式大纲交接须属于小说作品。")?;
-            fixed.push(json!({"kind":"outline","work_ref":object["work_ref"],"outline_id":id,
-                "revision":value["revision"],"sha256":value["sha256"]}));
+            ensure(
+                object["work_ref"]["kind"] == "novel",
+                "forbidden",
+                "正式大纲交接须属于小说作品。",
+            )?;
+            fixed.push(
+                json!({"kind":"outline","work_ref":object["work_ref"],"outline_id":id,
+                "revision":value["revision"],"sha256":value["sha256"]}),
+            );
         }
         ensure(
             ["byte_start", "byte_end", "quote"]
@@ -397,6 +542,24 @@ impl Kernel {
                     "author_adoption_and_finalization",
                 ],
             ),
+            "work_changes" => (
+                &[
+                    "hetu.work_changes.list",
+                    "hetu.work_changes.review",
+                    "hetu.work_changes.restore_preview",
+                    "hetu.work_changes.restore",
+                    "hetu.work_changes.methods.record_use",
+                ],
+                &[],
+            ),
+            "work_change_review" => (
+                &["hetu.agent_operations.get", "hetu.work_changes.apply"],
+                &[],
+            ),
+            "work_change_trial" => (
+                &["hetu.work_changes.drafts.read", "hetu.work_changes.baseline", "hetu.work_changes.state", "hetu.work_changes.transform"],
+                &[],
+            ),
             "git" => (
                 &[
                     "hetu.git.status",
@@ -473,7 +636,10 @@ impl Kernel {
                 available.push(action);
             }
         }
-        if !matches!(page, "delivery" | "import" | "git" | "validation" | "plot") {
+        if !matches!(
+            page,
+            "delivery" | "import" | "git" | "work_changes" | "work_change_review" | "work_change_trial" | "validation" | "plot"
+        ) {
             for name in [
                 "hetu.creative_tasks.preview_prompt",
                 "hetu.creative_tasks.prepare",
@@ -511,7 +677,7 @@ impl Kernel {
             json!({"scope_ref":{"kind":self.scope_kind(),"id":self.scope()},"view_kind":page,"object_ref":object,
             "fixed_refs":fixed,"direct_actions":available,"proposal_actions":proposals,"limitations":missing,
             "workflow":{"prepare":"hetu.agent_operations.prepare","read":"hetu.agent_operations.get","execute":"hetu.agent_operations.execute","author_decision":"hetu.agent_operations.record_decision"},
-            "unsaved_buffer_included":false,"computer_use_required":false}),
+            "unsaved_buffer_included":object.get("draft_ref").is_some() || object.get("draft_refs").is_some(),"computer_use_required":false}),
         )
     }
 }

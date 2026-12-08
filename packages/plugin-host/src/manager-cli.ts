@@ -63,7 +63,8 @@ async function runtime() {
     return { format_version: 1, ...capabilities, capabilities_sha256 };
   }
   return await run(["dispatch", "--input", "-"], {capabilities_sha256:input.capabilities_sha256,
-    action:input.action, arguments:input.arguments, ...(input.view === undefined ? {} : {require_read_only:true})});
+    action:input.action, arguments:input.arguments, ...(input.view === undefined ? {} : {require_read_only:true}),
+    ...(openMode && input.prepare_work_change === true ? {prepare_work_change:true} : {})});
   } finally {if(privateDirectory)await rm(privateDirectory,{recursive:true,force:true});}
 }
 const revoke = async (pkg: InstalledPackageIdentity) => new Promise<void>((resolve, reject) => {
@@ -84,6 +85,17 @@ try {
     case "hetu.plugin_access.capabilities":
     case "hetu.plugin_access.invoke": data = await runtime(); break;
     case "hetu.plugins.inspect": data = { ...(await store.inspect()), state_directory: store.directory }; break;
+    case "private.require-active-packages": {
+      const {state} = await store.read();
+      for (const requirement of request.input.packages) {
+        const host = await store.host(state, requirement.plugin_id);
+        if (!host.active(requirement.plugin_id)
+          || host.package(requirement.plugin_id).sha256 !== requirement.package_sha256)
+          throw new PluginInvocationRejected("候选的原插件包未启用或已变化。");
+      }
+      data = {active: true};
+      break;
+    }
     case "hetu.plugins.inspect_package": {
       let pkg: PluginPackage;
       try { pkg = await PluginPackage.inspect(request.input.package_directory); }

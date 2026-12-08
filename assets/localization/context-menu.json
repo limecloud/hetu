@@ -173,6 +173,12 @@
     "purpose": "共享上下文菜单",
     "parameters": []
   },
+  "context.ai_trial": {
+    "zh-CN": "让 AI 试算选区",
+    "en": "Preview Changes to Selection with AI",
+    "purpose": "正文选区试算交接",
+    "parameters": []
+  },
   "context.search": {
     "zh-CN": "查找所选文字",
     "en": "Find Selected Text",

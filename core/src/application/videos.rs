@@ -121,47 +121,56 @@ impl Kernel {
     ) -> Result<Value> {
         let mut project = self.expected_video_project(&input["project_ref"])?;
         ensure(
-            !text(input, "title")?.trim().is_empty(),
-            "invalid_input",
-            "视频分集名称不能为空。",
-        )?;
-        ensure(
             project["episode_refs"].as_array().unwrap().len() < 10000,
             "hetu.budget_exceeded",
             "视频分集数量超过预算。",
         )?;
+        let mut result = self.stage_new_video_episode(&project["video_project_id"], input, changes)?;
+        let mut order = project["episode_refs"].as_array().unwrap().clone();
+        order.push(result["episode"]["video_episode_id"].clone());
+        let sha = self.stage_video_episode_order(&mut project, json!(order), changes)?;
+        result["project"] = project;
+        result["sha256"] = json!(sha);
+        Ok(result)
+    }
+
+    pub(super) fn stage_new_video_episode(
+        &self,
+        project_id: &Value,
+        input: &Value,
+        changes: &mut Changes,
+    ) -> Result<Value> {
+        ensure(!text(input, "title")?.trim().is_empty(), "invalid_input", "视频分集名称不能为空。")?;
         let record = json!({"schema_version":"1.0.0","workspace_id":self.scope(),"video_episode_id":id("vepisode"),
-            "video_project_id":project["video_project_id"],"revision":1,"previous_sha256":null,
+            "video_project_id":project_id,"revision":1,"previous_sha256":null,
             "title":input["title"],"brief":input["brief"],"archived":false,
             "created_at":now(),"updated_at":now(),"actor_ref":self.actor()});
         schema(&record, &works::definition("video_episode"))?;
         let episode_sha =
             self.stage_versioned_record(EPISODES, "video_episode_id", &record, changes)?;
-        let previous = digest(bytes(&project)?);
-        self.advance_record(&mut project, &previous)?;
-        project["episode_refs"]
-            .as_array_mut()
-            .unwrap()
-            .push(record["video_episode_id"].clone());
-        let sha = self.stage_versioned_record(PROJECTS, "video_project_id", &project, changes)?;
-        Ok(json!({"episode":record,"episode_sha256":episode_sha,"project":project,"sha256":sha}))
+        Ok(json!({"episode":record,"episode_sha256":episode_sha}))
+    }
+
+    pub(super) fn read_video_episode(
+        &self,
+        object_id: &str,
+        revision: Option<u64>,
+    ) -> Result<(Value, String, Value)> {
+        let object_id = checked_id(object_id, "vepisode")?;
+        let result = self.versioned_record(EPISODES, &object_id, "video_episode_id", revision)?;
+        schema(&result.0, &works::definition("video_episode"))?;
+        Ok(result)
     }
 
     pub(super) fn get_video_episode(&self, input: &Value) -> Result<Value> {
-        let object_id = checked_id(text(input, "video_episode_id")?, "vepisode")?;
-        let (record, sha, current) = self.versioned_record(
-            EPISODES,
-            &object_id,
-            "video_episode_id",
-            input["revision"].as_u64(),
-        )?;
-        schema(&record, &works::definition("video_episode"))?;
+        let object_id = text(input, "video_episode_id")?;
+        let (record, sha, current) = self.read_video_episode(object_id, input["revision"].as_u64())?;
         let project = self.video_project(text(&record, "video_project_id")?, None)?;
         let index = project["episode_refs"]
             .as_array()
             .unwrap()
             .iter()
-            .position(|v| v.as_str() == Some(object_id.as_str()))
+            .position(|v| v.as_str() == Some(object_id))
             .ok_or_else(|| Error::new("hetu.integrity_failure", "视频分集未登记在项目中。"))?;
         Ok(
             json!({"episode":record,"sha256":sha,"is_head":current["revision"]==record["revision"],
@@ -230,10 +239,20 @@ impl Kernel {
             "invalid_input",
             "视频分集重排必须包含完整且不重复的原目录。",
         )?;
-        let previous_sha = digest(bytes(&project)?);
-        self.advance_record(&mut project, &previous_sha)?;
-        project["episode_refs"] = input["episode_refs"].clone();
-        let sha = self.stage_versioned_record(PROJECTS, "video_project_id", &project, changes)?;
+        let sha = self.stage_video_episode_order(&mut project, input["episode_refs"].clone(), changes)?;
         Ok(json!({"project":project,"sha256":sha}))
+    }
+
+    pub(super) fn stage_video_episode_order(
+        &self,
+        project: &mut Value,
+        order: Value,
+        changes: &mut Changes,
+    ) -> Result<String> {
+        let previous_sha = digest(bytes(project)?);
+        self.advance_record(project, &previous_sha)?;
+        project["episode_refs"] = order;
+        schema(project, &works::definition("video_project"))?;
+        self.stage_versioned_record(PROJECTS, "video_project_id", project, changes)
     }
 }

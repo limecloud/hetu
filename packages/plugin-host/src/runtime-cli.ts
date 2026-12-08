@@ -157,8 +157,9 @@ async function cleanup() {
   if (sessionDirectory) await rm(sessionDirectory, {recursive:true,force:true});
 }
 
-async function invoke(action: string, input: unknown) {
+async function invoke(action: string, input: unknown, prepareWorkChange = false) {
   await checkInstalled();
+  if (prepareWorkChange && !openMode) throw new PluginInvocationRejected("候选准备需要当前作品的稳定连接。");
   if (action === "skills.read") return {
     spec_version: "0.2.1", status: "succeeded", data: readSkill(pkg, input),
   };
@@ -188,7 +189,7 @@ async function invoke(action: string, input: unknown) {
     });
     await backend.initialize();
   }
-  return backend.invoke(action, input);
+  return backend.invoke(action, input, prepareWorkChange);
 }
 const capabilities = () => ({
   invocation_projection_version: 1,
@@ -201,7 +202,8 @@ const capabilities = () => ({
   types: context.types,
   skills: skillSummaries(pkg),
   resource_actions: [skillReadAction],
-  ...(openMode ? {access_mode:"open", core_actions:context.core_actions} : {permissions:context.permissions}),
+  ...(openMode ? {access_mode:"open", core_actions:context.core_actions, work_change_candidate_version:1}
+    : {permissions:context.permissions}),
 });
 if (args[0] === "capabilities" && args.length === 1) {
   console.log(JSON.stringify(capabilities()));
@@ -214,7 +216,15 @@ if (args[0] === "capabilities" && args.length === 1) {
       input += chunk;
       if (Buffer.byteLength(input) > 1024 * 1024) throw new Error("输入超过预算。");
     }
-    console.log(JSON.stringify(await dispatchPlugin(capabilities(), JSON.parse(input), { request, invoke })));
+    console.log(JSON.stringify(await dispatchPlugin(capabilities(), JSON.parse(input), {
+      request, invoke,
+      ...(openMode ? {prepareSchemaCandidate: (args, invocationSha) => {
+        if (args.work_ref !== undefined || args.invocation_sha256 !== undefined ||
+            args.candidate_invocation !== undefined || args.observed_asset_revisions !== undefined)
+          throw new PluginInvocationRejected("请只提供已发现的公共对象保存参数。");
+        return request("hetu.extensions.work_change_candidates.save_schema", {...args, invocation_sha256: invocationSha});
+      }} : {}),
+    })));
   } catch (error) {
     if (!(error instanceof PluginInvocationRejected)) throw error;
     console.log(JSON.stringify(invocationRejection(error)));
@@ -233,6 +243,8 @@ if (args[0] === "capabilities" && args.length === 1) {
   }
   try {
     const value = JSON.parse(input);
+    if (args[0] === "call" && args[1].startsWith("hetu.extensions.work_change_candidates."))
+      throw new Error("候选必须由专业后端准备。");
     if (args[0] === "call" && !openMode && !context.actions.some((action: any) => action.name === args[1]))
       throw new Error("插件数据动作未获权。");
     console.log(JSON.stringify(args[0] === "call" ? await request(args[1], value) : await invoke(args[1], value)));

@@ -5,7 +5,7 @@ use std::collections::BTreeSet;
 const MEDIA: &str = "packages/video/media";
 const FEEDBACK: &str = "packages/video/feedback";
 
-fn check_clip_range(range: &Value, duration: u64) -> Result<()> {
+pub(super) fn check_clip_range(range: &Value, duration: u64) -> Result<()> {
     let start = integer(range, "start_tick")?;
     let end = integer(range, "end_tick")?;
     ensure(
@@ -55,6 +55,18 @@ impl Kernel {
         Ok(scene["scene"].clone())
     }
 
+    pub(crate) fn resolve_media_script_scene(&self, source: &Value) -> Result<Value> {
+        let _lock = self.store.read_lock()?;
+        self.check_task_session()?;
+        ensure(
+            digest(self.store.read(self.config_path())?) == self.config_sha,
+            "revision_conflict",
+            "来源工作区配置已有变化，请重新打开。",
+        )?;
+        self.fixed_media_script_scene(source)?;
+        Ok(source.clone())
+    }
+
     fn video_review_work(&self, work: &Value) -> Result<()> {
         self.work_record(work, None)?;
         ensure(
@@ -98,6 +110,14 @@ impl Kernel {
         )?;
         self.video_review_episode(work, text(&record, "video_episode_id")?)?;
         Ok((record, sha))
+    }
+    pub(super) fn current_video_media_reference(&self, work: &Value, media_id: &str) -> Result<Value> {
+        self.video_review_work(work)?;
+        let id = checked_id(media_id, "vmedia")?;
+        let (record, sha, _) = self.versioned_record(MEDIA, &id, "media_id", None)?;
+        ensure(record["work_ref"] == *work, "forbidden", "视频成果不属于当前作品。")?;
+        self.video_review_episode(work, text(&record, "video_episode_id")?)?;
+        Ok(json!({"media_id":id,"revision":record["revision"],"sha256":sha}))
     }
     pub(super) fn fixed_asset(&self, work: &Value, reference: &Value) -> Result<(Value, String)> {
         self.work_record(work, None)?;
@@ -185,7 +205,7 @@ impl Kernel {
         Ok(())
     }
 
-    fn clip_mapping_sources(&self, output: &Value, for_delivery: bool) -> Result<Vec<Value>> {
+    pub(super) fn clip_mapping_sources(&self, output: &Value, for_delivery: bool) -> Result<Vec<Value>> {
         let output_duration = integer(output, "duration_ticks")?;
         let work = &output["work_ref"];
         let mut sources = BTreeMap::new();
@@ -214,7 +234,7 @@ impl Kernel {
         Ok(verified)
     }
 
-    fn check_video_impact_handoff(&self, output: &Value) -> Result<()> {
+    pub(super) fn check_video_impact_handoff(&self, output: &Value) -> Result<()> {
         let Some(handoff) = output.get("impact_handoff") else {
             return Ok(());
         };
@@ -300,6 +320,39 @@ impl Kernel {
         )
     }
 
+    pub(super) fn validate_video_caption_tracks(&self, input: &Value) -> Result<()> {
+        if let Some(tracks) = input["caption_tracks"].as_array() {
+            let mut ids = std::collections::BTreeSet::new();
+            for track in tracks {
+                ensure(
+                    ids.insert(text(track, "id")?) && !text(track, "label")?.trim().is_empty(),
+                    "invalid_input",
+                    "字幕轨标识不能重复，名称不能为空。",
+                )?;
+                let (caption, _) = self.fixed_asset(&input["work_ref"], &track["asset_ref"])?;
+                ensure(
+                    caption["kind"] == "caption" && caption["blob"]["media_type"] == "text/vtt",
+                    "invalid_input",
+                    "字幕轨需要固定WebVTT素材。",
+                )?;
+                if let Some(source) = track.get("source_object_ref") {
+                    let (_, sha) = self.extension_object(
+                        &input["work_ref"],
+                        text(source, "owner_plugin_id")?,
+                        text(source, "object_id")?,
+                        Some(integer(source, "revision")?),
+                    )?;
+                    ensure(
+                        source["sha256"] == sha,
+                        "hetu.stale_evidence",
+                        "字幕专业来源摘要不一致。",
+                    )?;
+                }
+            }
+        }
+        Ok(())
+    }
+
     pub(super) fn save_video_media(&self, input: &Value, changes: &mut Changes) -> Result<Value> {
         let episode =
             self.video_review_episode(&input["work_ref"], text(input, "video_episode_id")?)?;
@@ -333,43 +386,19 @@ impl Kernel {
         if input.get("revision_source").is_some() {
             self.video_revision_source(input)?;
         }
-        if let Some(tracks) = input["caption_tracks"].as_array() {
-            let mut ids = std::collections::BTreeSet::new();
-            for track in tracks {
-                ensure(
-                    ids.insert(text(track, "id")?) && !text(track, "label")?.trim().is_empty(),
-                    "invalid_input",
-                    "字幕轨标识不能重复，名称不能为空。",
-                )?;
-                let (caption, _) = self.fixed_asset(&input["work_ref"], &track["asset_ref"])?;
-                ensure(
-                    caption["kind"] == "caption" && caption["blob"]["media_type"] == "text/vtt",
-                    "invalid_input",
-                    "字幕轨需要固定WebVTT素材。",
-                )?;
-                if let Some(source) = track.get("source_object_ref") {
-                    let (_, sha) = self.extension_object(
-                        &input["work_ref"],
-                        text(source, "owner_plugin_id")?,
-                        text(source, "object_id")?,
-                        Some(integer(source, "revision")?),
-                    )?;
-                    ensure(
-                        source["sha256"] == sha,
-                        "hetu.stale_evidence",
-                        "字幕专业来源摘要不一致。",
-                    )?;
-                }
-            }
-        }
+        self.validate_video_caption_tracks(input)?;
         self.clip_mapping_sources(input, false)?;
         if let Some(scene) = input.get("script_scene") {
-            ensure(
-                self.can_access_video_script_scene()?,
-                "forbidden",
-                "登记剧本场次需要当前工作区的跨作品访问权限。",
-            )?;
-            self.fixed_media_script_scene(scene)?;
+            if let Some((resolved, _)) = &self.resolved_proposal_source {
+                ensure(resolved == scene, "hetu.integrity_failure", "方案场次与已核验的来源不一致。")?;
+            } else {
+                ensure(
+                    self.can_access_video_script_scene()? && scene["work_ref"]["workspace_id"] == self.scope(),
+                    "forbidden",
+                    "登记剧本场次需要当前工作区的跨作品访问权限，或通过双端授权准备固定方案。",
+                )?;
+                self.fixed_media_script_scene(scene)?;
+            }
         }
         self.check_video_impact_handoff(input)?;
         let mut record = json!({"schema_version":"1.0.0","workspace_id":self.scope(),"media_id":id("vmedia"),
@@ -407,10 +436,12 @@ impl Kernel {
             record["schema_version"] = json!("2.3.0");
             record["revision_source"] = source.clone();
         }
-        let sha = self.stage_versioned_record(MEDIA, "media_id", &record, changes)?;
-        Ok(
-            json!({"media":record,"sha256":sha,"media_ref":{"media_id":record["media_id"],"revision":1,"sha256":sha}}),
-        )
+        self.stage_video_media_record(&record, changes)
+    }
+
+    pub(super) fn stage_video_media_record(&self, record: &Value, changes: &mut Changes) -> Result<Value> {
+        let sha = self.stage_versioned_record(MEDIA, "media_id", record, changes)?;
+        Ok(json!({"media":record,"sha256":sha,"media_ref":{"media_id":record["media_id"],"revision":record["revision"],"sha256":sha}}))
     }
     pub(super) fn get_video_media(&self, input: &Value) -> Result<Value> {
         self.video_media_view(input, false)

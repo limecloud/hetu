@@ -131,6 +131,10 @@
     }
   ],
   "verified_actions": {
+    "hetu.work_changes.review_group": [
+      "apps/mcp/tests/support/work_change_group.rs",
+      "apps/cli/tests/commands.rs"
+    ],
     "hetu.plugins.inspect": [
       "packages/plugin-host/tests/hotplug.test.ts",
       "output/plugin-hotplug-final.log"

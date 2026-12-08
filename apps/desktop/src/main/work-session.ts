@@ -8,6 +8,8 @@ import { CanonReview } from "./canon.ts";
 import { TaskReview, type TaskRef } from "./task-review.ts";
 import { Authoring } from "./authoring.ts";
 import { ManagementReview } from "./management.ts";
+import { WorkChangeHistory } from "./work-changes.ts";
+import { WorkChangeDrafts } from "./work-change-drafts.ts";
 import { VersionReview } from "./versions.ts";
 import { ResourceReview } from "./resources.ts";
 import { MediaAccess } from "./media.ts";
@@ -25,6 +27,7 @@ export type WorkSessionPorts = {
   saveFile(options: any): Promise<string | undefined>;
   agentClient(): string;
   workspacePath: string;
+  resolveWorkspace(work: WorkRef): string;
   collaborationContext(client: string): any;
   coreCliBinary(): string;
   copy(text: string): void;
@@ -43,6 +46,148 @@ export function createWorkSession(ref: WorkRef, selectedServer: AppServer, ports
   };
   const handlers = new Map<string, (...args:any[])=>any>();
   const shellHandler = (name: string, handler: (...args:any[])=>any) => handlers.set(name.slice(8), handler);
+  const documentBufferDirectory = path.join(ports.profile, "buffers", work.workspace_id, work.object_id);
+  const documentBuffer = (id: string) => recovery.read(path.join(documentBufferDirectory, id + ".json"));
+  const draftTrials = new WorkChangeDrafts(work, documentBufferDirectory, documentBuffer);
+  const workChanges = new WorkChangeHistory(ref,
+    (action, input) => selectedServer.request("workspace/request", {action,input,contract_revision:"1"}),
+    active,
+    documentBuffer,
+    id => resources.requireSaved(id),
+  );
+  function comparisonRegistrations(comparison: unknown) {
+    if (!active()) throw new Error("作品已切换，请重新对照。");
+    if (!Array.isArray(comparison) || comparison.length > 7 ||
+        !comparison.every(item => item && typeof item.workspace_id === "string" &&
+          typeof item.object_id === "string" && ["novel", "drama", "video"].includes(item.kind) && !sameWork(item, work)))
+      throw new Error("请选择确切的对照作品。");
+    return comparison.map((reference: WorkRef) => ({
+      work_ref: reference, workspace_path: ports.resolveWorkspace(reference),
+    })).filter(({work_ref}) => work_ref.workspace_id !== work.workspace_id);
+  }
+  async function methodUses(input: Record<string, unknown>) {
+    const {comparison_work_refs = [], goals, method_sha256, method_sha256s, cursor, view} = input;
+    if (!["goals", "methods", "uses"].includes(String(view))) throw new Error("请选择确切的读取范围。");
+    const registrations = comparisonRegistrations(comparison_work_refs);
+    const result = await selectedServer.request("workspace/method_uses", {registrations, input: {
+      work_ref: work,
+      ...(Array.isArray(comparison_work_refs) && comparison_work_refs.length ? {comparison_work_refs} : {}),
+      ...(goals ? {goals} : {}),
+      ...(method_sha256 ? {method_sha256} : {}),
+      ...(method_sha256s ? {method_sha256s} : {}),
+      ...(cursor ? {cursor} : {}),
+      ...(view === "goals" ? {group_by_goal: true} : view === "methods" ? {group_by_method: true, include_evidence: true} : {}),
+      limit: 20,
+    }});
+    if (!active()) throw new Error("作品已切换，请重新对照。");
+    return result;
+  }
+  async function replayMethodUse(input: Record<string, unknown>) {
+    const {comparison_work_refs = [], source_work_ref, use_ref} = input;
+    const registrations = comparisonRegistrations(comparison_work_refs);
+    const result = await selectedServer.request("workspace/replay_method_use", {
+      work_ref: work, comparison_work_refs, source_work_ref, use_ref, registrations,
+    });
+    if (!active()) throw new Error("作品已切换，请重新对照。");
+    return result;
+  }
+  async function reviewWorkGroup(method: "groupOptions" | "reviewGroup", input: Record<string, unknown>) {
+    const registration = (reference: WorkRef) => ({
+      work_ref: reference, workspace_path: ports.resolveWorkspace(reference),
+    });
+    if (!active()) throw new Error("作品已切换，请重新打开管理方案。");
+    if (method === "groupOptions") {
+      const {work_ref, cursor} = input;
+      const page = await selectedServer.request("workspace/work_group_options", {
+        input: {work_ref, ...(cursor ? {cursor} : {})},
+        registrations: [registration(work_ref as WorkRef)],
+      });
+      if (!active()) throw new Error("作品已切换，请重新选择方案。");
+      return page;
+    }
+    const {items} = input;
+    if (!Array.isArray(items) || items.length < 2 || items.length > 8)
+      throw new Error("请选择两部作品以上的固定方案。");
+    const registrations: ReturnType<typeof registration>[] = [];
+    function include(reference: WorkRef) {
+      if (registrations.some(row => sameWork(row.work_ref, reference))) return;
+      try { registrations.push(registration(reference)); }
+      catch { /* Core 将不可用的登记显示为单项读取失败。 */ }
+    }
+    items.forEach(item => include(item?.work_ref));
+    const targets: WorkRef[] = await selectedServer.request("workspace/work_group_targets", {
+      input: {items}, registrations,
+    });
+    if (!active()) throw new Error("作品已切换，请重新打开管理方案。");
+    targets.forEach(include);
+    const group = await selectedServer.request("workspace/review_group", {input: {items}, registrations});
+    if (!active()) throw new Error("作品已切换，请重新打开管理方案。");
+    return group;
+  }
+  async function methodComparisonHandoff(input: unknown) {
+    if (!input || typeof input !== "object") throw new Error("请先选择要固化的方法。");
+    const {comparison_work_refs, goals, methods, replay_refs = []} = input as Record<string, unknown>;
+    const digest = /^[0-9a-f]{64}$/;
+    if (!Array.isArray(methods) || !methods.length || methods.length > 8 ||
+        !methods.every(item => item && typeof item.method_sha256 === "string" && digest.test(item.method_sha256) &&
+          typeof item.evidence_sha256 === "string" && digest.test(item.evidence_sha256)) ||
+        !Array.isArray(goals) || !goals.length)
+      throw new Error("请先取得所选目标和方法的固定依据。");
+    const expected = new Map<string, string>(methods.map(item => [item.method_sha256, item.evidence_sha256]));
+    if (expected.size !== methods.length) throw new Error("请选择不同的方法进行对照。");
+    if (!Array.isArray(replay_refs) || replay_refs.length > expected.size)
+      throw new Error("请为每种方法选择一条复验记录。");
+    const replays = [];
+    const replayedMethods = new Set<string>();
+    for (const reference of replay_refs) {
+      if (!reference || !expected.has(reference.method_sha256) || replayedMethods.has(reference.method_sha256))
+        throw new Error("复验记录须对应所选方法。");
+      const {source_work_ref, use_ref, method_sha256} = reference;
+      const replay = await replayMethodUse({comparison_work_refs, source_work_ref, use_ref});
+      if (replay.execution.method_sha256 !== method_sha256 || !goals.includes(replay.goal))
+        throw new Error("复验记录须对应所选方法和创作目标。");
+      replayedMethods.add(method_sha256);
+      replays.push(replay);
+    }
+    const result = await methodUses({comparison_work_refs, goals, method_sha256s: [...expected.keys()], view: "methods"});
+    if (result.status !== "succeeded") throw new Error(result.error?.message ?? "无法核对方法使用记录。");
+    const records: {method_sha256: string; evidence_sha256: string}[] = result.data.methods;
+    if (records.length !== expected.size || records.some(record =>
+      expected.get(record.method_sha256) !== record.evidence_sha256))
+      throw new Error("方法使用记录已有变化，请重新对照后再交接。");
+    return {kind: "work_change_method_comparison", work_ref: work,
+      comparison_work_refs: result.data.work_refs?.slice(1) ?? [], goals,
+      read_action: "hetu.work_changes.methods.list_uses", methods: records,
+      ...(replays.length ? {replays} : {})};
+  }
+  shellHandler("desktop:workChanges", async (method: string, input: any = {}) => {
+    if (method === "list") return workChanges.list(input);
+    if (method === "review") return workChanges.review(input);
+    if (method === "prepare") return workChanges.prepare(input.change_ref);
+    if (method === "restore") return workChanges.restore(input.token);
+    if (method === "methodUses") return methodUses(input);
+    if (method === "replayMethodUse") return replayMethodUse(input);
+    if (method === "groupOptions" || method === "reviewGroup") return reviewWorkGroup(method, input);
+    if (method === "listDrafts") {
+      const drafts = await draftTrials.list(input.document_ids);
+      if (!active()) throw new Error("作品已切换，请重新选择草稿。");
+      return drafts;
+    }
+    if (method === "captureDraft" || method === "captureDrafts") {
+      const {document_ref, content, operation_key} = input;
+      const payload = method === "captureDraft"
+        ? {document_ref, content}
+        : {documents: await draftTrials.select(input.selected)};
+      if (!active()) throw new Error("作品已切换，请重新选择草稿。");
+      const result = await selectedServer.request("workspace/request", {
+        action: "hetu.work_changes.drafts.capture", contract_revision: "1",
+        input: {work_ref: work, ...payload, operation_key},
+      });
+      if (!active()) throw new Error("作品已切换，请重新打开文稿。");
+      return result;
+    }
+    throw new Error("未知变更历史操作。");
+  });
   let taskReview: TaskReview, authoring: Authoring, management: ManagementReview, versions: VersionReview, resources: ResourceReview, media: MediaAccess;
   let videoReview: VideoReview | undefined, outlineReview: OutlineReview | undefined, covers: CoverReview | undefined, novelDetails: NovelDetails | undefined, canon: CanonReview;
       media = new MediaAccess(ref, selectedServer,
@@ -72,7 +217,7 @@ export function createWorkSession(ref: WorkRef, selectedServer: AppServer, ports
           }),
         () =>
           active(),
-        id => recovery.read(path.join(ports.profile, "buffers", ref.workspace_id, ref.object_id, id + ".json")),
+        documentBuffer,
       );
       outlineReview = ref.kind === "novel" ? new OutlineReview(ref, path.join(ports.profile, "outline-review"), recovery,
         (action, input) => selectedServer.request("workspace/request", { action, input, contract_revision: "1" }),
@@ -121,6 +266,20 @@ export function createWorkSession(ref: WorkRef, selectedServer: AppServer, ports
           }),
         () =>
           active(),
+        documentBuffer,
+        id => resources.requireSaved(id),
+        {
+          registrations: async proposal => {
+            const works: WorkRef[] = await selectedServer.request("workspace/review_targets", {
+              work_ref: work, proposal,
+            });
+            return works.map(work_ref => ({work_ref, workspace_path: ports.resolveWorkspace(work_ref)}));
+          },
+          call: (proposal, action, input, registrations) =>
+            selectedServer.request("workspace/review", {
+              work_ref: work, proposal, registrations, request: {action, input, contract_revision: "1"},
+            }),
+        },
       );
     shellHandler(
       "desktop:tasks",
@@ -237,9 +396,21 @@ export function createWorkSession(ref: WorkRef, selectedServer: AppServer, ports
       throw new Error("未知视频审阅用例。");
     });
     shellHandler("desktop:media", async (method: string, input: any = {}) => {
-      if (!media) throw new Error("请选择当前作品。");
-      if (method === "open") return media.open(input);
-      if (method === "release") return media.release(input.url);
+      const current = media;
+      if (!current) throw new Error("请选择当前作品。");
+      if (method === "open") return current.open(input);
+      if (method === "release") return current.release(input.url);
+      if (method === "proposal" && management) {
+        const {proposal_id, proposal_sha256} = input;
+        const registrations = await management.registrations({proposal_id, proposal_sha256});
+        if (registrations.length) return current.openReview(input, registrations);
+        const fixed = await management.source(input);
+        if (!fixed.evidence?.asset_ref || !fixed.evidence?.media_ref)
+          throw new Error("请选择方案中登记的媒体区间。");
+        const {work_ref, asset_ref, range, time_base, title} = fixed.evidence;
+        const opened = await current.open(asset_ref, work_ref);
+        return {...opened, title, range, time_base};
+      }
       throw new Error("未知媒体预览用例。");
     });
     shellHandler("desktop:resources", async (method: string, input: any = {}) => {
@@ -371,6 +542,11 @@ export function createWorkSession(ref: WorkRef, selectedServer: AppServer, ports
         if (method === "list") return current.list(input.cursor);
         if (method === "get")
           return current.get(input.proposal_id, input.proposal_sha256);
+        if (method === "source") return current.source({
+          proposal_id: input.proposal_id,
+          proposal_sha256: input.proposal_sha256,
+          source: input.source,
+        });
         if (method === "verify")
           return current.verify(input.proposal_id, input.proposal_sha256);
         if (method === "prepare")
@@ -383,6 +559,25 @@ export function createWorkSession(ref: WorkRef, selectedServer: AppServer, ports
         if (method === "recover") return current.recover(input.proposal_id);
         if (method === "acknowledge")
           return current.acknowledge(input.proposal_id, input.operation_key);
+        if (method === "restore-request") {
+          const view = await current.get(input.proposal_id, input.proposal_sha256);
+          if (view.action !== "hetu.work_changes.apply" || view.state !== "executed" || !view.result?.change_ref)
+            throw new Error("请选择已执行的整组改动。");
+          const request = {
+            work_ref: work, change_ref: view.result.change_ref,
+            operation_key: "restore-" + view.result.change_ref.change_id,
+          };
+          const instructions = view.result.change?.plugin_changes?.length
+            ? "先读取原组变更和原专业对象的前后修订。发现原插件的数据类型与 restore_archive_collections，按专业规则准备逆向候选，将候选引用加入 plugin_candidates。预查影响后，用 hetu.agent_operations.prepare 固定撤销方案供我审阅并决定。\n"
+            : "先预查影响，再按当前执行模式撤销。\n";
+          if (!active()) throw new Error("作品已变化，请重新打开管理方案。");
+          clipboard.writeText(
+            "请核对这组作品改动的撤销范围。发现 hetu.work_changes.restore，沿以下固定引用继续。保留原方案及操作键，未知结果先回读。\n" +
+              instructions +
+              JSON.stringify(request, null, 2),
+          );
+          return {copied: true};
+        }
         if (method === "commit") {
           const prepared = current.prepared(input.token);
           const answer = await confirm({
@@ -443,10 +638,7 @@ export function createWorkSession(ref: WorkRef, selectedServer: AppServer, ports
         if (!["document", "annotations"].includes(kind))
           throw new Error("恢复稿类型无效。");
         const name = path.join(
-          ports.profile,
-          "buffers",
-          work.workspace_id,
-          work.object_id,
+          documentBufferDirectory,
           document_id +
             (kind === "annotations" ? ".annotations" : "") +
             ".json",
@@ -462,7 +654,7 @@ export function createWorkSession(ref: WorkRef, selectedServer: AppServer, ports
       },
     );
 
-  return { taskReview, authoring, management, versions, resources, media, videoReview, outlineReview, covers, novelDetails, canon,
+  return { taskReview, authoring, management, versions, resources, media, videoReview, outlineReview, covers, novelDetails, canon, methodComparisonHandoff,
     async call(method: string, args: any[]) {
       if (!active()) throw new Error("作品上下文已变化，请重新打开对应作品。");
       const handler = handlers.get(method);

@@ -214,50 +214,57 @@ impl Kernel {
     pub(super) fn add_episode_document_after(
         &self,
         mut project: Value,
-        mut doc: Value,
+        doc: Value,
         title: &str,
         plan: &str,
         after: Option<&str>,
         changes: &mut Changes,
     ) -> Result<Value> {
         ensure(
-            !title.trim().is_empty(),
-            "invalid_input",
-            "请填写分集标题。",
-        )?;
-        let episode_id = id("depisode");
-        let document_id = text(&doc, "document_id")?.to_owned();
-        let episode = json!({"schema_version":"1.0.0","workspace_id":self.scope(),"episode_id":episode_id,"project_id":project["project_id"],"revision":1,"previous_sha256":null,"title":title,"plan":plan,"document_id":document_id,"archived":false,"created_at":now(),"updated_at":now(),"actor_ref":self.actor()});
-        schema(
-            &episode,
-            &serde_json::from_str(include_str!(
-                "../../../contracts/schemas/drama-episode.schema.json"
-            ))?,
-        )?;
-        let episode_sha = self.stage_versioned_record(EPISODES, "episode_id", &episode, changes)?;
-        // 文档仅保留归属身份，不重复存集号或标题计划。
-        doc["drama_episode_id"] = json!(episode_id);
-        changes.insert(
-            format!("packages/drama/documents/{document_id}/document.json"),
-            bytes(&doc)?,
-        );
-        self.advance_project(&mut project)?;
-        ensure(
             project["episode_refs"].as_array().unwrap().len() < 10_000,
             "hetu.budget_exceeded",
             "分集数量超过项目上限。",
         )?;
-        let refs = project["episode_refs"].as_array_mut().unwrap();
+        let refs = project["episode_refs"].as_array().unwrap();
         let position = match after {
             Some(source) => refs.iter().position(|reference| reference == source)
                 .ok_or_else(|| Error::new("forbidden", "来源不在当前分集目录中。"))? + 1,
             None => refs.len(),
         };
-        refs.insert(position, json!(episode_id));
+        let mut result = self.stage_drama_episode_document(&project["project_id"], doc, title, plan, changes)?;
+        self.advance_project(&mut project)?;
+        project["episode_refs"].as_array_mut().unwrap()
+            .insert(position, result["episode"]["episode_id"].clone());
         let sha = self.stage_drama_project(&project, changes)?;
-        Ok(
-            json!({"project":project,"sha256":sha,"episode":episode,"episode_sha256":episode_sha,"document":doc}),
-        )
+        result["project"] = project;
+        result["sha256"] = json!(sha);
+        Ok(result)
+    }
+
+    pub(super) fn create_episode_manuscript(&self, input: &Value, changes: &mut Changes) -> Result<Value> {
+        self.create_document(&json!({"kind":"drama_script","title":input["title"],
+            "source_format":"fountain","language_tag":input["language_tag"],"content":""}), changes)
+    }
+
+    pub(super) fn stage_drama_episode_document(
+        &self,
+        project_id: &Value,
+        mut doc: Value,
+        title: &str,
+        plan: &str,
+        changes: &mut Changes,
+    ) -> Result<Value> {
+        ensure(!title.trim().is_empty(), "invalid_input", "请填写分集标题。")?;
+        let episode_id = id("depisode");
+        let document_id = text(&doc, "document_id")?.to_owned();
+        let episode = json!({"schema_version":"1.0.0","workspace_id":self.scope(),"episode_id":episode_id,
+            "project_id":project_id,"revision":1,"previous_sha256":null,"title":title,"plan":plan,
+            "document_id":document_id,"archived":false,"created_at":now(),"updated_at":now(),"actor_ref":self.actor()});
+        schema(&episode, &serde_json::from_str(include_str!("../../../contracts/schemas/drama-episode.schema.json"))?)?;
+        let sha = self.stage_versioned_record(EPISODES, "episode_id", &episode, changes)?;
+        doc["drama_episode_id"] = json!(episode_id);
+        changes.insert(format!("packages/drama/documents/{document_id}/document.json"), bytes(&doc)?);
+        Ok(json!({"episode":episode,"episode_sha256":sha,"document":doc}))
     }
     pub(super) fn attach_drama_project(
         &self,
@@ -304,7 +311,7 @@ impl Kernel {
             render["episode_id"] = input["skeleton_episode_id"].clone();
             self.create_script(&render, changes)?
         } else {
-            self.create_document(&json!({"kind":"drama_script","title":input["title"],"source_format":"fountain","language_tag":input["language_tag"],"content":""}),changes)?
+            self.create_episode_manuscript(input, changes)?
         };
         let mut result = self.add_episode_document(
             project,

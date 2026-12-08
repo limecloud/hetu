@@ -136,12 +136,14 @@ test("stdio 试剪换版时释放仍在读取的旧视频", async ({page}) => {
   expect(seeded.status, seeded.error?.message ?? seeded.stderr).toBe(0);
   const refs = JSON.parse(seeded.stdout), work = refs.video;
   const source = await readFile(new URL("../../desktop/tests/fixtures/preview.mp4", import.meta.url));
-  // 加一个合法的 MP4 free box，让同一个可解码片段跨越三次读取。
-  const padding = Buffer.alloc(1024 * 1024);
+  // 用尾部空闲段跨过流式播放阈值，保留可解码的原始四秒画面。
+  const padding = Buffer.alloc(9 * 1024 * 1024);
   padding.writeUInt32BE(padding.length);
   padding.write("free", 4, "ascii");
   const bytes = Buffer.concat([source, padding]);
   const sha256 = createHash("sha256").update(bytes).digest("hex");
+  const file = path.join(folder, "preview-padded.mp4");
+  await writeFile(file, bytes);
   const core = await AppServer.open(machineBinary("hetu-app-server"), workspace);
   let largeMediaId: string, assetSha256: string;
   try {
@@ -151,7 +153,7 @@ test("stdio 试剪换版时释放仍在读取的旧视频", async ({page}) => {
       return result.data;
     };
     const imported = await call("hetu.assets.import", {work_ref: work,
-      inline_source: {filename: "preview-padded.mp4", sha256, base64: bytes.toString("base64")},
+      file_path: file,
       expected_file: {sha256, size_bytes: bytes.length}, title: "待切换的试剪",
       source: {source_type: "author_supplied", creator_statement: "隔离测试夹具"},
       rights_status: "author_owned", redistribution_allowed: true, rights_statement: "隔离测试",
@@ -216,6 +218,105 @@ test("stdio 试剪换版时释放仍在读取的旧视频", async ({page}) => {
     await host.close();
   }
 });
+
+for (const index of ["tail", "front"] as const) {
+  test(`stdio 大 MP4 按范围播放与跳转 ${index}`, async ({page}, info) => {
+    const file = process.env[`HETU_TEST_STREAM_MP4_${index.toUpperCase()}`];
+    test.skip(!file, "需要 10 秒以上的实际大 MP4 样本");
+    test.setTimeout(120000);
+    const folder = await mkdtemp(path.join(tmpdir(), "hetu-video-stream-"));
+    const workspace = path.join(folder, "work"), collaboration = path.join(folder, "collaboration");
+    const profile = path.join(folder, "profile");
+    const seeded = spawnSync(fixtureBinary("baseline_fixture"), [workspace, collaboration], {encoding: "utf8"});
+    expect(seeded.status, seeded.stderr).toBe(0);
+    const refs = JSON.parse(seeded.stdout), work = refs.video;
+    const core = await AppServer.open(machineBinary("hetu-app-server"), workspace);
+    let assetSha: string;
+    let size: number;
+    try {
+      const call = async (action: string, input: object) => {
+        const result = await core.request("workspace/request", {action, contract_revision: "1", input});
+        expect(result.status, JSON.stringify(result)).toBe("succeeded");
+        return result.data;
+      };
+      const inspected = await call("hetu.assets.inspect", {work_ref: work, file_path: file});
+      size = inspected.size_bytes;
+      expect(size).toBeGreaterThan(32 * 1024 * 1024);
+      const imported = await call("hetu.assets.import", {work_ref: work, file_path: file,
+        expected_file: {sha256: inspected.sha256, size_bytes: size}, title: "大视频范围读取",
+        source: {source_type: "author_supplied", creator_statement: "隔离的媒体回归样本"},
+        rights_status: "author_owned", redistribution_allowed: false, rights_statement: "用于隔离测试",
+        operation_key: "stream-asset"});
+      assetSha = imported.sha256;
+      await call("hetu.video.media.save", {work_ref: work, video_episode_id: refs.episode_id,
+        asset_ref: {asset_id: imported.asset.asset_id, revision: imported.asset.revision, sha256: assetSha},
+        title: "大视频范围读取", purpose: "clip", stream_index: 0, time_base: {numerator: 1, denominator: 1000},
+        duration_ticks: 10000, operation_key: "stream-preview"});
+    } finally {
+      await core.close();
+    }
+    await mkdir(profile);
+    await writeFile(path.join(profile, "creative-library.json"),
+      JSON.stringify({schema_version: 1, roots: [{path: workspace, workspace_id: work.workspace_id,
+        works: [{work_ref: work, title: "默认视频"}]}]}));
+    const env = {...process.env, HETU_DESKTOP_PROFILE: profile, HETU_PLUGIN_STATE_DIR: profile,
+      HETU_LOCAL_SETTINGS_DIR: path.join(folder, "settings"), HETU_COLLABORATION_DIR: collaboration};
+    let handle: string | undefined;
+    let released = false;
+    const ranges: {offset: number; length: number}[] = [];
+    const host = await openWorkbenchHost("stdio", page, env, async (method, args, run) => {
+      if (handle && method === "mediaChunk" && args[0] === handle)
+        ranges.push({offset: args[1], length: args[2]});
+      const result = await run();
+      if (method === "media" && args[0] === "open" && args[1].sha256 === assetSha)
+        handle = result.structuredContent.value.url;
+      if (handle && method === "media" && args[0] === "release" && args[1].url === handle && !result.isError)
+        released = true;
+      return result;
+    });
+    try {
+      const {view} = host;
+      await view.getByRole("button", {name: "打开作品 默认视频", exact: true}).click();
+      await navigate(view, "视频");
+      const player = view.getByLabel("大视频范围读取", {exact: true});
+      const snapshot = () => player.evaluate((element: HTMLVideoElement) => ({
+        ready: element.readyState, currentTime: element.currentTime, seeking: element.seeking,
+        width: element.videoWidth, error: element.error?.message, duration: element.duration,
+        buffered: Array.from({length: element.buffered.length}, (_, i) => element.buffered.end(i)),
+      }));
+      await expect.poll(async () => (await snapshot()).ready, {timeout: 30000}).toBeGreaterThanOrEqual(2);
+      expect((await snapshot()).width).toBeGreaterThan(0);
+      expect((await snapshot()).duration).toBeGreaterThanOrEqual(9.98);
+      const firstFrameBytes = ranges.reduce((total, range) => total + range.length, 0);
+      expect(firstFrameBytes).toBeLessThan(size / 2);
+      if (index === "tail") expect(ranges[1].offset).toBeGreaterThan(size * 0.9);
+      else expect(ranges[1].offset).toBeLessThan(512 * 1024);
+      const beforeSeek = ranges.length;
+      expect(Math.max(...(await snapshot()).buffered)).toBeLessThan(8.5);
+      await player.evaluate((element: HTMLVideoElement) => { element.currentTime = 8.5; });
+      await expect.poll(snapshot, {timeout: 20000}).toMatchObject({currentTime: 8.5, seeking: false});
+      expect(ranges.slice(beforeSeek).some(range => range.offset > size * 0.65)).toBe(true);
+      await player.evaluate((element: HTMLVideoElement) => {
+        element.currentTime = 1.5;
+        element.muted = true;
+        return element.play();
+      });
+      await expect.poll(async () => (await snapshot()).currentTime, {timeout: 20000}).toBeGreaterThan(2.6);
+      if (index === "front") {
+        const audio = await player.evaluate(element =>
+          (element as HTMLVideoElement & {webkitAudioDecodedByteCount: number}).webkitAudioDecodedByteCount);
+        expect(audio).toBeGreaterThan(0);
+      }
+      const versions = view.getByRole("combobox", {name: "视频成果版本", exact: true});
+      await versions.selectOption(refs.first.media_id);
+      await expect.poll(() => released).toBe(true);
+      expect(ranges.every(range => range.offset >= 0 && range.length > 0 && range.length <= 512 * 1024)).toBe(true);
+      await info.attach("实际范围读取", {body: JSON.stringify({size, firstFrameBytes, ranges}), contentType: "application/json"});
+    } finally {
+      await host.close();
+    }
+  });
+}
 
 for(const surface of ["desktop","stdio","codex"] as WorkbenchSurface[])test(`${surface} 视频读取有终态，迟到旧版本不覆盖，丢回执沿原意见恢复`,async({page},info)=>{
   test.skip(surface==="codex"&&!process.env.HETU_ACCEPT_CODEX_BINARY,"需指定官方Codex CLI");test.setTimeout(180000);

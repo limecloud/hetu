@@ -26,6 +26,10 @@
 - 默认产品：小说、剧本及视频基础能力随应用提供，无需额外创作插件；`hetu.baseline.inspect`核对合同，装配、业务及创作品质分别验收。
 - 维护边界：本清单只维护宿主能力及插件发现入口；各插件自行维护功能清单和 manifest，AI按安装包继续发现，不在宿主重复登记插件功能。
 - 创作库登记：桌面与 MCP App 支持从条目菜单移除指定本机登记或清理缺失目录的登记。机器目录通过 `hetu.collaboration.library` 读取同一登记；移除由作者在工作台确认。
+- 改编依据：通过固定管理方案登记原著选区或人物、地点到确切场次，使用 `hetu.work_changes.baseline` 读取获权终点的固定影响。工作台从同一方案展开场次和媒体。参见[关联动作](30-应用API详细设计.md#261-对象来源与授权)。
+- 作品状态转换：从 `hetu.collaboration.inspect` 读取实际动作 Schema，沿 `method_resource` 读取随当前运行时交付的固定工作法。参见[作品状态转换接口](30-应用API详细设计.md#作品状态转换接口)。
+- 对照试算的审阅和回读复用 `hetu.agent_operations.prepare`、`hetu.agent_operations.get` 与 `hetu.work_changes.get`，按原报告和具体事件核对方案、明确决定和正式变更。参见[对照验收](19-测试策略与验收矩阵.md#作品状态转换验收)。
+- 正文选区试算：从阅读或编辑菜单交接，使用 `hetu.handoffs.get` 固定选区与文稿修订，沿 `work_changes.state` 和 `work_changes.transform` 读取并试算。参见[作品状态转换接口](30-应用API详细设计.md#作品状态转换接口)。
 - 文稿编排：文字格式、段落上下移动、选区块字母排序、复制块和分组复用同一原文、撤销及`hetu.documents.save`修订写入；桌面与MCP App共用命令，CLI／MCP读取固定修订后按执行模式提交同一写入，不另存界面专用正文。
 - 外部写作交接：桌面与MCP App提供写作、扩写润色、续写、章纲、审稿纠错及小说改编提示词预览；复用`hetu.handoffs.get`核验作品、文稿修订与选区。MCP App按能力向当前Agent发送或准备草稿，复制始终保留；Codex也可直接经`hetu_call_action`驱动固定任务。预览不执行Agent，发送受理不代表完成，结果未知不自动重发；实际写入仍经公开机器动作与原任务完成。
 - 宿主内容提及：`openai/mentions`连接`hetu_search_mentions`，属于只读App适配，不是新领域写入动作。稳定连接按已有精确作品范围投影名称，固定任务连接只列原任务来源；资源按原修订、摘要及当前权限回读。源码、协议、安装与真实宿主状态分别归27、19和38；不注册任意文件编辑器。
@@ -40,6 +44,8 @@
 | --- | --- | --- | --- |
 | 导入已有小说 | `hetu-import` | `hetu.import_authorizations.register` | 发现能力及精确作品 → 核对原稿、完整目录和摘要 → 登记真实导入指令 → 固定分批方案并执行 → 逐篇回读及原键恢复 |
 | 整理资料、目录、设定或执行作者取舍 | `hetu-manage` | `hetu.agent_operations.catalog` | 读取对象及固定修订 → 按领域Schema准备方案 → 展示差异并记录真实决定 → 原Agent执行 → 回读领域结果 |
+| 保留、复用及安装已验证的作品转换方法 | `hetu-manage` | `hetu.work_changes.methods.list` | 在来源作品试算并按执行模式留存确切方法 → 从方法目录取得固定引用 → 按来源授权和固定方法引用在目标作品试算 → 记录作者选择保留的试算、失败、未采用与正式变更 → 审阅固定技能文件 → 沿原Bot技能安装并核对包摘要 |
+| 对照多部作品的方法记录并准备固化 | `hetu-manage` | `hetu.work_changes.methods.list_uses` | 固定所选作品的读取范围 → 按方法查应用并按原目标回读代表变更 → 提出目标分组供作者选择 → 核对去重计数和固定证据 → 复验原试算 → 交回适用条件、参数和验证项 → 沿所选应用凭据打包并核验实际安装 |
 | 起草、改稿或整理大纲 | `hetu-setup` | `hetu.creative_tasks.list` | 恢复已有任务或准备确切新任务 → 按任务类型选择写作Skill → 按需读取固定上下文 → 提交参考成果 → 阅读反馈并沿原任务继续 |
 | 剧本复盘、全剧分集规划与场次创作 | `hetu-drama` | `hetu.drama.projects.get` | 新作先独立筹备；已有作品读取确切项目、分集及固定正文 → 区分作者稿、候选、旧大纲及原著阅读覆盖 → 全剧→分集→场次；专业规划按实际插件能力保存 → 固定Fountain任务起草、意见及同任务返工 → 分集入口回读正文与来源；采纳后增量更新，完整范围单独验收 |
 | 比较短剧跨集改动与镜头复用 | `hetu-drama` | `hetu.creative_tasks.preview_prompt` | 用 drama_change_impact 固定起始分集、作者选段及获权来源 → 沿原任务回读起始范围，核对制作映射、片段范围与缺项 → 同一批次提交两份 Markdown 大纲候选 → 回读确切批次、剧本当前性与所选方案 → 沿已保存意见及获权范围准备返工，按原键恢复 |
@@ -60,13 +66,13 @@
 | 能力导航与Review | hetu-setup | 2 | 0 | 0 |
 | 接入与恢复 | hetu-setup | 8 | 0 | 0 |
 | 设定与规则 | hetu-outline | 6 | 0 | 0 |
-| 章节、正文与定稿 | hetu-import、hetu-manage | 22 | 0 | 0 |
+| 章节、正文与定稿 | hetu-import、hetu-manage | 23 | 0 | 0 |
 | 参考稿与采纳 | hetu-draft | 6 | 0 | 0 |
 | 剧情与一致性 | hetu-drama | 10 | 0 | 0 |
 | 剧本与改编 | hetu-drama | 18 | 0 | 0 |
 | 审核与返工 | hetu-revise | 5 | 0 | 0 |
 | 文稿版本与协作 | hetu-manage | 20 | 0 | 0 |
-| 图片与素材 | hetu-artwork、hetu-import | 11 | 0 | 0 |
+| 图片与素材 | hetu-artwork、hetu-import、hetu-manage | 15 | 0 | 0 |
 | 小说资料与目录 | hetu-book-profile | 5 | 0 | 0 |
 | 新建与创作库接纳 | hetu-book-create | 6 | 0 | 2 |
 | 创作任务与接续 | hetu-setup | 10 | 0 | 0 |
@@ -96,6 +102,7 @@
 | 外部会话与PTY | hetu-setup | 1 | 0 | 0 |
 | 固定助手与会话 | hetu-manage | 1 | 0 | 0 |
 | 本机电脑操作 | hetu-manage | 1 | 0 | 0 |
+| 作品状态转换 | hetu-manage | 23 | 0 | 1 |
 
 ## AI 按需查询
 
@@ -176,6 +183,7 @@ MCP 对应调用 `hetu_get_capability_map`，参数同上。具体动作查询�
 | --- | --- | --- | --- | --- |
 | 作者新建正文文档<br>`hetu.documents.create` | `hetu_create_empty_document` (stable)<br>固定方案 | [hetu-manage](../tools/hetu-skills/base/skills/hetu-manage/SKILL.md) | 准备固定方案 → 会话或桌面记录作者决定 → 执行 | 源码已连线；安装待核对 |
 | 列出文档<br>`hetu.documents.list` | `hetu_list_documents` (stable) | [hetu-manage](../tools/hetu-skills/base/skills/hetu-manage/SKILL.md) | 按任务或读取范围执行 | 源码已连线；安装待核对 |
+| 按字面线索分页定位获权小说或剧本原稿，返回上下文与可直接固定到试算的选区<br>`hetu.documents.find_passages` | `hetu_call_action` (stable) | [hetu-manage](../tools/hetu-skills/base/skills/hetu-manage/SKILL.md) | 按当前获权小说或剧本只读定位原稿。原稿修订变化时重新检索 | 源码已连线；安装待核对 |
 | 检索剧本原稿的固定场次范围并按需读取原文，不创建持久场次身份<br>`hetu.documents.scene_index` | `hetu_read_scene_index` (workspace/stable) | [hetu-manage](../tools/hetu-skills/base/skills/hetu-manage/SKILL.md) | 按任务或读取范围执行 | 源码已连线；安装待核对 |
 | 读取不可变正文修订<br>`hetu.documents.get` | `hetu_get_document` (stable) | [hetu-manage](../tools/hetu-skills/base/skills/hetu-manage/SKILL.md) | 按任务或读取范围执行 | 源码已连线；安装待核对 |
 | 基于确切基线保存正文新修订<br>`hetu.documents.save` | 固定方案 | [hetu-manage](../tools/hetu-skills/base/skills/hetu-manage/SKILL.md) | 准备固定方案 → 会话或桌面记录作者决定 → 执行 | 源码已连线；安装待核对 |
@@ -286,7 +294,11 @@ MCP 对应调用 `hetu_get_capability_map`，参数同上。具体动作查询�
 | 功能／CLI 动作 | MCP 入口 | Skill | 范围／决定 | 状态 |
 | --- | --- | --- | --- | --- |
 | 检查作者选定或 Agent 明确提交的媒体签名与摘要<br>`hetu.assets.inspect` | `hetu_managed_assets_inspect` (stable) | [hetu-artwork](../tools/hetu-skills/base/skills/hetu-artwork/SKILL.md) | 按任务或读取范围执行 | 源码已连线；安装待核对 |
-| 复制选定媒体并登记来源与权利声明<br>`hetu.assets.import` | 固定方案 | [hetu-import](../tools/hetu-skills/base/skills/hetu-import/SKILL.md) | 准备固定方案 → 会话或桌面记录作者决定 → 执行 | 源码已连线；安装待核对 |
+| 固定大媒体文件的完整摘要和尺寸，在当前作品开始可恢复的分块传输<br>`hetu.assets.upload_begin` | `hetu_call_action` (stable)<br>固定方案 | [hetu-manage](../tools/hetu-skills/base/skills/hetu-manage/SKILL.md) | 同作品及原传输连接。confirm 先批准固定传输，再沿原引用继续 | 源码已连线；安装待核对 |
+| 读取获权媒体传输已经落盘的偏移与文件校验状态<br>`hetu.assets.upload_get` | `hetu_call_action` (stable) | [hetu-manage](../tools/hetu-skills/base/skills/hetu-manage/SKILL.md) | 同作品及原传输连接。confirm 先批准固定传输，再沿原引用继续 | 源码已连线；安装待核对 |
+| 沿固定媒体传输追加一块文件字节并核对摘要和偏移<br>`hetu.assets.upload_append` | `hetu_call_action` (stable) | [hetu-manage](../tools/hetu-skills/base/skills/hetu-manage/SKILL.md) | 同作品及原传输连接。confirm 先批准固定传输，再沿原引用继续 | 源码已连线；安装待核对 |
+| 释放固定媒体传输的本地暂存和预留额度<br>`hetu.assets.upload_discard` | `hetu_call_action` (stable) | [hetu-manage](../tools/hetu-skills/base/skills/hetu-manage/SKILL.md) | 同作品及原传输连接。confirm 先批准固定传输，再沿原引用继续 | 源码已连线；安装待核对 |
+| 复制选定媒体并登记来源、处理方法及权利声明<br>`hetu.assets.import` | 固定方案 | [hetu-import](../tools/hetu-skills/base/skills/hetu-import/SKILL.md) | 准备固定方案 → 会话或桌面记录作者决定 → 执行 | 源码已连线；安装待核对 |
 | 作者修订素材元数据与权利声明<br>`hetu.assets.update` | 固定方案 | [hetu-artwork](../tools/hetu-skills/base/skills/hetu-artwork/SKILL.md) | 准备固定方案 → 会话或桌面记录作者决定 → 执行 | 源码已连线；安装待核对 |
 | 核验固定素材修订、媒体摘要与当前权利<br>`hetu.assets.get` | `hetu_managed_assets_get` (stable) | [hetu-artwork](../tools/hetu-skills/base/skills/hetu-artwork/SKILL.md) | 按任务或读取范围执行 | 源码已连线；安装待核对 |
 | 分页查询已登记媒体元数据<br>`hetu.assets.list` | `hetu_managed_assets_list` (stable) | [hetu-artwork](../tools/hetu-skills/base/skills/hetu-artwork/SKILL.md) | 按任务或读取范围执行 | 源码已连线；安装待核对 |
@@ -441,7 +453,7 @@ MCP 对应调用 `hetu_get_capability_map`，参数同上。具体动作查询�
 | 功能／CLI 动作 | MCP 入口 | Skill | 范围／决定 | 状态 |
 | --- | --- | --- | --- | --- |
 | 准备固定作品管理方案，不改变正式内容<br>`hetu.agent_operations.prepare` | `hetu_prepare_management_operation` (workspace/stable) | [hetu-manage](../tools/hetu-skills/base/skills/hetu-manage/SKILL.md) | 按任务或读取范围执行 | 源码已连线；安装待核对 |
-| 读取固定管理方案、决定和执行结果<br>`hetu.agent_operations.get` | `hetu_get_management_operation` (workspace/stable) | [hetu-manage](../tools/hetu-skills/base/skills/hetu-manage/SKILL.md) | 按任务或读取范围执行 | 源码已连线；安装待核对 |
+| 读取固定管理方案、决定、执行结果、原文位置、改编场次、媒体区间或专业成果<br>`hetu.agent_operations.get` | `hetu_get_management_operation` (workspace/stable) | [hetu-manage](../tools/hetu-skills/base/skills/hetu-manage/SKILL.md) | 按任务或读取范围执行 | 源码已连线；安装待核对 |
 | 查询本作品待审管理方案<br>`hetu.agent_operations.list` | `hetu_list_management_operations` (workspace/stable) | [hetu-manage](../tools/hetu-skills/base/skills/hetu-manage/SKILL.md) | 按任务或读取范围执行 | 源码已连线；安装待核对 |
 | 作者确认或撤销固定管理方案<br>`hetu.agent_operations.decide` | 无直接工具映射 | [hetu-manage](../tools/hetu-skills/base/skills/hetu-manage/SKILL.md) | 机器使用独立合同：hetu.agent_operations.record_decision | 机器替代入口；安装待核对 |
 | 执行作者已批准的确切管理方案<br>`hetu.agent_operations.execute` | `hetu_execute_management_operation` (workspace/stable) | [hetu-manage](../tools/hetu-skills/base/skills/hetu-manage/SKILL.md) | 按任务或读取范围执行 | 源码已连线；安装待核对 |
@@ -588,6 +600,34 @@ MCP 对应调用 `hetu_get_capability_map`，参数同上。具体动作查询�
 | 功能／CLI 动作 | MCP 入口 | Skill | 范围／决定 | 状态 |
 | --- | --- | --- | --- | --- |
 | 观察本机电脑并执行固定目标动作<br>`hetu.computer.request` | `hetu_computer` (stable) | [hetu-manage](../tools/hetu-skills/base/skills/hetu-manage/SKILL.md) | 按任务或读取范围执行 | 源码已连线；安装待核对 |
+
+### 作品状态转换
+
+| 功能／CLI 动作 | MCP 入口 | Skill | 范围／决定 | 状态 |
+| --- | --- | --- | --- | --- |
+| 由作者固定本次选择的一篇或多篇未保存编辑稿供试算<br>`hetu.work_changes.drafts.capture` | 无直接工具映射 | [hetu-manage](../tools/hetu-skills/base/skills/hetu-manage/SKILL.md) | 作者在文稿工作面选定一篇或多篇编辑稿，Agent 按固定引用试算。 | 宿主边界；安装待核对 |
+| 分页读取本作品中作者选入试算的固定编辑稿<br>`hetu.work_changes.drafts.read` | `hetu_call_action` (stable) | [hetu-manage](../tools/hetu-skills/base/skills/hetu-manage/SKILL.md) | 当前工作区通过 execution.invoke；auto直接执行，confirm集中准备并确认；执行前发现实际领域Schema | 源码已连线；安装待核对 |
+| 固定作品结构、所选分集目录、设定、文稿及选区、资料、媒体、专业成果和关联的修订与摘要，从原文、资料用法、设定或媒体区间核对跨作品影响<br>`hetu.work_changes.baseline` | `hetu_call_action` (stable) | [hetu-manage](../tools/hetu-skills/base/skills/hetu-manage/SKILL.md) | 当前工作区通过 execution.invoke；auto直接执行，confirm集中准备并确认；执行前发现实际领域Schema | 源码已连线；安装待核对 |
+| 读取固定作品基线下转换脚本实际使用的状态并核对可复用的状态摘要<br>`hetu.work_changes.state` | `hetu_call_action` (stable) | [hetu-manage](../tools/hetu-skills/base/skills/hetu-manage/SKILL.md) | 当前固定基线只读。稳定连接须提供作品及所查关联终点的精确授权 | 源码已连线；安装待核对 |
+| 在固定作品基线上运行有界转换，可读取分集、资料、专业成果、媒体时基及从原句或资料用法核对的跨作品影响<br>`hetu.work_changes.transform` | `hetu_call_action` (stable) | [hetu-manage](../tools/hetu-skills/base/skills/hetu-manage/SKILL.md) | 当前工作区通过 execution.invoke；auto直接执行，confirm集中准备并确认；执行前发现实际领域Schema | 源码已连线；安装待核对 |
+| 在固定作品投影内编写并运行有界计算，得到供专业领域动作核验的 JSON 参数<br>`hetu.work_changes.calculate` | `hetu_call_action` (stable) | [hetu-manage](../tools/hetu-skills/base/skills/hetu-manage/SKILL.md) | 当前固定基线只读。稳定连接须提供作品及所查关联终点的精确授权 | 源码已连线；安装待核对 |
+| 保留在固定作品基线上复验通过的方法及试算摘要<br>`hetu.work_changes.methods.save` | `hetu_call_action` (stable)<br>固定方案 | [hetu-manage](../tools/hetu-skills/base/skills/hetu-manage/SKILL.md) | 来源作品精确授权。auto按留存指令直接执行，confirm准备固定方案后决定及执行。跨作品试算携带当前关联授权 | 源码已连线；安装待核对 |
+| 按来源作品分页发现已验证的转换方法<br>`hetu.work_changes.methods.list` | `hetu_call_action` (stable) | [hetu-manage](../tools/hetu-skills/base/skills/hetu-manage/SKILL.md) | 当前工作区通过 execution.invoke；auto直接执行，confirm集中准备并确认；执行前发现实际领域Schema | 源码已连线；安装待核对 |
+| 按来源作品和固定摘要读取可在另一作品验证的转换方法<br>`hetu.work_changes.methods.get` | `hetu_call_action` (stable) | [hetu-manage](../tools/hetu-skills/base/skills/hetu-manage/SKILL.md) | 当前工作区通过 execution.invoke；auto直接执行，confirm集中准备并确认；执行前发现实际领域Schema | 源码已连线；安装待核对 |
+| 凭来源作品和固定方法引用，在获权目标作品的当前基线上重新试算<br>`hetu.work_changes.methods.preview` | `hetu_call_action` (stable) | [hetu-manage](../tools/hetu-skills/base/skills/hetu-manage/SKILL.md) | 按来源方法固定引用和目标当前基线只读试算。稳定连接跨作品须分别带两个精确授权 | 源码已连线；安装待核对 |
+| 用原基线投影、参数及运行时复验已保存方法的固定输出摘要<br>`hetu.work_changes.methods.replay` | `hetu_call_action` (stable) | [hetu-manage](../tools/hetu-skills/base/skills/hetu-manage/SKILL.md) | 当前工作区通过 execution.invoke；auto直接执行，confirm集中准备并确认；执行前发现实际领域Schema | 源码已连线；安装待核对 |
+| 从已保存方法生成可审阅并由现有Bot安装的技能文件<br>`hetu.work_changes.methods.skill_package` | `hetu_call_action` (stable) | [hetu-manage](../tools/hetu-skills/base/skills/hetu-manage/SKILL.md) | 当前工作区通过 execution.invoke；auto直接执行，confirm集中准备并确认；执行前发现实际领域Schema | 源码已连线；安装待核对 |
+| 校验所选方法的使用证据，将已保存的方法和参数合同封装为河图插件的只读试算动作<br>`hetu.work_changes.methods.plugin_package` | `hetu_call_action` (stable) | [hetu-manage](../tools/hetu-skills/base/skills/hetu-manage/SKILL.md) | 当前工作区通过 execution.invoke；auto直接执行，confirm集中准备并确认；执行前发现实际领域Schema | 源码已连线；安装待核对 |
+| 保留作者选择的转换试算、复验失败、未采用或已提交记录<br>`hetu.work_changes.methods.record_use` | `hetu_call_action` (stable)<br>固定方案 | [hetu-manage](../tools/hetu-skills/base/skills/hetu-manage/SKILL.md) | 来源作品精确授权。auto按留存指令直接执行，confirm准备固定方案后决定及执行。跨作品试算携带当前关联授权 | 源码已连线；安装待核对 |
+| 按所选作品、确切创作目标、方法摘要和结果查询转换记录，按目标或方法比较跨作品实际使用<br>`hetu.work_changes.methods.list_uses` | `hetu_call_action` (stable) | [hetu-manage](../tools/hetu-skills/base/skills/hetu-manage/SKILL.md) | 读取所选作品的使用记录。跨作品须为所有作品提供当前精确授权。按方法或目标分组可读取证据摘要和代表应用 | 源码已连线；安装待核对 |
+| 试算同一作品的文稿、目录、设定、资料及视频成果并返回整组差异<br>`hetu.work_changes.preview` | `hetu_call_action` (stable) | [hetu-manage](../tools/hetu-skills/base/skills/hetu-manage/SKILL.md) | 当前工作区通过 execution.invoke；auto直接执行，confirm集中准备并确认；执行前发现实际领域Schema | 源码已连线；安装待核对 |
+| 按固定方案顺序核对跨作品返工的决定、当前性及原变更结果<br>`hetu.work_changes.review_group` | `hetu_call_action` (stable) | [hetu-manage](../tools/hetu-skills/base/skills/hetu-manage/SKILL.md) | 只读汇总所选作品的固定管理方案。稳定连接逐作品核对精确授权 | 已验证；安装待核对 |
+| 核对预览并原子提交同一作品的文稿、目录、设定、资料及视频成果<br>`hetu.work_changes.apply` | `hetu_call_action` (stable)<br>固定方案 | [hetu-manage](../tools/hetu-skills/base/skills/hetu-manage/SKILL.md) | 当前工作区通过 execution.invoke；auto直接执行，confirm集中准备并确认；执行前发现实际领域Schema | 源码已连线；安装待核对 |
+| 分页查询当前作品的整组变更和撤销记录，可按涉及的文稿筛选<br>`hetu.work_changes.list` | `hetu_call_action` (stable) | [hetu-manage](../tools/hetu-skills/base/skills/hetu-manage/SKILL.md) | 当前工作区通过 execution.invoke；auto直接执行，confirm集中准备并确认；执行前发现实际领域Schema | 源码已连线；安装待核对 |
+| 读取同一作品已提交变更的固定前后修订<br>`hetu.work_changes.get` | `hetu_call_action` (stable) | [hetu-manage](../tools/hetu-skills/base/skills/hetu-manage/SKILL.md) | 当前工作区通过 execution.invoke；auto直接执行，confirm集中准备并确认；执行前发现实际领域Schema | 源码已连线；安装待核对 |
+| 比较同一组变更的固定目录、设定、文稿、资料及视频成果<br>`hetu.work_changes.review` | `hetu_call_action` (stable) | [hetu-manage](../tools/hetu-skills/base/skills/hetu-manage/SKILL.md) | 当前工作区通过 execution.invoke；auto直接执行，confirm集中准备并确认；执行前发现实际领域Schema | 源码已连线；安装待核对 |
+| 核对待撤销记录的全部当前修订并返回实际作用范围<br>`hetu.work_changes.restore_preview` | `hetu_call_action` (stable) | [hetu-manage](../tools/hetu-skills/base/skills/hetu-manage/SKILL.md) | 当前工作区通过 execution.invoke；auto直接执行，confirm集中准备并确认；执行前发现实际领域Schema | 源码已连线；安装待核对 |
+| 按固定记录原子恢复同一作品的整组文稿、目录、设定、资料及视频成果<br>`hetu.work_changes.restore` | `hetu_call_action` (stable)<br>固定方案 | [hetu-manage](../tools/hetu-skills/base/skills/hetu-manage/SKILL.md) | 当前工作区通过 execution.invoke；auto直接执行，confirm集中准备并确认；执行前发现实际领域Schema | 源码已连线；安装待核对 |
 
 ## 插件发现入口
 

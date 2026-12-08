@@ -15,8 +15,15 @@ pub(super) fn bundle_reference(mut input: Value) -> Value {
 pub(super) fn definition(name: &str) -> Value {
     static SCHEMA: OnceLock<Value> = OnceLock::new();
     let source = SCHEMA.get_or_init(|| {
-        serde_json::from_str(include_str!("../../../contracts/schemas/work.schema.json"))
-            .expect("embedded work schema")
+        let mut schema: Value =
+            serde_json::from_str(include_str!("../../../contracts/schemas/work.schema.json"))
+                .expect("embedded work schema");
+        let entity = &mut schema["$defs"]["adaptation_canon_mappings"]["items"]["properties"]["entity_ref"];
+        let mut shared = resources::definition("create_input")["properties"]["entity_refs"]["items"].clone();
+        shared["required"].as_array_mut().unwrap().extend(entity["required"].as_array().unwrap().iter().cloned());
+        shared["properties"]["kind"] = entity["properties"]["kind"].clone();
+        *entity = shared;
+        schema
     });
     domain::schema::definition(source, name)
 }
@@ -90,7 +97,7 @@ impl Kernel {
         self.check_work_ref(reference)?;
         if let Some(granted) = self.granted_work()? {
             ensure(
-                granted == *reference,
+                granted == *reference || self.has_exact_impact_read(reference)?,
                 "forbidden",
                 "关联不授予读取其他创作对象的权限。",
             )?;

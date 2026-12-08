@@ -190,6 +190,8 @@ impl ReadOnlyBot {
         if let Some(properties) = schema.get_mut("properties").and_then(Value::as_object_mut) {
             properties.remove("management_ref");
             properties.remove("related_management_ref");
+            properties.remove("related_management_refs");
+            properties.remove("method_management_ref");
             if let Some(field) = properties.get_mut("bot_id") {
                 field["const"] = json!(self.bot_id);
             }
@@ -198,7 +200,8 @@ impl ReadOnlyBot {
             }
         }
         if let Some(required) = schema.get_mut("required").and_then(Value::as_array_mut) {
-            required.retain(|key| key != "management_ref" && key != "related_management_ref");
+            required.retain(|key| !matches!(key.as_str(),
+                Some("management_ref" | "related_management_ref" | "related_management_refs" | "method_management_ref")));
         }
         for key in ["oneOf", "anyOf", "allOf"] {
             if let Some(branches) = schema.get_mut(key).and_then(Value::as_array_mut) {
@@ -217,6 +220,8 @@ impl ReadOnlyBot {
                         key.as_str(),
                         "management_ref"
                             | "related_management_ref"
+                            | "related_management_refs"
+                            | "method_management_ref"
                             | "workspace_path"
                             | "creation_project_path"
                             | "collaboration_path"

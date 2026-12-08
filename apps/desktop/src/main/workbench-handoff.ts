@@ -26,25 +26,57 @@ export function creationHandoff(kind: string, environment: HandoffEnvironment, m
 export type WorkHandoffContext = {
   work: WorkRef; environment: HandoffEnvironment; authoring: Authoring;
   workspacePath: string; managedSession?: boolean; executionPolicy(): Promise<any>; summary(): Promise<any>; check(): void; managementRef?: unknown; pluginConnection?: unknown;
+  methodComparisonHandoff?(input: unknown): Promise<unknown>;
 };
-export const handoffViewKind=(page:string,work:WorkRef)=>({"work.versions":"git","work.import":"import","work.delivery":"delivery","work.links":"related_works","work.resources":"resources","novel.outlines":"structure","work.media":"media","work.images":"artwork","work.canon":"bible","work.tasks":"reviews","plugin.results":"plugin.results"} as Record<string,string>)[page]??work.kind;
+export const handoffViewKind=(page:string,work:WorkRef)=>({"work.versions":"git","work.changes":"work_changes","work.import":"import","work.delivery":"delivery","work.links":"related_works","work.resources":"resources","novel.outlines":"structure","work.media":"media","work.images":"artwork","work.canon":"bible","work.tasks":"reviews","plugin.results":"plugin.results"} as Record<string,string>)[page]??work.kind;
 export async function workHandoff(page: string, object: Record<string,unknown>, context: WorkHandoffContext) {
+  let methodComparison: unknown;
+  if ("method_comparison" in object) {
+    if (page !== "work.changes" || Object.keys(object).length !== 1 || !context.methodComparisonHandoff)
+      throw new Error("请从方法对照结果准备固化方案。");
+    methodComparison = await context.methodComparisonHandoff(object.method_comparison);
+    context.check();
+  }
   const policy=await context.executionPolicy();context.check();
   const summary=await context.summary();context.check();
-  const pageKind=handoffViewKind(page,context.work);
-  const result=await context.authoring.handoff(pageKind,object);context.check();
+  const pageKind=page === "work.management" && object.revises
+    ? "work_change_review" : page === "work.changes.trial" ? "work_change_trial" : handoffViewKind(page,context.work);
+  const {restore_requested, retain_method_requested, ...references} = object;
+  const restore = page === "work.changes" && restore_requested === true && !!references.change_ref;
+  const retainMethod = page === "work.changes" && retain_method_requested === true && !!references.change_ref;
+  const result=await context.authoring.handoff(pageKind,methodComparison ? {} : references);context.check();
   if(result.status!=="succeeded")throw new Error(result.error?.message??"无法准备固定页面交接。");
   const handoff=result.data;
-  const goal = object.video_feedback_ref
+  const goal = methodComparison
+    ? "请为我选中的方法准备固化方案。以附带的作品、目标和 methods 为范围，用 hetu.work_changes.methods.list_uses 传入 method_sha256s，并设置 group_by_method 和 include_evidence。逐一核对每种方法的 evidence_sha256。跨作品读取使用各自当前的精确授权。replays 是工作台刚核对的原试算结果；需要复验其他记录时使用代表应用的 work_ref 和 retained_method.method_ref。较早的记录可按方法摘要查 methods.list。比较适用条件、参数、复验结果及缺少的证据，由我选择是否保留某种方法、生成或安装技能或插件。"
+    : object.video_feedback_ref
     ? "请按附带的固定视频意见返工。先按前版和意见引用读回原始区间，再使用有权的制作工具。交回时以原视频为 previous_media_ref，带 revision_source.feedback_ref，有可验证落点时附本版 output_range。保留原版与意见，交回视频供我看片确认。"
-    : "请围绕当前目标接续作品。";
-  return text(goal+creativeParticipation+"需要调用河图时先读取实际执行模式和领域Schema，再读取固定修订与现有成果。auto直接处理，不要求逐库或逐任务授权；confirm先读取，将本次写入集中准备为固定计划，获得本次确认后连续执行。保留真实Agent身份、CAS与原操作键，未知结果先回读原计划。", {
+    : pageKind === "work_change_trial"
+      ? handoff.fixed_refs.some((reference: {kind: string}) => reference.kind === "work_change_baseline")
+        ? "请围绕所选正文和我接下来提供的目标试算。先发现实际动作与同版工作法，用 fixed_refs 中 work_change_baseline 的 work_ref 和 baseline 调用 hetu.work_changes.state。读取 state.documents 的 ranges，用本次 state_sha256 和绝对字节坐标试算并交回差异。基线过期时请我重新选择正文。"
+        : "请围绕所选文稿和我接下来提供的目标准备作品转换试算。先读取下面的固定引用并核对文稿当前性。发现 hetu.work_changes.baseline、hetu.work_changes.state 和 hetu.work_changes.transform。有草稿时，将对应文稿身份放入 selection.document_ids，并在 selection.draft_refs 选入同一批固定草稿。用 state 核对脚本实际读取的内容，按所读状态试算并交回差异。仅附正式修订时，以保存后的修订固定基线并交回差异。"
+    : pageKind === "work_change_review"
+      ? "请按附带意见调整这份整组改动。先用 hetu.agent_operations.get 和原方案摘要读取确切内容。有 revises.video_clip 时，将它传给 source.plugin_change，核对剪辑版本、固定素材和输出区间。以当前作品基线重新试算，用 hetu.agent_operations.prepare 准备新版，原样传入 revises。保留原方案及决定，交回新版供我审阅。"
+    : restore
+      ? "请为选中的成组变更准备撤销方案。先用固定 change_ref 读取原记录，发现原插件能力和数据类型，并从原变更的后置修订准备逆向候选。类型声明 restore_archive_collections 时，按插件工作法保留本组新增条目并归档。携带所有 plugin_candidates 调用 hetu.work_changes.restore_preview，再用 hetu.agent_operations.prepare 为 hetu.work_changes.restore 准备同一范围的方案。交回固定方案供我审阅并决定。"
+    : retainMethod
+      ? references.method_candidate_ref
+        ? "请留存选中专业成果的转换方法。先用固定 change_ref 读取历史，核对原 method_candidate_ref。发现 hetu.work_changes.methods.record_use 的实际 Schema，以 applied、原变更引用、该候选引用和明确的方法名登记，沿当前执行模式处理。回读留存引用并用 methods.replay 核对原计算。"
+        : "请留存选中变更所用的剪法。先用固定 change_ref 读取历史，发现 hetu.work_changes.methods.record_use 的实际 Schema，以 applied、原变更引用和明确的方法名登记，沿当前执行模式处理。回读留存引用并用 methods.replay 核对原计算。"
+    : page === "work.changes"
+      ? "请核对当前作品的成组变更。若已选中记录，按固定引用读取前后版本。"
+      : "请围绕当前目标接续作品。";
+  const execution = restore
+    ? "保留逆向候选、固定方案与原操作键。待我作出决定后接续执行。"
+    : "需要调用河图时先读取实际执行模式和领域Schema，再读取固定修订与现有成果。auto直接处理，不要求逐库或逐任务授权；confirm先读取，将本次写入集中准备为固定计划，获得本次确认后连续执行。保留真实Agent身份、CAS与原操作键，未知结果先回读原计划。";
+  return text(goal + creativeParticipation + execution, {
     work_ref:context.work,fixed_ref:summary.fixed_ref,page,
     ...(context.managedSession ? {client_adapter:context.environment.client,machine_entrypoint:"hetu CLI/MCP"} : {workspace_path:context.workspacePath,...machine(context.environment)}),
     execution_mode:policy.preferences.execution_mode,policy_revision:policy.execution_policy_revision,first_action:"hetu.execution.get_mode",execution_action:"hetu.execution.invoke",
-    ...(Object.keys(object).length ? {handoff_object: object} : {}),
+    ...(Object.keys(object).length && !methodComparison ? {handoff_object: object} : {}),
     ...(!context.managedSession && context.managementRef ? {management_ref: context.managementRef} : {}),
-    fixed_refs:handoff.fixed_refs,direct_actions:handoff.direct_actions.map((a:any)=>a.name),proposal_actions:handoff.proposal_actions.map((a:any)=>a.name),
+    fixed_refs:methodComparison ? [...handoff.fixed_refs, methodComparison] : handoff.fixed_refs,
+    direct_actions:handoff.direct_actions.map((a:any)=>a.name),proposal_actions:handoff.proposal_actions.map((a:any)=>a.name),
     ...(!context.managedSession && context.pluginConnection?{plugin_connection:context.pluginConnection}:{}),
   });
 }

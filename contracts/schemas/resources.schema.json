@@ -367,6 +367,20 @@
         "sha256"
       ]
     },
+    "content_fields": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "title": {"$ref": "#/$defs/create_input/properties/title"},
+        "category": {"$ref": "#/$defs/create_input/properties/category"},
+        "body": {"$ref": "#/$defs/create_input/properties/body"},
+        "tags": {"$ref": "#/$defs/create_input/properties/tags"},
+        "project_id": {"$ref": "#/$defs/create_input/properties/project_id"},
+        "entity_refs": {"$ref": "#/$defs/create_input/properties/entity_refs"},
+        "source_notes": {"$ref": "#/$defs/create_input/properties/source_notes"}
+      },
+      "required": ["title", "category", "body", "tags", "project_id", "entity_refs", "source_notes"]
+    },
     "create_input": {
       "type": "object",
       "additionalProperties": false,

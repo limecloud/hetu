@@ -4,6 +4,18 @@ use base64::{Engine, engine::general_purpose::STANDARD};
 
 const LIMIT: usize = 8 * 1024 * 1024;
 
+pub(super) fn validate_import_filename(filename: &str) -> Result<()> {
+    ensure(
+        !filename.is_empty()
+            && filename != "."
+            && filename != ".."
+            && !filename.contains(['/', '\\'])
+            && !filename.chars().any(char::is_control),
+        "invalid_input",
+        "导入文件名不能包含目录或控制字符。",
+    )
+}
+
 impl Kernel {
     pub(super) fn inline_import_source(&self, input: &Value) -> Result<Option<(String, Vec<u8>)>> {
         let Some(source) = input.get("inline_source") else {
@@ -15,15 +27,7 @@ impl Kernel {
             return Ok(None);
         };
         let filename = text(source, "filename")?;
-        ensure(
-            !filename.is_empty()
-                && filename != "."
-                && filename != ".."
-                && !filename.contains(['/', '\\'])
-                && !filename.chars().any(char::is_control),
-            "invalid_input",
-            "导入文件名不能包含目录或控制字符。",
-        )?;
+        validate_import_filename(filename)?;
         let encoded = text(source, "base64")?;
         ensure(
             encoded.len() <= LIMIT.div_ceil(3) * 4,

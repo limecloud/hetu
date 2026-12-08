@@ -6,6 +6,10 @@ const LIMIT: usize = 1024 * 1024;
 mod index;
 mod migrations;
 mod open;
+pub(super) mod work_change_candidates;
+
+const SAVE_WORK_CHANGE_CANDIDATE: &str = "hetu.extensions.work_change_candidates.save";
+const SAVE_SCHEMA_WORK_CHANGE_CANDIDATE: &str = "hetu.extensions.work_change_candidates.save_schema";
 
 fn data_write(action: &str) -> bool {
     action_catalog()["actions"]
@@ -165,13 +169,14 @@ fn read_grant(access: &Store, grant_id: &str) -> Result<Value> {
         )?;
         let mut seen = std::collections::BTreeSet::new();
         for kind in types {
-            closed(kind, &["kind", "schema_version", "schema"], &[])?;
+            closed(kind, &["kind", "schema_version", "schema"], &["work_change_candidate_mode"])?;
             ensure(
                 seen.insert(text(kind, "kind")?)
                     && !text(kind, "kind")?.is_empty()
                     && text(kind, "kind")?.len() <= 120
                     && !text(kind, "schema_version")?.is_empty()
-                    && kind["schema"].is_object(),
+                    && kind["schema"].is_object()
+                    && kind.get("work_change_candidate_mode").is_none_or(|mode| mode == "schema"),
                 "invalid_input",
                 "授权类型无效。",
             )?;
@@ -730,13 +735,14 @@ impl Kernel {
                     )?;
                     let mut seen = std::collections::BTreeSet::new();
                     for kind in types {
-                        closed(kind, &["kind", "schema_version", "schema"], &[])?;
+                        closed(kind, &["kind", "schema_version", "schema"], &["work_change_candidate_mode"])?;
                         ensure(
                             seen.insert(text(kind, "kind")?)
                                 && !text(kind, "kind")?.is_empty()
                                 && text(kind, "kind")?.len() <= 120
                                 && !text(kind, "schema_version")?.is_empty()
-                                && kind["schema"].is_object(),
+                                && kind["schema"].is_object()
+                                && kind.get("work_change_candidate_mode").is_none_or(|mode| mode == "schema"),
                             "invalid_input",
                             "类型标识重复或无效。",
                         )?;
@@ -894,8 +900,23 @@ impl Kernel {
         grant: Option<&Value>,
         access: Option<&Store>,
     ) -> Result<Value> {
-        validate_data_input(action, input)?;
-        let write = data_write(action);
+        let schema_candidate = action == SAVE_SCHEMA_WORK_CHANGE_CANDIDATE;
+        let prepare_candidate = action == SAVE_WORK_CHANGE_CANDIDATE || schema_candidate;
+        let save = "hetu.extensions.objects.save";
+        if prepare_candidate {
+            ensure(grant.is_some_and(|grant| grant["access_mode"] == "open")
+                && input["object_id"].is_string() && input["invocation_sha256"].is_string(),
+                "forbidden", "成组候选须从已装配的专业后端编辑现有对象。")?;
+        }
+        if prepare_candidate {
+            let mut save_input = input.clone();
+            save_input.as_object_mut().unwrap().remove("observed_asset_revisions");
+            save_input.as_object_mut().unwrap().remove("candidate_invocation");
+            validate_data_input(save, &save_input)?;
+        } else {
+            validate_data_input(action, input)?;
+        }
+        let write = prepare_candidate || data_write(action);
         let _guard = if write {
             self.store.lock()?
         } else {
@@ -1097,7 +1118,7 @@ impl Kernel {
                 }
             }
             "hetu.extensions.operations.get" => {
-                closed(input, &["work_ref", "operation_key"], &["invocation_sha256"])?;
+                closed(input, &["work_ref", "operation_key"], &["invocation_sha256", "candidate"])?;
                 let record = self.store.json(&operation_path(
                     work,
                     owner,
@@ -1107,22 +1128,26 @@ impl Kernel {
                     sha(invocation.as_str().ok_or_else(|| Error::new("invalid_input", "专业输入摘要无效。"))?)?;
                     ensure(record["invocation_sha256"] == *invocation, "idempotency_conflict", "原操作键已绑定其他专业输入，或旧记录无法核验该输入。")?;
                 }
-                let result = record["result"].clone();
+                let mut result = record["result"].clone();
                 if let Some(grant) = grant {
                     ensure(
                         grant["types"].as_array().unwrap().iter().any(|t| {
                             &t["kind"]
                                 == result["data"]["object"]
                                     .get("kind")
+                                    .or(result["data"]["candidate_ref"].get("kind"))
                                     .unwrap_or(&result["data"]["plan"]["kind"])
                         }),
                         "forbidden",
                         "原操作类型不在当前授权内。",
                     )?;
                 }
+                if let Some(selection) = input.get("candidate") {
+                    result["data"]["page"] = self.read_plugin_work_change_candidate(work, owner, &record, selection)?;
+                }
                 return Ok(result);
             }
-            "hetu.extensions.objects.save" => {
+            "hetu.extensions.objects.save" | SAVE_WORK_CHANGE_CANDIDATE | SAVE_SCHEMA_WORK_CHANGE_CANDIDATE => {
                 closed(
                     input,
                     &[
@@ -1130,12 +1155,11 @@ impl Kernel {
                         "kind",
                         "title",
                         "schema_version",
-                        "content",
                         "expected_revision",
                         "expected_sha256",
                         "operation_key",
                     ],
-                    &["object_id", "source_refs", "invocation_sha256"],
+                    &["object_id", "content", "content_patches", "source_refs", "invocation_sha256", "observed_asset_revisions", "candidate_invocation"],
                 )?;
                 if let Some(invocation) = input.get("invocation_sha256") {
                     sha(invocation.as_str().ok_or_else(|| Error::new("invalid_input", "专业输入摘要无效。"))?)?;
@@ -1144,9 +1168,20 @@ impl Kernel {
                 let path = operation_path(work, owner, text(input, "operation_key")?)?;
                 let mut fixed = input.clone();
                 fixed.as_object_mut().unwrap().remove("operation_key");
-                let input_sha = Self::input_digest(
-                    &json!({"input":fixed,"package_sha256":grant["package_sha256"]}),
-                )?;
+                fixed.as_object_mut().unwrap().remove("observed_asset_revisions");
+                fixed.as_object_mut().unwrap().remove("candidate_invocation");
+                let mut fixed_input = json!({"input":fixed,"package_sha256":grant["package_sha256"]});
+                if prepare_candidate {
+                    fixed_input["prepare_candidate"] = json!(true);
+                }
+                if schema_candidate {
+                    fixed_input["candidate_mode"] = json!("schema");
+                    ensure(grant["types"].as_array().unwrap().iter().any(|kind|
+                        kind["kind"] == input["kind"] && kind["schema_version"] == input["schema_version"]
+                            && kind["work_change_candidate_mode"] == "schema"),
+                        "forbidden", "该专业类型未声明 Schema 成组候选模式。")?;
+                }
+                let input_sha = Self::input_digest(&fixed_input)?;
                 if self.store.exists(&path)? {
                     let old = self.store.json(&path)?;
                     ensure(
@@ -1159,7 +1194,11 @@ impl Kernel {
                             .as_array()
                             .unwrap()
                             .iter()
-                            .any(|t| t["kind"] == old["result"]["data"]["object"]["kind"]),
+                            .any(|t| &t["kind"] == if prepare_candidate {
+                                &old["result"]["data"]["candidate_ref"]["kind"]
+                            } else {
+                                &old["result"]["data"]["object"]["kind"]
+                            }),
                         "forbidden",
                         "原操作类型不在当前插件授权内。",
                     )?;
@@ -1175,7 +1214,13 @@ impl Kernel {
                     .ok_or_else(|| {
                         Error::new("unsupported_version", "插件类型或Schema版本未获授权。")
                     })?;
-                schema(&input["content"], &kind["schema"])?;
+                if input.get("content_patches").is_some() {
+                    ensure(grant["access_mode"] == "open" && kind["work_change_candidate_mode"] == "schema"
+                        && action != SAVE_WORK_CHANGE_CANDIDATE,
+                        "forbidden", "字段替换须使用已声明 Schema 候选模式的现有对象。")?;
+                } else {
+                    schema(&input["content"], &kind["schema"])?;
+                }
                 let title = text(input, "title")?;
                 ensure(
                     !title.trim().is_empty() && title.len() <= 512,
@@ -1212,7 +1257,26 @@ impl Kernel {
                     json!({"object_id":id("ext"),"workspace_id":self.scope(),"work_ref":work,"owner_plugin_id":owner,"kind":input["kind"],"schema_version":input["schema_version"],"revision":1,"previous_sha256":null,"created_at":now(),"updated_at":now()})
                 };
                 record["title"] = input["title"].clone();
-                record["content"] = input["content"].clone();
+                if let Some(patches) = input["content_patches"].as_array() {
+                    let mut paths: Vec<&str> = patches.iter().map(|patch| text(patch, "path")).collect::<Result<_>>()?;
+                    paths.sort_unstable();
+                    // 路径必须不重叠，确保每个原值均来自同一固定对象。
+                    for (index, path) in paths.iter().enumerate() {
+                        ensure(!paths[..index].iter().any(|prior| path == prior || path.strip_prefix(prior).is_some_and(|suffix| suffix.starts_with('/'))),
+                            "invalid_input", "专业字段替换路径不能重复或互相包含。")?;
+                    }
+                    for patch in patches {
+                        let value = record["content"].pointer_mut(text(patch, "path")?).ok_or_else(||
+                            Error::new("not_found", "待替换专业字段不存在。"))?;
+                        ensure(*value == patch["before"], "revision_conflict", "待替换字段与原值不符。")?;
+                        *value = patch["after"].clone();
+                    }
+                    ensure(bytes(&record["content"])?.len() <= LIMIT,
+                        "hetu.budget_exceeded", "字段替换后的专业内容超过 1 MiB。")?;
+                    schema(&record["content"], &kind["schema"])?;
+                } else {
+                    record["content"] = input["content"].clone();
+                }
                 let sources = input
                     .get("source_refs")
                     .or_else(|| record.get("source_refs"))
@@ -1222,6 +1286,10 @@ impl Kernel {
                 record["source_refs"] = sources;
                 record["package_sha256"] = grant["package_sha256"].clone();
                 record["actor_ref"] = json!(owner);
+                if prepare_candidate {
+                    return self.save_plugin_work_change_candidate(work, owner, input, record,
+                        kind.get("restore_archive_collections"), &input_sha, path, schema_candidate);
+                }
                 let sha = self.stage_versioned_record(&root, "object_id", &record, &mut changes)?;
                 let mut result =
                     domain::success(action, self.scope(), json!({"object":record,"sha256":sha}));

@@ -13,10 +13,26 @@ import {
 } from "@hetu/plugin-sdk";
 import type { PluginPackage } from "./package.ts";
 import { PluginInvocationRejected } from "./rejection.ts";
+
+// 与 Core 的 RFC 8785 摘要一致，普通 JS 对象会将数字键按数值重新排序。
+function canonicalJson(value: unknown): string {
+  if (Array.isArray(value)) return "[" + value.map(canonicalJson).join(",") + "]";
+  if (value !== null && typeof value === "object") {
+    const object = value as Record<string, unknown>;
+    return "{" + Object.keys(object).sort().map(key =>
+      JSON.stringify(key) + ":" + canonicalJson(object[key])).join(",") + "}";
+  }
+  return JSON.stringify(value);
+}
+
 export class BackendSupervisor {
   #effect: "read" | "managed_write" | undefined;
   #operationKey: string | undefined;
   #invocationSha: string | undefined;
+  #candidateInvocation: {action: string; arguments_sha256: string} | undefined;
+  #prepareWorkChange = false;
+  #candidateSave = false;
+  #assetRevisions = new Map<string, number>();
   #callbacks = 0;
   #child: ChildProcessWithoutNullStreams;
   #buffer = "";
@@ -136,13 +152,38 @@ export class BackendSupervisor {
           params.input?.operation_key !== this.#operationKey)
       )
         throw new Error("插件动作不能扩大写入权限或更换原操作键。");
-      const result = await this.#request(params.action, {
+      const saveCandidate = this.#prepareWorkChange && params.action === "hetu.extensions.objects.save";
+      if (this.#prepareWorkChange && !saveCandidate
+        && ((coreEffect !== undefined && coreEffect !== "read")
+          || dataWriteActions.includes(params.action) || dataCacheActions.includes(params.action)))
+        throw new Error("候选准备只允许读取和保存一个专业对象候选。");
+      if (saveCandidate && this.#candidateSave)
+        throw new Error("一次专业动作只能保存一个候选。");
+      const action = saveCandidate ? "hetu.extensions.work_change_candidates.save" : params.action;
+      if (saveCandidate) this.#candidateSave = true;
+      const result = await this.#request(action, {
         ...params.input,
         ...(params.action.startsWith("hetu.extensions.") ? {work_ref:this.#work} : {}),
+        ...(saveCandidate ? {
+          observed_asset_revisions: Object.fromEntries(this.#assetRevisions),
+          candidate_invocation: this.#candidateInvocation,
+        } : {}),
         ...((params.action === "hetu.extensions.objects.save" ||
           params.action === "hetu.extensions.operations.get" && params.input?.operation_key === this.#operationKey) && this.#invocationSha
           ? { invocation_sha256: this.#invocationSha } : {}),
       });
+      if (this.#prepareWorkChange && params.action === "hetu.extensions.sources.inspect") {
+        const reply = result as any;
+        const source = reply?.data?.source_ref;
+        const revision = reply?.data?.resource?.current_revision;
+        if (reply?.status === "succeeded" && source?.kind === "asset" && Number.isSafeInteger(revision)) {
+          const observed = this.#assetRevisions.get(source.asset_id);
+          // 素材修订单调推进，后续读取及回包顺序都不能覆盖较早的校验依据。
+          if (observed === undefined || revision < observed) {
+            this.#assetRevisions.set(source.asset_id, revision);
+          }
+        }
+      }
       this.send({ jsonrpc: "2.0", id: message.id, result });
       return;
     }
@@ -195,7 +236,7 @@ export class BackendSupervisor {
       host_api: "1",
     });
   }
-  invoke(action: string, input: unknown) {
+  invoke(action: string, input: unknown, prepareWorkChange = false) {
     const declaration = this.#pkg.manifest.contributions.actions.find(
       (a) => a.id === action,
     );
@@ -213,17 +254,29 @@ export class BackendSupervisor {
     )
       throw new PluginInvocationRejected("插件写动作需要固定原操作键。");
     this.#effect = declaration.effect;
+    this.#prepareWorkChange = prepareWorkChange;
     this.#operationKey = (input as any)?.operation_key;
+    if (prepareWorkChange) {
+      const argumentsWithoutKey = {...(input as Record<string, unknown>)};
+      delete argumentsWithoutKey.operation_key;
+      this.#candidateInvocation = {action, arguments_sha256: createHash("sha256")
+        .update(canonicalJson(argumentsWithoutKey)).digest("hex")};
+    }
     // 原始专业输入与最终save各自绑定，不能用同一成果掩盖不同请求。
     const normalize = (value: any): any => Array.isArray(value) ? value.map(normalize)
       : value && typeof value === "object" ? Object.fromEntries(Object.keys(value).sort().map(key => [key, normalize(value[key])])) : value;
     this.#invocationSha = declaration.effect === "managed_write"
-      ? createHash("sha256").update(JSON.stringify(normalize({ action, input }))).digest("hex") : undefined;
+      ? createHash("sha256").update(JSON.stringify(normalize({ action, input,
+          ...(prepareWorkChange ? {prepare_work_change:true} : {}) }))).digest("hex") : undefined;
     this.#callbacks = 0;
     return this.rpc("invoke", { action, input }).finally(() => {
       this.#effect = undefined;
       this.#invocationSha = undefined;
+      this.#candidateInvocation = undefined;
       this.#operationKey = undefined;
+      this.#prepareWorkChange = false;
+      this.#candidateSave = false;
+      this.#assetRevisions.clear();
     });
   }
   dispose(): Promise<void> {

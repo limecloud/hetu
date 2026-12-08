@@ -34,6 +34,11 @@ pub(super) fn descriptor(name: &str) -> Option<&'static Value> {
         let mut catalog = json!({"actions":[action]});
         for action in catalog["actions"].as_array_mut().unwrap() {
             if let Some(reference) = action["input_schema_ref"].as_str() {
+                if let Some(name) = reference.strip_prefix("schemas/work-changes.schema.json#/$defs/") {
+                    action["input_schema"] = work_changes::definition(name);
+                    action.as_object_mut().unwrap().remove("input_schema_ref");
+                    continue;
+                }
                 if let Some(definition) = reference.strip_prefix("schemas/external-execution.schema.json#/$defs/") {
                     action["input_schema"] = crate::external_execution::definition(definition);
                     action.as_object_mut().unwrap().remove("input_schema_ref");
@@ -168,6 +173,42 @@ pub(super) fn descriptor(name: &str) -> Option<&'static Value> {
         }
         for action in catalog["actions"].as_array_mut().unwrap() {
             action["input_schema"] = works::bundle_reference(action["input_schema"].take());
+            if matches!(name, "hetu.agent_operations.prepare" | "hetu.handoffs.get") {
+                let schema: Value = serde_json::from_str(include_str!(
+                    "../../../contracts/schemas/agent-operation.schema.json"
+                ))
+                .expect("embedded management proposal schema");
+                action["input_schema"]["$defs"]["agent_operation_resource"] = json!({
+                    "$id": "https://hetu.limeai.run/schemas/agent-operation.schema.json",
+                    "$schema": schema["$schema"],
+                    "$defs": {
+                        "revision_request":schema["$defs"]["revision_request"],
+                        "digest":schema["$defs"]["digest"]
+                    }
+                });
+            }
+            if matches!(name, "hetu.agent_operations.prepare" | "hetu.agent_operations.get" | "hetu.handoffs.get") {
+                action["input_schema"]["$defs"]["work_change_resource"] = work_changes::plugin_change_resource();
+            }
+            if name == "hetu.handoffs.get" {
+                let mut change_ref = work_changes::definition("change_ref");
+                let mut draft_refs = work_changes::definition("draft_refs");
+                change_ref.as_object_mut().unwrap().remove("$schema");
+                change_ref.as_object_mut().unwrap().remove("$defs");
+                draft_refs.as_object_mut().unwrap().remove("$schema");
+                let shared = draft_refs.as_object_mut().unwrap().remove("$defs").unwrap();
+                let definitions = &mut action["input_schema"]["$defs"]["work_change_resource"]["$defs"];
+                definitions["change_ref"] = change_ref;
+                definitions["draft_ref"] = shared["draft_ref"].clone();
+                definitions["draft_refs"] = draft_refs;
+                let mut candidate_ref = work_changes::definition("plugin_candidate_ref");
+                candidate_ref.as_object_mut().unwrap().remove("$schema");
+                let dependencies = candidate_ref.as_object_mut().unwrap().remove("$defs").unwrap();
+                for (name, definition) in dependencies.as_object().unwrap() {
+                    definitions[name] = definition.clone();
+                }
+                definitions["plugin_candidate_ref"] = candidate_ref;
+            }
         }
         catalog["actions"].as_array_mut().unwrap().remove(0)
     }))

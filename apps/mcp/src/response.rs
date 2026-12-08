@@ -53,19 +53,55 @@ pub(crate) fn summary_read(mut result: Value, action: &str, input: &Value) -> Va
                 fields.insert(key.clone(), value.clone());
             }
         }
-        let view = json!({"result_path":"","expected_result_sha256":sha});
-        let read = if action == "hetu.plugins.invoke" {
+        let work_preview = matches!(
+            action,
+            "hetu.work_changes.preview" | "hetu.work_changes.transform"
+        );
+        if work_preview && let Some(digest) = result["data"]["preview"]["preview_sha256"].as_str() {
+            fields.entry("preview").or_insert_with(|| {
+                let mut preview = json!({"preview_sha256": digest});
+                if let Some(draft_only) = result["data"]["preview"].get("draft_only") {
+                    preview["draft_only"] = draft_only.clone();
+                }
+                preview
+            });
+        }
+        let skill_sha = result["data"]["result"]["data"]["content_sha256"].as_str().filter(|_| {
+            action == "hetu.plugins.invoke"
+                && input["action"] == "skills.read"
+                && plugin_read(&result)
+                && result["data"]["invocation"]["action"] == "skills.read"
+                && result["data"]["result"]["status"] == "succeeded"
+                && result["data"]["result"]["data"]["content"].is_string()
+        });
+        let view = if skill_sha.is_some() {
+            json!({"result_path":"/result/data/content","expected_result_sha256":sha,"max_bytes":8192})
+        } else {
+            json!({"result_path":"","expected_result_sha256":sha})
+        };
+        let read = if work_preview
+            || input.get("related_management_refs").is_some()
+            || input.get("method_management_ref").is_some()
+        {
+            let original = json!({"action":action,"input":input});
+            let canonical = serde_json_canonicalizer::to_vec(&original)
+                .expect("validated collaboration request");
+            json!({"action":"hetu.collaboration.invoke",
+                "base_input":{"source":"original_request","sha256":format!("{:x}",Sha256::digest(canonical))},
+                "input_patch":{"view":view}})
+        } else if action == "hetu.plugins.invoke" {
             let mut read = input.clone();
             read["view"] = view.clone();
             json!({"action":action,"input":read})
         } else {
             json!({"action":"hetu.collaboration.invoke","input":{"action":action,"input":input,"view":view}})
         };
-        fields.insert(
-            "response".into(),
-            json!({"detail":"summary","complete":false,"retained":false,
-            "source_result_sha256":sha,"read":read}),
-        );
+        let mut response = json!({"detail":"summary","complete":false,"retained":false,
+            "source_result_sha256":sha,"read":read});
+        if let Some(content_sha) = skill_sha {
+            response["content_sha256"] = json!(content_sha);
+        }
+        fields.insert("response".into(), response);
         fields.insert(
             "result_fields".into(),
             projected["data"]["view"]["fields"].clone(),
@@ -154,6 +190,7 @@ pub(crate) fn bounded(mut result: Value, action: &str, input: &Value, budget: us
         let original_data = result["data"].clone();
         let mut recovery = input.clone();
         recovery.as_object_mut().unwrap().remove("view");
+        recovery.as_object_mut().unwrap().remove("prepare_work_change");
         recovery["action"] = json!("hetu.extensions.operations.get");
         recovery["arguments"] = json!({"operation_key":key,"invocation_sha256":sha});
         let original = result["data"]
@@ -232,6 +269,9 @@ pub(crate) fn bounded(mut result: Value, action: &str, input: &Value, budget: us
         result["data"] = json!({"response":{"detail":"summary","complete":false,"retained":true,
             "reason":"transport_budget","limit_bytes":budget},
             "recovery":{"action":"hetu.operations.get","input":recover_input,"retry":"query_original"}});
+        if input.get("related_management_refs").is_some() {
+            result["data"]["recovery"]["required_input_fields"] = json!(["related_management_refs"]);
+        }
         // 业务错误的说明不变，只有成功或在途回执可投影为有界摘要。
         if result.get("error").is_none() && size(&result) <= budget {
             return result;
@@ -361,6 +401,34 @@ mod tests {
     }
     use sha2::{Digest, Sha256};
     #[test]
+    fn work_change_read_pagination_keeps_secondary_grants_in_the_callers_request() {
+        for (action, grants) in [
+            ("hetu.agent_operations.get", json!({
+                "related_management_refs":[{"grant_id":"private-secondary-grant"}],
+                "proposal_id":"fixed"
+            })),
+            ("hetu.work_changes.methods.preview", json!({
+                "method_management_ref":{"grant_id":"private-secondary-grant"}
+            })),
+        ] {
+            let mut input = grants;
+            input["management_ref"] = json!({"grant_id":"primary"});
+            let result = json!({"spec_version":"0.2.1","kind":"result","action":action,
+                "status":"succeeded","context":{"scope_id":"test"},
+                "data":{"preview":{"notes":"来源".repeat(30000)}}});
+            let summary = summary_read(result, action, &input);
+            assert_eq!(summary["status"], "succeeded");
+            assert!(!summary.to_string().contains("private-secondary-grant"));
+            let read = &summary["data"]["response"]["read"];
+            assert_eq!(read["action"], "hetu.collaboration.invoke");
+            let original = json!({"action":action,"input":input});
+            assert_eq!(read["base_input"]["sha256"], format!("{:x}",
+                Sha256::digest(serde_json_canonicalizer::to_vec(&original).unwrap())));
+            assert!(read["input_patch"]["view"]["expected_result_sha256"].is_string());
+        }
+    }
+
+    #[test]
     fn plugin_read_with_large_input_reuses_original_instead_of_echoing_it() {
         let input = json!({"management_ref":{"grant_id":"private"},"work_ref":{"kind":"novel"},
             "plugin_id":"org.test.large","package_sha256":"a".repeat(64),"capabilities_sha256":"b".repeat(64),
@@ -427,6 +495,25 @@ mod tests {
             read["input"]["view"]["expected_result_sha256"],
             hetu_core::machine::read_projection(original, &json!({})).unwrap()["data"]["view"]["source_result_sha256"]
         );
+        assert!(size(&summary) <= MAX_RESULT_BYTES);
+    }
+
+    #[test]
+    fn plugin_skill_summary_points_to_the_fixed_text() {
+        let input = json!({"action":"skills.read","arguments":{"skill_id":"planner","resource":"scripts/tool.py"}});
+        let content = "中🌿".repeat(8000);
+        let content_sha = format!("{:x}", Sha256::digest(content.as_bytes()));
+        let original = json!({"spec_version":"0.2.1","kind":"result","action":"hetu.plugins.invoke",
+            "contract_revision":"1","status":"succeeded","context":{"scope_id":"test"},
+            "data":{"invocation":{"action":"skills.read","effect":"read"},
+            "result":{"status":"succeeded","data":{"content":content,"content_sha256":content_sha}}}});
+        let summary = summary_read(original.clone(), "hetu.plugins.invoke", &input);
+        let response = &summary["data"]["response"];
+        assert_eq!(response["content_sha256"], content_sha);
+        let view = &response["read"]["input"]["view"];
+        assert_eq!(view["result_path"], "/result/data/content");
+        let page = hetu_core::machine::read_projection(original, view).unwrap();
+        assert_eq!(page["data"]["view"]["page"]["sha256"], content_sha);
         assert!(size(&summary) <= MAX_RESULT_BYTES);
     }
     #[test]

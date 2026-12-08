@@ -183,3 +183,51 @@ test("后端清理按倒序全部尝试，失败回报且重复关闭共享结�
     await assert.rejects(second);
   } finally { backend.close(); }
 });
+
+test("候选准备中素材重复回读保留最早依据，下一次准备重新读取", async () => {
+  const directory = await mkdtemp(path.join(os.tmpdir(), "hetu-candidate-sources-"));
+  await writeFile(path.join(directory, "plugin.json"), JSON.stringify({
+    manifest_version: 1, host_api: "1", id: "org.test.sources", version: "1.0.0",
+    display: { "zh-CN": "素材测试", en: "Sources" },
+    description: { "zh-CN": "候选来源校验", en: "Candidate references" },
+    license: "MIT", permissions: [], dependencies: [], runtime: { entry: "backend.mjs" },
+    contributions: {
+      views: [], data: [],
+      actions: [{id: "prepare", title: "准备", effect: "managed_write", input_schema: {type: "object"}}],
+    },
+  }));
+  await writeFile(path.join(directory, "backend.mjs"), `
+    let context;
+    export function apply(value) { context = value; }
+    export async function invoke(action, input) {
+      for (let count = 0; count < 2; count++) {
+        await context.request("hetu.extensions.sources.inspect", {source_ref: input.source_ref});
+      }
+      return context.request("hetu.extensions.objects.save", {operation_key: input.operation_key});
+    }
+  `);
+  const source = {kind: "asset", asset_id: "asset_fixture", revision: 1, work_ref: work};
+  const revisions = [1, 2, 2, 2];
+  const backend = new BackendSupervisor({
+    node: process.execPath, bootstrap: path.join(root, "packages/plugin-host/src/worker.mjs"),
+    snapshot: directory, pkg: await PluginPackage.inspect(directory), work_ref: work,
+    request: async (action, input) => {
+      if (action === "hetu.extensions.sources.inspect") {
+        return {spec_version: "0.2.1", status: "succeeded",
+          data: {source_ref: source, resource: {current_revision: revisions.shift()}}};
+      }
+      assert.equal(action, "hetu.extensions.work_change_candidates.save");
+      return {spec_version: "0.2.1", status: "succeeded", data: input.observed_asset_revisions};
+    },
+  });
+  try {
+    await backend.initialize();
+    assert.deepEqual(await backend.invoke("prepare", {source_ref: source, operation_key: "first"}, true),
+      {spec_version: "0.2.1", status: "succeeded", data: {asset_fixture: 1}});
+    assert.deepEqual(await backend.invoke("prepare", {source_ref: source, operation_key: "again"}, true),
+      {spec_version: "0.2.1", status: "succeeded", data: {asset_fixture: 2}});
+    assert.deepEqual(revisions, []);
+  } finally {
+    await backend.dispose();
+  }
+});

@@ -52,7 +52,11 @@ impl Kernel {
             | "hetu.work_links.list"
             | "hetu.work_links.get"
             | "hetu.work_links.set_archived" => input["work_ref"] == reference,
-            "hetu.documents.list" => {
+            "hetu.work_links.create" | "hetu.work_links.update_source" => {
+                input["target_ref"]["work_ref"] == reference
+                    && (action == "hetu.work_links.create" || input["work_ref"] == reference)
+            }
+            "hetu.documents.list" | "hetu.documents.find_passages" => {
                 input["work_ref"] == reference && matches!(kind.as_str(), Some("novel" | "drama"))
             }
             "hetu.documents.scene_index" => input["work_ref"]==reference&&kind=="drama",
@@ -67,7 +71,18 @@ impl Kernel {
             "hetu.documents.move_to_new" => input["work_ref"] == reference
                 && self.document_in_work(&self.document(text(&input["source_ref"], "document_id")?)?, &reference)?
                 && matches!(kind.as_str(), Some("novel" | "drama")),
-            "hetu.documents.restore_move" | "hetu.documents.get_move" => input["work_ref"] == reference,
+            "hetu.documents.restore_move" | "hetu.documents.get_move"
+            | "hetu.work_changes.baseline" | "hetu.work_changes.state" | "hetu.work_changes.transform"
+            | "hetu.work_changes.calculate" | "hetu.work_changes.preview" | "hetu.work_changes.apply"
+            | "hetu.work_changes.drafts.read"
+            | "hetu.work_changes.list" | "hetu.work_changes.get" | "hetu.work_changes.restore" => input["work_ref"] == reference,
+            "hetu.work_changes.review" | "hetu.work_changes.restore_preview" => input["work_ref"] == reference,
+            "hetu.work_changes.methods.list" | "hetu.work_changes.methods.get"
+            | "hetu.work_changes.methods.preview"
+            | "hetu.work_changes.methods.plugin_package"
+            | "hetu.work_changes.methods.replay" | "hetu.work_changes.methods.skill_package" | "hetu.work_changes.methods.record_use"
+            | "hetu.work_changes.methods.list_uses" => input["work_ref"] == reference,
+            "hetu.work_changes.methods.save" => input["transform"]["work_ref"] == reference,
             "hetu.documents.get"
             | "hetu.documents.history"
             | "hetu.documents.save"
@@ -332,9 +347,11 @@ impl Kernel {
             )?,
             "hetu.assets.inspect" | "hetu.assets.import" => {
                 input["work_ref"] == reference
-                    && input.get("inline_source").is_some()
+                    && (input.get("inline_source").is_some() || input.get("staged_source").is_some())
                     && input.get("file_path").is_none()
             }
+            "hetu.assets.upload_begin" | "hetu.assets.upload_append" | "hetu.assets.upload_get"
+            | "hetu.assets.upload_discard" => input["work_ref"] == reference,
             "hetu.cues.save" => {
                 let owned = if let Some(id) = input["cue_id"].as_str() {
                     self.media_in_work("cue", id, None, &reference)?
@@ -407,12 +424,12 @@ impl Kernel {
             | "hetu.image_tasks.prepare" => self.task_sources_in_work(&reference, input)?,
             "hetu.handoffs.get" => {
                 input["object_ref"]["work_ref"] == reference
-                    && self.handoff_objects_in_work(&reference, &input["object_ref"])?
+                    && self.handoff_objects_in_work(&reference, &input["object_ref"], input["view_kind"].as_str())?
                     && match input["view_kind"].as_str() {
                         Some("video") => kind == "video",
                         Some("drama" | "episode") => kind == "drama",
                         Some("book" | "novel" | "structure") => kind == "novel",
-                        Some("related_works") => true,
+                        Some("related_works" | "work_changes" | "work_change_review" | "work_change_trial") => true,
                         Some(
                             "bible" | "entity" | "artwork" | "resources" | "resource" | "media",
                         ) => true,
@@ -503,7 +520,7 @@ impl Kernel {
         self.sources_in_work(&self.plot_descriptor(id)?["source_revisions"], reference)
     }
 
-    fn handoff_objects_in_work(&self, reference: &Value, object: &Value) -> Result<bool> {
+    fn handoff_objects_in_work(&self, reference: &Value, object: &Value, view: Option<&str>) -> Result<bool> {
         // 页面名称不能为嵌套的他对象引用开后门；尚未建立归属的引用失败关闭。
         if object.as_object().is_none_or(|fields| {
             fields.keys().any(|key| {
@@ -525,10 +542,13 @@ impl Kernel {
                         | "revision_id"
                         | "link_id"
                         | "link_revision"
+                        | "change_ref"
+                        | "revises"
+                        | "draft_ref"
                         | "resource_id"
                         | "asset_id"
                         | "cue_id"
-                )
+                ) && !(view == Some("work_change_trial") && matches!(key.as_str(), "byte_start" | "byte_end"))
             })
         }) {
             return Ok(false);

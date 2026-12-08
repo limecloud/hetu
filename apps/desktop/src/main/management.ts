@@ -5,6 +5,35 @@ import type { WorkRef } from "@hetu/plugin-sdk";
 import { RecoveryStore } from "./recovery.ts";
 
 type Call = (action: string, input: any) => Promise<any>;
+type ReviewReference = {proposal_id: string; proposal_sha256: string};
+type ReviewRegistration = {work_ref: WorkRef; workspace_path: string};
+export type ImpactMediaSelection = {
+  path_index: number;
+  media_index: number;
+} & ({clip_path?: never; side?: never} | {clip_path: number[]; side: "source" | "output"});
+export type ImpactMediaRequest = {
+  proposal_id: string;
+  proposal_sha256: string;
+  source: {impact_media: ImpactMediaSelection};
+};
+type ProposalSource = {
+  proposal_id: string;
+  proposal_sha256: string;
+  source:
+    | {document_id: string; byte_start: number}
+    | {document_id: string; impact_scene: {path_index: number; offset?: number} &
+        ({scene_id: string} | {revision_id: string; byte_start: number} | {candidate_index: number})}
+    | {impact_plugin: {path_index: number; result_index: number; offset?: number}}
+    | {plugin_change: PluginChangeSelection};
+};
+export type VideoClipSelection = {candidate_sha256: string; clip: {
+  side: "before" | "after"; edit_id: string; clip_id: string;
+}};
+export type PluginChangeSelection = {candidate_sha256: string} & (
+  {offset?: number} |
+  {field: {index: number; side: "before" | "after"; offset?: number}} |
+  {snapshot: {side: "before" | "after"; offset?: number}} | VideoClipSelection
+);
 type Decision = {
   work_ref: WorkRef;
   proposal_id: string;
@@ -19,7 +48,7 @@ function data(result: any) {
   return result.data;
 }
 
-/** 读取使用精确 Agent 授权，作者通道只提交经审阅的同一决定。 */
+/** 先确认方案归属，作者通道读取跨作品证据并提交经审阅的同一决定。 */
 export class ManagementReview {
   #previews = new Map<string, { decision: Decision; view: any }>();
   #queue: Promise<any> = Promise.resolve();
@@ -30,6 +59,12 @@ export class ManagementReview {
     private scoped: Call,
     private author: Call,
     private active: () => boolean,
+    private documentBuffer?: (id: string) => Promise<any>,
+    private requireSavedResource?: (id: string) => Promise<void>,
+    private external?: {
+      registrations: (proposal: ReviewReference) => Promise<ReviewRegistration[]>;
+      call: (proposal: ReviewReference, action: string, input: any, registrations: ReviewRegistration[]) => Promise<any>;
+    },
   ) {}
   #check() {
     if (!this.active()) throw new Error("作品已变化，请重新打开管理方案。");
@@ -46,14 +81,55 @@ export class ManagementReview {
       ...(cursor ? { cursor } : {}),
     });
   }
+  async registrations(proposal: ReviewReference) {
+    this.#check();
+    const registrations = await this.external?.registrations(proposal) ?? [];
+    this.#check();
+    return registrations;
+  }
+  async #authorReview(action: string, input: any, proposal: ReviewReference) {
+    const registrations = await this.registrations(proposal);
+    const result = registrations.length
+      ? await this.external!.call(proposal, action, input, registrations)
+      : await this.author(action, input);
+    this.#check();
+    return result;
+  }
   async get(id: string, sha256?: string) {
-    const view = data(
+    let view = data(
       await this.#read("hetu.agent_operations.get", {
         proposal_id: id,
         ...(sha256 ? { proposal_sha256: sha256 } : {}),
       }),
     );
+    if (view.work_change_review?.impact_requires_authorization) {
+      const proposal = {proposal_id: id, proposal_sha256: view.proposal_sha256};
+      try {
+        view = data(await this.#authorReview("hetu.agent_operations.get", proposal, proposal));
+      } catch (error) {
+        view.work_change_review.impact_unavailable_reason = (error as Error).message;
+      }
+      this.#check();
+    }
     return { ...view, journal: await this.journal(id) };
+  }
+  async source(input: ProposalSource | ImpactMediaRequest) {
+    const action = "hetu.agent_operations.get";
+    let result = await this.#read(action, input);
+    if (result.error?.code === "forbidden" && input.source && typeof input.source === "object" &&
+        ("impact_scene" in input.source || "impact_media" in input.source || "impact_plugin" in input.source)) {
+      const view = data(await this.#read(action, {
+        proposal_id: input.proposal_id, proposal_sha256: input.proposal_sha256,
+      }));
+      if (view.work_change_review?.impact_requires_authorization) {
+        const {proposal_id, proposal_sha256} = input;
+        result = await this.#authorReview(action, input, {proposal_id, proposal_sha256});
+      }
+    }
+    const source = data(result);
+    if (!isDeepStrictEqual(source.work_ref, this.work))
+      throw new Error("证据方案不属于当前作品。");
+    return source;
   }
   async verify(id: string, sha256: string) {
     const view = await this.get(id, sha256);
@@ -138,20 +214,44 @@ export class ManagementReview {
     const pending = this.#queue
       .catch(() => {})
       .then(async () => {
-        await this.get(record.proposal_id, record.input.proposal_sha256);
         const prior = await this.journal(record.proposal_id);
         if (
           prior?.status === "pending" &&
           !isDeepStrictEqual(prior.input, record.input)
         )
           throw new Error("原审核决定结果尚未确认，请先恢复。");
+        const view = await this.get(record.proposal_id, record.input.proposal_sha256);
+        if (record.input.decision === "approve" &&
+            ["hetu.work_changes.apply", "hetu.work_changes.restore"].includes(view.action)) {
+          const {documents, structure, resource_changes, restore} = view.work_change_review;
+          const affectedDocuments = restore?.documents ??
+            [...documents, ...(structure?.archive ?? []), ...(structure?.affected_documents ?? [])]
+              .map((document: any) => ({document_id: document.document_ref.document_id, title: document.title}));
+          for (const document of affectedDocuments) {
+            const id = document.document_id;
+            const buffer = await this.documentBuffer?.(id);
+            if (!buffer) continue;
+            const saved = data(await this.author("hetu.documents.get", { document_id: id }));
+            if (buffer.pending || buffer.content !== saved.content)
+              throw new Error(`「${document.title}」有未保存的改动。请保存后重新比较。`);
+          }
+          for (const change of resource_changes ?? []) {
+            if (change.before?.resource_ref)
+              await this.requireSavedResource?.(change.before.resource_ref.resource_id);
+          }
+          for (const resource of restore?.resources ?? [])
+            await this.requireSavedResource?.(resource.resource_id);
+        }
         await this.recovery.write(
           this.#file(record.proposal_id),
           record,
           1024 * 1024,
         );
         this.#check();
-        const result = await this.author(record.action, record.input);
+        const proposal = {proposal_id: record.proposal_id, proposal_sha256: record.input.proposal_sha256};
+        const result = view.work_change_review?.impact
+          ? await this.#authorReview(record.action, record.input, proposal)
+          : await this.author(record.action, record.input);
         record.status =
           result.status === "succeeded"
             ? "succeeded"
@@ -192,11 +292,15 @@ export class ManagementReview {
   async recover(id: string) {
     const record = await this.journal(id);
     if (!record) throw new Error("没有待恢复的审核决定。");
-    await this.get(id, record.input.proposal_sha256);
-    const result = await this.author("hetu.operations.get", {
+    const view = await this.get(id, record.input.proposal_sha256);
+    const input = {
       action: record.action,
       key: record.input.operation_key,
-    });
+    };
+    const result = view.work_change_review?.impact
+      ? await this.#authorReview("hetu.operations.get", input,
+          {proposal_id: id, proposal_sha256: record.input.proposal_sha256})
+      : await this.author("hetu.operations.get", input);
     this.#check();
     if (result.status === "succeeded") {
       const original = result.data.original_result;

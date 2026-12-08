@@ -6,7 +6,7 @@ import type { ManagedSkillInstall, SkillInstallPlan, SkillInstallReceipt, SkillI
   SkillProviderReceipt, SkillRemovalPlan, SkillShareEntry } from "../shared/skill-share.ts";
 import type { RecoveryStore } from "./recovery.ts";
 import type { SkillShareReception } from "./skill-share-reception.ts";
-import { withLocalStoreLock } from "./agent/attachment-store-lock.ts";
+import { withLocalStoreLock } from "./local-store-lock.ts";
 import { snapshotLocalSkill } from "./skill-install-local-copy.ts";
 import { observeSkillLink, placeProviderSkill, sameSkillLink, type ProviderSkillCopy, type ProviderSkillLink,
   type ProviderSkillPlacement } from "./skill-share-provider-placement.ts";

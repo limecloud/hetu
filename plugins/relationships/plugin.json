@@ -32,6 +32,7 @@
       {
         "kind": "relationships",
         "schema_version": "1",
+        "work_change_candidate_mode": "schema",
         "schema": {
           "type": "object",
           "additionalProperties": false,
@@ -121,6 +122,16 @@
             "object_id": {
               "type": "string",
               "pattern": "^ext_"
+            },
+            "baseline": {
+              "description": "已经读取的关系图修订。提供时按这一修订试算，并核验当前修订后保存。",
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["revision", "sha256"],
+              "properties": {
+                "revision": {"type": "integer", "minimum": 1},
+                "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"}
+              }
             },
             "operation_key": {
               "type": "string",

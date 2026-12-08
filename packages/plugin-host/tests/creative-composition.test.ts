@@ -62,10 +62,41 @@ test("两个专业工具共享固定正文，规划不改正式目录，卸载�
       const saved=(await invoke("hetu.extensions.objects.save",{kind:name,title:"雾港专业规划",schema_version:"1",content,source_refs:[source],expected_revision:0,expected_sha256:"",operation_key:"save-"+name})).result.data;
       assert.equal(saved.object.owner_plugin_id,pkg.manifest.id);assert.deepEqual(saved.object.source_refs,[source]);
       if(name==="relationships"){
-        assert.ok(capability.actions.some((action:any)=>action.id==="arrange"));
-        const arranged=await invoke("arrange",{object_id:saved.object.object_id,operation_key:"arrange-once"});
+        const action=capability.actions.find((action:any)=>action.id==="arrange");
+        assert.deepEqual(action.input_schema.properties.baseline.required,["revision","sha256"]);
+        const basis={revision:saved.object.revision,sha256:saved.sha256};
+        const input={object_id:saved.object.object_id,baseline:basis,operation_key:"arrange-once"};
+        const wrong=await invoke("arrange",{...input,baseline:{...basis,sha256:"0".repeat(64)},operation_key:"wrong-basis"});
+        assert.equal(wrong.result.error.code,"revision_conflict");
+        const arranged=await invoke("arrange",input);
         assert.equal(arranged.result.data.object.revision,2);
         assert.equal(arranged.result.data.object.content.nodes[0].x,150);
+        assert.deepEqual((await invoke("arrange",input)).result.data,arranged.result.data);
+        const keyMismatch=await invoke("arrange",{...input,baseline:{revision:2,sha256:arranged.result.data.sha256}});
+        assert.equal(keyMismatch.result.error.code,"idempotency_conflict");
+        const staleBasis=await invoke("arrange",{...input,operation_key:"stale-basis"});
+        assert.equal(staleBasis.result.error.code,"revision_conflict");
+        assert.equal((await invoke("hetu.extensions.objects.get",{object_id:saved.object.object_id})).result.data.sha256,arranged.result.data.sha256);
+        const legacy=await invoke("arrange",{object_id:saved.object.object_id,operation_key:"legacy-arrange"});
+        assert.equal(legacy.result.data.object.revision,3);
+
+        const cliInvoke=(action:string,args:object)=>{
+          const reply=spawnSync(path.join(root,"target/debug/hetu"),["--client","codex","--collaboration-dir",
+            collaboration,"call","hetu.plugins.invoke","--input","-","--json"],{
+            env,encoding:"utf8",input:JSON.stringify({...binding,capabilities_sha256:capability.capabilities_sha256,action,arguments:args}),
+          });
+          assert.equal(reply.status,0,reply.stdout+reply.stderr);
+          const result=JSON.parse(reply.stdout).data.result;
+          assert.equal(result.status,"succeeded",JSON.stringify(result));
+          return result.data;
+        };
+        assert.deepEqual(cliInvoke("arrange",input),arranged.result.data);
+        const graph={nodes:Array.from({length:1000},(_,i)=>({id:String(i),label:"人物"+i,x:0,y:0})),edges:[]};
+        const large=cliInvoke("hetu.extensions.objects.save",{kind:name,title:"大关系图",schema_version:"1",content:graph,expected_revision:0,expected_sha256:"",operation_key:"large-graph"});
+        const largeArranged=cliInvoke("arrange",{object_id:large.object.object_id,baseline:{revision:1,sha256:large.sha256},operation_key:"large-arrange"});
+        const positions=largeArranged.object.content.nodes.map((node:any)=>[node.x,node.y]);
+        assert.equal(new Set(positions.map((point:number[])=>point.join(","))).size,1000);
+        assert.ok(positions.every((point:number[])=>point.every(value=>value>=0&&value<=10000)));
       }
       bindings.push({pkg,binding,capability,saved});
     }

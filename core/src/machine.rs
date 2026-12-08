@@ -16,6 +16,12 @@ pub fn describe_action(action: &mut Value) {
         "effect":action["effect"],"author_only":action["author_only"],
         "model_content_and_cost_approval":action["name"]=="hetu.model_tasks.submit"});
     action["readiness"] = json!({"status":"not_checked","authority":"core_checks_each_request"});
+    if action["name"]
+        .as_str()
+        .is_some_and(|name| name.starts_with("hetu.work_changes.") || name == "hetu.documents.find_passages")
+    {
+        action["method_resource"] = crate::methods::work_change_method_reference();
+    }
 }
 
 fn catalog_identity(catalog: &Value) -> Result<String> {
@@ -290,7 +296,11 @@ pub fn recovery(result: &mut Value, action: &str, input: &Value) {
             }
             args["action"]=json!("hetu.extensions.operations.get");
             args["arguments"]=json!({"operation_key":input["arguments"]["operation_key"]});
-            if let Ok(raw)=serde_json_canonicalizer::to_vec(&json!({"action":input["action"],"input":input["arguments"]})) {
+            let mut invocation = json!({"action":input["action"],"input":input["arguments"]});
+            if input["prepare_work_change"] == true {
+                invocation["prepare_work_change"] = json!(true);
+            }
+            if let Ok(raw)=serde_json_canonicalizer::to_vec(&invocation) {
                 args["arguments"]["invocation_sha256"]=json!(digest(raw));
             }
             result["error"]["resolution"]=json!({"kind":"recover","action":action,"input":args,"retry":"query_original"});

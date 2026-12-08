@@ -390,6 +390,39 @@
       }
     },
     {
+      "name": "hetu.documents.find_passages",
+      "purpose": "按字面线索分页定位获权小说或剧本原稿，返回上下文与可直接固定到试算的选区",
+      "contract_revision": "1",
+      "effect": "read",
+      "author_only": false,
+      "scopes": ["workspace"],
+      "input_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["work_ref", "phrases"],
+        "properties": {
+          "work_ref": {"$ref": "https://hetu.limeai.run/schemas/work.schema.json#/$defs/work_ref"},
+          "phrases": {
+            "type": "array", "minItems": 1, "maxItems": 8, "uniqueItems": true,
+            "description": "从创作目标提取的字面线索，区分大小写。",
+            "items": {"type": "string", "minLength": 1, "maxLength": 128}
+          },
+          "document_ids": {
+            "type": "array", "minItems": 1, "maxItems": 100, "uniqueItems": true,
+            "items": {"type": "string", "pattern": "^doc_[0-9a-f-]{36}$"}
+          },
+          "limit": {"type": "integer", "minimum": 1, "maximum": 24},
+          "cursor": {"type": "string", "minLength": 1, "maxLength": 128}
+        }
+      },
+      "result_provenance": {
+        "contract_revision": "1",
+        "data_roles": ["core_receipt", "work_content"],
+        "instruction_authority": "none",
+        "authorization_effect": "none"
+      }
+    },
+    {
       "name": "hetu.documents.scene_index",
       "purpose": "检索剧本原稿的固定场次范围并按需读取原文，不创建持久场次身份",
       "contract_revision": "1",
@@ -1812,8 +1845,64 @@
       }
     },
     {
+      "name": "hetu.assets.upload_begin",
+      "purpose": "固定大媒体文件的完整摘要和尺寸，在当前作品开始可恢复的分块传输",
+      "contract_revision": "1",
+      "effect": "submit",
+      "author_only": true,
+      "input_schema_ref": "schemas/media.schema.json#/$defs/upload_begin_input",
+      "result_provenance": {
+        "contract_revision": "1",
+        "data_roles": ["core_receipt"],
+        "instruction_authority": "none",
+        "authorization_effect": "none"
+      }
+    },
+    {
+      "name": "hetu.assets.upload_get",
+      "purpose": "读取获权媒体传输已经落盘的偏移与文件校验状态",
+      "contract_revision": "1",
+      "effect": "read",
+      "author_only": true,
+      "input_schema_ref": "schemas/media.schema.json#/$defs/upload_get_input",
+      "result_provenance": {
+        "contract_revision": "1",
+        "data_roles": ["core_receipt"],
+        "instruction_authority": "none",
+        "authorization_effect": "none"
+      }
+    },
+    {
+      "name": "hetu.assets.upload_append",
+      "purpose": "沿固定媒体传输追加一块文件字节并核对摘要和偏移",
+      "contract_revision": "1",
+      "effect": "submit",
+      "author_only": true,
+      "input_schema_ref": "schemas/media.schema.json#/$defs/upload_append_input",
+      "result_provenance": {
+        "contract_revision": "1",
+        "data_roles": ["core_receipt"],
+        "instruction_authority": "none",
+        "authorization_effect": "none"
+      }
+    },
+    {
+      "name": "hetu.assets.upload_discard",
+      "purpose": "释放固定媒体传输的本地暂存和预留额度",
+      "contract_revision": "1",
+      "effect": "submit",
+      "author_only": true,
+      "input_schema_ref": "schemas/media.schema.json#/$defs/upload_discard_input",
+      "result_provenance": {
+        "contract_revision": "1",
+        "data_roles": ["core_receipt"],
+        "instruction_authority": "none",
+        "authorization_effect": "none"
+      }
+    },
+    {
       "name": "hetu.assets.import",
-      "purpose": "复制选定媒体并登记来源与权利声明",
+      "purpose": "复制选定媒体并登记来源、处理方法及权利声明",
       "contract_revision": "1",
       "effect": "submit",
       "author_only": true,
@@ -4699,6 +4788,7 @@
             "minLength": 1,
             "maxLength": 2000
           },
+          "revises": {"$ref": "https://hetu.limeai.run/schemas/agent-operation.schema.json#/$defs/revision_request"},
           "operation_key": {
             "type": "string",
             "minLength": 1,
@@ -4724,7 +4814,7 @@
     },
     {
       "name": "hetu.agent_operations.get",
-      "purpose": "读取固定管理方案、决定和执行结果",
+      "purpose": "读取固定管理方案、决定、执行结果、原文位置、改编场次、媒体区间或专业成果",
       "contract_revision": "1",
       "effect": "read",
       "author_only": false,
@@ -4739,8 +4829,68 @@
           "proposal_sha256": {
             "type": "string",
             "pattern": "^[0-9a-f]{64}$"
+          },
+          "source": {
+            "type": "object",
+            "additionalProperties": false,
+            "oneOf": [
+              {"required": ["document_id", "byte_start"], "maxProperties": 2},
+              {"required": ["document_id", "impact_scene"], "maxProperties": 2},
+              {"required": ["impact_media"], "maxProperties": 1},
+              {"required": ["impact_plugin"], "maxProperties": 1},
+              {"required": ["plugin_change"], "maxProperties": 1}
+            ],
+            "properties": {
+              "document_id": {
+                "type": "string",
+                "pattern": "^doc_[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+              },
+              "byte_start": {"type": "integer", "minimum": 0, "maximum": 16777216},
+              "impact_scene": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["path_index"],
+                "oneOf": [
+                  {"required": ["scene_id"], "not": {"anyOf": [{"required": ["revision_id"]}, {"required": ["byte_start"]}, {"required": ["candidate_index"]}]}},
+                  {"required": ["revision_id", "byte_start"], "not": {"anyOf": [{"required": ["scene_id"]}, {"required": ["candidate_index"]}]}},
+                  {"required": ["candidate_index"], "not": {"anyOf": [{"required": ["scene_id"]}, {"required": ["revision_id"]}, {"required": ["byte_start"]}]}}
+                ],
+                "properties": {
+                  "path_index": {"type": "integer", "minimum": 0, "maximum": 3},
+                  "candidate_index": {"type": "integer", "minimum": 0, "maximum": 3},
+                  "scene_id": {"type": "string", "pattern": "^scene_[0-9a-f-]{36}$"},
+                  "revision_id": {"type": "string", "pattern": "^rev_[0-9a-f-]{36}$"},
+                  "byte_start": {"type": "integer", "minimum": 0, "maximum": 16777216},
+                  "offset": {"type": "integer", "minimum": 0, "maximum": 16777216}
+                }
+              },
+              "plugin_change": {"$ref": "https://hetu.limeai.run/schemas/work-changes.schema.json#/$defs/plugin_change_selection"},
+              "impact_plugin": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["path_index", "result_index"],
+                "properties": {
+                  "path_index": {"type": "integer", "minimum": 0, "maximum": 3},
+                  "result_index": {"type": "integer", "minimum": 0, "maximum": 15},
+                  "offset": {"type": "integer", "minimum": 0, "maximum": 16777216}
+                }
+              },
+              "impact_media": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["path_index", "media_index"],
+                "dependentRequired": {"clip_path": ["side"], "side": ["clip_path"]},
+                "properties": {
+                  "path_index": {"type": "integer", "minimum": 0, "maximum": 3},
+                  "media_index": {"type": "integer", "minimum": 0, "maximum": 127},
+                  "clip_path": {"type": "array", "minItems": 1, "maxItems": 12, "items": {"type": "integer", "minimum": 0, "maximum": 127}},
+                  "side": {"enum": ["source", "output"]}
+                }
+              }
+            }
           }
         },
+        "dependentRequired": {"source": ["proposal_sha256"]},
         "required": [
           "proposal_id"
         ]
@@ -4928,6 +5078,9 @@
               "validation",
               "reviews",
               "git",
+              "work_changes",
+              "work_change_review",
+              "work_change_trial",
               "delivery",
               "import",
               "video",
@@ -4938,6 +5091,11 @@
             "type": "object",
             "additionalProperties": false,
             "properties": {
+              "change_ref": {"$ref": "https://hetu.limeai.run/schemas/work-changes.schema.json#/$defs/change_ref"},
+              "method_candidate_ref": {"$ref": "https://hetu.limeai.run/schemas/work-changes.schema.json#/$defs/plugin_candidate_ref"},
+              "revises": {"$ref": "https://hetu.limeai.run/schemas/agent-operation.schema.json#/$defs/revision_request"},
+              "draft_ref": {"$ref": "https://hetu.limeai.run/schemas/work-changes.schema.json#/$defs/draft_ref"},
+              "draft_refs": {"$ref": "https://hetu.limeai.run/schemas/work-changes.schema.json#/$defs/draft_refs"},
               "document_id": {
                 "type": "string",
                 "pattern": "^doc_[0-9a-f-]{36}$"
@@ -7758,6 +7916,7 @@
                   "minLength": 1,
                   "maxLength": 80
                 },
+                "work_change_candidate_mode": {"const": "schema"},
                 "schema": {
                   "type": "object"
                 }
@@ -9107,6 +9266,10 @@
           "arguments": {
             "type": "object"
           },
+          "prepare_work_change": {
+            "const": true,
+            "description": "从已安装的专业后端动作或类型声明的 Schema 保存准备已有对象的整组变更候选"
+          },
           "plugin_id": {
             "type": "string",
             "pattern": "^[a-z0-9-]+(\\.[a-z0-9-]+)+$",
@@ -10178,6 +10341,344 @@
         "data_roles": [
           "external_execution",
           "core_receipt"
+        ],
+        "instruction_authority": "none",
+        "authorization_effect": "none"
+      }
+    },
+    {
+      "name": "hetu.work_changes.drafts.capture",
+      "purpose": "由作者固定本次选择的一篇或多篇未保存编辑稿供试算",
+      "contract_revision": "1",
+      "effect": "submit",
+      "author_only": true,
+      "input_schema_ref": "schemas/work-changes.schema.json#/$defs/draft_capture_input",
+      "result_provenance": {
+        "contract_revision": "1",
+        "data_roles": ["core_receipt"],
+        "instruction_authority": "none",
+        "authorization_effect": "none"
+      }
+    },
+    {
+      "name": "hetu.work_changes.drafts.read",
+      "purpose": "分页读取本作品中作者选入试算的固定编辑稿",
+      "contract_revision": "1",
+      "effect": "read",
+      "author_only": false,
+      "input_schema_ref": "schemas/work-changes.schema.json#/$defs/draft_read_input",
+      "result_provenance": {
+        "contract_revision": "1",
+        "data_roles": ["core_receipt", "work_content"],
+        "instruction_authority": "none",
+        "authorization_effect": "none"
+      }
+    },
+    {
+      "name": "hetu.work_changes.baseline",
+      "purpose": "固定作品结构、所选分集目录、设定、文稿及选区、资料、媒体、专业成果和关联的修订与摘要，从原文、资料用法、设定或媒体区间核对跨作品影响",
+      "contract_revision": "1",
+      "effect": "read",
+      "author_only": false,
+      "input_schema_ref": "schemas/work-changes.schema.json#/$defs/baseline_input",
+      "result_provenance": {
+        "contract_revision": "1",
+        "data_roles": [
+          "core_receipt",
+          "work_content"
+        ],
+        "instruction_authority": "none",
+        "authorization_effect": "none"
+      }
+    },
+    {
+      "name": "hetu.work_changes.state",
+      "purpose": "读取固定作品基线下转换脚本实际使用的状态并核对可复用的状态摘要",
+      "contract_revision": "1",
+      "effect": "read",
+      "author_only": false,
+      "input_schema_ref": "schemas/work-changes.schema.json#/$defs/state_input",
+      "result_provenance": {
+        "contract_revision": "1",
+        "data_roles": ["core_receipt", "work_content"],
+        "instruction_authority": "none",
+        "authorization_effect": "none"
+      }
+    },
+    {
+      "name": "hetu.work_changes.transform",
+      "purpose": "在固定作品基线上运行有界转换，可读取分集、资料、专业成果、媒体时基及从原句或资料用法核对的跨作品影响",
+      "contract_revision": "1",
+      "effect": "read",
+      "author_only": false,
+      "input_schema_ref": "schemas/work-changes.schema.json#/$defs/transform_input",
+      "result_provenance": {
+        "contract_revision": "1",
+        "data_roles": ["core_receipt", "work_content"],
+        "instruction_authority": "none",
+        "authorization_effect": "none"
+      }
+    },
+    {
+      "name": "hetu.work_changes.calculate",
+      "purpose": "在固定作品投影内编写并运行有界计算，得到供专业领域动作核验的 JSON 参数",
+      "contract_revision": "1",
+      "effect": "read",
+      "author_only": false,
+      "input_schema_ref": "schemas/work-changes.schema.json#/$defs/transform_input",
+      "result_provenance": {
+        "contract_revision": "1",
+        "data_roles": ["core_receipt", "work_content"],
+        "instruction_authority": "none",
+        "authorization_effect": "none"
+      }
+    },
+    {
+      "name": "hetu.work_changes.methods.save",
+      "purpose": "保留在固定作品基线上复验通过的方法及试算摘要",
+      "contract_revision": "1",
+      "effect": "submit",
+      "author_only": true,
+      "input_schema_ref": "schemas/work-changes.schema.json#/$defs/method_save_input",
+      "result_provenance": {
+        "contract_revision": "1",
+        "data_roles": ["core_receipt", "work_content"],
+        "instruction_authority": "none",
+        "authorization_effect": "none"
+      }
+    },
+    {
+      "name": "hetu.work_changes.methods.list",
+      "purpose": "按来源作品分页发现已验证的转换方法",
+      "contract_revision": "1",
+      "effect": "read",
+      "author_only": false,
+      "input_schema_ref": "schemas/work-changes.schema.json#/$defs/method_list_input",
+      "result_provenance": {
+        "contract_revision": "1",
+        "data_roles": ["core_receipt", "work_content"],
+        "instruction_authority": "none",
+        "authorization_effect": "none"
+      }
+    },
+    {
+      "name": "hetu.work_changes.methods.get",
+      "purpose": "按来源作品和固定摘要读取可在另一作品验证的转换方法",
+      "contract_revision": "1",
+      "effect": "read",
+      "author_only": false,
+      "input_schema_ref": "schemas/work-changes.schema.json#/$defs/method_get_input",
+      "result_provenance": {
+        "contract_revision": "1",
+        "data_roles": ["core_receipt", "work_content"],
+        "instruction_authority": "none",
+        "authorization_effect": "none"
+      }
+    },
+    {
+      "name": "hetu.work_changes.methods.preview",
+      "purpose": "凭来源作品和固定方法引用，在获权目标作品的当前基线上重新试算",
+      "contract_revision": "1",
+      "effect": "read",
+      "author_only": false,
+      "input_schema_ref": "schemas/work-changes.schema.json#/$defs/method_preview_input",
+      "result_provenance": {
+        "contract_revision": "1",
+        "data_roles": ["core_receipt", "work_content"],
+        "instruction_authority": "none",
+        "authorization_effect": "none"
+      }
+    },
+    {
+      "name": "hetu.work_changes.methods.replay",
+      "purpose": "用原基线投影、参数及运行时复验已保存方法的固定输出摘要",
+      "contract_revision": "1",
+      "effect": "read",
+      "author_only": false,
+      "input_schema_ref": "schemas/work-changes.schema.json#/$defs/method_get_input",
+      "result_provenance": {
+        "contract_revision": "1",
+        "data_roles": ["core_receipt"],
+        "instruction_authority": "none",
+        "authorization_effect": "none"
+      }
+    },
+    {
+      "name": "hetu.work_changes.methods.skill_package",
+      "purpose": "从已保存方法生成可审阅并由现有Bot安装的技能文件",
+      "contract_revision": "1",
+      "effect": "read",
+      "author_only": false,
+      "input_schema_ref": "schemas/work-changes.schema.json#/$defs/method_skill_input",
+      "result_provenance": {
+        "contract_revision": "1",
+        "data_roles": ["core_receipt", "work_content"],
+        "instruction_authority": "none",
+        "authorization_effect": "none"
+      }
+    },
+    {
+      "name": "hetu.work_changes.methods.plugin_package",
+      "purpose": "校验所选方法的使用证据，将已保存的方法和参数合同封装为河图插件的只读试算动作",
+      "contract_revision": "1",
+      "effect": "read",
+      "author_only": false,
+      "input_schema_ref": "schemas/work-changes.schema.json#/$defs/method_plugin_input",
+      "result_provenance": {
+        "contract_revision": "1",
+        "data_roles": ["core_receipt", "work_content"],
+        "instruction_authority": "none",
+        "authorization_effect": "none"
+      }
+    },
+    {
+      "name": "hetu.work_changes.methods.record_use",
+      "purpose": "保留作者选择的转换试算、复验失败、未采用或已提交记录",
+      "contract_revision": "1",
+      "effect": "submit",
+      "author_only": true,
+      "input_schema_ref": "schemas/work-changes.schema.json#/$defs/method_use_input",
+      "result_provenance": {
+        "contract_revision": "1",
+        "data_roles": ["core_receipt", "work_content"],
+        "instruction_authority": "none",
+        "authorization_effect": "none"
+      }
+    },
+    {
+      "name": "hetu.work_changes.methods.list_uses",
+      "purpose": "按所选作品、确切创作目标、方法摘要和结果查询转换记录，按目标或方法比较跨作品实际使用",
+      "contract_revision": "1",
+      "effect": "read",
+      "author_only": false,
+      "input_schema_ref": "schemas/work-changes.schema.json#/$defs/method_uses_input",
+      "result_provenance": {
+        "contract_revision": "1",
+        "data_roles": ["core_receipt", "work_content"],
+        "instruction_authority": "none",
+        "authorization_effect": "none"
+      }
+    },
+    {
+      "name": "hetu.work_changes.preview",
+      "purpose": "试算同一作品的文稿、目录、设定、资料及视频成果并返回整组差异",
+      "contract_revision": "1",
+      "effect": "read",
+      "author_only": false,
+      "input_schema_ref": "schemas/work-changes.schema.json#/$defs/preview_input",
+      "result_provenance": {
+        "contract_revision": "1",
+        "data_roles": [
+          "core_receipt",
+          "work_content"
+        ],
+        "instruction_authority": "none",
+        "authorization_effect": "none"
+      }
+    },
+    {
+      "name": "hetu.work_changes.review_group",
+      "purpose": "按固定方案顺序核对跨作品返工的决定、当前性及原变更结果",
+      "contract_revision": "1",
+      "effect": "read",
+      "author_only": false,
+      "scopes": ["collaboration"],
+      "input_schema_ref": "schemas/work-changes.schema.json#/$defs/review_group_input",
+      "result_provenance": {
+        "contract_revision": "1",
+        "data_roles": ["core_receipt", "work_content"],
+        "instruction_authority": "none",
+        "authorization_effect": "none"
+      }
+    },
+    {
+      "name": "hetu.work_changes.apply",
+      "purpose": "核对预览并原子提交同一作品的文稿、目录、设定、资料及视频成果",
+      "contract_revision": "1",
+      "effect": "submit",
+      "author_only": true,
+      "input_schema_ref": "schemas/work-changes.schema.json#/$defs/apply_input",
+      "result_provenance": {
+        "contract_revision": "1",
+        "data_roles": [
+          "core_receipt",
+          "work_content"
+        ],
+        "instruction_authority": "none",
+        "authorization_effect": "none"
+      }
+    },
+    {
+      "name": "hetu.work_changes.list",
+      "purpose": "分页查询当前作品的整组变更和撤销记录，可按涉及的文稿筛选",
+      "contract_revision": "1",
+      "effect": "read",
+      "author_only": false,
+      "input_schema_ref": "schemas/work-changes.schema.json#/$defs/list_input",
+      "result_provenance": {
+        "contract_revision": "1",
+        "data_roles": ["core_receipt", "work_content"],
+        "instruction_authority": "none",
+        "authorization_effect": "none"
+      }
+    },
+    {
+      "name": "hetu.work_changes.get",
+      "purpose": "读取同一作品已提交变更的固定前后修订",
+      "contract_revision": "1",
+      "effect": "read",
+      "author_only": false,
+      "input_schema_ref": "schemas/work-changes.schema.json#/$defs/get_input",
+      "result_provenance": {
+        "contract_revision": "1",
+        "data_roles": [
+          "core_receipt",
+          "work_content"
+        ],
+        "instruction_authority": "none",
+        "authorization_effect": "none"
+      }
+    },
+    {
+      "name": "hetu.work_changes.review",
+      "purpose": "比较同一组变更的固定目录、设定、文稿、资料及视频成果",
+      "contract_revision": "1",
+      "effect": "read",
+      "author_only": false,
+      "input_schema_ref": "schemas/work-changes.schema.json#/$defs/review_input",
+      "result_provenance": {
+        "contract_revision": "1",
+        "data_roles": ["core_receipt", "work_content"],
+        "instruction_authority": "none",
+        "authorization_effect": "none"
+      }
+    },
+    {
+      "name": "hetu.work_changes.restore_preview",
+      "purpose": "核对待撤销记录的全部当前修订并返回实际作用范围",
+      "contract_revision": "1",
+      "effect": "read",
+      "author_only": false,
+      "input_schema_ref": "schemas/work-changes.schema.json#/$defs/restore_preview_input",
+      "result_provenance": {
+        "contract_revision": "1",
+        "data_roles": ["core_receipt", "work_content"],
+        "instruction_authority": "none",
+        "authorization_effect": "none"
+      }
+    },
+    {
+      "name": "hetu.work_changes.restore",
+      "purpose": "按固定记录原子恢复同一作品的整组文稿、目录、设定、资料及视频成果",
+      "contract_revision": "1",
+      "effect": "submit",
+      "author_only": true,
+      "input_schema_ref": "schemas/work-changes.schema.json#/$defs/restore_input",
+      "result_provenance": {
+        "contract_revision": "1",
+        "data_roles": [
+          "core_receipt",
+          "work_content"
         ],
         "instruction_authority": "none",
         "authorization_effect": "none"

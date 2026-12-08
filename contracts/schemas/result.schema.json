@@ -17,6 +17,21 @@
       "properties": {
         "code":{"type":"string","minLength":1},
         "message":{"type":"string","minLength":1},
+        "transform_diagnostic": {
+          "type": "object", "additionalProperties": false,
+          "properties": {
+            "phase": {"enum": ["baseline", "method", "compile", "execute", "output", "preview"]},
+            "reason": {"enum": [
+              "syntax_error", "unexpected_end", "missing_token", "unknown_variable", "unknown_property",
+              "unavailable_function", "unavailable_module", "type_mismatch", "out_of_bounds",
+              "read_only_input", "arithmetic_error", "execution_limit", "runtime_error"
+            ]},
+            "line": {"type": "integer", "minimum": 1},
+            "column": {"type": "integer", "minimum": 1}
+          },
+          "required": ["phase"],
+          "dependentRequired": {"column": ["line"]}
+        },
         "resolution":{"type":"object","additionalProperties":false,"properties":{"kind":{"enum":["read","request_decision","recover","correct_input"]},"action":{"type":"string"},"input":{"type":"object"},"retry":{"enum":["query_original","after_read","after_decision","correct_input","never"]}},"required":["kind"]}
       },"required":["code","message","resolution"]
     },

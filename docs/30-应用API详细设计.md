@@ -1,5 +1,238 @@
 # 应用 API 详细设计
 
+## 作品状态转换接口
+
+稳定 CLI 与 MCP 的 `hetu.collaboration.inspect` 为作品状态转换动作返回 `method_resource`。使用其中的 `action` 和 `input` 从同一运行时随包的作品管理工作法直接读取成组变更章节，按返回的字节范围和原摘要分页。工作法串起实际动作 Schema、所选状态投影、跨作品影响及专业插件的发现入口。规则以当前领域合同及 Core 的逐次校验为准。专业动作的参数、版本与可用范围继续从当前插件发现。
+
+从小说原文核对已登记的改编及制作关系时，`selection.impact[]` 可用 `registered_targets: {drama_work_ref, video_work_ref?}` 指定目标作品。Core 在各确切目标的关系目录查找活动关系，使用已登记场次、媒体和专业成果映射。无活动改编关系时返回 `no_adaptation_link`。有改编关系但无活动制作关系时，仍返回剧本核对结果，并在 `registered_targets.production_status` 标记 `missing`。同一对作品有多条活动关系时，调用方需使用明确的关系 ID。仍可选择要核对的剧本文稿和专业成果。提供视频目标时，媒体核对范围为该作品的活动分集媒体。
+
+自动查找范围由请求中的目标引用固定。即使关系尚未登记，回读、试算和提交仍须核对这些作品的精确授权。后续登记、解除或更新匹配关系时，原基线失效。
+
+稳定连接可在影响核对和成组管理方案中携带 `related_management_refs`。使用小说的精确授权发起请求，每条改编或制作关联的终点必须由当前客户端的独立精确作品授权覆盖。
+
+试算、准备方案、记录决定和执行逐次核对影响范围。执行在作品锁内核对固定方案、决定、当前基线及每个目标修订。方案只写入当前作品。 `agent_operations.get` 使用原方案中的固定关系和修订。使用 `operations.get` 或原操作键回读含跨作品证据的回执时，仍须提供有效的关联作品授权。关联授权只在本次请求中解析，方案、决定和回执仅保留已核验的业务证据。
+
+对涉及独立作品的一次返工，先给各作品准备自己的固定提交或撤销方案。稳定 CLI 与 MCP 用 `hetu.work_changes.review_group` 核对 2 至 8 项有序的 `{work_ref, proposal_id, proposal_sha256, related_work_refs?}`。至少涉及两个作品。每个作品和所列关联作品分别解析当前客户端的精确授权。返回 `group_sha256`、`completed_count` 和原序回读的各项状态。每项返回原方案引用、审核修订、当前性、到期状态及已提交的 `change_ref`，可继续在各作品打开原方案审阅。已执行的撤销项另返回指向原变更的 `restores`。执行回执未知时先回读原方案。旧方案因并发编辑失效时保留原结果，再按当前状态准备后续方案。需要撤销已提交项时使用该作品原 `change_ref` 准备独立撤销。
+
+组摘要绑定所列引用及顺序。回读逐项使用各工作区的当前状态，即使组摘要相同，各项状态也可变化。该查询只汇总原方案，决定和执行继续由各作品的原入口处理。任何作品或关联证据的授权不足都会拒绝整次查询。暂时无法回读的已授权项保留读取错误，按原方案继续查询。
+
+`resource_changes` 可以和正文、设定、目录及资料用法同组提交。每项用本组唯一的 `key` 表示结果。新增项提交 `content`，更新项另附固定 `resource_ref`，归档项附固定 `resource_ref` 与 `archive: true`。内容字段沿用普通资料入口。转换只可修改基线中所选的既有资料。资料用法可使用 `resource_ref: {result_key}` 指向同组新增或更新的活动资料，提交时绑定该事务实际保存的资料修订。
+
+撤销将已有资料恢复为新修订，将本组新增资料归档，并按原引用恢复用法。若恢复的活动用法原先引用本组恢复的同一份资料，则绑定恢复后的修订。新资料已被组外活动用法引用，或目标资料和用法已有后续修订时，整组停止恢复。
+
+先按当前作品和任务获取固定基线。能力发现提供当前合同、适用对象、领域限制及可执行示例。Agent 可以组合领域原语，也可以用当前引擎或任务运行环境计算新结果。计算输入只包含明确获权的固定内容，写入由 Core 执行。结果提供校验经过的项目、尚缺的依据和影响范围。
+
+长篇文稿可在 `selection.document_ids` 中选中文稿，同时在 `selection.document_ranges` 提供最多 48 个 `{document_id, byte_start, byte_end}`。同篇区间使用原稿绝对 UTF-8 字节坐标，须非空且互不重叠。选入编辑稿时使用相应固定草稿的坐标。Core 固定文稿完整修订和选定区间，仅把区间原文纳入脚本投影。指定区间的文稿用 `state.documents[].ranges` 提供各段的绝对坐标及 `content`，其他选中文稿继续提供全文 `content`。
+
+带文稿选区的基线限定本组参与补丁的文稿。指定选区的文稿每条补丁须完整落入一个区间，插入点可位于区间边界。结构化预览、Rhai 试算和正式提交共用这一校验。整篇文稿出现新修订时重新固定基线。已留存方法使用原投影复验。
+
+从正文选区发起试算时，`hetu.handoffs.get` 的 `work_change_trial` 对象携带 `work_ref`、`document_id`、`revision_id`、`byte_start`、`byte_end`，可选同一文稿的 `draft_ref`。Core 固定该区间的试算基线，并在 `fixed_refs` 返回 `kind: work_change_baseline`、`work_ref`、`baseline` 和 `read_action`。Agent 直接用附带的基线调用 `work_changes.state` 并按当前摘要试算。选区文字沿机器读取入口获取。
+
+| 首批动作 | 输入与结果 |
+| --- | --- |
+| `hetu.work_changes.baseline` | `work_ref`、包含选定 `document_ids`、`resource_ids`、`media_ids` 和 `work_link_ids` 的 `selection`。在同一读锁中固定作品结构、独立设定及所选对象的当前修订和摘要。返回覆盖范围，允许用 `expected_sha256` 对照已读基线。 |
+| `hetu.work_changes.state` | `work_ref` 与固定 `baseline`。返回转换脚本实际读取的 `state`、状态摘要 `state_sha256`、基线摘要及运行时。使用同一作品和关联读取授权。 |
+| `hetu.work_changes.transform` | `work_ref`、固定 `baseline`、`method` 和 JSON `parameters`。运行获权作品的临时转换，返回可直接用于预览及提交的 `change_input`、整组差异及方法、参数、输出摘要。试算只读。 |
+| `hetu.work_changes.calculate` | 接收与 `transform` 相同的固定输入，在同一有界运行时计算 JSON 对象，返回 `output` 与 `execution`。专业动作可把输出用作参数，由所属插件准备候选。 |
+| `hetu.work_changes.preview` | `work_ref` 与 `documents`。各文稿带 `document_ref` 和按原稿字节坐标排序的 `patches`。返回逐项原句、替换内容、结果摘要及 `preview_sha256`。预览只读。 |
+| `hetu.work_changes.apply` | 同一组输入、`preview_sha256`、`operation_key`。从正式基线重新试算，摘要一致后在同一 Core 事务保存涉及的领域修订、新变更记录和原回执。 |
+| `hetu.work_changes.list` | `work_ref`、可选 `document_id`、`limit` 和 `cursor`。分页查询同一作品的已提交变更及撤销记录，返回固定引用、涉及文稿及是否涉及目录和设定。 |
+| `hetu.work_changes.get` | `work_ref` 与固定 `change_ref`。核对作品、记录身份和摘要后读取同一组前后修订。 |
+| `hetu.work_changes.review` | `work_ref` 与固定 `change_ref`。读取历史比较的目录、设定和受影响文稿名称。用可选 `document_id`、`side` 与 `offset` 分段读其中一侧正文。 |
+| `hetu.work_changes.restore_preview` | `work_ref` 与固定 `change_ref`。按撤销用例试算所有受影响对象，返回原记录和涉及范围。 |
+| `hetu.work_changes.restore` | `work_ref`、原 `change_ref` 与新的 `operation_key`。所有对象当前修订仍等于原变更的后置修订时，在同一事务保存反向变更及原回执。 |
+
+专业撤销可使用 `hetu.agent_operations.prepare` 固定 `hetu.work_changes.restore` 的原记录及每个专业对象的逆向候选。方案返回恢复范围、目录和专业内容的前后比较。批准和执行逐次核对原后置修订、候选、活动包及素材。执行结果和未知状态通过原方案、原执行键查询。
+
+插件可在数据类型声明 `restore_archive_collections`。对这些按字符串 `id` 标识的顶层数组，逆向候选保留原前版的行与顺序，并依原后版顺序追加本组新增行，将其 `archived` 设为 `true`。Core 从原前后修订计算确切结果，核对其他内容与前版一致。归档行的素材索引沿原后版来源顺序校验。声明随候选摘要固定，并由当前活动包核验。
+
+正文补丁使用 `byte_start`、`byte_end`、`quote` 和 `replacement`。使用半开区间，同一文稿的区间有序且互不重叠。位置必须落在完整 UTF-8 字符边界，原句须与对应字节一致。相同文稿只出现一次，归档对象和参考稿只读。每组最多 24 篇，每篇最多 100 条补丁，预览输入最多 32 KiB，原正文与新正文各最多 16 MiB。读取基线和重复校验在作品锁内完成。正式正文批量维护沿现有 auto／confirm。采纳参考稿、定稿、认可媒体、外发和收费继续绑定原领域的作者决定。
+
+基线只返回固定引用和覆盖元数据。未选择的文稿、资料与媒体标为未覆盖。跨作品和无权对象拒绝，无法读取已选对象时返回原领域错误。基线摘要变化时返回当前固定引用及过期状态。正文预览可携带该读取返回的 `baseline`，提交同时检验其选择与摘要，防止未写入但参与推导的设定、目录或来源在审阅期间变化。
+
+编写转换前可用 `state` 读取实际投影。通过通用只读结果投影分页时，按 `/state` 下的 JSON Pointer 和 `expected_result_sha256` 核对每页。在 `transform` 携带 `expected_state_sha256` 可要求试算重新核对所读投影的规范 JSON 摘要。基线或授权变化时沿原校验重新读取。
+
+从创作目标定位正文时，`hetu.documents.find_passages` 在确切小说或剧本内检索已保存原稿。Agent 从目标提取人物、事件或原词变体，提交 `phrases` 中的 1 至 8 个字面线索，可用 `document_ids` 收窄范围。结果按当前卷章或分集顺序返回 UTF-8 字节坐标、原句、邻近上下文和固定文稿修订。匹配区分大小写。同一位置优先返回最长匹配，后续匹配从该段末尾继续。上下文供 Agent 判断命中与创作目标的关系。
+
+单页最多 24 个命中，正文扫描按文稿数和字节数分批。沿 `next_cursor` 继续到空值，空页也可能附有游标。`coverage` 给出选定文稿数和已扫完文稿数。游标绑定查询、当前已保存修订、目录和授权。相关版本变化后重新检索。所选命中的 `range` 可直接加入 `document_ranges`。它包含 `document_ref`，基线核对该引用与当前修订。需要更多上下文时可扩大同一固定修订内的区间。已保存原稿命中的固定引用与编辑中的草稿选区使用不同坐标来源。
+
+带基线的预览和固定管理方案另呈现 `coverage`，列表项表示选入并校验的依据。跨作品关系按已登记关系及作品修订计，章句到镜头的匹配须沿原领域证据核对。覆盖是基线的展现字段，原 `preview_sha256` 计算沿用既有字段，既有方法和管理方案仍可复验。
+
+设定预览和历史比较的 `canon.referenced_names` 可按 `before` 和 `after` 返回改动条目引用的设定名称。名称来自各自固定版本，按展示预算选取。原始引用保留在两侧条目中，名称属于审阅投影，沿用原 `preview_sha256`。
+
+小说基线可在 `selection.impact` 选择最多四条影响路径。每条固定已选文稿的 `document_ref` 及 UTF-8 字节区间，并提供 `adaptation_link_id`，可另选 `script_document_ids`、`script_plugins` 和 `production: {link_id, media_ids, plugin_objects}`。省略 `script_document_ids` 时读取改编项目内的分集剧本。指定制作关系并省略 `media_ids` 时读取该视频项目活动分集中的成果。每个目录最多自动核对 24 项，超限时要求明确选择对象。用空数组跳过该类对象。插件选择按 `owner_plugin_id` 和 `object_id`。读取使用当前工作区的跨作品范围，或由稳定连接提供当前客户端对各终点的 `related_management_refs`。每条关联校验关系类型、方向、两端固定修订及归档状态。作品断开关联后仍显示该路径已解除。返回值给出各类对象的核验范围。
+
+路径从改编骨架逐一核对原文修订、区间及引文，再以同版本剧本映射定位固定场次。媒体可直接引用该场次，或通过已登记剪辑区间继承来源。只有完整覆盖查询区间才标记全部已核对，各层同时返回登记区间与时基。剪辑工程中的变速及局部时间坐标继续由原工程核对。插件成果按登记的文稿修订或视频资产修订比对。返回 `impact`，转换可从 `state.impact` 读取。基线纳入选定下游项目、分集及结果的固定修订，预览和应用沿原范围重新核对。仅连接当前作品的 Agent 读取方案时看到授权状态，作者工作台核对方案归属及摘要后可读取完整证据。
+
+需要以剧本场次原文计算候选时，在含有 `impact` 的基线选择中设置 `include_impact_scene_details: true`。从 `state.impact_scene_details` 读取路径已定位的场次和显式提交的待核对场次。每项提供正确作品、文稿固定引用、原稿 UTF-8 区间、场次标题和原文。同一场次跨路径只展开一次，从 `state.impact` 判断其属于已登记映射还是待核对证据。内容计入 256 KiB 投影预算。重算基线须校验关联授权及影响证据，留存方法沿相同授权使用原投影复验。
+
+每条路径也可用 `resource_usage_id` 作为起点，由登记用法提供小说修订与字节范围。基线须选入该用法及其所属资料和文稿。返回的 `source.resource_usage` 给出资料原修订、标题、用法修订和用途。用法已归档或资料已升版时，路径分别返回 `resource_usage_archived` 或 `resource_revision_changed`，保留原来源以供核对。原著修订变化沿既有 `source_revision_changed` 处理。
+
+路径可改从 `canon_entity_ref` 起步。该引用使用资料关联中的实体结构，提供当前作品、设定身份、修订、摘要、实体类型及实体 ID。Core 在当前小说查找固定资料确实关联该实体的活动用法，再按登记的正文位置核对场次、镜头和专业成果。可用 `selection.document_ids`、`selection.resource_ids` 或 `selection.resource_usage_ids` 缩小查找范围。每条匹配用法返回一行，最多四行，与原场次、媒体和成果查看共用行索引。超限时缩小选入范围。自动找到的文稿用于核对，需修改时将文稿显式选入基线。
+
+`source.canon_entity` 保留设定名称、所查固定引用、当前设定及资料原先登记的引用。当前范围没有登记用法时返回 `no_registered_canon_usage`。所查设定或资料中的设定绑定落在旧版时返回 `canon_revision_changed`，保留旧证据供核对。用法只登记插入位置时返回 `resource_usage_without_span`，该行固定位置并提示补充原文区间。实体匹配依据登记的身份和修订。基线摘要绑定查询范围及证据，固定管理方案保留试算时的证据。
+
+同一设定可按 `canon_source: "registered_scene"` 直接核对已选改编剧本的骨架。省略该字段或填写 `resource_usage` 时沿资料用法核对。两种证据可分别选入同一基线。直查场次使用骨架已登记的人物及地点引用，核对固定骨架所用设定身份，再定位固定剧本场次。场次保留登记来源及骨架使用的设定修订。查询设定或匹配场次的骨架修订过期时，保留证据并提示重新核对。其他实体类型仍可沿资料用法核对。
+
+视频基线使用 `selection.impact[].media_origin: {media_ref, range?, production_link_id}` 反查上游。起点是当前视频作品已登记的固定成果。区间使用该成果的时基，省略时核对整段。制作关联从视频反查剧本，再可通过同层 `adaptation_link_id` 反查小说。稳定连接须提供同工作区内所查上游作品的精确授权。解除的关联会标记停止环节。基线保留请求版本及当前版本，历史素材仍可查看。
+
+反查保留与所选区间相交的每条登记。每一级沿完整的登记源片区间读取，并保留本版实际重叠区间。尚未完整追到场次的区间使用对应视频的时基。局部重叠只证明该登记参与所选区间，变速后逐帧对应由原剪辑工程核对。场次按固定剧本版本和确切范围读取。小说证据来自与该版剧本匹配的已登记骨架，包含固定原文修订和字节范围。没有映射、关联到其他作品、场次升版、原著升版等情况分别展示。
+
+通过活动制作关系反查时，可在同层使用 `script_plugins` 选择剧本作品的专业成果，或设置 `discover_plugin_objects: true` 从其专业目录查找。仅以实际追到的场次文稿修订及摘要匹配登记来源。待核对场次继续独立呈现。匹配结果可按相同的全文或字段投影合同读取，关联解除后停止专业成果查找。
+
+指定 `discover_plugin_objects: true` 时，对未明确列出插件对象的改编或制作项目，从现有专业成果目录核对至多八项。超限时改为明确选择对象。显式数组优先，空数组跳过该项目的专业成果。返回的 `plugin_scope` 标明各项目的核验方式，`no_match` 表示已查成果缺少与本路径相匹配的登记来源。目录核验纳入基线摘要。
+
+制作项目的专业成果按固定素材修订匹配所选媒体及其可追溯的复用源片。只选最终剪辑时，沿已登记且相交的区间继续核对原素材，使用素材身份、修订和摘要匹配。路径上任一级只有部分区间可追溯时，该匹配记为 `partially_registered`。存在完整匹配路径时标记为 `registered`。两种状态都保留实际匹配的固定来源。
+
+需要用专业工程内容计算候选时，在选定的 `impact` 路径上同时设置 `selection.include_impact_plugin_details: true`。状态读取和试算通过 `state.impact_plugin_details` 提供已完整或部分匹配的工程内容、Schema 版本和原登记来源。每项 `object_ref` 包含所属作品、Owner、对象、修订及摘要。同一固定工程在多条路径中只展开一次，路径覆盖仍从 `state.impact` 读取。沿原路径核对全部关联授权。工程升版后旧基线需要重新固定，留存方法仍沿原授权复验已保存的投影。展开内容计入现有 256 KiB 投影预算。
+
+对大型关联工程使用 `selection.impact_plugin_fields`，一次选择 1 至 64 个字段。每项填写 `work_ref`、`owner_plugin_id`、`object_id` 及相对于专业 `content` 的非空 JSON Pointer `path`，例如 `/clips/0/end_tick`。基线继续固定整份工程的修订和摘要。状态中只展开所选工程，按 `fields: [{path, value}]` 返回所选字段，并保留固定引用和登记来源。此选择与全文展开互斥。字段必须来自已有匹配的工程，多个路径可引用同一固定修订。若同一对象匹配了不同修订，先缩小影响路径再固定字段。找不到匹配或字段时拒绝读取，旧基线遇到工程升版时返回 `revision_conflict`。
+
+影响路径证据另受 24 KiB 预算约束。专业目录自动发现超出路径预算时，先缩小路径、场次、媒体或专业对象的选择，再按字段读取工程内容。
+
+通过 `agent_operations.get` 的 `source` 可读取该方案已经列出的剧本场次。传入方案摘要、`document_id` 和 `impact_scene: {path_index, scene_id, offset?}`。Core 从固定方案取剧本作品、原修订及场次范围，按原场次字节分页。该查询沿原跨作品读取范围，独立作品连接只读取自己的证据。
+
+视频反查的场次如果没有骨架 ID，在同一 `impact_scene` 选择器填写固定场次的 `revision_id` 和 `byte_start`。视频反查的 `impact_media` 直接读所选区间。打开分支时，源片侧读取完整登记源片区间，本版侧读取该分支与查询的重叠区间。
+
+读取方案中已登记的媒体时，传入 `source: {impact_media: {path_index, media_index, clip_path?, side?}}`。索引从零开始，`clip_path` 沿复用层级定位，`side` 选择 `source` 或 `output`，两者一同提供。完整匹配可定位整段。部分匹配须定位登记的片段。Core 按方案固定的视频作品和媒体修订回读素材、时基及区间，继续核对原跨作品权限。工作面凭该结果打开临时播放流，收起后释放。部分匹配展示的是登记的复用区间，覆盖状态随证据显示。
+
+通过 `source: {impact_plugin: {path_index, result_index, offset?}}` 读取方案里匹配的专业成果，沿原方案摘要和跨作品授权核对固定作品、Owner、对象、修订、内容摘要和匹配来源。索引从零开始。结果返回成果身份、覆盖状态、匹配的来源名称及成果内容的 UTF-8 分页，后续页使用返回的字节偏移。保留成果直接从原记录读取，插件停用后仍可回读。
+
+同组可提交 `structure`。指定原作品结构 `expected.revision` 和 `expected.sha256`，给出小说章节或剧本、视频分集的完整新顺序 `order`。目录身份及正文绑定保持原义，小说沿现有卷章顺序规则校验。预览展示前后顺序，提交与正文共享同一事务。撤销时目录和全部文稿都须匹配本次提交后的修订。
+
+调整小说目录可用 `structure.novel` 表达完整目标状态。`novel.volumes` 按最终顺序列出卷，`novel.chapters` 按最终顺序列出章节，每项固定 `volume_id`（未分卷用 null）及已有 `chapter_id` 或新章 `title`。所有移出目录的章节须在 `novel.archive` 中提供固定正文引用。新章通过正式章节用例创建为空稿。目录、章节归档、正文补丁及设定成组提交。撤销恢复原卷章顺序及归档状态，新增章节成为归档稿。归档目标的正文已有后续改动时，整组停止。预览与历史呈现卷和章节的前后归属。
+
+剧本和视频可用 `structure.episodes` 提交完整目标目录。已有分集包含 `episode_id`、`revision`、`sha256` 与目标 `archived`。切换剧本分集归档状态时须提供 `document_ref`，同组内该稿保持原修订。用 `new_episode` 在目标位置新增分集。共用字段为 `title`，剧本另填 `language_tag` 和可选 `plan`，视频另填 `brief`。新增剧本生成空白 Fountain 文稿。预览显示将新增的分集、资料、顺序和归档状态，提交回执分配正式身份。撤销恢复原有分集的顺序和状态，并把本次新增的分集移至目录末尾归档。新增剧本已有后续编辑、分集资料已更新或新增视频分集已有媒体时，整组撤销停止。归档保留原分集及稿件身份，以便回读和恢复。每次仅选择 `order`、`novel` 或 `episodes` 其中一种目录表达。
+
+选择 `include_episode_directory` 后，基线的 `references.episode_directory` 和试算的 `state.episode_directory` 返回按当前次序排列的分集固定引用、名称及归档状态，剧本另提供文稿固定引用。按现有结果合同构造 `structure.episodes` 时选取规定字段即可。目录或分集修改后，绑定旧摘要的试算停止。
+
+选择 `plugin_objects` 时，每项填写 `owner_plugin_id` 和 `object_id`。基线核对当前作品归属并固定对象修订与摘要。试算的 `state.plugin_objects` 按固定修订返回名称、类型、Schema 版本、对象内容及原登记来源 `source_refs`。转换可将来源修订与当前选定对象比较。选择范围来自当前作品保留成果。读取沿宿主的保留成果记录执行，插件停用后仍可使用固定成果。对象更新使原基线过期。插件写入继续走插件的专业动作。
+
+视频作品的 `media_changes` 可与目录、设定和资料成组提交。每条填写当前 `media_ref`，可修改名称、字幕轨和镜头来源映射。轨道和映射数组表达完整目标，空数组表示移除该项，省略字段沿用原值。转换脚本只可写入 `selection.media_ids` 固定的媒体。预览固定受影响分集、媒体和素材，并沿视频成果校验核对字幕资产、来源片段及前后区间。目标分集须处于活动状态。已经绑定剧本返工任务的媒体修改镜头映射时，继续校验原场次和返工意见。提交及逆向操作都推进同一媒体身份的新修订，原字节、时基、用途和返工来源随版本留存。前版的媒体选用、认可和意见均沿原固定引用读取。
+
+外部工具处理已登记素材时，Agent 可用 `hetu.assets.read_blob` 按固定引用分段读取，核对原文件摘要后在当前执行环境完成处理。沿 `hetu.assets.import` 登记确切输出字节及 `derivation`。提供 `derivation.method` 时，填写实际工具版本和无凭据、无本机绝对路径的源码或参数原文，以原样 UTF-8 字节计算 `method_sha256`。Core 核对来源归属、固定输入、输出字节及方法摘要，并随素材修订保存证据。授权客户端按原素材修订读取源码、版本和来源，由当前执行环境另行复验。工作台按静态文本显示处理方法。工具版本和执行过程由提交方报告，复跑结果用实际媒体另验。交付时重新核验所有派生来源的固定权利及当前权利。
+
+大文件由 `hetu.assets.upload_begin` 固定当前作品、文件名、完整 SHA-256 和字节数。单文件最多 2 GiB，每个工作区的暂存总额为 4 GiB，最多 32 个进行中或已验收的暂存。用 `upload_append` 提交 512 KiB 分块及各块摘要，尾块使用剩余长度。每块按原操作键重试，重连通过 `upload_get` 读取已落盘偏移。尾块写入后流式校验总长、完整摘要和媒体格式，返回固定 `upload_ref` 供 `assets.inspect` 和 `assets.import` 的 `staged_source` 使用。
+
+暂存身份绑定创建时的连接与作品。confirm 模式通过现有管理方案开始一次固定传输，随后按该传输的既定文件、偏移和连接继续分块上传。素材正式导入沿原导入方案审批，批准的预览固定暂存引用与完整文件摘要。完成正式导入或放弃传输后，可沿同一身份调用 `upload_discard` 释放暂存额度。正式素材通过受管文件和领域回执继续使用。
+
+分块写入与尾块核验期间收到取消时，已落盘的分块字节可以由原偏移和摘要重新确认。传输状态和已确认偏移以原回执为准。释放暂存将文件清理、预留额度、传输状态和回执纳入同一可恢复事务。重开工作区先完成已有事务，再返回可见状态。
+
+处理当前素材时，在 `derivation` 设置 `require_current_sources: true`，并固定实际使用的 `asset_refs`。Core 在准备导入、执行导入及替换视频成果时核对这些直接来源仍是当前修订。出现新修订后回读当前素材和原操作，根据实际差异重新准备。需要以历史修订为依据时可省略此字段。无论哪种情况，都按固定来源保留派生历史。
+
+导入后的派生素材可作为整组试算的依据。基线选入 `media_ids` 和 `derived_asset_refs`，脚本从 `state.derived_assets` 读取已核验的引用、文件摘要及派生依据。输出的 `media_changes[].replacement_asset_ref` 须来自该基线，且直接来源包含该视频成果原素材。省略 `replacement_timing` 时沿用原流索引、时基和时长。审阅面可播放原片与候选，查看处理工具及方法摘要。
+
+剪短、变速或重排后，提交方解码核对输出，填写 `replacement_timing: {stream_index, time_base, duration_ticks}`，同时提交按新时间坐标编排的完整 `clip_mappings` 与 `caption_tracks`。镜头映射至少一项，两端区间分别按来源固定媒体和新视频时长校验，映射来源素材须出现在派生记录的直接来源中。无字幕用空列表。若前版已定位返工意见的输出范围，同时提供 `feedback_output_range`，可填新范围或以 null 表示本版未定位。前后时长及变更后的意见落点在审阅面可见。时基与时长仍由提交方报告。正式提交和撤销将素材、时基、区间及字幕随同一成果的新修订写入。
+
+同组可提交 `canon`。使用设定集固定引用 `expected` 与现有设定 `typed_changes`，按所属作品校验实体、关系及已保存原文引用。预览逐项列出变更实体及前后值。提交校验设定锁和当前修订，与正文及目录共同落盘。撤销读取原设定历史并创建新修订，沿用当前设定锁和递增的规则修订。任一同组对象出现后续变更时整组停止。
+
+同组可提交最多 24 条 `resource_usages`。每条提供固定 `resource_ref`、`target_ref`、用途 `role` 和目标归档状态 `archived`。修改原用法时另传 `usage_id` 与 `expected: {revision, sha256}`。新建活动用法省略这两个字段。同一用法每组仅出现一次，资料与文稿都须属于当前作品。正文位置包含 `document_id`、`byte_start`、`byte_end` 和 `quote`。指向已保存稿时带 `revision_id`。指向本组改完的正文时带 `result_sha256`，按补丁执行后的字节坐标填写。Rhai 可用 `sha256(result_text)` 计算结果正文的 UTF-8 摘要。Core 核对原句和结果摘要，提交时用同一事务生成的真实修订替换临时引用。试算输出的文稿与资料必须选入基线，更新的用法须来自 `state.resource_usages` 的固定记录。
+
+基线可通过 `resource_usage_ids` 明确固定已有用法，包括归档记录，并同时选入其资料和文稿。试算从 `state.resource_usages` 读取这些记录。撤销时核对用法后置修订。新建用法转为归档，其他用法恢复原状态。若原用法指向同组撤销所恢复的正文，活动用法跟随该正文的新修订，历史引用保留。已执行记录通过原用法修订回读前后用途、资料及原句。预览与历史在同一审阅页呈现。
+
+临时转换采用版本固定的 Rhai，`method` 提供 `runtime` 与 `source`。同一读锁内核对基线和选定对象，脚本可读取 `state.documents` 中的已保存文稿、`state.structure` 中的目录顺序和 `state.canon` 中的设定，`state.resources` 与 `state.media` 提供固定引用。脚本仅接收该投影及 `parameters`，运行时提供有界纯计算，包括 UTF-8 字节长度。脚本结果使用 `documents`、`structure` 和 `canon` 的现有差异合同，文稿目标须出现在选定基线。稳定 CLI 与 MCP 可用精确作品授权调用结构化 `work_changes.preview` 或 `work_changes.transform`。两条路径共用预览及写入校验，需要关联来源时一并核对所选终点的当前授权。方法源码及运行时构成可携带的方法，`expected_method_sha256` 可核对复用的固定版本。跨作品运行须重新固定目标作品和新参数。
+
+需要临时计算专业动作参数时，用 `selection.plugin_objects` 选中当前作品的工程，读取 `state.plugin_objects` 并把状态摘要传给 `calculate` 的 `expected_state_sha256`。计算只接收固定投影和参数，返回最多 32 KiB 的 JSON 对象及执行摘要。专业操作的后续步骤是发现活动包和动作 Schema，按原工程修订和摘要提交参数给 `plugins.invoke`，启用 `prepare_work_change`，再将返回的候选引用选入新基线以试算整组变更。插件核对参数类型、原工程版本、时间线、素材和领域规则。计算输出的摘要用于复核中间结果。方法留存、采用及撤销继续使用已校验的整组预览和正式变更记录。
+
+大型对象使用 `selection.plugin_object_fields`，逐项指定已选 `owner_plugin_id`、`object_id` 及 `path`（相对于专业 `content` 的非空 JSON Pointer）。本次状态对这些对象返回 `fields: [{path, value}]`，覆盖记录包含字段数量及部分投影对象数量。全部对象修订和摘要继续固定，字段不存在或原修订变化时拒绝。对于声明 `work_change_candidate_mode: schema` 的类型，公共保存的 `content_patches: [{path, before, after}]` 可以替换原状态中存在的独立字段。与完整 `content` 互斥。按原修订及摘要核对全部原值和非重叠路径，形成完整新内容，再校验 1 MiB 内容预算、类型 Schema、来源和事务。候选及撤销继续使用原公共保存合同。
+
+通过稳定 MCP 取得的大预览保留 `data.preview.preview_sha256`。`data.response.complete=false` 时，使用原动作、原输入及返回的 `view` 参数分页读取。预览摘要用于固定差异和提交，续页的 `expected_result_sha256` 用于核对完整回包。带草稿的预览仍以原 `draft_only` 值标明适用范围。
+
+转换失败回包可含 `error.transform_diagnostic`。其中 `phase` 表示固定依据、方法校验、编译、运行、输出或领域预览。编译和运行错误附带稳定的 `reason` 及运行时能定位的一基行列。诊断采用固定提示，脚本值和自定义抛出的文本不进入回包。Agent 可按回包修正方法，或在依据变化后重新选取固定基线。经作者选择保留的失败记录由 Core 复验，并随 `evidence` 保存诊断。
+
+Agent 可先经专业插件的 `prepare_work_change` 生成多个待选候选，再把固定引用放入基线的 `selection.plugin_candidates`。Core 核对当前作品、候选摘要、原对象修订、素材和插件包，在 `state.plugin_candidates` 提供同一审阅合同下的字段差异、缩略标记和固定引用。基线可含同一专业对象的多个备选，转换输出的 `plugin_candidates` 只能引用这批输入，最终每个专业对象只可选一个。Agent 可沿原插件操作分页读取完整候选。试算与正式提交共用既有专业审核，正式应用前再核验当前对象、素材和插件包。独立桌面与 MCP App 在「固定依据」显示本次备选范围，在专业工程差异中展示将应用的结果。
+
+作者在文稿工作面选择「用未保存稿试算」时，可信作者入口使用 `hetu.work_changes.drafts.capture` 固定当前编辑内容、正式基线 `document_ref` 及原操作键。快照按作品和摘要读取，单稿最多 128 KiB。交接仅包含固定引用。通过 `drafts.read` 分页读取快照及其正式基线当前性。使用 `baseline.selection.draft_refs` 时，所选草稿必须属于同时选中的文稿，每篇只选一份，且正式基线仍有效。草稿替换 `state.documents` 对应文稿的试算文本，并附 `draft_ref`。这组转换返回 `draft_only: true` 和可审阅差异。应用和普通提交预览拒绝草稿基线。保存后从当前正式修订重新固定基线并试算。
+
+多稿提交使用同一可信入口的 `documents: [{document_ref, content}]` 和一个操作键。Core 在同一事务校验各稿正式基线，分配固定草稿引用并返回 `drafts`。一组最多 24 篇，提交内容沿试算的 256 KiB 输入预算。交接可携带 `object_ref.draft_refs`，按原顺序核对各稿归属、正式修订和重复文稿。Agent 从每项 `fixed_refs` 取得文稿身份，以同一批资料固定试算基线。单稿交接继续接受原 `document_id`、`revision_id` 与 `draft_ref`。
+
+需读取资料正文、媒体时基和已登记的资料用法时，在基线的 `selection` 中设置 `include_source_details: true`。基线同时固定所选资料与所选文稿之间未归档的资料使用记录，至多 128 条，覆盖范围列出匹配数量。脚本使用 `state.resource_details` 读取资料名称、分类、正文、标签和设定关联，使用 `state.media_details` 读取固定分集身份、素材引用、流索引、时基、时长、镜头映射和字幕轨引用。媒体字节和工程对象沿原领域入口处理。用法详见 `state.resource_usages`，历史关联会标记它的资料或原文修订是否偏离当前基线。所选对象或纳入的关联变化后，旧基线停止试算和提交。参与计算的整个状态最多 256 KiB，超限时缩小来源范围重新固定。方法登记回执的 `execution.source_details` 指明这次试算用了详细来源。
+
+可用 `work_link_ids` 固定当前作品明确选择的跨作品关系。脚本从 `state.work_links` 读取关系修订、方向、类型、归档状态与两端已登记的固定作品修订。覆盖级别为 `work_revision`。原著章句、改编场次和剪辑片段的对应关系继续沿原领域证据读取。已选关联解除、恢复或更新依据时，旧基线过期。另一端的固定资料沿 `hetu.work_links.get` 的原授权规则读取。
+
+作者需要在工作台审阅时，Agent 可用 `hetu.agent_operations.prepare` 保存固定的 `hetu.work_changes.apply` 方案。方案保留原预览与所有依赖的固定基线。桌面和 MCP App 的「管理方案」呈现相同差异，沿既有批准及原方案接续。已批方案仍核验只读依据和写入目标。已执行结果保留 `change_ref`，可交给当前 Agent 准备按原变更撤销。
+
+`hetu.agent_operations.get` 可选返回 `review_decision`。它记录针对原方案的明确批准或拒绝、记录时间，以及来源为作者工作面或 Agent 会话。只有明确登记决定才生成该字段，自动执行、批量导入授权及旧历史可能只有执行状态。会话决定由原 Agent 如实记录，`review_decision` 的简要投影省略授权资料和谈话内容。
+
+`hetu.agent_operations.get` 携带确切方案摘要及 `source: {document_id, byte_start}` 时，读取该方案中对应正文补丁的固定原文。Core 由方案解析文稿修订及字节终点，核对归属、修订摘要与原句，返回原句、前后各至多 384 字节的 UTF-8 上下文、上下文范围及全文字节数。空选区保留确切插入位置。源文稿已有后续修订时仍读取原修订。未选入方案的文稿或位置分别拒绝。
+
+从整组改动返工时，作者在原方案填写意见。页面交接带 `revises: {proposal_id, proposal_sha256, note}`，Core 核对原方案及作品。Agent 用当前基线重新试算，再调用 `hetu.agent_operations.prepare` 并携带同一个 `revises`。新方案可回查原方案及本次意见，进入独立待审状态。
+
+作者工作台的「对照方法使用」复用 `hetu.work_changes.methods.list_uses` 的确切目标、方法和分页合同。可信宿主仅为作者所选的附加作品解析创作库登记，通过私有 App Server 用例按固定作品身份只读查询。CLI 和独立 MCP 继续为每部附加作品提供当前精确授权。
+
+接续固化时，作者宿主按原作品、目标及所选的一至八种方法一次重新读取带证据的汇总。每种方法的摘要均一致才准备交接。固定交接中的 `methods` 分别携带各方法的统计和代表应用。Agent 使用各作品当前授权回读，再按原方法复验，向作者解释差异和可复用范围。
+
+作者工作台可按记录发起原试算复验。可信宿主接收当前作品、对照范围、记录所属作品及确切使用引用。Core 回读该记录绑定的留存方法，校验原试算所需的关联终点，并以原快照运行现有 `methods.replay` 用例。结果返回执行摘要、方法引用、原预览摘要及记录目标。固化交接可携带每种所选方法最近一次复验的使用引用。宿主用原引用复验并核对所选方法和目标，交接中的 `replays` 以本次核验结果为准。
+
+片段意见可附 `revises.video_clip`，包含原专业候选摘要和 `clip: {side, edit_id, clip_id}`。页面交接及新版准备均在原方案的固定工程中核对片段。Agent 可把该引用传给 `agent_operations.get` 的 `source.plugin_change`，取得原工程中的剪辑名称、源区间、输出区间、时基和固定素材引用。变更历史也可按同一选择器读取实际提交前后的片段。
+
+可从 `list` 找到直接提交的变更、管理方案的执行结果及各次撤销。指定 `document_id` 可定位涉及同一文稿的整组操作。列表变化会使同查询的旧游标失效。用列表中的固定引用进入 `get` 或 `restore`，后者另核对所有目标的当前修订。
+
+历史详情先校验原记录。文稿读取要求目标属于该记录，返回原修订、内容摘要和 UTF-8 字节范围，每页最多 24 KiB。目录与设定从成组记录的前后引用读取。工作台用显式撤销先预查当前范围，确认后直接走可信作者入口和 `restore-<change_id>`，重开可按原键回读。提交时 Core 再次核对目标修订，工作台复查恢复稿。
+
+作者选择保留试算过的方法时，用 `hetu.work_changes.methods.save` 提交原试算输入 `transform`、本次预览的 `preview_sha256`、方法名 `title` 和原操作键。Core 重跑并核对预览，登记不可变方法及验证摘要。此动作沿 auto／confirm，持久写入方法记录。随后按来源作品用 `hetu.work_changes.methods.list` 发现条目，凭固定 `method_ref` 使用 `hetu.work_changes.methods.get` 回读源码。
+
+`hetu.work_changes.methods.preview` 接受目标 `work_ref`、目标 `baseline`、本次 `parameters` 及 `source: {work_ref, method_ref}`。Core 核对固定记录及其中的源码摘要，以目标作品当前有效的基线重新试算。结果包括固定方法来源及与 `transform` 相同的目标差异和执行摘要。基线已过期时重新固定目标输入。正式变更沿返回的 `change_input` 及预览摘要提交，采用未保存稿的预览继续适用只读限制。
+
+留存的专业计算同样使用 `methods.preview`，返回 `calculate` 格式的 `output` 和 `execution`，另附试算时核验的 `professional` 动作与插件版本。目标作品须重新选择工程和参数。随后发现目标工程适用的插件能力，以新操作键准备候选并按本次预览审阅提交。原方法复验使用历史投影及原计算摘要。
+
+同作品通过当前连接读取方法。在稳定 CLI／MCP 连接中跨作品试算时，`management_ref` 绑定目标作品，`method_management_ref` 绑定来源作品。两个精确作品可分别位于不同工作区。方法来源授权仅在试算请求内使用，返回结果和分页恢复提示只保留固定的业务来源或原请求摘要。直接连接工作区时可读取当前连接有权访问的同工作区方法。若目标基线包含跨作品影响，继续按目标基线携带该试算所需的 `related_management_refs`。
+
+稳定连接使用来源作品的精确授权留存方法。涉及跨作品影响时，在 `methods.save`、准备固定方案及接续审批、提交和原回执的请求中提供当前 `related_management_refs`。auto 按作者的留存指令直接执行，confirm 使用 `agent_operations.prepare` 固定方法、原试算和差异，再按会话决定执行。审阅期间所选依据升版会使旧方案过期。方法目录、源码以及 Skill 打包归来源作品，复验所需的原投影沿其固定关联授权核验。
+
+`hetu.work_changes.methods.replay` 使用与 `methods.get` 相同的来源作品和方法引用。读取原投影、参数及基线，沿原运行时编译执行，校验候选结构和全部执行摘要。原投影包含跨作品影响时，稳定连接使用 `related_management_refs` 核对原投影各终点的当前授权，工作区连接继续核对跨作品读取范围。结果返回复现状态、原预览摘要及复验的运行摘要。转到现行版本应用仍需重新固定当前基线并通过正式预览。缺失历史投影、摘要错配及运行时不兼容分别报告。
+
+作者要求保留实际使用情况时，`hetu.work_changes.methods.record_use` 沿 auto／confirm 写入当前作品。每次写入都携带 `work_ref` 和原 `operation_key`，并指定以下一种依据。
+
+稳定连接使用当前作品的精确授权。auto 按作者的留存指令直接登记，confirm 以登记动作为固定管理方案目标准备、决定和提交。跨作品试算与失败沿原基线核验关联终点。未采用和正式应用沿原试算记录核验已记录的关联终点。旧记录继续提供已保存的摘要。决定、提交及原回执查询使用当前有效的 `related_management_refs`，作品目录返回本作品留存的目标、结果与摘要。
+
+`trial` 和 `failed` 可携带作者认可的单行创作目标 `goal`。`applied` 和 `declined` 继承原成功试算的目标。用 `methods.list_uses` 按确切目标、方法摘要或结果筛选原凭据，设定 `group_by_goal: true` 可分页查看每个目标的去重试算、失败、未采用、提交和方法数。计数按同一方法、基线及参数去重，提交另按固定变更摘要核对。同一目标可以包含多个方法。历史无目标记录仍可按原方式读取，分组只统计有明确目标的记录。
+
+比较相似目标时，Agent 先查看原目标及相关记录，依据作者认可的范围在 `methods.list_uses` 的 `goals` 中传入最多 16 个确切目标。`group_by_method: true` 按方法摘要汇总去重结果和涉及的原目标数，按正式应用次数降序、方法摘要升序分页。`group_by_goal` 与 `group_by_method` 互斥。按组内的方法摘要和结果可回查原记录，也可用 `methods.list` 的 `method_sha256` 定位来源作品中已留存的固定方法。正式应用次数包含仍可核验的历史应用。
+
+从已应用的记录发现可能适合一起核对的目标时，先在所选作品中以 `outcome: "applied"` 和 `group_by_method: true` 找到待查方法。随后使用单一 `method_sha256`、`outcome: "applied"`、`group_by_goal: true` 与 `include_evidence: true` 分页回读各原目标。每个目标返回 `work_count`、`applied_work_count`、`evidence_sha256` 及每部作品一条代表应用。证据摘要覆盖本次筛选中该目标的全部原记录。相同变更的补充记录可以改变证据摘要，应用次数按作品和正式变更摘要去重。Agent 依据原目标及实际变更提出候选分组，由作者选择要一并核对的范围。
+
+已选定要一起核对的方法时，按方法分组可用 `method_sha256s` 指定一至八个不同摘要。它与单方法筛选 `method_sha256` 互斥。同一目标的不同实现分别返回汇总及各自的证据摘要，分页继续绑定确切筛选。
+
+按方法分组可同时设置 `include_evidence: true`。每组返回 `evidence_sha256` 和 `applied_examples`。前者固定该方法全部筛选命中的使用记录摘要，后者按每部有正式应用的作品各返回一条固定使用及正式变更引用。同作品优先选有关联留存方法的应用，其次按使用记录摘要排序。同一次应用补登新记录会改变证据摘要，应用次数继续按正式变更去重。使用记录与留存方法各有固定引用，未留存源码的方法仍可对照历史使用。
+
+作者同时要求保留方法时，在成功试算的 `methods.record_use` 入参填写 `retain_method_title`。Core 复验当时的基线和预览，将方法、原投影、使用记录及回执作为同一事务提交。回执的 `record.evidence.retained_method` 返回标题和 `method_ref`。后续未采用及正式应用继承该引用，代表应用一并回读。仅登记使用时可省略该字段。confirm 展示留存内容和试算差异，批准后沿原方案执行。复现仍用 `methods.replay`，并核对原投影所需的当前关联授权。
+
+多作品对照在 `comparison_work_refs` 指定最多七部附加作品。稳定连接使用主作品的精确授权，并在 `related_management_refs` 一一提供所选附加作品的精确授权。CLI 与 MCP 回读同一次选择中的明细或分组结果，返回覆盖的 `work_refs`。方法分组给出包含记录的作品数 `work_count` 和包含正式应用的作品数 `applied_work_count`。去重键包括作品身份。明细保留各自的 `work_ref`、`use_ref` 和正式变更引用。追加结果、改变筛选或作品范围后，分页沿实际快照重新校验。缺少任一选定授权时整次查询失败。
+
+| outcome | 固定依据 |
+| --- | --- |
+| `trial` | 原 `transform` 和 `preview_sha256`。Core 在同一作品重跑，校验完整预览。 |
+| `failed` | 原 `transform` 和已观察到的 `error_code`。Core 复验相同的运行或领域校验失败。越权、资料损坏及存储错误直接返回原错误。 |
+| `declined` | 当前作品中已登记的成功 `trial_ref`，可附作者原意见 `note`。 |
+| `applied` | 同时提供 `trial_ref` 与正式 `change_ref`。Core 核对原变更的预览摘要和作品身份。只要原记录可读，正文后续升版或正式撤销后仍能登记。 |
+
+专业计算的 `trial` 同时提交原 `transform` 输入、`preview_sha256` 和 `professional: {candidate_ref, change_input, result_sha256}`。其中 `change_input` 使用整组预览的输入合同。宿主随候选固定实际插件动作及去除 `operation_key` 后的参数摘要。Core 核对计算输出、候选原工程属于所选固定工程、该候选确实进入整组预览，以及预览摘要仍一致。由作者选填 `retain_method_title`，同事务保留源码、原投影及依据。正式采用继续用 `applied` 对照本次预览和正式变更。缺少原调用参数摘要的旧候选可重新准备候选并验证后登记。
+
+确认留存时，共用管理方案的固定专业时间线、正文和关联证据读取。决定前及执行前重新核对计算基线、整组预览和候选可用性。
+
+需要在使用后决定是否留存时，在 `work_changes.preview` 和 `work_changes.apply` 附同一个 `professional_calculation: {transform, candidate_ref, result_sha256}`。Core 核对原计算、候选实际插件参数及原工程。计算使用的跨作品依据须包含在同组审阅的影响范围。提交后，变更记录绑定原执行摘要、候选和本机复验投影。源码和原投影在专业计算提交时固定，成为可复用方法由作者另行决定。
+
+同组有多项专业计算时使用 `professional_calculations` 数组，每个确切候选最多一份计算凭据。在同一次预览和提交中核对全部计算，历史返回 `method_calculations`，每项对应原执行摘要和专业候选。单项调用仍支持原字段，两字段互斥。
+
+对照验收可按原报告选择同一次运行中先完成的 `calculate` 与确切候选。选择的事件和对应回执摘要进入固定方案的操作键。选定记录提供上述计算凭据，随原方案审阅、提交并回读。未选计算时仍可独立审阅候选。 [对照验收](19-测试策略与验收矩阵.md#作品状态转换验收)
+
+对已应用剪法，使用 `methods.record_use` 的 `applied` 结果，带 `change_ref`、`retain_method_title`、可选 `goal` 和操作键。Core 从原变更读取固定计算凭据，重现执行后登记应用及留存方法。已撤销的原变更仍可作为历史使用依据，选择撤销记录本身或缺少计算凭据的记录时给出明确错误。confirm 复用管理方案及历史专业时间线。跨作品读取使用原计算所需的当前精确授权。已有 `trial_ref` 的应用登记仍按原合同执行。
+
+原变更含多项计算时另传 `method_candidate_ref`，精确选择其中一项留存。历史工作面提供对应的专业成果操作，交接时核验所选候选属于原变更。单项原记录可直接留存。
+
+`hetu.work_changes.methods.list_uses` 按精确作品分页读取，可按 `method_sha256` 和 `outcome` 筛选。跨作品复用时，用各自的授权按已保存方法的同一摘要查询，核对试算、未采用及正式结果。记录保存固定摘要、实际登记主体、明确意见及原记录引用。方法源码、作品内容和参数原文沿各自原引用读取。作者的未采用记录只表达该次意见，实际应用状态由正式变更记录验证。
+
+作者准备分发已保存方法时，`hetu.work_changes.methods.skill_package` 接收来源 `work_ref`、固定 `method_ref`、技能目录名 `name` 和面向使用者的 `parameter_guide`。返回可审阅的两份文件和 Bot 安装所需的逐文件摘要、字节及 `package_sha256`。技能使用封装的固定转换源码和运行时。在第二个作品使用时，按新工作区的实际范围固定基线并填写参数，随后试算和审阅。历史投影及作品引用留在原作品。确定目标 Bot 及包内容后，通过原 `skills_put` 安装并用 `skills_list` 核对包摘要。实际执行端加载另行回读。
+
+作者选择把方法交给河图插件宿主时，用 `hetu.work_changes.methods.plugin_package` 固定来源作品与方法引用、插件 ID、版本、许可、双语简介、适用作品类型、动作名和参数 Schema。返回可审阅的清单与后端文件及其逐文件摘要。封装使用方法源码、运行时和方法摘要。核对并保存文件后，沿插件原检查及安装入口验证包摘要。启用后的动作通过插件能力目录发现，接收当前作品的固定基线和参数，调用 Core 得到同一份只读转换预览。应用预览沿当前作品的成组提交与原回执。
+
+从使用记录交接固化时，填写 `usage_evidence`，携带所选 `goals`、同组其他作品的 `comparison_work_refs`、该方法的 `evidence_sha256`，以及来源作品中记录了所选 `method_ref` 的正式应用 `use_ref`。来源作品作为请求的 `work_ref`。稳定入口逐项检查当前精确授权，并在同一次只读操作中按所选目标重算该方法的证据摘要，核对原应用和留存引用后返回包及核验凭据。摘要变化时回到原范围重新对照。核验凭据单独回传。包内封装留存脚本原文，分发前核对其中的项目专用字面值和素材引用。直接打包已留存的固定方法时可省略 `usage_evidence`。
+
+封装专业计算时，动作成功回包同时提供 `professional` 和本次试算的 `transform`。前者携带验证该方法时使用的原插件、类型、动作名和包摘要。后者可在取得目标候选后，用于构造整组预览的 `professional_calculation`，让实际复用一并进入变更历史。调用方须发现目标作品的实际插件包及动作合同，提交参数并取得候选，再沿当前执行模式审阅和应用。安装包携带方法及插件依据，原作品的复验投影及具体应用记录保留在来源作品。
+
+后续组合使用各领域的固定输入和语义化校验。同工作区纯本地变更统一展示和提交，存在未保存编辑时在审阅面处理冲突。外部制作有独立执行、渲染及费用回执。跨入口按同一变更引用和原键查询。方法复用记录固定程序或 Skill 版本及参数合同，可从确切任务引用回到验证过的样例。
+
 ## 外部执行应用入口
 
 Bot资料复用`hetu.bots.request`和可信作者设置的`home_list/home_get/home_write/home_archive/home_history/memory_facts/memory_edit/memory_forget/memory_undo`。读取核验原Bot与WorkRef；`home_get`接受固定`file_ref`及`offset/limit`，不传引用时读取当前文件。写入固定`expected_ref`、`expected_file_ref`和`operation_key`，`home_write`另提供`content`；主题归档不删除历史。memory_facts按固定MEMORY.md引用及事实偏移分页，返回有界正文、原fact_ref、来源、行数和省略状态；home_history可用path筛选，并以expected_home_revision核对后续页。事实编辑使用原`fact_ref:{line,sha256}`及确切原文件，添加省略fact_ref，忘记须指定；撤销固定`history_id`和当前MEMORY.md引用。内容冲突保留输入，不换键重发。所有写入仅更新Bot资料，不派发模型、不修改作品。
@@ -355,8 +588,8 @@ typed_changes 是受限的实体新增、字段更新、归档、引用迁移和
 | `hetu.cues.list` | work_ref?、kind?、document_id?、include_archived?、cursor?、limit? | cues摘要、next_cursor | 精确作品连接必传同一work_ref；默认排除归档，游标绑定作品、身份、筛选与快照 |
 | `hetu.cues.save` | work_ref?、cue_id?、expected?、kind、title、description、narrative_refs[]、asset_refs[]、archived、operation_key | cue、sha256、stale_sources、assets | 作者或已批准的固定管理方案；已有cue需CAS，作品归属与类别不变，全部引用核验同作品 |
 | `hetu.cues.get` | cue_id、revision? | cue、sha256、is_head、current_revision、stale_sources、assets | 固定正文与素材修订；过期状态单独返回 |
-| `hetu.assets.inspect` | work_ref?、file_path或inline_source | original_filename、sha256、size_bytes、kind、media_type、extension、validation | 精确作品连接必传同一work_ref且只能inline_source；作者选定文件可走路径；只识别签名，不落盘 |
-| `hetu.assets.import` | work_ref?、file_path或inline_source、expected_file、title、source、rights_status、redistribution_allowed、rights_statement、operation_key | asset、sha256、delivery_eligible、media_verified | 作者或已批准的固定管理方案；精确连接必须固定work_ref及inline_source；流式复制并核对摘要，无URL下载 |
+| `hetu.assets.inspect` | work_ref?、file_path／inline_source／staged_source | original_filename、sha256、size_bytes、kind、media_type、extension、validation | 精确作品连接使用本作品的内联字节或暂存引用。作者选定文件可走路径。识别签名并核对摘要 |
+| `hetu.assets.import` | work_ref?、file_path／inline_source／staged_source、expected_file、title、source、rights_status、redistribution_allowed、rights_statement、operation_key | asset、sha256、delivery_eligible、media_verified | 作者或已批准的固定管理方案。精确连接固定当前作品与内联字节或暂存引用，Core 核对摘要并保存 |
 | `hetu.assets.update` | work_ref?、asset_id、expected、title、source、rights_status、redistribution_allowed、rights_statement、operation_key | asset新修订、sha256、delivery_eligible、media_verified | 作者或已批准的固定管理方案；CAS，work_ref如提供须与不可变owner一致；媒体原字节不变 |
 | `hetu.assets.get` | asset_id、revision? | asset、sha256、current_revision、current_rights_status、is_head、delivery_eligible、media_verified | 流式核对媒体；历史许可不能绕过当前撤回 |
 | `hetu.assets.list` | work_ref?、kind?、rights_status?、cursor?、limit? | assets摘要、next_cursor | 精确作品连接必传同一work_ref；列表不加载媒体，media_verified=false |
@@ -1019,7 +1252,7 @@ MCP Apps 仅在真实宿主能力、用户同意和当前会话范围内使用�
 
 稳定能力目录描述精确管理授权下的 Agent 变体，因此不会沿用作者入口的 `author_only=true` 标记。该标记不授予权限，实际执行仍核对管理引用及允许动作；作者入口的合同保持独立。导入、导出和交付预览作为获权只读能力交接，正式执行继续走固定方案及独立批准。
 
-作品管理授权不包含任意本机文件读取权。Agent 调用 `documents.preview_import`、`assets.inspect` 及准备导入方案时，使用 `inline_source={filename,base64,sha256}` 提交宿主已授权读取的明确字节；Core 验证文件名、编码、摘要及8MiB原字节上限，不替 Agent 打开 `file_path`。作者的原生文件选择器仍可使用路径导入。内联原稿预览和完整方案另限制为7MiB序列化结果，超出时明确返回预算错误并要求拆分；不先登记不可审阅的方案。媒体检查仍只承诺签名与摘要，不等同完整解码或版权审核。
+作品管理授权按固定文件字节使用。Agent 可在 `documents.preview_import` 和素材导入使用 `inline_source={filename,base64,sha256}`，Core 核对文件名、编码、摘要及 8 MiB 原字节上限。大媒体使用同作品的 `staged_source`。作者的原生文件选择器支持路径导入。内联原稿预览和完整方案另有 7 MiB 序列化结果上限，超出时返回预算错误。媒体检查提供签名和摘要，解码结果与权利声明分别核验。
 
 ### 25.3 页面上下文与交接
 
@@ -1239,13 +1472,27 @@ Bot执行事项复用`hetu.bots.request`的`items_list/items_get/items_events/it
 
 | 动作 | 必要输入 | 回读与限制 |
 | --- | --- | --- |
+| `hetu.work_links.create` | 两端固定修订、关系类型、operation_key | 目标工作区保存关系及修订链。跨工作区在固定方案准备请求上另传来源的 `related_management_ref` |
 | `hetu.work_links.get` | work_ref、link_id，可选 revision；稳定 CLI/MCP 可另传 related_management_ref | link、sha256、current_link_ref、另一端可读性与固定资料；单端精确授权只返回关系元数据，两端分别获权后才读取确切关联作品 |
-| `hetu.work_links.update_source` | 目标 work_ref、当前 link_ref、同一来源的 source_ref、目标当前 target_ref、operation_key | 追加关系修订；不更换两端作品、不改旧任务或正文，实际变更走固定方案 |
+| `hetu.work_links.list` | work_ref、分页及归档筛选；稳定 CLI/MCP 可另传另一工作区的目标授权 `related_management_ref` | 附加授权将列表限定为当前来源被选定目标引用的关系，依据目标保存的记录派生。详情用相同两端授权及 link_id |
+| `hetu.work_links.update_source` | 目标 work_ref、当前 link_ref、同一来源的 source_ref、目标当前 target_ref、operation_key | 追加关系修订。跨工作区使用相同的来源授权合同，并保留各版固定资料 |
 | `hetu.work_links.set_archived` | 目标 work_ref、当前 link_ref、archived、operation_key | true 解除、false 恢复；目标单对象授权可准备方案，来源授权不能替下游管理；恢复拒绝重复有效关系 |
 
 详情交接使用 `view_kind=related_works`，object_ref 包含 work_ref、link_id 和可选 link_revision，fixed_refs 返回对应历史的摘要及固定两端。旧版交接仍指旧版，不把更新依据当作替换历史。另一端读取失败返回 unavailable 与错误，当前性为 null；缺权限返回 requires_authorization，不探测另一端当前状态。固定作品资料不等于章节、设定或媒体快照；跨根来源继续遵循必要快照与分别获权合同。
 
-稳定入口在同一客户端下分别核验 management_ref 与可选 related_management_ref，后者只用于本次确切关联的另一端资料读取，不进入 WorkLink、任务、操作方案或结果回读。两份授权不能互换端点，不能读取第三个对象；读取之后任一授权的范围保持原样。错误对象、撤权及再授权后的旧引用返回 forbidden；资料损坏保留关系元数据并返回 unavailable，不以当前资料替代旧版。此参数不授予新建关系、更新依据、正文读取或写入能力；直接工作区入口不接受它，机器调用先读稳定入口公布的 Schema。
+稳定入口在同一客户端下分别核验 `management_ref` 与 `related_management_ref`。读取时核对另一端的确切对象和固定修订。工作区间准备关联时，主要授权归目标，附加授权归来源。Core 先在来源读事务中固定作品资料，再进入目标事务。方案绑定原授权修订，执行时复核该授权。已提交的关系保存快照摘要，目标端可信工作台离线回读显示 `snapshot`，当前性为 null。资料范围为 `work_profile`，章节、设定和媒体需要各自的固定依据。关系及公开回执仅载证据引用，附加授权留在私有方案记录。错误对象、撤权及再授权后的旧引用返回 forbidden。机器调用以稳定入口公布的 Schema 为准。
+
+改编关系的建立和显式更新接受可选 `passage_mappings`。每项固定小说文稿及原文 UTF-8 字节区间，以及剧本文稿及完整 Fountain 场次区间。Core 分别向两端核对归属、修订、摘要和边界，从实际源稿截取核验过的原句，并与关系修订共同固定。更新关系时省略映射沿用已有固定依据，提交空数组解除本版映射。历史按关系修订回读。目标作者工作面可离线查看已固定原句，在线机器读取须出示实际另一端授权。
+
+同一改编关系也接受可选 `canon_mappings`，登记小说人物或地点的固定设定引用与完整 Fountain 场次。Core 在来源作品核对设定身份、修订、摘要及实体，在目标作品核对场次范围。关系修订保存固定引用。更新时省略字段沿用本版登记，提交空数组解除本版登记。影响查询在 `canon_source=registered_scene` 时优先查阅该关系内与所选实体匹配的场次。若只匹配同实体的其他设定修订，则提示设定修订变化并显示原登记的场次。文本相同的名称不用于匹配。
+
+从小说选区执行影响查询时，可用 `related_management_refs` 指定另一个工作区的改编作品。查询从目标工作区读取其关联修订，按已登记原句的固定修订和实际重叠范围定位场次。方案沿原场次摘要读取详情。确认及执行重新取得关联依据，目标头或关系有变化时按原基线拒绝提交。
+
+小说选区、资料用法、设定实体及视频区间的影响查询均可携带 `scene_candidates`。每项含候选剧本的 `work_ref`、固定 `document_ref`、完整场次 `range` 和 Agent 给出的 `reason`。可与已登记的改编或制作来源一起审阅，也可只提供候选和固定起点。视频只提供候选时，`media_origin` 可省略 `production_link_id`，方案仍可播放所选固定区间。候选必须有各自的精确剧本读取范围。Core 核验起点、场次归属、摘要和边界，将候选、理由及当前修订纳入同一基线。设定沿资料用法展开成多行时，候选在该设定的第一行呈现一次。方案通过 `impact_scene.candidate_index` 读取候选自己的固定原文。相关剧本升版后，原方案显示基线变化，历史场次仍可按固定修订查看。候选仅作审阅依据，正式登记沿改编或制作关系用例办理。
+
+采用了已登记剧本场次的媒体，也可沿制作关系和改编映射反查固定原句。反查请求须提供剧本和小说的精确授权，分别核对原场次范围、原句文稿摘要及当前修订。
+
+独立桌面与 MCP App 的可信作者宿主通过私有 stdio 读取确切管理方案所需的外部作品，再按创作库已有登记定位。Core 核对当前作品、方案摘要、外部作品完整集合和目录中的作品身份。详情、决定及回执恢复沿原管理方案，媒体预览从固定方案的区间选择解析出确切素材。工作台读取已有方案时沿用当前有效的 Agent 授权修订。Agent 的稳定入口逐请求使用各端管理授权。
 
 ### 26.2 制作与媒体用例
 
@@ -1355,6 +1602,18 @@ CLI、MCP、MCP Apps、本地页面和原生端共用上述用例；Apps只在�
 
 `hetu.extensions.sources.read_blob` 为只读数据动作，通过既有稳定插件发现／调用入口使用；接受固定asset来源、offset及有界max_bytes，不接受路径。当前作品、资产修订、记录与文件摘要逐次核验，返回Base64及完整／分块摘要。调用方重组后核对完整文件，不将素材元数据当格式解码结果。具体Schema归extensions动作合同，SDK分层及边界归[插件27](plugin/27-开放宿主SDK与核心能力审计.md#固定媒体字节的公共读取)。
 
+已安装的专业后端可通过 `hetu.plugins.invoke` 的 `prepare_work_change` 模式为已有对象准备成组候选。宿主只接收原专业动作验证后的单次对象保存，候选沿原操作键回读。预览绑定候选摘要、包和对象修订，正式提交在同一工作区事务中写入作品变更、专业对象修订与候选使用回执。源素材记录变化、插件无法装配或专业对象已更新时重新比较原方案。
+
+对于以完整 Schema 保存作为领域规则的专业类型，包可在该类型的 `work_change_candidate_mode` 声明 `schema`。此时能力目录的 `types` 即可发现 `hetu.extensions.objects.save` 支持 `prepare_work_change`。使用同一保存参数及原修订，Core 校验 Schema、固定来源和当前素材登记并准备候选，随后走相同预览、提交和撤销。候选只支持已有对象，未声明该模式的类型继续经专业后端准备。`calculate` 的输出可作为保存参数，执行时另附原操作键。
+
+需要核对完整专业内容时，沿 `hetu.extensions.operations.get` 提供原操作键和 `candidate: {sha256, side, offset?}` 分页读取固定前版或已核验候选。逆向候选须以原后置修订为基线，经插件验证后恢复原专业内容。原插件保留已经渲染或执行的历史时，继续使用该专业流程提供的补偿操作。
+
+作者方案用 `agent_operations.get` 的 `source.plugin_change`，变更历史用 `work_changes.review` 的 `plugin_change`。两者以固定方案或变更记录和候选摘要分页读取全部变更字段。字段分页偏移 `offset` 按行计数。传 `field: {index, side, offset?}` 时按 UTF-8 字节读取该字段的一侧。待审方案核验候选原回执和原工程修订，历史核验实际的两个修订。读取复用当前作品范围，随着插件停用仍可核查原记录。
+
+同一选择器可传 `snapshot: {side, offset?}`，分页读取一侧的专业内容、固定来源及 Schema 版本。分页摘要绑定同一序列化内容。视听审阅用已声明的专业结构呈现时间线，素材预览沿原固定资产引用读取，剪辑的业务校验继续由原插件执行。
+
+视听制作插件通过活动包发现工程包回执能力。对已经生成的工程包，沿原专业修订和 ZIP 摘要回查，使用新包更正并追加关系。宿主提供同一工作区的修订条件和原键回读。选定文件的当前许可由原插件在生成交付清单时核验。包完整性、对外送达及收件方是否换用新版分别沿原本机工具或原渠道回执核对。
+
 ## 机器发现与长任务接续
 
 collaboration.inspect和agent_operations.catalog支持action、group、offset、limit、include_schema；默认仅返回有界摘要，catalog_sha256标记真实目录身份。collaboration.invoke只路由本连接已登记的动作，不接受递归调用或身份覆盖；返回实际动作结果。runtime.inspect只报告实际运行版本、合同摘要和随包方法身份，调用方报告的版本标明reported；未观察的会话加载与安装状态保持unknown。
@@ -1456,7 +1715,7 @@ hetu.local_settings.inspect_storage读取固定本机资料目录的分类占用
 
 作者可通过可信本机入口在 `input_refs` 逐项附加 `video_clip`。每项保存媒体所属 `work_ref`、完整 `media_ref`、`start_tick` 和 `end_tick`，区间沿媒体时基。当前分集、对照分集与片段合计受任务来源总量限制。Core 核对作品归属、媒体摘要与半开区间。任务会话从 `hetu.task_context.list` 和 `read` 回读固定片段元数据，再由候选的 `source_ref_indices` 引用。作者审阅面从该任务的 `context_ref` 回读媒体，沿受管媒体接口播放区间，返回方案后继续使用原有选择和草稿。
 
-已有剧本场次依据的镜头可在 `hetu.video.media.save` 提供 `script_scene`，使用 `documents.scene_index` 返回的剧本作品、文稿修订及摘要、完整场次的字节区间。登记要求当前连接能访问同一工作区内的剧本和视频。任务读取片段返回 `scene_dependency`。任务已纳入原剧本修订时，返回核验过的场次标题、原文范围和本任务来源序号。缺少登记或原修订未纳入任务时，分别返回 `unregistered` 或 `outside_scope`。仅获权视频作品的连接读取媒体或清单时，场次引用留在原记录中。
+已有剧本场次依据的镜头可在 `hetu.video.media.save` 提供 `script_scene`，使用 `documents.scene_index` 返回的剧本作品、文稿修订及摘要、完整场次的字节区间。同工作区作者调用沿原校验。两个独立工作区通过 `agent_operations.prepare` 固定登记方案，`management_ref` 绑定视频作品，`related_management_ref` 绑定剧本。Core 从剧本核验固定场次，原来源授权修订在批准和提交时再次校验。已完成操作沿原键回读，分析链路沿视频作品所持的制作关系追溯。任务读取片段返回 `scene_dependency`。任务已纳入原剧本修订时，返回核验过的场次标题、原文范围和本任务来源序号。缺少登记或原修订未纳入任务时，分别返回 `unregistered` 或 `outside_scope`。仅获权视频作品的连接读取媒体或清单时，场次引用留在原记录中。
 
 读取任务返回 `impact_sources` 标记剧本依据的当前性，按任务来源序号定位。任务详情的 `impact_clip_time_bases` 以来源序号为键，提供经核验片段的有理数时基，供同名片段按区间显示。读取片段信息时再按原 `context_ref` 返回登记状态或错误。通过原局部选择动作保存单个方案和理由，通过原公开意见动作保存返工范围并交接。Core 在保存选择或带有选择的继续意见时重核剧本基线。定稿、采用素材、外部付费和实际制作仍沿各自领域入口。 [流程与时序](23-业务流程与MCP时序.md#65-比较改动影响与接续返工)
 

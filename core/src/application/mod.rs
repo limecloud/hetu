@@ -18,6 +18,7 @@ mod document_lifecycle;
 mod document_copy;
 mod document_moves;
 mod document_directory;
+mod document_passages;
 mod drafts;
 mod drama_projects;
 mod dramas;
@@ -27,6 +28,7 @@ mod media_preview;
 pub use crate::infrastructure::media_reader::AssetMedia;
 mod agent_effects;
 mod agent_operations;
+mod asset_uploads;
 mod authoring;
 pub mod extensions;
 mod handoffs;
@@ -46,6 +48,7 @@ mod video_review;
 mod video_decisions;
 mod work_activity;
 mod work_canons;
+pub(crate) mod work_changes;
 mod work_links;
 mod work_scope;
 mod works;
@@ -105,6 +108,10 @@ pub struct Kernel {
     workspace_execution: bool,
     execution_client: Option<String>,
     execution_work: Option<Value>,
+    impact_read_bindings: Vec<Value>,
+    external_impact_owners: Vec<Kernel>,
+    resolved_proposal_source: Option<(Value, Value)>,
+    resolved_work_change_method: Option<Value>,
     workspace_path: std::path::PathBuf,
     authorization_path: Option<std::path::PathBuf>,
     collaboration_grant: Option<Value>,
@@ -226,7 +233,12 @@ impl Kernel {
     pub(crate) fn has_workspace_authority(&self) -> bool {
         self.author || self.workspace_execution
     }
-    pub(crate) fn execution_descriptor(action: &str) -> Option<Value> { catalog::descriptor(action).cloned() }
+    pub(crate) fn execution_descriptor(action: &str) -> Option<Value> {
+        if action == "hetu.work_changes.drafts.capture" {
+            return None;
+        }
+        catalog::descriptor(action).cloned()
+    }
     // 仅稳定入口可组装窄管理授权；公开 OpenConfig 不接受作者或权限提升字段。
     pub(crate) fn open_managed(config: Value, binding: Value) -> Result<Self> {
         let options: OpenConfig = serde_json::from_value(config)?;
@@ -467,6 +479,10 @@ impl Kernel {
             workspace_execution: options.workspace_execution,
             execution_client: None,
             execution_work: None,
+            impact_read_bindings: Vec::new(),
+            external_impact_owners: Vec::new(),
+            resolved_proposal_source: None,
+            resolved_work_change_method: None,
             workspace_path: path.canonicalize()?,
             authorization_path: options.authorization_path,
             collaboration_grant: options.collaboration_grant,
@@ -611,6 +627,22 @@ impl Kernel {
     pub fn request(&self, request: Value) -> Value {
         self.request_cancellable(request, &||false)
     }
+    pub(crate) fn with_impact_read_bindings(mut self, bindings: Vec<Value>) -> Self {
+        self.impact_read_bindings = bindings;
+        self
+    }
+    pub(crate) fn with_external_impact_owners(mut self, owners: Vec<Self>) -> Self {
+        self.external_impact_owners = owners;
+        self
+    }
+    pub(crate) fn with_resolved_proposal_source(mut self, evidence: Value, grant: Value) -> Self {
+        self.resolved_proposal_source = Some((evidence, grant));
+        self
+    }
+    pub(crate) fn with_resolved_work_change_method(mut self, method: Value) -> Self {
+        self.resolved_work_change_method = Some(method);
+        self
+    }
     pub fn request_cancellable(&self, request: Value, cancelled: &dyn Fn() -> bool) -> Value {
         self.request_observed(request, cancelled, true)
     }
@@ -735,6 +767,7 @@ impl Kernel {
             && !(action == "hetu.plot.extract" && input["save_result"] == false)
             && !(action == "hetu.drama.compare" && input["save_result"] == false)
             && !(action == "hetu.validation.run" && input["save_report"] == false);
+        let _external_locks = self.lock_external_impact_owners(write)?;
         let _lock = if write {
             self.store.lock()?
         } else {
@@ -772,6 +805,7 @@ impl Kernel {
                 "idempotency_conflict",
                 "原操作键已绑定其他输入，不能复用。",
             )?;
+            self.check_impact_operation_receipt(&previous)?;
             return Ok(previous["result"].clone());
         }
         if action == "hetu.git.snapshot" && input["phase"] == "execute" {
@@ -786,7 +820,11 @@ impl Kernel {
             return self.execute_create_work(action, input, &op_path, &input_digest);
         }
         let mut changes = Changes::new();
-        let data = self.dispatch(action, input, &mut changes)?;
+        let data = if action == "hetu.assets.upload_append" {
+            self.append_asset_upload(input, &mut changes, cancelled)?
+        } else {
+            self.dispatch(action, input, &mut changes)?
+        };
         let mut output = domain::success(action, self.scope(), data);
         output["contract_revision"] = metadata["contract_revision"].clone();
         if action == "hetu.git.snapshot" && input["phase"] == "prepare" {
@@ -829,7 +867,16 @@ impl Kernel {
             changes.insert(op_path, bytes(&record)?);
             changes.insert(format!(".hetu/audit/{}.json", operation["id"].as_str().unwrap()), bytes(&json!({"schema_version":"1.0.0","operation_id":operation["id"],"action":action,"actor_ref":self.actor(),"input_digest":input_digest,"created_at":now(),"status":output["status"]}))?);
             self.stage_workspace_properties(&mut changes)?;
-            self.store.transaction(&changes)?;
+            let _source_grant = self.lock_proposal_source(action, input, &changes)?;
+            if matches!(action, "hetu.assets.upload_append" | "hetu.assets.upload_discard") {
+                ensure(!cancelled(), "cancelled", "媒体传输在提交前取消，请回读原传输。")?;
+            }
+            if action == "hetu.assets.upload_discard" {
+                let id = text(&input["upload_ref"], "upload_id")?;
+                self.store.transaction_with_upload_discard(&changes, Some(id))?;
+            } else {
+                self.store.transaction(&changes)?;
+            }
         }
         Ok(output)
     }
@@ -1122,6 +1169,9 @@ impl Kernel {
             "hetu.resource_usages.save" => self.save_resource_usage(input, changes),
             "hetu.resource_usages.list" => self.list_resource_usages(input),
             "hetu.assets.import" => self.import_asset(input, changes),
+            "hetu.assets.upload_begin" => self.begin_asset_upload(input, changes),
+            "hetu.assets.upload_get" => self.get_asset_upload(input),
+            "hetu.assets.upload_discard" => self.discard_asset_upload(input, changes),
             "hetu.assets.update" => self.update_asset(input, changes),
             "hetu.assets.get" => self.get_asset(input),
             "hetu.assets.list" => self.list_media(input, "asset"),
@@ -1164,6 +1214,7 @@ impl Kernel {
             }
             "hetu.documents.create" => self.create_document(input, changes),
             "hetu.documents.list" => self.list_documents(input),
+            "hetu.documents.find_passages" => self.find_document_passages(input),
             "hetu.documents.scene_index" => self.document_scene_index(input),
             "hetu.documents.get" => {
                 let mut value = self.document_content(
@@ -1186,6 +1237,28 @@ impl Kernel {
             "hetu.documents.move_to_new" => self.move_document_to_new(input, changes),
             "hetu.documents.get_move" => self.get_document_move(input),
             "hetu.documents.restore_move" => self.restore_document_move(input, changes),
+            "hetu.work_changes.baseline" => self.get_work_change_baseline(input),
+            "hetu.work_changes.state" => self.get_work_transform_state(input),
+            "hetu.work_changes.drafts.capture" => self.capture_work_change_draft(input, changes),
+            "hetu.work_changes.drafts.read" => self.read_work_change_draft(input),
+            "hetu.work_changes.transform" => self.transform_work_change(input),
+            "hetu.work_changes.calculate" => self.calculate_work_transform_output(input),
+            "hetu.work_changes.methods.save" => Ok(self.save_work_change_method(input, changes)?.0),
+            "hetu.work_changes.methods.list" => self.list_work_change_methods(input),
+            "hetu.work_changes.methods.get" => self.get_work_change_method(input),
+            "hetu.work_changes.methods.preview" => self.preview_work_change_method(input),
+            "hetu.work_changes.methods.replay" => self.replay_work_change_method(input),
+            "hetu.work_changes.methods.skill_package" => self.package_work_change_method(input),
+            "hetu.work_changes.methods.plugin_package" => self.package_work_change_plugin(input),
+            "hetu.work_changes.methods.record_use" => Ok(self.record_work_change_method_use(input, changes)?.0),
+            "hetu.work_changes.methods.list_uses" => self.list_work_change_method_uses(input),
+            "hetu.work_changes.preview" => self.preview_work_change(input),
+            "hetu.work_changes.apply" => self.apply_work_change(input, changes),
+            "hetu.work_changes.list" => self.list_work_changes(input),
+            "hetu.work_changes.get" => self.get_work_change(input),
+            "hetu.work_changes.review" => self.review_work_change(input),
+            "hetu.work_changes.restore_preview" => self.preview_work_change_restore(input),
+            "hetu.work_changes.restore" => self.restore_work_change(input, changes),
             "hetu.novels.snapshot" => self.novel_snapshot(input),
             "hetu.drafts.preview_adoption" => self.preview_adoption(input),
             "hetu.drafts.adopt" => self.adopt_draft(input, changes),
@@ -1290,6 +1363,7 @@ impl Kernel {
                     self.store.json(&path)?
                 };
                 self.check_operation_task(&record)?;
+                self.check_impact_operation_receipt(&record)?;
                 crate::machine::operation_view(&record, input)
             }
             _ => Err(Error::new("hetu.capability_unavailable", "动作尚未实现。")),

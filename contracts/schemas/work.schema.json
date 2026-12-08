@@ -106,6 +106,65 @@
         "work_ref"
       ]
     },
+    "adaptation_document_ref": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "document_id": {"type": "string", "maxLength": 80},
+        "revision_id": {"type": "string", "maxLength": 80},
+        "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"}
+      },
+      "required": ["document_id", "revision_id", "sha256"]
+    },
+    "adaptation_document_span": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "document_ref": {"$ref": "#/$defs/adaptation_document_ref"},
+        "range": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "byte_start": {"type": "integer", "minimum": 0, "maximum": 9007199254740991},
+            "byte_end": {"type": "integer", "minimum": 1, "maximum": 9007199254740991}
+          },
+          "required": ["byte_start", "byte_end"]
+        }
+      },
+      "required": ["document_ref", "range"]
+    },
+    "adaptation_passage_mappings": {
+      "type": "array",
+      "maxItems": 16,
+      "uniqueItems": true,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "source": {"$ref": "#/$defs/adaptation_document_span"},
+          "scene": {"$ref": "#/$defs/adaptation_document_span"}
+        },
+        "required": ["source", "scene"]
+      }
+    },
+    "adaptation_canon_mappings": {
+      "type": "array",
+      "maxItems": 16,
+      "uniqueItems": true,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "entity_ref": {
+            "$ref": "resources.schema.json#/$defs/create_input/properties/entity_refs/items",
+            "required": ["work_ref", "blueprint_id"],
+            "properties": {"kind": {"enum": ["character", "location"]}}
+          },
+          "scene": {"$ref": "#/$defs/adaptation_document_span"}
+        },
+        "required": ["entity_ref", "scene"]
+      }
+    },
     "link_create_input": {
       "type": "object",
       "additionalProperties": false,
@@ -124,6 +183,8 @@
             "continuation"
           ]
         },
+        "passage_mappings": {"$ref": "#/$defs/adaptation_passage_mappings"},
+        "canon_mappings": {"$ref": "#/$defs/adaptation_canon_mappings"},
         "operation_key": {
           "type": "string",
           "minLength": 1,
@@ -229,6 +290,12 @@
           "minLength": 1,
           "maxLength": 200
         },
+        "source_snapshot_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "passage_mappings": {"$ref": "#/$defs/adaptation_passage_mappings"},
+        "canon_mappings": {"$ref": "#/$defs/adaptation_canon_mappings"},
         "target_title": {
           "type": "string",
           "minLength": 1,
@@ -722,7 +789,9 @@
         },
         "target_ref": {
           "$ref": "#/$defs/work_revision_ref"
-        }
+        },
+        "passage_mappings": {"$ref": "#/$defs/adaptation_passage_mappings"},
+        "canon_mappings": {"$ref": "#/$defs/adaptation_canon_mappings"}
       },
       "required": [
         "work_ref",

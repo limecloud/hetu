@@ -27,6 +27,22 @@
         "video_media_task_required"
       ]
     },
+    "revision_request": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "proposal_id": {"type": "string", "pattern": "^proposal_[0-9a-f-]{36}$"},
+        "proposal_sha256": {"$ref": "#/$defs/digest"},
+        "note": {"type": "string", "minLength": 1, "maxLength": 2000},
+        "video_clip": {
+          "allOf": [
+            {"$ref": "https://hetu.limeai.run/schemas/work-changes.schema.json#/$defs/plugin_change_selection"},
+            {"required": ["clip"]}
+          ]
+        }
+      },
+      "required": ["proposal_id", "proposal_sha256", "note"]
+    },
     "proposal": {
       "type": "object",
       "additionalProperties": false,
@@ -176,6 +192,21 @@
             },
             "work_links": {
               "$ref": "#/$defs/digest"
+            },
+            "work_change": {
+              "$ref": "#/$defs/digest"
+            },
+            "professional_preview": {
+              "$ref": "#/$defs/digest"
+            },
+            "calculation_baseline": {
+              "$ref": "#/$defs/digest"
+            },
+            "calculation_baselines": {
+              "type": "array", "minItems": 1, "maxItems": 8, "items": {"$ref": "#/$defs/digest"}
+            },
+            "episode_directory_sha256": {
+              "$ref": "#/$defs/digest"
             }
           },
           "required": [
@@ -207,6 +238,25 @@
         "preview": {
           "type": "object"
         },
+        "work_change_review": {
+          "type": "object"
+        },
+        "method_use_related_works": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 8,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "workspace_id": {"type": "string"},
+              "kind": {"enum": ["novel", "drama", "video"]},
+              "object_id": {"type": "string"}
+            },
+            "required": ["workspace_id", "kind", "object_id"]
+          }
+        },
+        "revises": {"$ref": "#/$defs/revision_request"},
         "review_changes": {
           "type": "array",
           "items": {
@@ -245,6 +295,15 @@
         },
         "management_binding": {
           "type": "object"
+        },
+        "source_link_grant": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["grant_id", "grant_revision"],
+          "properties": {
+            "grant_id": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+            "grant_revision": {"type": "integer", "minimum": 1}
+          }
         }
       },
       "required": [
@@ -282,6 +341,16 @@
         "decided_at": {
           "type": "string",
           "minLength": 1
+        },
+        "review_decision": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "channel": {"enum": ["author_workbench", "agent_conversation"]},
+            "decision": {"enum": ["approve", "reject"]},
+            "recorded_at": {"type": "string", "minLength": 1}
+          },
+          "required": ["channel", "decision", "recorded_at"]
         },
         "executed_by": {
           "type": "string",

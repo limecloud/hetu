@@ -169,6 +169,37 @@ fn open_objects_keep_schema_cas_owner_and_original_operation() {
 }
 
 #[test]
+fn schema_field_replacement_checks_result_size_before_saving() {
+    let folder = tempfile::tempdir().unwrap();
+    let (kernel, work) = fixture(folder.path());
+    let mut context = context(&work);
+    context["types"][0]["work_change_candidate_mode"] = json!("schema");
+    context["types"][0]["schema"]["properties"]["archive"] = json!({"type":"string"});
+    let save = |input| request(&kernel, &context, "hetu.extensions.objects.save", input);
+    let original = save(json!({
+        "kind":"plan", "title":"长规划", "schema_version":"1",
+        "content":{"text":"原句","archive":"a".repeat(900 * 1024)},
+        "expected_revision":0, "expected_sha256":"", "operation_key":"create-large-plan"
+    }));
+    assert_eq!(original["status"], "succeeded");
+    let object_id = &original["data"]["object"]["object_id"];
+    let replacement = json!({
+        "object_id":object_id, "kind":"plan", "title":"长规划", "schema_version":"1",
+        "content_patches":[{"path":"/text","before":"原句","after":"b".repeat(140 * 1024)}],
+        "expected_revision":1, "expected_sha256":original["data"]["sha256"], "operation_key":"replace-field"
+    });
+    assert_eq!(save(replacement.clone())["error"]["code"], "hetu.budget_exceeded");
+    let mut valid = replacement;
+    valid["content_patches"][0]["after"] = json!("新句");
+    let result = save(valid.clone());
+    assert_eq!(result["status"], "succeeded");
+    assert_eq!(result["data"]["object"]["revision"], 2);
+    assert_eq!(result["data"]["object"]["content"]["text"], "新句");
+    assert_eq!(result["data"]["object"]["content"]["archive"], original["data"]["object"]["content"]["archive"]);
+    assert_eq!(save(valid), result);
+}
+
+#[test]
 fn open_sdk_reads_fixed_other_owner_without_transferring_write_ownership() {
     let folder = tempfile::tempdir().unwrap();
     let (k, work) = fixture(folder.path());

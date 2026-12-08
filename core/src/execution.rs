@@ -35,6 +35,10 @@ pub(crate) fn read_only_effect(action: &str, effect: &Value, input: &Value) -> b
         || matches!(action, "hetu.plot.extract" | "hetu.drama.compare") && input["save_result"] == false
         || action == "hetu.validation.run" && input["save_report"] == false
 }
+pub(crate) fn asset_upload_continuation(action: &str) -> bool {
+    // 两者只能作用于已获准开始、仍属于原连接的固定传输。
+    matches!(action, "hetu.assets.upload_append" | "hetu.assets.upload_discard")
+}
 impl WorkspaceExecution {
     pub fn open_default(client: &str) -> Result<Self> {
         Ok(Self::open(&crate::local_settings::default_directory()?, client)?
@@ -104,7 +108,8 @@ impl WorkspaceExecution {
         let result = self.settings.with_execution_policy(|mode, _revision| {
             let path = root(path)?;
             let read = self.command_is_read(&path, &command)?;
-            ensure(read || mode == "auto", "hetu.execution_confirmation_required", "请将本次写入集中准备为执行计划，确认后连续执行。")?;
+            ensure(read || mode == "auto" || asset_upload_continuation(&action),
+                "hetu.execution_confirmation_required", "请将本次写入集中准备为执行计划，确认后连续执行。")?;
             self.apply(&path, command.clone())
         });
         result.unwrap_or_else(|error| domain::failure(&action, "collaboration", &error))
@@ -144,7 +149,8 @@ impl WorkspaceExecution {
             let command = if action.ends_with("initialize") {json!({"action":action,"contract_revision":"1","input":{"create":input["create"]}})} else {input["command"].clone()};
             let path = root(Path::new(text(input,"workspace_path")?))?;
             let read = self.command_is_read(&path, &command)?;
-            ensure(read || mode == "auto", "hetu.execution_confirmation_required", "请集中准备本次写入，确认固定计划后执行。")?;
+            ensure(read || mode == "auto" || asset_upload_continuation(text(&command, "action")?),
+                "hetu.execution_confirmation_required", "请集中准备本次写入，确认固定计划后执行。")?;
             return Ok(json!({"execution_mode":mode,"policy_revision":revision,"result":self.apply(&path,command)?}));
         }
         let store = self.store()?;

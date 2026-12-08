@@ -44,8 +44,307 @@ fn setup() -> (tempfile::TempDir, Kernel, Value, Value, Value) {
         json!({"asset_id":a["asset"]["asset_id"],"revision":1,"sha256":a["sha256"]}),
     )
 }
+
+#[test]
+fn video_change_baseline_and_order_keep_fixed_media_references() {
+    let (_directory, kernel, work, first, asset_ref) = setup();
+    let project = ok(call(&kernel, "video.projects.get", json!({"video_project_id":work["object_id"]})));
+    let second = ok(call(&kernel, "video.episodes.create", json!({
+        "project_ref":project_ref(&project),"title":"第二集","brief":"","operation_key":"second"
+    })));
+    let media = ok(call(&kernel,"video.media.save",save(&work,&first,&asset_ref,"original")));
+    let baseline = ok(call(&kernel, "work_changes.baseline", json!({
+        "work_ref":work,"selection":{"media_ids":[media["media_ref"]["media_id"]]}
+    })));
+    assert_eq!(baseline["references"]["media"],json!([media["media_ref"]]));
+    let project = ok(call(&kernel, "video.projects.get", json!({"video_project_id":work["object_id"]})));
+    let mut input = json!({"work_ref":work,"documents":[],"baseline":baseline["baseline"],
+        "structure":{"expected":{"revision":project["project"]["revision"],"sha256":project["sha256"]},
+            "order":[second["episode"]["video_episode_id"],first]}});
+    let preview = ok(call(&kernel, "work_changes.preview", input.clone()));
+    input["preview_sha256"] = preview["preview"]["preview_sha256"].clone();
+    input["operation_key"] = json!("reorder");
+    let changed = ok(call(&kernel, "work_changes.apply", input));
+    let saved = ok(call(&kernel, "video.projects.get", json!({"video_project_id":work["object_id"]})));
+    assert_eq!(saved["project"]["episode_refs"][1], first);
+    ok(call(&kernel, "work_changes.restore", json!({
+        "work_ref":work,"change_ref":changed["change_ref"],"operation_key":"restore"
+    })));
+    let saved = ok(call(&kernel, "video.projects.get", json!({"video_project_id":work["object_id"]})));
+    assert_eq!(saved["project"]["episode_refs"],project["project"]["episode_refs"]);
+    assert_eq!(ok(call(&kernel, "video.media.get", json!({"work_ref":work,"media_ref":media["media_ref"]})))["media_ref"],media["media_ref"]);
+}
 fn save(work: &Value, episode: &Value, asset: &Value, key: &str) -> Value {
     json!({"work_ref":work,"video_episode_id":episode,"asset_ref":asset,"title":key,"purpose":"clip","stream_index":0,"time_base":{"numerator":1,"denominator":1000},"duration_ticks":2000,"operation_key":key})
+}
+
+#[test]
+fn replacing_video_rejects_a_current_source_that_changed_after_preview() {
+    let (_dir, kernel, work, episode, source_ref) = setup();
+    let original = ok(call(&kernel, "video.media.save", save(&work, &episode, &source_ref, "原稿")));
+    let bytes = include_bytes!("../../apps/desktop/tests/fixtures/preview.mp4");
+    let sha = format!("{:x}", Sha256::digest(bytes));
+    let mut derivation = json!({"asset_refs":[source_ref], "require_current_sources":true,
+        "tool":"测试处理", "method_sha256":format!("{:x}", Sha256::digest(b"fixed method"))});
+    let mut import = json!({
+        "work_ref":work,"inline_source":{"filename":"新剪辑.mp4","sha256":sha,"base64":STANDARD.encode(bytes)},
+        "expected_file":{"sha256":sha,"size_bytes":bytes.len()},"title":"候选",
+        "source":{"source_type":"external_agent","creator_statement":"隔离样本"},
+        "rights_status":"author_owned","redistribution_allowed":true,"rights_statement":"隔离测试",
+        "derivation":derivation,"operation_key":"current-candidate"
+    });
+    let replacement = |candidate: &Value| {
+        let reference = json!({"asset_id":candidate["asset"]["asset_id"],
+            "revision":candidate["asset"]["revision"],"sha256":candidate["sha256"]});
+        let baseline = ok(call(&kernel, "work_changes.baseline", json!({
+            "work_ref":work,"selection":{"media_ids":[original["media_ref"]["media_id"]],
+            "derived_asset_refs":[reference]}
+        })));
+        let mut change = json!({"work_ref":work,"documents":[],"baseline":baseline["baseline"],
+            "media_changes":[{"media_ref":original["media_ref"],"replacement_asset_ref":reference}]});
+        let preview = ok(call(&kernel, "work_changes.preview", change.clone()));
+        change["preview_sha256"] = preview["preview"]["preview_sha256"].clone();
+        change
+    };
+    let candidate = ok(call(&kernel, "assets.import", import.clone()));
+    let mut change = replacement(&candidate);
+    change["operation_key"] = json!("replace-current");
+    ok(call(&kernel, "assets.update", json!({"work_ref":work, "asset_id":source_ref["asset_id"],
+        "expected":{"revision":1,"sha256":source_ref["sha256"]},"title":"源资料新修订",
+        "source":{"source_type":"author_supplied","creator_statement":"隔离样本"},
+        "rights_status":"author_owned","redistribution_allowed":true,"rights_statement":"隔离测试",
+        "operation_key":"advance-source"})));
+    for _ in 0..2 {
+        let result = call(&kernel, "work_changes.apply", change.clone());
+        assert_eq!(result["error"]["code"], "revision_conflict", "{result}");
+    }
+    let current = ok(call(&kernel, "video.media.list", json!({"work_ref":work,"video_episode_id":episode})));
+    assert!(!current.to_string().contains(candidate["asset"]["asset_id"].as_str().unwrap()));
+
+    derivation.as_object_mut().unwrap().remove("require_current_sources");
+    import["derivation"] = derivation;
+    import["operation_key"] = json!("historical-candidate");
+    let fixed = ok(call(&kernel, "assets.import", import));
+    let mut change = replacement(&fixed);
+    change["operation_key"] = json!("replace-from-history");
+    let committed = call(&kernel, "work_changes.apply", change.clone());
+    ok(committed.clone());
+    assert_eq!(call(&kernel, "work_changes.apply", change), committed);
+}
+
+#[test]
+fn new_video_episode_keeps_its_identity_and_protects_later_media() {
+    let (_root, kernel, work, first, asset) = setup();
+    let episode = ok(call(&kernel, "video.episodes.get", json!({"video_episode_id":first})));
+    let mut input = json!({"work_ref":work,"documents":[],"structure":{
+        "expected":{"revision":episode["project_ref"]["revision"],"sha256":episode["project_ref"]["sha256"]},
+        "episodes":[{"new_episode":{"title":"序集","brief":"雨夜"}},
+            {"episode_id":first,"revision":episode["episode"]["revision"],"sha256":episode["sha256"],"archived":true}]
+    }});
+    let preview = ok(call(&kernel, "work_changes.preview", input.clone()));
+    input["preview_sha256"] = preview["preview"]["preview_sha256"].clone();
+    input["operation_key"] = json!("add-episode");
+    let prepared = ok(call(&kernel, "agent_operations.prepare", json!({
+        "action":"hetu.work_changes.apply","input":input,"summary":"新增序集",
+        "operation_key":"prepare-new-episode"
+    })));
+    assert_eq!(prepared["work_change_review"]["structure"]["next_episodes"][0]["new_episode"]["brief"], "雨夜");
+    let reread = ok(call(&kernel, "agent_operations.get", json!({
+        "proposal_id":prepared["proposal_id"],"proposal_sha256":prepared["proposal_sha256"]
+    })));
+    assert_eq!(reread, prepared);
+    let applied = ok(call(&kernel, "work_changes.apply", input));
+    let new = &applied["change"]["structure"]["episode_lifecycle"][1]["episode_id"];
+    let get = |id: &Value| ok(call(&kernel, "video.episodes.get", json!({"video_episode_id":id})));
+    assert_eq!(get(new)["episode"]["brief"], "雨夜");
+    assert_eq!(get(new)["episode_number"], 1);
+    let initial_restore = json!({"work_ref":work,"change_ref":applied["change_ref"],"operation_key":"undo-addition"});
+    let restored = ok(call(&kernel, "work_changes.restore", initial_restore));
+    assert_eq!(get(new)["episode"]["archived"], true);
+    assert_eq!(get(&first)["episode"]["archived"], false);
+    let reactivated = ok(call(&kernel, "work_changes.restore", json!({
+        "work_ref":work,"change_ref":restored["change_ref"],"operation_key":"redo-addition"
+    })));
+    assert_eq!(get(new)["episode_number"], 1);
+    let media = ok(call(&kernel, "video.media.save", save(&work, new, &asset, "save-later-media")));
+    let result = call(&kernel, "work_changes.restore", json!({
+        "work_ref":work,"change_ref":reactivated["change_ref"],"operation_key":"undo-when-new-media"
+    }));
+    assert_eq!(result["error"]["code"], "revision_conflict", "{result}");
+    assert_eq!(get(&first)["episode"]["archived"], true);
+    assert_eq!(get(new)["episode"]["archived"], false);
+    assert_eq!(ok(call(&kernel, "video.media.get", json!({
+        "work_ref":work,"media_ref":media["media_ref"]
+    })))["media_ref"], media["media_ref"]);
+}
+
+#[test]
+fn video_transform_reads_selected_media_timing_and_fixed_clip_mapping() {
+    let (_directory, kernel, work, first, asset_ref) = setup();
+    let project = ok(call(&kernel, "video.projects.get", json!({"video_project_id":work["object_id"]})));
+    let second = ok(call(&kernel, "video.episodes.create", json!({
+        "project_ref":project_ref(&project),"title":"第二集","brief":"","operation_key":"second"
+    })));
+    let source = ok(call(&kernel, "video.media.save", save(&work, &first, &asset_ref, "source")));
+    let mut output = save(&work, &first, &asset_ref, "mapped");
+    output["previous_media_ref"] = source["media_ref"].clone();
+    output["clip_mappings"] = json!([{
+        "source_media_ref":source["media_ref"],"source_range":{"start_tick":750,"end_tick":1000},
+        "output_range":{"start_tick":0,"end_tick":250}
+    }]);
+    let mapped = ok(call(&kernel, "video.media.save", output));
+    let baseline = ok(call(&kernel, "work_changes.baseline", json!({
+        "work_ref":work,"selection":{"media_ids":[mapped["media_ref"]["media_id"]],"include_source_details":true}
+    })));
+    let input = json!({
+        "work_ref":work,"baseline":baseline["baseline"],
+        "method":{"runtime":"rhai-1.27.0/1","source":r#"
+            let media = state.media_details[0];
+            let clip = media.clip_mappings[0];
+            if state.media.len() != 1 || media.duration_ticks != 2000 ||
+                media.time_base.denominator != 1000 || clip.source_range.start_tick != 750 ||
+                clip.source_media_ref.media_id != media.previous_media_ref.media_id {
+                throw "unexpected media";
+            }
+            let order = state.structure.order;
+            order.reverse();
+            #{documents:[],structure:#{expected:state.structure.expected,order:order}}
+        "#},"parameters":{}
+    });
+    let result = ok(call(&kernel, "work_changes.transform", input.clone()));
+    assert_eq!(result["preview"]["structure"]["next_order"][0], second["episode"]["video_episode_id"]);
+    assert_eq!(result["execution"]["source_details"], true);
+    let mut following = save(&work, &first, &asset_ref, "following");
+    following["previous_media_ref"] = mapped["media_ref"].clone();
+    ok(call(&kernel, "video.media.save", following));
+    assert_eq!(ok(call(&kernel, "work_changes.transform", input)), result);
+    let mut apply = result["change_input"].clone();
+    apply["preview_sha256"] = result["preview"]["preview_sha256"].clone();
+    apply["operation_key"] = json!("apply-fixed-media");
+    let applied = ok(call(&kernel, "work_changes.apply", apply));
+    assert_eq!(applied["change"]["structure"]["after"]["revision_ref"]["revision"], 4);
+    let original = ok(call(&kernel, "video.media.get", json!({"work_ref":work,"media_ref":mapped["media_ref"]})));
+    assert_eq!(original["media"]["clip_mappings"], mapped["media"]["clip_mappings"]);
+}
+
+#[test]
+fn media_annotations_commit_and_restore_with_the_episode_directory() {
+    let (root, kernel, work, first, asset) = setup();
+    let workspace = root.path().join("作品");
+    let project = ok(call(&kernel, "video.projects.get", json!({"video_project_id":work["object_id"]})));
+    let second = ok(call(&kernel, "video.episodes.create", json!({
+        "project_ref":project_ref(&project),"title":"第二集","brief":"","operation_key":"second"
+    })))["episode"]["video_episode_id"].clone();
+    let source = ok(call(&kernel, "video.media.save", save(&work, &second, &asset, "原镜头")));
+    let mut original_input = save(&work, &first, &asset, "原成果");
+    original_input["caption_tracks"] = json!([]);
+    let target = ok(call(&kernel, "video.media.save", original_input));
+    let original = &target["media_ref"];
+    let caption = caption(&kernel, &work, b"WEBVTT\n\n00:00.100 --> 00:01.000\nExample\n", "caption");
+    let track = json!({"id":"en","label":"English","language":"en","asset_ref":{
+        "asset_id":caption["asset"]["asset_id"],"revision":1,"sha256":caption["sha256"]
+    }});
+    let mapping = json!({"source_media_ref":source["media_ref"],
+        "source_range":{"start_tick":800,"end_tick":1300},"output_range":{"start_tick":0,"end_tick":500}});
+    let decision = record_decision(&kernel, decision_request(&work, original, "clip", "confirmed", Value::Null), "original-decision");
+    let feedback = ok(call(&kernel, "video.feedback.save", json!({
+        "work_ref":work,"media_ref":original,"comment":"原版节奏","operation_key":"original-feedback"
+    })));
+    let baseline = ok(call(&kernel, "work_changes.baseline", json!({"work_ref":work,"selection":{
+        "media_ids":[original["media_id"]],"include_episode_directory":true
+    }})));
+    let mut trial_input = json!({
+        "work_ref":work,"baseline":baseline["baseline"],"parameters":{"track":track,"mapping":mapping},
+        "method":{"runtime":"rhai-1.27.0/1","source":r#"
+            let order = state.structure.order;
+            order.reverse();
+            #{documents:[],structure:#{expected:state.structure.expected,order:order},
+              media_changes:[#{media_ref:state.media[0],title:"新成果",clip_mappings:[parameters.mapping],
+                caption_tracks:[parameters.track]}]}
+        "#}
+    });
+    let trial = ok(call(&kernel, "work_changes.transform", trial_input.clone()));
+    let mut request = trial["change_input"].clone();
+    assert_eq!(trial["preview"]["media_changes"][0]["episode_title"], "第一集");
+    assert_eq!(trial["preview"]["media_changes"][0]["after"]["clip_mappings"][0]["source_title"], "原镜头");
+    let mut invalid = request.clone();
+    invalid["media_changes"][0]["clip_mappings"][0]["source_range"]["end_tick"] = json!(2001);
+    assert_eq!(call(&kernel, "work_changes.preview", invalid)["error"]["code"], "invalid_range");
+    let mut bad_caption = request.clone();
+    bad_caption["media_changes"][0]["caption_tracks"][0]["asset_ref"] = asset.clone();
+    assert_eq!(call(&kernel, "work_changes.preview", bad_caption)["error"]["code"], "invalid_input");
+    let mut archived = request.clone();
+    let episodes: Vec<_> = baseline["references"]["episode_directory"].as_array().unwrap().iter()
+        .map(|episode| json!({"episode_id":episode["episode_id"],"revision":episode["revision"],
+            "sha256":episode["sha256"],"archived":episode["episode_id"]==first})).collect();
+    archived["structure"].as_object_mut().unwrap().remove("order");
+    archived["structure"]["episodes"] = json!(episodes);
+    assert_eq!(call(&kernel, "work_changes.preview", archived)["error"]["code"], "forbidden");
+    trial_input["parameters"]["foreign"] = source["media_ref"].clone();
+    trial_input["method"]["source"] = json!(r#"#{documents:[],media_changes:[#{media_ref:parameters.foreign,title:"越出转换基线"}]}"#);
+    assert_eq!(call(&kernel, "work_changes.transform", trial_input)["error"]["code"], "forbidden");
+    request["preview_sha256"] = trial["preview"]["preview_sha256"].clone();
+    request["operation_key"] = json!("apply-media-annotations");
+    let prepared = ok(call(&kernel, "agent_operations.prepare", json!({
+        "action":"hetu.work_changes.apply","input":request,"summary":"调整节目目录与媒体资料","operation_key":"prepare-media"
+    })));
+    let read_proposal = ok(call(&kernel, "agent_operations.get", json!({
+        "proposal_id":prepared["proposal_id"],"proposal_sha256":prepared["proposal_sha256"]
+    })));
+    assert_eq!(read_proposal["work_change_review"]["media_changes"], trial["preview"]["media_changes"]);
+    let applied = ok(call(&kernel, "work_changes.apply", request.clone()));
+    assert_eq!(ok(call(&kernel, "work_changes.apply", request)), applied);
+    let changed = &applied["change"]["media_changes"][0]["after"];
+    assert_eq!(changed["media_id"], original["media_id"]);
+    assert_eq!(changed["revision"], 2);
+    drop(kernel);
+    let kernel = Kernel::open(json!({"mode":"author","workspace_path":workspace})).unwrap();
+    let get = |reference: &Value| ok(call(&kernel, "video.media.get", json!({"work_ref":work,"media_ref":reference})));
+    let order = || ok(call(&kernel, "video.projects.get", json!({"video_project_id":work["object_id"]})))["project"]["episode_refs"].clone();
+    assert_eq!(order(), json!([second,first]));
+    assert_eq!(get(changed)["media"]["caption_tracks"], json!([track]));
+    assert_eq!(get(changed)["media"]["asset_ref"], asset);
+    assert_eq!(get(changed)["media"]["time_base"], get(original)["media"]["time_base"]);
+    assert_eq!(get(original)["author_decision"]["current_decision_ref"], decision["decision_ref"]);
+    assert_eq!(get(changed)["author_decision"]["state"], "other_media");
+    assert_eq!(ok(call(&kernel, "video.feedback.list", json!({"work_ref":work,"media_ref":original})))["items"][0]["feedback"], feedback["feedback"]);
+    let input = json!({"work_ref":work,"change_ref":applied["change_ref"]});
+    assert_eq!(ok(call(&kernel, "work_changes.restore_preview", input.clone()))["media_count"], 1);
+    let review = ok(call(&kernel, "work_changes.review", input.clone()));
+    assert_eq!(review["media_changes"][0]["before"]["title"], "原成果");
+    assert_eq!(review["media_changes"][0]["after"]["media_ref"], *changed);
+    let independent = |media_ref: &Value, title: &str, key: &str| {
+        let mut input = json!({"work_ref":work,"documents":[],"media_changes":[{"media_ref":media_ref,"title":title}]});
+        input["preview_sha256"] = ok(call(&kernel, "work_changes.preview", input.clone()))["preview"]["preview_sha256"].clone();
+        input["operation_key"] = json!(key);
+        ok(call(&kernel, "work_changes.apply", input))
+    };
+    let restored = ok(call(&kernel, "work_changes.restore", json!({
+        "work_ref":work,"change_ref":applied["change_ref"],"operation_key":"media-undo"
+    })));
+    let reverted = &restored["change"]["media_changes"][0]["after"];
+    assert_eq!(reverted["revision"], 3);
+    assert_eq!(get(reverted)["media"]["title"], "原成果");
+    assert_eq!(get(reverted)["media"]["caption_tracks"], json!([]));
+    assert!(get(reverted)["media"].get("clip_mappings").is_none());
+    assert_eq!(order(), json!([first,second]));
+    let redone = ok(call(&kernel, "work_changes.restore", json!({
+        "work_ref":work,"change_ref":restored["change_ref"],"operation_key":"media-redo"
+    })));
+    let redo_ref = &redone["change"]["media_changes"][0]["after"];
+    assert_eq!(get(redo_ref)["media"]["clip_mappings"], json!([mapping]));
+    let clear = json!({"work_ref":work,"documents":[],"media_changes":[{
+        "media_ref":redo_ref,"caption_tracks":[],"clip_mappings":[]
+    }]});
+    let cleared = ok(call(&kernel, "work_changes.preview", clear));
+    assert_eq!(cleared["preview"]["media_changes"][0]["after"]["caption_tracks"], json!([]));
+    assert_eq!(cleared["preview"]["media_changes"][0]["after"]["clip_mappings"], json!([]));
+    let latest = independent(redo_ref, "后来编辑", "edit-again");
+    assert_eq!(call(&kernel, "work_changes.restore", json!({
+        "work_ref":work,"change_ref":redone["change_ref"],"operation_key":"stale-undo"
+    }))["error"]["code"], "revision_conflict");
+    assert_eq!(order(), json!([second,first]));
+    assert_eq!(get(&latest["change"]["media_changes"][0]["after"])["media"]["title"], "后来编辑");
 }
 
 #[test]
@@ -591,6 +890,102 @@ fn video_revision_source_keeps_fixed_feedback_and_finds_result_by_feedback() {
     invalid["revision_source"]["feedback_ref"]["feedback_id"] =
         json!("vfeedback_00000000-0000-4000-8000-000000000001");
     assert_eq!(call(&k, "video.media.save", invalid)["error"]["code"], "not_found");
+}
+
+#[test]
+fn timed_replacement_rebinds_feedback_and_restores_previous_coordinates() {
+    let (_directory, kernel, work, episode, asset) = setup();
+    let original = ok(call(&kernel, "video.media.save", save(&work, &episode, &asset, "原片")));
+    let source_ref = &original["media_ref"];
+    let feedback = ok(call(&kernel, "video.feedback.save", json!({
+        "work_ref":work,"media_ref":source_ref,"comment":"缩短开场。",
+        "range":{"start_tick":100,"end_tick":500},"operation_key":"shorten"
+    })));
+    let feedback_ref = json!({
+        "feedback_id":feedback["feedback"]["feedback_id"],"revision":1,"sha256":feedback["sha256"]
+    });
+    let mut revision = save(&work, &episode, &asset, "初次返工");
+    revision["previous_media_ref"] = source_ref.clone();
+    revision["revision_source"] = json!({
+        "feedback_ref":feedback_ref,"output_range":{"start_tick":100,"end_tick":600}
+    });
+    let previous = ok(call(&kernel, "video.media.save", revision));
+    let previous_ref = &previous["media_ref"];
+
+    let import = |key, refs: Value| {
+        let bytes = include_bytes!("../../apps/desktop/tests/fixtures/preview.mp4");
+        let sha = format!("{:x}", Sha256::digest(bytes));
+        let mut input = json!({
+            "work_ref":work,"inline_source":{"filename":"返工.mp4","sha256":sha,"base64":STANDARD.encode(bytes)},
+            "expected_file":{"sha256":sha,"size_bytes":bytes.len()},"title":"返工素材",
+            "source":{"source_type":"author_supplied","creator_statement":"隔离测试素材"},
+            "rights_status":"author_owned","redistribution_allowed":true,
+            "rights_statement":"隔离样本允许交付","operation_key":key
+        });
+        if !refs.is_null() {
+            input["derivation"] = json!({"asset_refs":refs,"tool":"合同测试","method_sha256":"a".repeat(64)});
+        }
+        let imported = ok(call(&kernel, "assets.import", input));
+        json!({"asset_id":imported["asset"]["asset_id"],"revision":1,"sha256":imported["sha256"]})
+    };
+    let replacement = import("new-asset", json!([asset]));
+    let unrelated = import("another-asset", Value::Null);
+    let wrong_media = ok(call(&kernel, "video.media.save", save(&work, &episode, &unrelated, "无关素材")));
+    let baseline = ok(call(&kernel, "work_changes.baseline", json!({
+        "work_ref":work,"selection":{"media_ids":[previous_ref["media_id"]],"derived_asset_refs":[replacement]}
+    })));
+    let range = json!({"start_tick":0,"end_tick":12});
+    let mut change = json!({"work_ref":work,"baseline":baseline["baseline"],"documents":[],
+        "media_changes":[{"media_ref":previous_ref,"replacement_asset_ref":replacement,"caption_tracks":[],
+            "replacement_timing":{"stream_index":1,"time_base":{"numerator":1,"denominator":24},"duration_ticks":12,
+                "feedback_output_range":range},
+            "clip_mappings":[{"source_media_ref":previous_ref,"source_range":{"start_tick":250,"end_tick":1250},"output_range":range}]
+        }]
+    });
+    let check = |input| call(&kernel, "work_changes.preview", input);
+    for field in ["replacement_asset_ref", "clip_mappings", "caption_tracks"] {
+        let mut missing = change.clone();
+        missing["media_changes"][0].as_object_mut().unwrap().remove(field);
+        assert_eq!(check(missing)["error"]["code"], "invalid_input", "{field}");
+    }
+    let mut invalid = change.clone();
+    invalid["media_changes"][0]["clip_mappings"][0]["output_range"]["end_tick"] = json!(13);
+    assert_eq!(check(invalid)["error"]["code"], "invalid_range");
+    let mut invalid = change.clone();
+    invalid["media_changes"][0]["clip_mappings"][0]["source_media_ref"] = wrong_media["media_ref"].clone();
+    assert_eq!(check(invalid)["error"]["code"], "hetu.invalid_source_ref");
+    let mut invalid = change.clone();
+    invalid["media_changes"][0]["replacement_timing"].as_object_mut().unwrap().remove("feedback_output_range");
+    assert_eq!(check(invalid)["error"]["code"], "invalid_input");
+    let mut invalid = change.clone();
+    invalid["media_changes"][0]["replacement_timing"]["feedback_output_range"]["end_tick"] = json!(13);
+    assert_eq!(check(invalid)["error"]["code"], "invalid_range");
+    let mut unlocated = change.clone();
+    unlocated["media_changes"][0]["replacement_timing"]["feedback_output_range"] = Value::Null;
+    assert!(ok(check(unlocated))["preview"]["media_changes"][0]["after"]["timing"]["feedback_output_range"].is_null());
+    let preview = ok(check(change.clone()));
+    let row = &preview["preview"]["media_changes"][0];
+    assert_eq!(row["before"]["timing"]["duration_ticks"], 2000);
+    assert_eq!(row["after"]["timing"]["duration_ticks"], 12);
+    assert_eq!(row["after"]["timing"]["feedback_output_range"], range);
+    change["preview_sha256"] = preview["preview"]["preview_sha256"].clone();
+    change["operation_key"] = json!("commit-timed-media");
+    let applied = ok(call(&kernel, "work_changes.apply", change.clone()));
+    assert_eq!(ok(call(&kernel, "work_changes.apply", change)), applied);
+    let applied_ref = &applied["change"]["media_changes"][0]["after"];
+    let read = |media_ref| ok(call(&kernel, "video.media.get", json!({"work_ref":work,"media_ref":media_ref})));
+    assert_eq!(read(applied_ref)["media"]["stream_index"], 1);
+    assert_eq!(read(applied_ref)["revision_source"]["output_range"], range);
+    assert_eq!(read(applied_ref)["revision_source"]["feedback_ref"], feedback_ref);
+    let restored = ok(call(&kernel, "work_changes.restore", json!({
+        "work_ref":work,"change_ref":applied["change_ref"],"operation_key":"undo-timed-media"
+    })));
+    let undone = read(&restored["change"]["media_changes"][0]["after"]);
+    assert_eq!(undone["media"]["asset_ref"], asset);
+    assert_eq!(undone["media"]["stream_index"], 0);
+    assert_eq!(undone["media"]["time_base"], previous["media"]["time_base"]);
+    assert_eq!(undone["revision_source"], read(previous_ref)["revision_source"]);
+    assert_eq!(read(applied_ref)["media"]["duration_ticks"], 12);
 }
 
 #[test]

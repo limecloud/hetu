@@ -1,7 +1,7 @@
 //! 双端文稿移动与确切回执恢复；正文及移动记录在同一事务中落盘。
 use super::*;
 
-fn reference(value: &Value) -> Value {
+pub(super) fn reference(value: &Value) -> Value {
     json!({"document_id":value["document"]["document_id"],"revision_id":value["revision"]["revision_id"],"sha256":value["revision"]["sha256"]})
 }
 
@@ -49,7 +49,7 @@ impl Kernel {
         Ok(json!({"move":self.document_move_record(input)?}))
     }
 
-    fn move_document(&self, work: &Value, fixed: &Value, current: bool) -> Result<Value> {
+    pub(super) fn fixed_editable_document(&self, work: &Value, fixed: &Value, current: bool) -> Result<Value> {
         let value = self.document_content(
             text(fixed, "document_id")?,
             Some(text(fixed, "revision_id")?),
@@ -58,18 +58,18 @@ impl Kernel {
             self.document_in_work(&value["document"], work)?
                 && value["document"]["draft_source_id"].is_null(),
             "forbidden",
-            "移动文稿必须属于当前作品，且不能是参考稿。",
+            "文稿须属于当前作品并可编辑。",
         )?;
         ensure(
             value["revision"]["sha256"] == fixed["sha256"],
             "hetu.integrity_failure",
-            "移动文稿摘要不符。",
+            "固定文稿摘要不符。",
         )?;
         if current {
             ensure(
                 value["document"]["current_revision_id"] == fixed["revision_id"],
                 "revision_conflict",
-                "移动涉及的正文已有新修订，请重新读取。",
+                "文稿已有新修订，请重新读取。",
             )?;
         }
         if let Some(episode) = value["document"]["drama_episode_id"].as_str() {
@@ -82,14 +82,20 @@ impl Kernel {
         Ok(value)
     }
 
-    fn save_moved_content(
+    pub(super) fn fixed_document_save_input(current: &Value, content: &str) -> Value {
+        json!({"document_id":current["document"]["document_id"],
+            "base_revision_id":current["document"]["current_revision_id"],
+            "source_format":current["revision"]["source_format"],"content":content,
+            "operation_key":"staged-document"})
+    }
+
+    pub(super) fn save_fixed_content(
         &self,
         current: &Value,
         content: &str,
         changes: &mut Changes,
     ) -> Result<Value> {
-        let input = json!({"document_id":current["document"]["document_id"],"base_revision_id":current["document"]["current_revision_id"],
-            "source_format":current["revision"]["source_format"],"content":content,"operation_key":"move-transaction"});
+        let input = Self::fixed_document_save_input(current, content);
         validate_action_input("hetu.documents.save", &input)?;
         self.save_document(&input, changes)
     }
@@ -151,8 +157,8 @@ impl Kernel {
     ) -> Result<Value> {
         let work = &input["work_ref"];
         self.work_record(work, None)?;
-        let source = self.move_document(work, &input["source_ref"], true)?;
-        let target = self.move_document(work, &input["target_ref"], true)?;
+        let source = self.fixed_editable_document(work, &input["source_ref"], true)?;
+        let target = self.fixed_editable_document(work, &input["target_ref"], true)?;
         ensure(
             source["document"]["document_id"] != target["document"]["document_id"],
             "invalid_input",
@@ -189,8 +195,8 @@ impl Kernel {
         }
         let inserted_start = appended.len();
         appended.push_str(&selected);
-        let saved_source = self.save_moved_content(&source, &remaining, changes)?;
-        let saved_target = self.save_moved_content(&target, &appended, changes)?;
+        let saved_source = self.save_fixed_content(&source, &remaining, changes)?;
+        let saved_target = self.save_fixed_content(&target, &appended, changes)?;
         let move_id = id("move");
         let record = json!({"schema_version":"1.0.0","move_id":move_id,"work_ref":work,
             "source_before":reference(&source),"target_before":reference(&target),"source_after":reference(&saved_source),"target_after":reference(&saved_target),
@@ -211,7 +217,7 @@ impl Kernel {
     ) -> Result<Value> {
         let work = &input["work_ref"];
         self.work_record(work, None)?;
-        let source = self.move_document(work, &input["source_ref"], true)?;
+        let source = self.fixed_editable_document(work, &input["source_ref"], true)?;
         ensure(
             matches!(source["document"]["kind"].as_str(), Some("novel_chapter" | "drama_script")),
             "invalid_input",
@@ -307,7 +313,7 @@ impl Kernel {
             let directory_after = json!({"kind":"drama","revision":added["project"]["revision"],"sha256":added["sha256"],"project_id":work["object_id"],"episode_id":added["episode"]["episode_id"],"episode_sha256":added["episode_sha256"]});
             (created_document, directory_before, directory_after, added)
         };
-        let saved_source = self.save_moved_content(&source, &remaining, changes)?;
+        let saved_source = self.save_fixed_content(&source, &remaining, changes)?;
         let target_ref = reference(&json!({"document":created_document,"revision":created["revision"]}));
         let move_id = id("move");
         let record = json!({"schema_version":"1.0.0","move_id":move_id,"work_ref":work,
@@ -327,18 +333,18 @@ impl Kernel {
     ) -> Result<Value> {
         let work = &input["work_ref"];
         let record = self.document_move_record(input)?;
-        let current_source = self.move_document(work, &record["source_after"], true)?;
-        let current_target = self.move_document(work, &record["target_after"], true)?;
-        let source = self.move_document(work, &record["source_before"], false)?;
+        let current_source = self.fixed_editable_document(work, &record["source_after"], true)?;
+        let current_target = self.fixed_editable_document(work, &record["target_after"], true)?;
+        let source = self.fixed_editable_document(work, &record["source_before"], false)?;
         let target = if record["target_created"] == true {
             current_target.clone()
         } else {
-            self.move_document(work, &record["target_before"], false)?
+            self.fixed_editable_document(work, &record["target_before"], false)?
         };
         let saved_source =
-            self.save_moved_content(&current_source, text(&source, "content")?, changes)?;
+            self.save_fixed_content(&current_source, text(&source, "content")?, changes)?;
         let mut saved_target =
-            self.save_moved_content(&current_target, text(&target, "content")?, changes)?;
+            self.save_fixed_content(&current_target, text(&target, "content")?, changes)?;
         if record["target_created"] == true {
             let target_id = text(&current_target["document"], "document_id")?;
             let package = if work["kind"] == "novel" { "novel" } else { "drama" };

@@ -154,13 +154,8 @@ async fn structured_mentions_keep_scene_bytes_and_multi_owner_results_after_upda
             .get("error")
             .is_some()
     );
-    assert_eq!(
-        search(&mut resumed, "雨夜专业方案").await["items"]
-            .as_array()
-            .unwrap()
-            .len(),
-        2
-    );
+    let retained = search(&mut resumed, "雨夜专业方案").await;
+    assert_eq!(retained["items"].as_array().unwrap().len(), 2, "{retained}");
     // 未安装包的保留记录损坏必须给出失败，不冒充没有匹配来源。
     let record_path = std::fs::read_dir(root.path().join("河图 离线测试 🌿/extensions/objects"))
         .unwrap()

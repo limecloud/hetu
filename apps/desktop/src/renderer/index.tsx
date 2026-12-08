@@ -38,7 +38,7 @@ const workNavigationOrder = {
   profile: ["work.profile"],
   materials: ["novel.outlines", "work.canon", "work.images", "work.resources", "work.media"],
   collaboration: ["work.tasks", "work.links", "work.management", "work.agent"],
-  versions: ["work.versions", "work.import", "work.delivery"],
+  versions: ["work.changes", "work.versions", "work.import", "work.delivery"],
 } as const;
 function workEntrySurface(): string { return workNavigationOrder.profile[0]; }
 
@@ -50,6 +50,7 @@ function App() {
   useEffect(()=>{if(settingsOpen)embeddedSettings.current?.showModal();},[settingsOpen]);
   useEffect(()=>{const listener=(event:Event)=>setSettingsOpen((event as CustomEvent).detail==="open");window.addEventListener("hetu:settings-window",listener);return()=>window.removeEventListener("hetu:settings-window",listener);},[]);
   const [active, setActive] = useState("library");
+  const [managementRoute, setManagementRoute] = useState<import("../work-change-group.ts").ManagementRoute>();
   const [agentStatus, setAgentStatus] = useState<AgentStatus>({state: "idle"});
   const {state, setState, works, setWorks, notice, setNotice, libraryError, refreshLibrary, initializing, busy, run, refresh} = useAuthoringState(route => {
     setActive(route.task_id ? "work.tasks" : workEntrySurface());
@@ -159,6 +160,7 @@ function App() {
     const unifiedDocument=agentWorkspaceAvailable&&state.work&&["novel.reader","drama.reader"].includes(id);
     if (documentTools?.dirty && id !== active && !unifiedDocument && !(id==="library"&&agentVisible)) throw new Error("请先保存当前修改，再切换工作面。");
     await desktop.closeSurface();
+    setManagementRoute(undefined);
     setProfilePluginFocus(undefined);
     if(unifiedDocument){
       setAgentScope(state.work);
@@ -238,6 +240,7 @@ function App() {
     if (documentTools?.dirty) throw new Error("请先保存当前修改，再切换作品。");
     await desktop.library("open", {work_ref: item.work_ref});
     const next = await desktop.select(item.work_ref); setState(next);
+    setManagementRoute(undefined);
     const surface = target ?? workEntrySurface();
     setNavigationVisible(!window.matchMedia("(max-width: 760px)").matches);
     setSidebarLayer(surface === "novel.reader" || surface === "drama.reader" || surface === "work.profile" ? "document" : "project");
@@ -245,6 +248,11 @@ function App() {
     setFocus(false);
     setAgentOpen(false);
     setActive(surface);
+  }
+  async function navigateManagement(route: import("../work-change-group.ts").ManagementRoute) {
+    const work_ref = route.kind === "group" ? route.group.work_ref : route.proposal.work_ref;
+    if (!state.work || !sameWork(state.work, work_ref)) await selectLibraryWork({work_ref}, "work.management");
+    setManagementRoute(route);
   }
   async function selectAgentWork(target?:import("@hetu/plugin-sdk").WorkRef,launch?:import("../agent-session-contract.ts").SessionLaunch){
     if(documentTools?.dirty)throw new Error("请先保存当前修改，再切换作品。");
@@ -429,6 +437,7 @@ function App() {
     "work.canon": ["作品设定", "layers"], "work.images": ["图片成果", "image"],
     "work.resources": ["资料与素材", "file"], "work.media": ["素材与线索", "image"],
     "work.versions": ["文稿版本", "branch"], "work.import": ["原稿导入", "file"],
+    "work.changes": ["变更历史", "branch"],
     "work.delivery": ["作品交付", "export"], "work.management": ["管理方案", "shield"],
     "work.agent": ["Agent 协作", "sparkles"],
   };
@@ -620,8 +629,10 @@ function App() {
             <div className={readerActive ? "content manuscript-content" : "content workbench-page"} data-surface={active}>
               {!readerActive && active !== "work.agent" && <div className="surface-heading"><h1>{title}</h1><div className="surface-heading-actions" ref={setPageActionsTarget}/></div>}
               <SurfaceErrorBoundary resetKey={active + state.epoch + (sessionResult?.id??"")} title={title+"暂时无法显示"}><Component
-                key={active + state.epoch + (sessionResult?.id??"")}
+                key={active + state.epoch + (sessionResult?.id??"") + (active === "work.management" ? managementRoute?.kind === "proposal" ? managementRoute.proposal.proposal_id : managementRoute?.kind ?? "" : "")}
                 work={state.work}
+                managementRoute={active === "work.management" ? managementRoute : undefined}
+                navigateManagement={route => void run(() => navigateManagement(route))}
                 documentId={readerActive ? activeDocumentId : undefined}
                 documentResult={readerActive&&sessionResult?.kind==="document"&&sameWork(sessionResult.work_ref,state.work)?sessionResult.reference as DocumentResultReference:undefined}
                 videoResult={sessionResult?.kind==="video"&&sameWork(sessionResult.work_ref,state.work)?sessionResult.reference as VideoResultReference:undefined}

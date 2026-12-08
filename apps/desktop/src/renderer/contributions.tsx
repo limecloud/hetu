@@ -18,6 +18,7 @@ import { ImagesWorkbench } from "./covers.tsx";
 import { Resources } from "./resources.tsx";
 import { MediaLibrary } from "./media.tsx";
 import { Versions } from "./versions.tsx";
+import { WorkChangeHistory } from "./work-change-history.tsx";
 import { Documents } from "./documents.tsx";
 import { Icon, IconButton, PageActions } from "./workbench.tsx";
 import { CanonEntityDetails } from "@hetu/workbench-ui";
@@ -28,6 +29,8 @@ import "./canon.css";
 import {useObjectContextMenu} from "./text-context-menus.tsx";
 export interface SurfaceContext {
   work: WorkRef;
+  managementRoute?: import("../work-change-group.ts").ManagementRoute;
+  navigateManagement?: (route: import("../work-change-group.ts").ManagementRoute) => void;
   /** 阅读工作面当前明确选中的正文；同一路由切换标签时不重建整页。 */
   documentId?: string;
   documentResult?: DocumentResultReference;
@@ -278,6 +281,7 @@ const baseContributions: SurfaceContribution[] = [
     component: (context: SurfaceContext) => <Management {...context} workflow="delivery" />,
   },
   { id: "work.versions", title: "文稿版本", kinds: ["novel", "drama"], component: Versions },
+  { id: "work.changes", title: "变更历史", kinds: ["novel", "drama", "video"], component: WorkChangeHistory },
   {
     id: "work.management",
     title: "管理方案",

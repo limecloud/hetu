@@ -21,20 +21,35 @@ impl Kernel {
             runtime["management_binding"] = self.management_grant.as_ref()
                 .ok_or_else(|| Error::new("forbidden", "机器入口须沿当前作品连接。"))?.clone();
         }
-        if action == "hetu.plugins.invoke" && input.get("view").is_some() {
+        let prepare_candidate = input["prepare_work_change"] == true;
+        if action == "hetu.plugins.invoke" && (input.get("view").is_some() || prepare_candidate) {
             let capabilities = crate::plugin_settings::request_cancellable(
                 runtime.get("execution_binding").unwrap_or(&runtime["management_binding"])["client_adapter"].as_str().unwrap_or(""),
                 "hetu.plugins.capabilities", &runtime, cancelled,
             )?;
-            ensure(capabilities["invocation_projection_version"] == 1,
-                "hetu.capability_unavailable", "当前插件宿主未提供调用前只读投影检查。")?;
             ensure(capabilities["capabilities_sha256"] == input["capabilities_sha256"],
                 "hetu.stale_evidence", "插件能力已变化，请重新发现。")?;
             let target = &input["action"];
-            ensure(["actions", "data_actions", "core_actions", "resource_actions"].iter().any(|group|
-                capabilities[*group].as_array().is_some_and(|items| items.iter().any(|item|
-                    (item["id"] == *target || item["name"] == *target) && item["effect"] == "read"))),
-                "invalid_input", "结果投影只允许只读动作，不能重新执行写入。")?;
+            if prepare_candidate {
+                ensure(capabilities["work_change_candidate_version"] == 1,
+                    "hetu.capability_unavailable", "当前插件宿主无法准备整组专业候选。")?;
+                let schema_candidate = target == "hetu.extensions.objects.save"
+                    && capabilities["types"].as_array().is_some_and(|types| types.iter().any(|kind|
+                        kind["kind"] == input["arguments"]["kind"]
+                        && kind["schema_version"] == input["arguments"]["schema_version"]
+                        && kind["work_change_candidate_mode"] == "schema"));
+                let backend_candidate = capabilities["actions"].as_array().is_some_and(|items|
+                    items.iter().any(|item| item["id"] == *target && item["effect"] == "managed_write"));
+                ensure(input.get("view").is_none() && (schema_candidate || backend_candidate),
+                    "invalid_input", "成组候选需要插件声明的 Schema 保存或专业后端动作。")?;
+            } else {
+                ensure(capabilities["invocation_projection_version"] == 1,
+                    "hetu.capability_unavailable", "当前插件宿主未提供调用前只读投影检查。")?;
+                ensure(["actions", "data_actions", "core_actions", "resource_actions"].iter().any(|group|
+                    capabilities[*group].as_array().is_some_and(|items| items.iter().any(|item|
+                        (item["id"] == *target || item["name"] == *target) && item["effect"] == "read"))),
+                    "invalid_input", "结果投影只允许只读动作，不能重新执行写入。")?;
+            }
         }
         crate::plugin_settings::request_cancellable(
             runtime.get("execution_binding").unwrap_or(&runtime["management_binding"])["client_adapter"].as_str().unwrap_or(""),
@@ -101,7 +116,27 @@ impl Kernel {
         )?;
         let mut seen = std::collections::BTreeSet::new();
         for kind in types {
-            closed(kind, &["kind", "schema_version", "schema"], &[])?;
+            closed(kind, &["kind", "schema_version", "schema"], &["restore_archive_collections", "work_change_candidate_mode"])?;
+            if let Some(mode) = kind.get("work_change_candidate_mode") {
+                ensure(mode == "schema", "invalid_input", "成组候选模式声明无效。")?;
+            }
+            if let Some(fields) = kind.get("restore_archive_collections") {
+                ensure(
+                    fields.as_array().is_some_and(|fields| {
+                        let mut names = std::collections::BTreeSet::new();
+                        (1..=8).contains(&fields.len()) && fields.iter().all(|field| {
+                            field.as_str().is_some_and(|name| {
+                                name.len() <= 64
+                                    && name.as_bytes().first().is_some_and(u8::is_ascii_lowercase)
+                                    && name.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_')
+                                    && names.insert(name)
+                            })
+                        })
+                    }),
+                    "invalid_input",
+                    "归档补偿集合声明无效。",
+                )?;
+            }
             ensure(
                 seen.insert(text(kind, "kind")?)
                     && !text(kind, "kind")?.is_empty()

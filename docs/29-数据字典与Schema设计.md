@@ -1,5 +1,55 @@
 # 数据字典与 Schema 设计
 
+## 作品变更的数据设计
+
+状态投影可按基线选择展开影响路径中已匹配的专业工程。投影项的 `object_ref` 固定作品、Owner、对象、修订及摘要，内容、Schema 版本和登记来源沿原工程记录读取。对象只展开一次，路径匹配状态沿原影响行保存。
+
+按基线选择展开场次原文时，状态项由 `work_ref`、`document_ref` 和 UTF-8 字节 `range` 定位。标题和原文来自同一固定场次。已登记与待核对的归属由影响路径保留。
+
+从小说原文按目标作品查找登记关系时，影响行的 `registered_targets` 保留确切剧本引用、可选视频引用和发现结果。找不到关系时也保留查询范围，以便核验权限及基线当前性。找到的关系仍保留原关系 ID、修订和摘要。
+
+文稿选区按 `document_id` 和半开 UTF-8 字节区间登记。固定基线同时绑定区间与完整的 `document_ref`，草稿另绑定 `draft_ref`。选区投影携带绝对坐标与片段原文。覆盖信息包含选区总数和采用局部投影的文稿数，供审阅状态使用。
+
+资料条目成组变更保存前后固定 `resource_ref`。新增项的 `before` 为 null，逆向链记录该资料由成组变更创建。组内结果键只用于解析当次提交，持久资料用法使用实际资料身份、修订和摘要。
+
+预览固定 `work_ref`、逐项对象身份、原修订和摘要、变更输入及预计结果。预览摘要按规范化 JSON 计算，同时绑定工作区和作品。正文变更使用 UTF-8 字节区间、原句和替换内容。替换视频的输入可填写 `replacement_timing`，成果修订保存实际使用的流索引、时基、时长、字幕引用、镜头映射及返工意见落点。变更记录以媒体前后修订引用保留这些值。
+
+提交记录带格式版本、不可变标识、作品引用、执行主体、预览摘要、前后引用和原操作。逆向提交引用原记录，以当前修订核对所有目标，在相同事务中生成新修订和反向记录。历史对象继续沿原领域固定引用读取。方法复用记录固定输入输出合同、程序或方法摘要、运行依赖和验证样例，作品内容仍由明确的作品引用按权限解析。
+
+小说目录变更记录固定前后作品修订、审阅时的卷章显示值和受影响章节状态。创建项记录新建身份及首次文稿状态。归档项记录前后归档值和结果文稿记录摘要。恢复时核对目录与涉及的文稿状态原摘要，将新建章转为归档并恢复各原归档值。
+
+分集目录变更记录保存前后项目引用、审阅时的分集名称和归档状态，以及实际更新分集的原状态和结果修订摘要。剧本文稿引用随归档变更保存。新增分集的记录带 `created` 标记及结果修订，剧本另保存创建时的文稿引用与文稿记录摘要。撤销时把该分集归档，同一分集保留完整修订链。只调整归档时，前后项目引用相同，版本递增发生在分集。基线选择 `include_episode_directory` 时将分集目录及剧本文稿固定引用纳入摘要。
+
+成组资料用法继续由资料领域持有。作品变更只记录资料用法的 `before` 和 `after` 修订引用，新增项的 `before` 为空。候选可按同组正文结果摘要引用位置，权威用法仅保存实际正文修订及其原句坐标。撤销为用法生成新修订。
+
+历史目录只保存各作品的 `change_ref`，并与原变更记录同事务写入。列表逐项核对记录摘要及归属。早期开发版记录通过其原回执的固定引用读取。
+
+临时转换 `method` 由运行时标识和 UTF-8 源码构成。结果提供 `method_sha256`、`parameters_sha256`、`result_sha256`、`baseline_sha256` 和 `runtime`。摘要使用规范化 JSON。返回的 `change_input` 仍包含单次目标作品和固定基线，复用方法时另选当前作品及输入。脚本和参数各受输入预算限制，投影和结果另有独立上限。
+
+固定状态上的纯计算沿用同一输入合同和摘要语义。回包的 `output` 为 JSON 对象，上限为序列化后 32 KiB。`execution.state_sha256` 核对运行所读投影，`execution.result_sha256` 核对 `output`。专业插件动作继续持有各自参数 Schema 与候选合同。
+
+专业候选固定原调用的动作和去除操作键后的参数摘要，摘要使用 RFC 8785 的 JSON 规范化。专业方法的成功试算与留存记录还绑定该候选、插件包摘要和整组预览摘要。复验重跑原计算并对照执行摘要，目标工程中的重新试算使用本次基线。
+
+专业变更可选绑定计算复验投影。变更记录保留候选、原执行摘要及投影摘要，投影保存固定方法、参数、基线和脚本所读状态。投影与该次变更同事务落盘。历史留存写入原方法和使用目录，引用当时的预览与正式变更。
+
+固定方法记录含来源作品、不可变 `method_ref`、标题、运行时、方法代码、实际登记主体、试算各项摘要及预览摘要。登记可复现的方法时，在同一作品内同事务保存固定基线、原参数和转换实际读取的有限状态投影，由 `replay_sha256` 引用。方法回读可用于跨作品重跑，历史投影留在来源作品。历史复现返回摘要核对及运行时，旧记录缺少原投影时给出确切原因。新方法版本生成新的固定引用。
+
+使用记录固定 `use_ref`、作品、登记主体、时间、方法／基线／参数摘要和结果类型。成功试算另存输出与预览摘要，失败另存复验的错误代码。作者可在登记成功试算时一并留存方法与试算投影，证据中的 `retained_method` 包含标题和固定 `method_ref`。未采用和实际应用引用原成功试算并继承该凭据，实际应用另引用正式变更。意见为本次显式保存的文本。原操作回执、使用记录及所选方法与投影同事务落盘，记录目录按精确作品隔离。
+
+选择 `include_source_details` 时，基线额外绑定资料使用记录的 `usage_id`、`revision` 和 `sha256`。作用范围为所选资料与文稿的交集。转换读取的资料正文、绑定设定和媒体时基来自同一基线固定的原修订。
+
+`impact[].canon_entity_ref` 与资料的实体关联共用字段，额外要求所属 `work_ref` 和 `blueprint_id`。影响证据携带本次所查及资料登记的设定引用、资料用法修订和正文的固定位置。证据和查询范围参与基线摘要。
+
+`work_link_ids` 固定已登记关联的 `link_ref`、方向、类型、两端作品修订及归档状态。其覆盖粒度为作品修订。关联指向的章句、场次或镜头仍使用各自的映射和固定引用。
+
+`plugin_objects` 通过 Owner 和对象 ID 选择当前作品保留成果。基线绑定每个对象确切修订及记录摘要，试算投影中的专业内容跟随该引用和统一字节预算。
+
+`plugin_candidates` 引用已经过专业后端核验的候选。每项固定 Owner、类型、原操作键和候选摘要。候选内容留在原操作记录中，成组审阅绑定基线和有限字段对照。提交记录保留工程前后修订，关联一次候选使用回执。
+
+小说影响路径可从固定正文区间或已选资料用法开始，读取原关联、骨架场次、Fountain 固定映射、媒体区间及专业成果来源。资料用法起点保留用法及资料的原修订。基线保存该投影摘要，工作区继续各自持有原记录。跨作品读取权限及映射当前性跟随每次回读。
+
+字段与行为见[应用 API](30-应用API详细设计.md#作品状态转换接口)。实施状态见[执行计划](38-创作工作台重构执行计划.md#作品状态转换实施计划)。
+
 ## 外部执行记录
 
 Bot事项沿原Bot受管存储的`items/`维护稳定`botitem`身份及全宿主连续序号，记录原Bot、WorkRef、来源客户端／聊天／线程与固定角色引用。保存状态为`planned|working|waiting|needs_you|done|canceled`，`item_ref={bot_id,item_id,revision,sha256}`用于每次修改及长文本读取。目录、事项、事件和原操作回执原子提交；事件保留真实Agent客户端或可信作者身份，不接受输入自报actor。标题、说明、完成标准、评论分别最多200／20000／2000／8000个Unicode字符；等待说明为单行200字，需要作者时必须有确切问题。
@@ -267,6 +317,10 @@ DispositionRecord 包含 `schema_version, report_id, finding_id, revision, expec
 | Provenance | `source_uri?, provider_task_ref?, creator_statement?, safe_parameters?`；均为声明，清理私密 URL |
 | DeliveryProfile | `profile_id, version, target_formats[], required_fields[], layout, font_policy, validator_refs[]` |
 | BundleManifest | `schema_version, bundle_id, profile, created_at, workspace_id, inputs, files, provenance, coverage, warnings, exclusions` |
+
+派生素材可带不可变 `derivation: {asset_refs, tool, method_sha256, method?, require_current_sources?}`。来源素材引用固定同作品内的元数据修订。设为 `require_current_sources: true` 时，导入及使用该派生素材替换视频成果都要求直接来源仍是当前修订。省略时允许固定历史来源。可选的 `method` 保存 `tool_version` 与最多 4 KiB 的 UTF-8 `source`。存在源码时，`method_sha256` 是原样 UTF-8 字节的 SHA-256，Core 核对摘要。媒体字节独立校验。交付资格沿来源链合并各素材的固定权利与现行权利。
+
+作品的媒体暂存保留 `upload_ref`、文件名、总字节、连接摘要、已确认字节数和状态。尾块验收记录完整媒体检查。正式导入核对 `staged_source` 并生成原有 Asset 记录。释放后原传输回执仍可按固定引用读取。
 
 包内文件清单不列自身 manifest，归档外的 ZIP 摘要由操作回执记录。权利 unknown 与格式缺项不是文件完整性错误，但必须按 profile 明确阻断／排除／作者审阅策略。
 
@@ -671,7 +725,11 @@ Codex认证状态只来自公开`account/read`，有效渠道只从`config/read`
 | WorkRevisionRef | `work_ref,revision_ref,sha256` | 固定所属对象的资料／计划修订；正文和媒体另用各自精确引用，不能只用“最新” |
 | LibraryEntry扩展 | `work_ref,location_ref,metadata_projection,last_opened_at` | 本机投影，旧workspace登记解析原对象并去重；不复制正文或权限 |
 | WorkActivity | `work_ref,updated_at` | 从实际事务更新对象的活动时间；不使用打开时间或文件系统时间，排除Git内容快照；正文或分集更新不改变同根其他对象及历史修订时间 |
-| WorkLink | `link_id,revision,source_ref,target_ref,relation,source_title?,target_title?,archived,source_snapshot_ref?,previous_sha256` | relation区分改编原著／制作依据／参考／续作；两端固定修订和摘要，身份不替换；标题取自对应固定资料；反向关联由同一关系派生，解除和恢复保留旧修订 |
+| WorkLink | `link_id,revision,source_ref,target_ref,relation,source_title?,target_title?,archived,source_snapshot_sha256?,previous_sha256` | 关系归使用依据的目标工作区。两端固定修订和摘要，标题取自对应固定资料。跨工作区关系保存来源资料摘要，解除和恢复保留修订链 |
+| WorkLink 的来源资料 | `kind=work_profile,summary,record` | 按原字节摘要保存在目标工作区，单份上限 512 KiB。回读核对快照、原 WorkRef 和作品资料修订摘要 |
+| 改编关系原句证据 | `passage_mappings[].{source,scene}`、快照内 `passages` | 每条映射保存两端的文稿修订及 UTF-8 字节范围。源快照保存实际原句和章节标题，通过关系摘要绑定。每版最多 16 条，每条原句最多 2048 字节 |
+| 改编关系设定登记 | `canon_mappings[].{entity_ref,scene}` | 固定源小说人物或地点的设定身份、修订、摘要和实体，以及目标场次的文稿修订和完整字节范围。每版最多 16 条，随同一关系保留历史 |
+| 待核对场次 | `impact[].scene_candidates[]` | 每个小说选区最多 4 项。输入固定目标剧本、场次文稿修订、范围及 Agent 理由。固定影响同时记录场次和目标文稿当时的当前修订 |
 | SourceSnapshot | `snapshot_id,origin_ref,files,rights_ref,sha256` | 跨根保存获权必要内容，可离线读；不是可写同步副本，不包含本机秘密或任意绝对路径 |
 | VideoProject | `video_project_id,workspace_id,revision,title,brief_ref,source_links,episode_refs,language_tag,previous_sha256` | 独立项目；source_links可空，直接从简述／分镜／素材开始；不要求空小说或剧本 |
 | VideoEpisode | `video_episode_id,video_project_id,revision,title,source_refs,storyboard_refs,previs_refs,edit_refs` | 顺序由项目唯一持有；剧本集和视频集分别拥有身份，映射显式且可非一对一 |
@@ -689,9 +747,9 @@ Codex认证状态只来自公开`account/read`，有效渠道只从`config/read`
 
 AssetDesign与AssetSelection继续拥有资料设计和用途选用，MediaArtifact只拥有原字节与流信息，不创建第二个当前人物图或封面头。MediaDecision用于制作成果；同一用途不同时由两套选用头维护。TaskFeedback沿用原身份，只按新版本扩展媒体锚点，不复制一套视频意见库。
 
-关联读取投影的 `related_status` 为 available／requires_authorization／unavailable；后两者的 `related_has_newer_revision` 为 null，不能伪报 false。固定标题属于关系元数据，旧记录缺标题时只在获权后读取确切历史，不拿当前名称冒充固定资料。`link_ref={link_id,revision,sha256}` 用于 CAS；get 的 current_link_ref 与所查看历史分别返回。`source_snapshot_ref` 属于跨根来源合同，不能仅凭 WorkRevisionRef 推定正文或媒体快照已经存在。
+关联读取投影的 `related_status` 为 available／snapshot／requires_authorization／unavailable。只有 available 返回当前性，固定快照的当前性为 null。固定标题属于关系元数据，旧记录缺标题时读取获权的确切历史。`link_ref={link_id,revision,sha256}` 用于 CAS。get 同时返回所查看的历史及 current_link_ref。
 
-稳定入口的 related_management_ref 是本次请求的另一端授权，不属于 WorkLink 或来源快照。服务分别打开两个精确授权范围，核对固定版本与摘要后返回资料投影；不持久化或回显另一端授权，也不将两个范围合并为共享会话。
+稳定读取的 `related_management_ref` 仅用于本次查询。固定方案准备时使用它绑定来源授权 ID 和修订，保存在私有方案中，审核与提交复核原绑定。WorkLink、快照和公开回执只持有固定业务引用。
 
 同根多个对象共享工作区锁与事务机制，但必须核验具体目标和对象访问范围。跨根关系及快照按原操作可恢复，不宣称跨文件系统原子。删除或迁移列出所拥有内容、其他引用、在途及unknown调用；单项目删除不删除共享媒体或同根其他对象。历史定稿、成片确认和Bundle始终指向原输入，不因上游更新改写。
 
@@ -722,6 +780,7 @@ AssetDesign与AssetSelection继续拥有资料设计和用途选用，MediaArtif
 | --- | --- | --- |
 | 管理方案fixed | 领域input、原management_binding、差异、基线、SHA和期限 | state以revision作CAS，记录conversation_decision；执行与正式领域写入同事务 |
 | conversation_decision | channel、authorization_note、原管理绑定、proposal_sha256、decision、recorded_by／at | 登记者为Agent，不冒充作者；登记本身不执行 |
+| review_decision | `channel`、`decision`、`recorded_at` | 明确决定与方案状态一并保存，最新决定随固定方案回读。来源为 `author_workbench` 或 `agent_conversation`。字段缺失时无法据此核对明确决定 |
 | 文稿快照决定 | snapshot_id、SHA、仓库实例、客户端／授权修订、真实指令 | 独立私密授权Store；900秒期限，原键回读不延长决定 |
 | 模型设置回执 | 客户端、原键、输入摘要、旧设置SHA和真实指令 | 与connection.json同事务；回执仅含非敏感设置与新摘要，密钥不进入回执 |
 | Linear 授权操作 | 河图账号、设备、Bot、操作键、站点、OAuth Client、actor 与可选工作区 | 网站保存 PKCE 验证值和状态，换码认领时清除验证值。状态按原操作回读 |

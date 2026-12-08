@@ -42,6 +42,33 @@
       ]
     },
     {
+      "goal": "保留、复用及安装已验证的作品转换方法",
+      "skill": "hetu-manage",
+      "entry": "hetu.work_changes.methods.list",
+      "path": [
+        "在来源作品试算并按执行模式留存确切方法",
+        "从方法目录取得固定引用",
+        "按来源授权和固定方法引用在目标作品试算",
+        "记录作者选择保留的试算、失败、未采用与正式变更",
+        "审阅固定技能文件",
+        "沿原Bot技能安装并核对包摘要"
+      ]
+    },
+    {
+      "goal": "对照多部作品的方法记录并准备固化",
+      "skill": "hetu-manage",
+      "entry": "hetu.work_changes.methods.list_uses",
+      "path": [
+        "固定所选作品的读取范围",
+        "按方法查应用并按原目标回读代表变更",
+        "提出目标分组供作者选择",
+        "核对去重计数和固定证据",
+        "复验原试算",
+        "交回适用条件、参数和验证项",
+        "沿所选应用凭据打包并核验实际安装"
+      ]
+    },
+    {
       "goal": "起草、改稿或整理大纲",
       "skill": "hetu-setup",
       "entry": "hetu.creative_tasks.list",
@@ -407,6 +434,7 @@
       "actions": [
         "hetu.documents.create",
         "hetu.documents.list",
+        "hetu.documents.find_passages",
         "hetu.documents.scene_index",
         "hetu.documents.get",
         "hetu.documents.save",
@@ -419,6 +447,10 @@
         "hetu.git.get_snapshot",
         "hetu.git.list_snapshots",
         "hetu.git.snapshot_diff",
+        "hetu.assets.upload_begin",
+        "hetu.assets.upload_get",
+        "hetu.assets.upload_append",
+        "hetu.assets.upload_discard",
         "hetu.documents.validate",
         "hetu.documents.preview_finalization",
         "hetu.documents.finalize",
@@ -487,7 +519,30 @@
         "hetu.plugins.capabilities",
         "hetu.plugins.invoke",
         "hetu.bots.request",
-        "hetu.computer.request"
+        "hetu.computer.request",
+        "hetu.work_changes.drafts.capture",
+        "hetu.work_changes.drafts.read",
+        "hetu.work_changes.baseline",
+        "hetu.work_changes.state",
+        "hetu.work_changes.transform",
+        "hetu.work_changes.calculate",
+        "hetu.work_changes.methods.save",
+        "hetu.work_changes.methods.list",
+        "hetu.work_changes.methods.get",
+        "hetu.work_changes.methods.preview",
+        "hetu.work_changes.methods.replay",
+        "hetu.work_changes.methods.skill_package",
+        "hetu.work_changes.methods.plugin_package",
+        "hetu.work_changes.methods.record_use",
+        "hetu.work_changes.methods.list_uses",
+        "hetu.work_changes.preview",
+        "hetu.work_changes.review_group",
+        "hetu.work_changes.apply",
+        "hetu.work_changes.list",
+        "hetu.work_changes.get",
+        "hetu.work_changes.review",
+        "hetu.work_changes.restore_preview",
+        "hetu.work_changes.restore"
       ],
       "entry": "../skills/hetu-manage/SKILL.md"
     },
@@ -650,6 +705,12 @@
       "action": "hetu.collaboration.workspace_access",
       "status": "host_boundary",
       "decision": "宿主查询初始授权状态；机器以inspect及精确management_ref发现。",
+      "equivalent_machine_actions": []
+    },
+    {
+      "action": "hetu.work_changes.drafts.capture",
+      "status": "host_boundary",
+      "decision": "作者在文稿工作面选定一篇或多篇编辑稿，Agent 按固定引用试算。",
       "equivalent_machine_actions": []
     }
   ]

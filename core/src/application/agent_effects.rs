@@ -10,6 +10,7 @@ impl Kernel {
             "hetu.assets.import" => {
                 domain::media::validate_metadata(input)?;
                 let inspected = self.inspect_asset(input)?;
+                self.verify_asset_derivation(input)?;
                 ensure(
                     inspected["sha256"] == input["expected_file"]["sha256"]
                         && inspected["size_bytes"] == input["expected_file"]["size_bytes"],

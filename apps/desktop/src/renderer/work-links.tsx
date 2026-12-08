@@ -109,6 +109,9 @@ export function WorkLinks({ work, notify, ai }: SurfaceContext) {
           {selected.related_current_archived === true && (
             <p>关联作品当前已归档，历史依据继续保留。</p>
           )}
+          {selected.related_status === "snapshot" && (
+            <p>正在查看已保存的来源资料。来源是否有新版尚未核对。</p>
+          )}
           {selected.related_status === "unavailable" && (
             <p role="alert">
               关联资料暂时无法核验：
@@ -131,6 +134,21 @@ export function WorkLinks({ work, notify, ai }: SurfaceContext) {
                 <p>作者：{record.metadata.author_name}</p>
               )}
             </article>
+          )}
+          {selected.passage_evidence?.length > 0 && (
+            <details>
+              <summary>改编依据原句</summary>
+              {selected.passage_evidence.map((passage: {
+                source: {document_ref: {revision_id: string}; range: {byte_start: number; byte_end: number}};
+                title: string;
+                quote: string;
+              }, index: number) => (
+                <blockquote key={index}>
+                  <p>{passage.quote}</p>
+                  <footer>{passage.title}</footer>
+                </blockquote>
+              ))}
+            </details>
           )}
           <details>
             <summary>关联历史与版本</summary>
@@ -178,6 +196,7 @@ export function WorkLinks({ work, notify, ai }: SurfaceContext) {
                   {item.related_status === "unavailable"
                     ? " 资料无法核验"
                     : ""}
+                  {item.related_status === "snapshot" ? " 已保存来源资料" : ""}
                 </p>
               </div>
               <button

@@ -36,6 +36,7 @@ import { readFile } from "node:fs/promises";
 import { randomUUID, createHash } from "node:crypto";
 import {ReadingStateStore} from "./reading-state.ts";
 import { RecoveryStore } from "./recovery.ts";
+import { pluginBuffer } from "./plugin-buffers.ts";
 import { pluginResultHandoff } from "./plugin-results.ts";
 import { pluginService } from "./plugin-services.ts";
 import { exportPluginFile } from "./plugin-export.ts";
@@ -1840,6 +1841,7 @@ app
       workSession = createWorkSession(ref, selectedServer, {
         profile: app.getPath("userData"), recovery,
         workspacePath: library.resolve(ref),
+        resolveWorkspace: reference => library.resolve(reference),
         active: () => epoch === selectedEpoch && server === selectedServer && !!work && sameWork(work, ref),
         scopedReview, agentClient, collaborationContext, coreCliBinary,
         executionPolicy: () => settings.preferences(),
@@ -1854,7 +1856,7 @@ app
       ({ taskReview, authoring, management, versions, resources, media, videoReview, outlineReview, covers, novelDetails, canon } = workSession);
       return overview();
     });
-    for (const method of ["tasks", "read", "execution", "professional", "canon", "novel", "covers", "outlines", "video", "media", "resources", "versions", "author", "management", "buffer"]) {
+    for (const method of ["tasks", "read", "execution", "professional", "canon", "novel", "covers", "outlines", "video", "media", "resources", "versions", "author", "management", "workChanges", "buffer"]) {
       shellHandler("desktop:" + method, (...args: any[]) => {
         if (!workSession) throw new Error("请选择当前作品。");
         return workSession.call(method, args);
@@ -1880,7 +1882,7 @@ app
           return { copied: true };
         }
         if (!work || !authoring) throw new Error("请选择当前作品。");
-        const selectedEpoch=epoch, selectedWork=work, currentAuthoring=authoring;
+        const selectedEpoch=epoch, selectedWork=work, currentAuthoring=authoring, currentSession=workSession;
         // 交接是作者明确发起的协作入口；沿现有连接或自动建立当前作品连接，
         // 让 CLI、MCP 与桌面拿到同一精确 management_ref。
         const client=managed?await managedClient():agentClient();
@@ -1889,6 +1891,7 @@ app
           workspacePath:library.resolve(selectedWork),executionPolicy:()=>settings.get(),summary:async()=>unwrap(await core("hetu.works.get",{work_ref:selectedWork})).summary,
           check:()=>{if(selectedEpoch!==epoch)throw new Error("作品已变化，请重新交接。");},
           managementRef: access.management_ref,
+          methodComparisonHandoff: currentSession?.methodComparisonHandoff,
           pluginConnection:binding?pluginMachineConnection(binding.owner,binding.work):undefined,
         });
         if (managed) return {prompt,work_ref:selectedWork};
@@ -2073,19 +2076,12 @@ app
       );
       return { opened: true };
     });
-    ipcMain.handle("plugin:buffer", async (event, value) => {
+    ipcMain.handle("plugin:buffer", async (event, ...args: unknown[]) => {
       const current = pluginCaller(event);
-      const key = createHash("sha256")
-        .update(JSON.stringify([current.work, current.owner, current.view]))
-        .digest("hex");
-      const file = path.join(
-        app.getPath("userData"),
-        "plugin-buffers",
-        key + ".json",
-      );
-      if (value === undefined) return recovery.read(file);
-      await recovery.write(file, value, 1024 * 1024);
-      return true;
+      return pluginBuffer(app.getPath("userData"), current, "desktop", args, () => {
+        if (pluginCaller(event) !== current || host.package(current.owner).sha256 !== current.package_sha256)
+          throw new Error("插件上下文已变化。");
+      }, recovery);
     });
     ipcMain.handle("plugin:context", (event) => {
       const b = pluginCaller(event);

@@ -212,7 +212,15 @@ pub fn selected_file(path: &Path) -> Result<File> {
     Ok(file)
 }
 
-pub fn scan(file: &mut File, mut target: Option<&mut File>) -> Result<Value> {
+pub fn scan(file: &mut File, target: Option<&mut File>) -> Result<Value> {
+    scan_cancellable(file, target, &|| false)
+}
+
+pub(crate) fn scan_cancellable(
+    file: &mut File,
+    mut target: Option<&mut File>,
+    cancelled: &dyn Fn() -> bool,
+) -> Result<Value> {
     let before = checked_file(file)?;
     file.seek(SeekFrom::Start(0))?;
     let mut hasher = Sha256::new();
@@ -222,6 +230,7 @@ pub fn scan(file: &mut File, mut target: Option<&mut File>) -> Result<Value> {
     let mut count = 0u64;
     let mut buffer = vec![0u8; 256 * 1024];
     loop {
+        ensure(!cancelled(), "cancelled", "媒体文件校验已取消。")?;
         let size = file.read(&mut buffer)?;
         if size == 0 {
             break;
@@ -267,6 +276,60 @@ pub fn scan(file: &mut File, mut target: Option<&mut File>) -> Result<Value> {
 }
 
 impl Store {
+    // 调用方持有作品写锁。若进程在回执提交前中断，按原偏移核对已经写入的字节。
+    pub(crate) fn append_media_upload(&self, path: &str, offset: u64, content: &[u8]) -> Result<()> {
+        let (parent, leaf) = self.parent(path, false)?;
+        let mut flags = OFlags::RDWR | OFlags::CLOEXEC | OFlags::NOFOLLOW | OFlags::NONBLOCK;
+        if offset == 0 {
+            flags |= OFlags::CREATE;
+        }
+        let mut file = File::from(fs::openat(&parent, leaf, flags, Mode::from_raw_mode(0o600))?);
+        let metadata = platform::metadata(&file)?;
+        ensure(
+            metadata.is_file() && metadata.nlink() == 1 && metadata.mode() & 0o111 == 0,
+            "hetu.unsafe_path",
+            "媒体暂存须使用独立普通文件。",
+        )?;
+        let end = offset + content.len() as u64;
+        ensure(
+            (offset..=end).contains(&metadata.len()),
+            "hetu.integrity_failure",
+            "媒体暂存长度与已确认偏移不一致。",
+        )?;
+        file.seek(SeekFrom::Start(offset))?;
+        let mut present = vec![0; (metadata.len() - offset) as usize];
+        file.read_exact(&mut present)?;
+        ensure(
+            content.starts_with(&present),
+            "idempotency_conflict",
+            "部分分块已经落盘，请沿原字节和偏移恢复。",
+        )?;
+        file.write_all(&content[present.len()..])?;
+        file.sync_all()?;
+        fs::fsync(&parent)?;
+        Ok(())
+    }
+
+    pub(crate) fn discard_media_upload(&self, path: &str) -> Result<()> {
+        let (parent, leaf) = self.parent(path, false)?;
+        match fs::statat(&parent, &leaf, AtFlags::SYMLINK_NOFOLLOW) {
+            Err(platform::Errno::NOENT) => {
+                fs::fsync(&parent)?;
+                return Ok(());
+            }
+            Err(error) => return Err(error.into()),
+            Ok(stat) => ensure(
+                fs::FileType::from_raw_mode(stat.st_mode) == fs::FileType::RegularFile
+                    && stat.st_nlink == 1,
+                "hetu.unsafe_path",
+                "媒体暂存须使用独立普通文件。",
+            )?,
+        }
+        fs::unlinkat(&parent, &leaf, AtFlags::empty())?;
+        fs::fsync(&parent)?;
+        Ok(())
+    }
+
     pub fn managed_media(&self, path: &str) -> Result<File> {
         let (parent, leaf) = self.parent(path, false)?;
         let file = File::from(fs::openat(
@@ -327,5 +390,27 @@ impl Store {
             let _ = fs::unlinkat(&parent, &temporary, AtFlags::empty());
         }
         imported
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn interrupted_upload_keeps_written_prefix_and_resumes_original_bytes() {
+        let directory = tempfile::tempdir().unwrap();
+        let store = Store::open(directory.path()).unwrap();
+        store.directory("staging").unwrap();
+        let path = "staging/payload";
+        store.install(path, b"fixedpartial", true).unwrap();
+        let offset = b"fixed".len() as u64;
+        assert_eq!(
+            store.append_media_upload(path, offset, b"replaced").unwrap_err().code,
+            "idempotency_conflict"
+        );
+        store.append_media_upload(path, offset, b"partial block").unwrap();
+        store.append_media_upload(path, offset, b"partial block").unwrap();
+        assert_eq!(store.read(path).unwrap(), b"fixedpartial block");
     }
 }

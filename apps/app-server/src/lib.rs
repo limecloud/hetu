@@ -50,6 +50,40 @@ struct MediaClose {
     token: String,
 }
 
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ReviewRequest {
+    work_ref: Value,
+    proposal: Value,
+    request: Value,
+    registrations: Vec<Value>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ReviewMedia {
+    work_ref: Value,
+    input: Value,
+    registrations: Vec<Value>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct MethodUsesRequest {
+    input: Value,
+    registrations: Vec<Value>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct MethodUseReplay {
+    work_ref: Value,
+    comparison_work_refs: Vec<Value>,
+    source_work_ref: Value,
+    use_ref: Value,
+    registrations: Vec<Value>,
+}
+
 fn error(id: Value, code: i32, message: &str) -> Value {
     json!({"jsonrpc":"2.0","id":id,"error":{"code":code,"message":message}})
 }
@@ -138,6 +172,72 @@ impl Server {
                 Some(kernel) => kernel.request(params),
                 None => return Some(error(id.clone(), -32002, "连接未绑定作品。")),
             },
+            "workspace/review_targets" if self.state == State::Ready => {
+                let Some(kernel) = &self.kernel else {
+                    return Some(error(id.clone(), -32002, "连接未绑定作品。"));
+                };
+                match kernel.author_review_targets(&params["work_ref"], &params["proposal"]) {
+                    Ok(works) => json!(works),
+                    Err(e) => return Some(error(id.clone(), -32003, &e.message)),
+                }
+            }
+            "workspace/review" if self.state == State::Ready => {
+                let Ok(input) = serde_json::from_value::<ReviewRequest>(params) else {
+                    return Some(error(id.clone(), -32602, "方案审阅请求无效。"));
+                };
+                let Some(kernel) = &mut self.kernel else {
+                    return Some(error(id.clone(), -32002, "连接未绑定作品。"));
+                };
+                match kernel.author_review_request(&input.work_ref, &input.proposal, input.request, &input.registrations) {
+                    Ok(result) => result,
+                    Err(e) => return Some(error(id.clone(), -32003, &e.message)),
+                }
+            }
+            "workspace/method_uses" if self.state == State::Ready => {
+                let Ok(input) = serde_json::from_value::<MethodUsesRequest>(params) else {
+                    return Some(error(id.clone(), -32602, "方法使用对照请求无效。"));
+                };
+                let Some(kernel) = &mut self.kernel else {
+                    return Some(error(id.clone(), -32002, "连接未绑定作品。"));
+                };
+                match kernel.author_method_uses(input.input, &input.registrations) {
+                    Ok(result) => result,
+                    Err(e) => return Some(error(id.clone(), -32003, &e.message)),
+                }
+            }
+            "workspace/work_group_options" | "workspace/work_group_targets" | "workspace/review_group"
+                if self.state == State::Ready =>
+            {
+                let Ok(input) = serde_json::from_value::<MethodUsesRequest>(params) else {
+                    return Some(error(id.clone(), -32602, "跨作品返工审阅请求无效。"));
+                };
+                let Some(kernel) = &self.kernel else {
+                    return Some(error(id.clone(), -32002, "连接未绑定作品。"));
+                };
+                let result = match method {
+                    "workspace/work_group_options" => kernel.author_group_options(&input.input, &input.registrations),
+                    "workspace/work_group_targets" => kernel.author_group_targets(&input.input, &input.registrations),
+                    _ => kernel.author_review_group(&input.input, &input.registrations),
+                };
+                match result {
+                    Ok(result) => result,
+                    Err(e) => return Some(error(id.clone(), -32003, &e.message)),
+                }
+            }
+            "workspace/replay_method_use" if self.state == State::Ready => {
+                let Ok(input) = serde_json::from_value::<MethodUseReplay>(params) else {
+                    return Some(error(id.clone(), -32602, "方法复验请求无效。"));
+                };
+                let Some(kernel) = &mut self.kernel else {
+                    return Some(error(id.clone(), -32002, "连接未绑定作品。"));
+                };
+                match kernel.author_replay_method_use(
+                    &input.work_ref, &input.comparison_work_refs, &input.source_work_ref, &input.use_ref, &input.registrations,
+                ) {
+                    Ok(result) => result,
+                    Err(e) => return Some(error(id.clone(), -32003, &e.message)),
+                }
+            }
             "desktop/notification_focus" if self.state == State::Ready && self.kernel.is_none() => {
                 if params != json!({}) {
                     return Some(error(id.clone(), -32602, "系统专注状态查询不接受参数。"));
@@ -292,8 +392,8 @@ impl Server {
                     None => kernel.extension_request(params),
                 }
             }
-            "media/open" if self.state == State::Ready => {
-                let Some(kernel) = &self.kernel else {
+            "media/open" | "media/open_review" if self.state == State::Ready => {
+                let Some(kernel) = &mut self.kernel else {
                     return Some(error(id.clone(), -32002, "连接未绑定作品。"));
                 };
                 if self.media.len() >= 8 {
@@ -303,11 +403,21 @@ impl Server {
                         "媒体预览数量超过上限，请先关闭旧预览。",
                     ));
                 }
-                match kernel.open_asset_media(&params) {
-                    Ok(reader) => {
-                        let metadata = reader.metadata().clone();
-                        self.media
-                            .insert(metadata["token"].as_str().unwrap().into(), reader);
+                let opened = if method == "media/open_review" {
+                    let Ok(input) = serde_json::from_value::<ReviewMedia>(params) else {
+                        return Some(error(id.clone(), -32602, "方案媒体请求无效。"));
+                    };
+                    kernel.open_author_review_media(&input.work_ref, &input.input, &input.registrations)
+                } else {
+                    kernel.open_asset_media(&params).map(|reader| (reader, Value::Null))
+                };
+                match opened {
+                    Ok((reader, evidence)) => {
+                        let mut metadata = reader.metadata().clone();
+                        self.media.insert(metadata["token"].as_str().unwrap().into(), reader);
+                        if evidence.is_object() {
+                            metadata["evidence"] = evidence;
+                        }
                         metadata
                     }
                     Err(e) => return Some(error(id.clone(), -32003, &e.message)),

@@ -14,7 +14,7 @@
     "../../assets/styles/radix-workbench.css": "cb325ec1d2b7bcbdca75dfa784c7afa5ed6cb38be47ae91e4f024bb0cc74b7c7",
     "../../assets/fonts/OFL-Geist.txt": "021caa749f89fecd7c2e40a50499de29e84d2bc19251659b47d499c2fbfffc17",
     "scripts/build.mjs": "614fee33fe3b5c496ca54a490621576c3746dc4cdf149e76669db48e1b54d355",
-    "package.json": "9058d8ccb39d585a4f885bd31aa91ad11a46cc238f58040c8d0aa441e1dbdb71",
-    "THIRD-PARTY-NOTICES.txt": "f8da2e92ce87daf26c9d6d8b2e1ba99a8a28da89a09d3fa48f498b0f337cad8b"
+    "package.json": "8886f5a8a1d8317a58b73a45f4e4b5673e388a4deb30462d3ead799316aa7b46",
+    "THIRD-PARTY-NOTICES.txt": "ffd73d169dd9822e8b702a54a9708431ed09e949ab51f907dc93687fdcc2c199"
   }
 }

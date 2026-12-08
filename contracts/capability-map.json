@@ -3,14 +3,36 @@
   "generated_by": "tools/sync-capability-map.py",
   "meaning": "source_wired仅表示源码合同和入口已连线；不证明安装、运行、跨平台或端到端通过。执行时先inspect实际能力。",
   "sources": {
-    "contracts/actions.json": "cd41327b29f60ef341ec95b0a000a55af92dd97c7e3091b1eeefd4e6b28ab87c",
+    "contracts/actions.json": "527c247a6470ac28f90a1d3f73f016074add09621b82e59dc9c063c8180a966d",
+    "contracts/schemas/media.schema.json": "3ecbabf480a91b8c8d82e6f1b8470c8fb4edb3d29f53129270b31eca8c9812a2",
+    "contracts/schemas/resources.schema.json": "ea241711c67db552d493e0e3527b15cbf0efeec56281eef720ee1c7c27e34644",
+    "contracts/schemas/video-review.schema.json": "25cb6701589dc99bd4a1ba188bb32e9cb5a91f205b13479b263734c102daa54a",
+    "contracts/schemas/work-changes.schema.json": "7f91d81a55b968e23864ab7216e6962a898a55cf35d7dd0fc311e88de4965dd6",
     "contracts/tools/catalog.json": "a1100dc64123b433d7dd69019d245264abab3027be25db639ef5cbaf90066dd6",
-    "core/src/application/agent_operations.rs": "21cceeca50ce1e332223649a66fcbe971b3ad2a5ea7d27051655b723978ba247",
-    "core/src/application/creative_tasks.rs": "fa01c8aff0a5da25e20eb81ba57309b9143d20325c1bd289bf7fff2c76127980",
-    "core/src/application/mod.rs": "6a8bde3196c0231089bbbcb2fd5f8a6087739e4f8b9787c188f91fb4cf61ba57",
-    "core/src/application/work_scope.rs": "a0a15b05b5cd24e28e399244992abbe3f0483765f3624e7185284e284a0d1736",
-    "core/src/collaboration/authoring.rs": "914bcf0652ea0b2fa5a4d79b4dc443c36ab1ced6e7f4621be83132d83f47ce18",
-    "core/src/execution.rs": "92c0f3f9b0f5b8bd20f233e7330b8159a441a9cb21bc3f8eda2054e41dca6a3e",
+    "core/src/application/agent_operations.rs": "2198dd61d846dba30b90c6e2f8ccd233ff2d90ea2ee73dbb7570794bdec64112",
+    "core/src/application/asset_uploads.rs": "fc9e6ee82fb48768356d3d679d4c424419c8dfe3bd837d803370453b23fd3db6",
+    "core/src/application/creative_tasks.rs": "4c58efd1d45ef66e06b192a5472adce23931178b0be4399964528bfca3dd2e02",
+    "core/src/application/document_passages.rs": "aca13e816de7d100ba2298b8d8e66377253a6d5b37804d40f34ca5e7b52c8eb8",
+    "core/src/application/extensions/work_change_candidates.rs": "26ccbcae838122bcdb389f0e939f1123cb9d767eaa1c737dc6fdfe4cbde0539d",
+    "core/src/application/mod.rs": "d37aa014c991130af2382e9c94f47f402fc730df0133c6812d435414015b7024",
+    "core/src/application/resources.rs": "427d812186b4ce37e1fda90e28c91b38348fc419ca36566685b47c7e784d523d",
+    "core/src/application/video_review.rs": "c6c7a7c698d2a8fa9ac722d36d7722f1c6e71b596abe9b0cdd0f4c96f662e66f",
+    "core/src/application/work_changes.rs": "74d0174f0f4c70e71fab501989c7f4c8f96a79cb4444fdb1c381b0a46b071ca5",
+    "core/src/application/work_changes/drafts.rs": "90c341546cc098e11ee9bb5e0105d2fed6e5d1fff309d831468408122f2f902d",
+    "core/src/application/work_changes/episode_directory.rs": "0c28465d28a4f99be1d3c1e12e4a906e83229bbb9577d8d6a9109b31f9516a08",
+    "core/src/application/work_changes/group.rs": "946de968660166ba2157c9fb695667da6e423ce483d21b6c240e6f161ba79e38",
+    "core/src/application/work_changes/history.rs": "71be0ddee4813e1cc2720e569495332246b9098292bab6164b95aec2f6f96581",
+    "core/src/application/work_changes/impact.rs": "fa0dab40106eb973c1308e0965981414626455ea4284dd0bd42832bd594c7d71",
+    "core/src/application/work_changes/media_changes.rs": "7adb76150c05797ecbf2f8a689c52b98662bdbf149fdeeb2699616f1d31aeaf0",
+    "core/src/application/work_changes/methods.rs": "e88422f32e4ccf2b2569be894cd6d7ccc7ca0c36c2c300ce8f0e1ceb35c14b49",
+    "core/src/application/work_changes/novel_directory.rs": "8a9fa8b8022092fb2216d388608b1fdf1319dabd5e0c913dbcf939f21fca94f4",
+    "core/src/application/work_changes/resource_changes.rs": "89d4460f81c1018ea31a069a75a761e860f293eed0dd15f174ebd84a1f3c242a",
+    "core/src/application/work_changes/resource_usages.rs": "d7911635ff8d7f96d2cc89f0a4dff59303c27cfda3115e1f1f3899eeeb7064c1",
+    "core/src/application/work_changes/transform.rs": "3f734a249fed0fb4e66bca129d8f8bc615303d072b15568b6f38668e5603d0cc",
+    "core/src/application/work_links.rs": "1632a630f56ab19800efa3e1f12b42c682ec22fa61ede0db762ad4a0ec5bfcf3",
+    "core/src/application/work_scope.rs": "4fa3c193bed674e1aef6d7c01ab7975e4afaf54879e1a8d395134eee48154d1b",
+    "core/src/collaboration/authoring.rs": "136115663b8bf274de0f093192c8947f0e03229cdb84a249acb72ea78bb641f8",
+    "core/src/execution.rs": "1e0ad15c0992a560f8e96dd558e337e9064e26205b832d82f30a8c4b42be1e8d",
     "core/src/local_settings.rs": "5b035c2f6b3063bfca76afae55d0e0ab9c2b404b3626fefa93d4d07413699e9d",
     "integrations/catalog.json": "c3b605b329f352f881a7acbc84e12f1b548830e0b912ba0e1628924401f130af",
     "tools/hetu-skills/base/skills/hetu-artwork/SKILL.md": "c36083101e25c4d79945075920ed5b53b40a63c9d4fe731186f57ede831b5a2c",
@@ -20,7 +42,7 @@
     "tools/hetu-skills/base/skills/hetu-draft/SKILL.md": "5512787ab6d8c5adcf3198ab9b86ac62dfa87f8493d975125040bc8743366bc6",
     "tools/hetu-skills/base/skills/hetu-drama/SKILL.md": "a0b53fdd9dd526f8fbb5d3246f4f86a91e0e19385359c00bc2befbba74251663",
     "tools/hetu-skills/base/skills/hetu-import/SKILL.md": "06b645d541d52c16ae0bbb3a3ba8e3502e54d015d0fdefb964ce777e7bd60cfd",
-    "tools/hetu-skills/base/skills/hetu-manage/SKILL.md": "e53f20572f2d58fc7e1688e84e4a9317726c7dc7fbe837d9b77a6ff54c3f2001",
+    "tools/hetu-skills/base/skills/hetu-manage/SKILL.md": "806fdee3dbd536fc4486b84938fbd90bd82aba6687a29934ba367f8584aad150",
     "tools/hetu-skills/base/skills/hetu-outline/SKILL.md": "bcbc5c66aee7ec6db81e99fb1c71ff3aeb3e63783ba326238666b2744fd05ecc",
     "tools/hetu-skills/base/skills/hetu-resources/SKILL.md": "fe17742a95a99b45874f510609d41fdf83689070473e63489aba26447d1e2fde",
     "tools/hetu-skills/base/skills/hetu-revise/SKILL.md": "8ff54e108036c68d84eed37c342268810828d2091ec1f46ebd1522738fa9a5e1",
@@ -253,6 +275,7 @@
       "actions": [
         "hetu.documents.create",
         "hetu.documents.list",
+        "hetu.documents.find_passages",
         "hetu.documents.scene_index",
         "hetu.documents.get",
         "hetu.documents.save",
@@ -265,6 +288,10 @@
         "hetu.git.get_snapshot",
         "hetu.git.list_snapshots",
         "hetu.git.snapshot_diff",
+        "hetu.assets.upload_begin",
+        "hetu.assets.upload_get",
+        "hetu.assets.upload_append",
+        "hetu.assets.upload_discard",
         "hetu.documents.validate",
         "hetu.documents.preview_finalization",
         "hetu.documents.finalize",
@@ -333,7 +360,30 @@
         "hetu.plugins.capabilities",
         "hetu.plugins.invoke",
         "hetu.bots.request",
-        "hetu.computer.request"
+        "hetu.computer.request",
+        "hetu.work_changes.drafts.capture",
+        "hetu.work_changes.drafts.read",
+        "hetu.work_changes.baseline",
+        "hetu.work_changes.state",
+        "hetu.work_changes.transform",
+        "hetu.work_changes.calculate",
+        "hetu.work_changes.methods.save",
+        "hetu.work_changes.methods.list",
+        "hetu.work_changes.methods.get",
+        "hetu.work_changes.methods.preview",
+        "hetu.work_changes.methods.replay",
+        "hetu.work_changes.methods.skill_package",
+        "hetu.work_changes.methods.plugin_package",
+        "hetu.work_changes.methods.record_use",
+        "hetu.work_changes.methods.list_uses",
+        "hetu.work_changes.preview",
+        "hetu.work_changes.review_group",
+        "hetu.work_changes.apply",
+        "hetu.work_changes.list",
+        "hetu.work_changes.get",
+        "hetu.work_changes.review",
+        "hetu.work_changes.restore_preview",
+        "hetu.work_changes.restore"
       ]
     },
     {
@@ -399,6 +449,33 @@
         "展示差异并记录真实决定",
         "原Agent执行",
         "回读领域结果"
+      ]
+    },
+    {
+      "goal": "保留、复用及安装已验证的作品转换方法",
+      "skill": "hetu-manage",
+      "entry": "hetu.work_changes.methods.list",
+      "path": [
+        "在来源作品试算并按执行模式留存确切方法",
+        "从方法目录取得固定引用",
+        "按来源授权和固定方法引用在目标作品试算",
+        "记录作者选择保留的试算、失败、未采用与正式变更",
+        "审阅固定技能文件",
+        "沿原Bot技能安装并核对包摘要"
+      ]
+    },
+    {
+      "goal": "对照多部作品的方法记录并准备固化",
+      "skill": "hetu-manage",
+      "entry": "hetu.work_changes.methods.list_uses",
+      "path": [
+        "固定所选作品的读取范围",
+        "按方法查应用并按原目标回读代表变更",
+        "提出目标分组供作者选择",
+        "核对去重计数和固定证据",
+        "复验原试算",
+        "交回适用条件、参数和验证项",
+        "沿所选应用凭据打包并核验实际安装"
       ]
     },
     {
@@ -1038,6 +1115,80 @@
         "required": []
       },
       "decision": "按任务或读取范围执行",
+      "recover": "hetu.operations.get",
+      "equivalent_machine_actions": [],
+      "host_boundary": null,
+      "installed_evidence": false,
+      "verification": [],
+      "status": "source_wired"
+    },
+    {
+      "action": "hetu.documents.find_passages",
+      "purpose": "按字面线索分页定位获权小说或剧本原稿，返回上下文与可直接固定到试算的选区",
+      "group": "章节、正文与定稿",
+      "effect": "read",
+      "routes": [
+        "exact_management_ref"
+      ],
+      "cli": "hetu --client <client> call hetu.documents.find_passages --input -",
+      "proposal_target": null,
+      "mcp": [
+        {
+          "name": "hetu_call_action",
+          "profiles": [
+            "stable"
+          ]
+        }
+      ],
+      "mcp_via_proposal": false,
+      "skill": "hetu-manage",
+      "skill_source": "tools/hetu-skills/base/skills/hetu-manage/SKILL.md",
+      "input_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "work_ref",
+          "phrases"
+        ],
+        "properties": {
+          "work_ref": {
+            "$ref": "https://hetu.limeai.run/schemas/work.schema.json#/$defs/work_ref"
+          },
+          "phrases": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 8,
+            "uniqueItems": true,
+            "description": "从创作目标提取的字面线索，区分大小写。",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            }
+          },
+          "document_ids": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 100,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "pattern": "^doc_[0-9a-f-]{36}$"
+            }
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 24
+          },
+          "cursor": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          }
+        }
+      },
+      "decision": "按当前获权小说或剧本只读定位原稿。原稿修订变化时重新检索",
       "recover": "hetu.operations.get",
       "equivalent_machine_actions": [],
       "host_boundary": null,
@@ -2937,8 +3088,193 @@
       "status": "source_wired"
     },
     {
+      "action": "hetu.assets.upload_begin",
+      "purpose": "固定大媒体文件的完整摘要和尺寸，在当前作品开始可恢复的分块传输",
+      "group": "图片与素材",
+      "effect": "submit",
+      "routes": [
+        "exact_management_ref",
+        "fixed_proposal",
+        "workspace_execution"
+      ],
+      "workspace_execution": {
+        "action": "hetu.execution.invoke",
+        "scope": "workspace",
+        "input_template": {
+          "workspace_path": "<当前工作区绝对路径>",
+          "command": {
+            "action": "hetu.assets.upload_begin",
+            "contract_revision": "1",
+            "input": {}
+          }
+        },
+        "command_input": "按本动作input_schema填写，不直接执行模板"
+      },
+      "cli": "hetu --client <client> call hetu.assets.upload_begin --input -",
+      "proposal_target": "hetu.assets.upload_begin",
+      "mcp": [
+        {
+          "name": "hetu_call_action",
+          "profiles": [
+            "stable"
+          ]
+        }
+      ],
+      "mcp_via_proposal": true,
+      "skill": "hetu-manage",
+      "skill_source": "tools/hetu-skills/base/skills/hetu-manage/SKILL.md",
+      "input_schema": {
+        "$ref": "schemas/media.schema.json#/$defs/upload_begin_input"
+      },
+      "decision": "同作品及原传输连接。confirm 先批准固定传输，再沿原引用继续",
+      "recover": "hetu.assets.upload_get 或 hetu.operations.get 原键",
+      "equivalent_machine_actions": [],
+      "host_boundary": null,
+      "installed_evidence": false,
+      "verification": [],
+      "status": "source_wired"
+    },
+    {
+      "action": "hetu.assets.upload_get",
+      "purpose": "读取获权媒体传输已经落盘的偏移与文件校验状态",
+      "group": "图片与素材",
+      "effect": "read",
+      "routes": [
+        "exact_management_ref",
+        "workspace_execution"
+      ],
+      "workspace_execution": {
+        "action": "hetu.execution.invoke",
+        "scope": "workspace",
+        "input_template": {
+          "workspace_path": "<当前工作区绝对路径>",
+          "command": {
+            "action": "hetu.assets.upload_get",
+            "contract_revision": "1",
+            "input": {}
+          }
+        },
+        "command_input": "按本动作input_schema填写，不直接执行模板"
+      },
+      "cli": "hetu --client <client> call hetu.assets.upload_get --input -",
+      "proposal_target": null,
+      "mcp": [
+        {
+          "name": "hetu_call_action",
+          "profiles": [
+            "stable"
+          ]
+        }
+      ],
+      "mcp_via_proposal": false,
+      "skill": "hetu-manage",
+      "skill_source": "tools/hetu-skills/base/skills/hetu-manage/SKILL.md",
+      "input_schema": {
+        "$ref": "schemas/media.schema.json#/$defs/upload_get_input"
+      },
+      "decision": "同作品及原传输连接。confirm 先批准固定传输，再沿原引用继续",
+      "recover": "hetu.assets.upload_get 或 hetu.operations.get 原键",
+      "equivalent_machine_actions": [],
+      "host_boundary": null,
+      "installed_evidence": false,
+      "verification": [],
+      "status": "source_wired"
+    },
+    {
+      "action": "hetu.assets.upload_append",
+      "purpose": "沿固定媒体传输追加一块文件字节并核对摘要和偏移",
+      "group": "图片与素材",
+      "effect": "submit",
+      "routes": [
+        "exact_management_ref",
+        "workspace_execution"
+      ],
+      "workspace_execution": {
+        "action": "hetu.execution.invoke",
+        "scope": "workspace",
+        "input_template": {
+          "workspace_path": "<当前工作区绝对路径>",
+          "command": {
+            "action": "hetu.assets.upload_append",
+            "contract_revision": "1",
+            "input": {}
+          }
+        },
+        "command_input": "按本动作input_schema填写，不直接执行模板"
+      },
+      "cli": "hetu --client <client> call hetu.assets.upload_append --input -",
+      "proposal_target": null,
+      "mcp": [
+        {
+          "name": "hetu_call_action",
+          "profiles": [
+            "stable"
+          ]
+        }
+      ],
+      "mcp_via_proposal": false,
+      "skill": "hetu-manage",
+      "skill_source": "tools/hetu-skills/base/skills/hetu-manage/SKILL.md",
+      "input_schema": {
+        "$ref": "schemas/media.schema.json#/$defs/upload_append_input"
+      },
+      "decision": "同作品及原传输连接。confirm 先批准固定传输，再沿原引用继续",
+      "recover": "hetu.assets.upload_get 或 hetu.operations.get 原键",
+      "equivalent_machine_actions": [],
+      "host_boundary": null,
+      "installed_evidence": false,
+      "verification": [],
+      "status": "source_wired"
+    },
+    {
+      "action": "hetu.assets.upload_discard",
+      "purpose": "释放固定媒体传输的本地暂存和预留额度",
+      "group": "图片与素材",
+      "effect": "submit",
+      "routes": [
+        "exact_management_ref",
+        "workspace_execution"
+      ],
+      "workspace_execution": {
+        "action": "hetu.execution.invoke",
+        "scope": "workspace",
+        "input_template": {
+          "workspace_path": "<当前工作区绝对路径>",
+          "command": {
+            "action": "hetu.assets.upload_discard",
+            "contract_revision": "1",
+            "input": {}
+          }
+        },
+        "command_input": "按本动作input_schema填写，不直接执行模板"
+      },
+      "cli": "hetu --client <client> call hetu.assets.upload_discard --input -",
+      "proposal_target": null,
+      "mcp": [
+        {
+          "name": "hetu_call_action",
+          "profiles": [
+            "stable"
+          ]
+        }
+      ],
+      "mcp_via_proposal": false,
+      "skill": "hetu-manage",
+      "skill_source": "tools/hetu-skills/base/skills/hetu-manage/SKILL.md",
+      "input_schema": {
+        "$ref": "schemas/media.schema.json#/$defs/upload_discard_input"
+      },
+      "decision": "同作品及原传输连接。confirm 先批准固定传输，再沿原引用继续",
+      "recover": "hetu.assets.upload_get 或 hetu.operations.get 原键",
+      "equivalent_machine_actions": [],
+      "host_boundary": null,
+      "installed_evidence": false,
+      "verification": [],
+      "status": "source_wired"
+    },
+    {
       "action": "hetu.assets.import",
-      "purpose": "复制选定媒体并登记来源与权利声明",
+      "purpose": "复制选定媒体并登记来源、处理方法及权利声明",
       "group": "图片与素材",
       "effect": "submit",
       "routes": [
@@ -6865,6 +7201,9 @@
             "minLength": 1,
             "maxLength": 2000
           },
+          "revises": {
+            "$ref": "https://hetu.limeai.run/schemas/agent-operation.schema.json#/$defs/revision_request"
+          },
           "operation_key": {
             "type": "string",
             "minLength": 1,
@@ -6888,7 +7227,7 @@
     },
     {
       "action": "hetu.agent_operations.get",
-      "purpose": "读取固定管理方案、决定和执行结果",
+      "purpose": "读取固定管理方案、决定、执行结果、原文位置、改编场次、媒体区间或专业成果",
       "group": "共享固定方案",
       "effect": "read",
       "routes": [
@@ -6919,7 +7258,240 @@
           "proposal_sha256": {
             "type": "string",
             "pattern": "^[0-9a-f]{64}$"
+          },
+          "source": {
+            "type": "object",
+            "additionalProperties": false,
+            "oneOf": [
+              {
+                "required": [
+                  "document_id",
+                  "byte_start"
+                ],
+                "maxProperties": 2
+              },
+              {
+                "required": [
+                  "document_id",
+                  "impact_scene"
+                ],
+                "maxProperties": 2
+              },
+              {
+                "required": [
+                  "impact_media"
+                ],
+                "maxProperties": 1
+              },
+              {
+                "required": [
+                  "impact_plugin"
+                ],
+                "maxProperties": 1
+              },
+              {
+                "required": [
+                  "plugin_change"
+                ],
+                "maxProperties": 1
+              }
+            ],
+            "properties": {
+              "document_id": {
+                "type": "string",
+                "pattern": "^doc_[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+              },
+              "byte_start": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 16777216
+              },
+              "impact_scene": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "path_index"
+                ],
+                "oneOf": [
+                  {
+                    "required": [
+                      "scene_id"
+                    ],
+                    "not": {
+                      "anyOf": [
+                        {
+                          "required": [
+                            "revision_id"
+                          ]
+                        },
+                        {
+                          "required": [
+                            "byte_start"
+                          ]
+                        },
+                        {
+                          "required": [
+                            "candidate_index"
+                          ]
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "required": [
+                      "revision_id",
+                      "byte_start"
+                    ],
+                    "not": {
+                      "anyOf": [
+                        {
+                          "required": [
+                            "scene_id"
+                          ]
+                        },
+                        {
+                          "required": [
+                            "candidate_index"
+                          ]
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "required": [
+                      "candidate_index"
+                    ],
+                    "not": {
+                      "anyOf": [
+                        {
+                          "required": [
+                            "scene_id"
+                          ]
+                        },
+                        {
+                          "required": [
+                            "revision_id"
+                          ]
+                        },
+                        {
+                          "required": [
+                            "byte_start"
+                          ]
+                        }
+                      ]
+                    }
+                  }
+                ],
+                "properties": {
+                  "path_index": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 3
+                  },
+                  "candidate_index": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 3
+                  },
+                  "scene_id": {
+                    "type": "string",
+                    "pattern": "^scene_[0-9a-f-]{36}$"
+                  },
+                  "revision_id": {
+                    "type": "string",
+                    "pattern": "^rev_[0-9a-f-]{36}$"
+                  },
+                  "byte_start": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 16777216
+                  },
+                  "offset": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 16777216
+                  }
+                }
+              },
+              "plugin_change": {
+                "$ref": "https://hetu.limeai.run/schemas/work-changes.schema.json#/$defs/plugin_change_selection"
+              },
+              "impact_plugin": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "path_index",
+                  "result_index"
+                ],
+                "properties": {
+                  "path_index": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 3
+                  },
+                  "result_index": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 15
+                  },
+                  "offset": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 16777216
+                  }
+                }
+              },
+              "impact_media": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "path_index",
+                  "media_index"
+                ],
+                "dependentRequired": {
+                  "clip_path": [
+                    "side"
+                  ],
+                  "side": [
+                    "clip_path"
+                  ]
+                },
+                "properties": {
+                  "path_index": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 3
+                  },
+                  "media_index": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 127
+                  },
+                  "clip_path": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 12,
+                    "items": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 127
+                    }
+                  },
+                  "side": {
+                    "enum": [
+                      "source",
+                      "output"
+                    ]
+                  }
+                }
+              }
+            }
           }
+        },
+        "dependentRequired": {
+          "source": [
+            "proposal_sha256"
+          ]
         },
         "required": [
           "proposal_id"
@@ -7156,6 +7728,9 @@
               "validation",
               "reviews",
               "git",
+              "work_changes",
+              "work_change_review",
+              "work_change_trial",
               "delivery",
               "import",
               "video",
@@ -7166,6 +7741,21 @@
             "type": "object",
             "additionalProperties": false,
             "properties": {
+              "change_ref": {
+                "$ref": "https://hetu.limeai.run/schemas/work-changes.schema.json#/$defs/change_ref"
+              },
+              "method_candidate_ref": {
+                "$ref": "https://hetu.limeai.run/schemas/work-changes.schema.json#/$defs/plugin_candidate_ref"
+              },
+              "revises": {
+                "$ref": "https://hetu.limeai.run/schemas/agent-operation.schema.json#/$defs/revision_request"
+              },
+              "draft_ref": {
+                "$ref": "https://hetu.limeai.run/schemas/work-changes.schema.json#/$defs/draft_ref"
+              },
+              "draft_refs": {
+                "$ref": "https://hetu.limeai.run/schemas/work-changes.schema.json#/$defs/draft_refs"
+              },
               "document_id": {
                 "type": "string",
                 "pattern": "^doc_[0-9a-f-]{36}$"
@@ -10460,6 +11050,9 @@
                   "minLength": 1,
                   "maxLength": 80
                 },
+                "work_change_candidate_mode": {
+                  "const": "schema"
+                },
                 "schema": {
                   "type": "object"
                 }
@@ -12075,6 +12668,10 @@
           "arguments": {
             "type": "object"
           },
+          "prepare_work_change": {
+            "const": true,
+            "description": "从已安装的专业后端动作或类型声明的 Schema 保存准备已有对象的整组变更候选"
+          },
           "plugin_id": {
             "type": "string",
             "pattern": "^[a-z0-9-]+(\\.[a-z0-9-]+)+$",
@@ -13384,6 +13981,1032 @@
         "$ref": "schemas/external-execution.schema.json#/$defs/computer"
       },
       "decision": "按任务或读取范围执行",
+      "recover": "hetu.operations.get",
+      "equivalent_machine_actions": [],
+      "host_boundary": null,
+      "installed_evidence": false,
+      "verification": [],
+      "status": "source_wired"
+    },
+    {
+      "action": "hetu.work_changes.drafts.capture",
+      "purpose": "由作者固定本次选择的一篇或多篇未保存编辑稿供试算",
+      "group": "作品状态转换",
+      "effect": "submit",
+      "routes": [],
+      "cli": "hetu --client <client> call hetu.work_changes.drafts.capture --input -",
+      "proposal_target": null,
+      "mcp": [],
+      "mcp_via_proposal": false,
+      "skill": "hetu-manage",
+      "skill_source": "tools/hetu-skills/base/skills/hetu-manage/SKILL.md",
+      "input_schema": {
+        "$ref": "schemas/work-changes.schema.json#/$defs/draft_capture_input"
+      },
+      "decision": "作者在文稿工作面选定一篇或多篇编辑稿，Agent 按固定引用试算。",
+      "recover": "hetu.operations.get",
+      "equivalent_machine_actions": [],
+      "host_boundary": "作者在文稿工作面选定一篇或多篇编辑稿，Agent 按固定引用试算。",
+      "installed_evidence": false,
+      "verification": [],
+      "status": "host_boundary"
+    },
+    {
+      "action": "hetu.work_changes.drafts.read",
+      "purpose": "分页读取本作品中作者选入试算的固定编辑稿",
+      "group": "作品状态转换",
+      "effect": "read",
+      "routes": [
+        "exact_management_ref",
+        "workspace_execution"
+      ],
+      "workspace_execution": {
+        "action": "hetu.execution.invoke",
+        "scope": "workspace",
+        "input_template": {
+          "workspace_path": "<当前工作区绝对路径>",
+          "command": {
+            "action": "hetu.work_changes.drafts.read",
+            "contract_revision": "1",
+            "input": {}
+          }
+        },
+        "command_input": "按本动作input_schema填写，不直接执行模板"
+      },
+      "cli": "hetu --client <client> call hetu.execution.invoke --input -",
+      "proposal_target": null,
+      "mcp": [
+        {
+          "name": "hetu_call_action",
+          "profiles": [
+            "stable"
+          ]
+        }
+      ],
+      "mcp_via_proposal": false,
+      "skill": "hetu-manage",
+      "skill_source": "tools/hetu-skills/base/skills/hetu-manage/SKILL.md",
+      "input_schema": {
+        "$ref": "schemas/work-changes.schema.json#/$defs/draft_read_input"
+      },
+      "decision": "当前工作区通过 execution.invoke；auto直接执行，confirm集中准备并确认；执行前发现实际领域Schema",
+      "recover": "hetu.operations.get",
+      "equivalent_machine_actions": [],
+      "host_boundary": null,
+      "installed_evidence": false,
+      "verification": [],
+      "status": "source_wired"
+    },
+    {
+      "action": "hetu.work_changes.baseline",
+      "purpose": "固定作品结构、所选分集目录、设定、文稿及选区、资料、媒体、专业成果和关联的修订与摘要，从原文、资料用法、设定或媒体区间核对跨作品影响",
+      "group": "作品状态转换",
+      "effect": "read",
+      "routes": [
+        "exact_management_ref",
+        "workspace_execution"
+      ],
+      "workspace_execution": {
+        "action": "hetu.execution.invoke",
+        "scope": "workspace",
+        "input_template": {
+          "workspace_path": "<当前工作区绝对路径>",
+          "command": {
+            "action": "hetu.work_changes.baseline",
+            "contract_revision": "1",
+            "input": {}
+          }
+        },
+        "command_input": "按本动作input_schema填写，不直接执行模板"
+      },
+      "cli": "hetu --client <client> call hetu.execution.invoke --input -",
+      "proposal_target": null,
+      "mcp": [
+        {
+          "name": "hetu_call_action",
+          "profiles": [
+            "stable"
+          ]
+        }
+      ],
+      "mcp_via_proposal": false,
+      "skill": "hetu-manage",
+      "skill_source": "tools/hetu-skills/base/skills/hetu-manage/SKILL.md",
+      "input_schema": {
+        "$ref": "schemas/work-changes.schema.json#/$defs/baseline_input"
+      },
+      "decision": "当前工作区通过 execution.invoke；auto直接执行，confirm集中准备并确认；执行前发现实际领域Schema",
+      "recover": "hetu.operations.get",
+      "equivalent_machine_actions": [],
+      "host_boundary": null,
+      "installed_evidence": false,
+      "verification": [],
+      "status": "source_wired"
+    },
+    {
+      "action": "hetu.work_changes.state",
+      "purpose": "读取固定作品基线下转换脚本实际使用的状态并核对可复用的状态摘要",
+      "group": "作品状态转换",
+      "effect": "read",
+      "routes": [
+        "exact_management_ref",
+        "workspace_execution"
+      ],
+      "workspace_execution": {
+        "action": "hetu.execution.invoke",
+        "scope": "workspace",
+        "input_template": {
+          "workspace_path": "<当前工作区绝对路径>",
+          "command": {
+            "action": "hetu.work_changes.state",
+            "contract_revision": "1",
+            "input": {}
+          }
+        },
+        "command_input": "按本动作input_schema填写，不直接执行模板"
+      },
+      "cli": "hetu --client <client> call hetu.execution.invoke --input -",
+      "proposal_target": null,
+      "mcp": [
+        {
+          "name": "hetu_call_action",
+          "profiles": [
+            "stable"
+          ]
+        }
+      ],
+      "mcp_via_proposal": false,
+      "skill": "hetu-manage",
+      "skill_source": "tools/hetu-skills/base/skills/hetu-manage/SKILL.md",
+      "input_schema": {
+        "$ref": "schemas/work-changes.schema.json#/$defs/state_input"
+      },
+      "decision": "当前固定基线只读。稳定连接须提供作品及所查关联终点的精确授权",
+      "recover": "hetu.operations.get",
+      "equivalent_machine_actions": [],
+      "host_boundary": null,
+      "installed_evidence": false,
+      "verification": [],
+      "status": "source_wired"
+    },
+    {
+      "action": "hetu.work_changes.transform",
+      "purpose": "在固定作品基线上运行有界转换，可读取分集、资料、专业成果、媒体时基及从原句或资料用法核对的跨作品影响",
+      "group": "作品状态转换",
+      "effect": "read",
+      "routes": [
+        "exact_management_ref",
+        "workspace_execution"
+      ],
+      "workspace_execution": {
+        "action": "hetu.execution.invoke",
+        "scope": "workspace",
+        "input_template": {
+          "workspace_path": "<当前工作区绝对路径>",
+          "command": {
+            "action": "hetu.work_changes.transform",
+            "contract_revision": "1",
+            "input": {}
+          }
+        },
+        "command_input": "按本动作input_schema填写，不直接执行模板"
+      },
+      "cli": "hetu --client <client> call hetu.execution.invoke --input -",
+      "proposal_target": null,
+      "mcp": [
+        {
+          "name": "hetu_call_action",
+          "profiles": [
+            "stable"
+          ]
+        }
+      ],
+      "mcp_via_proposal": false,
+      "skill": "hetu-manage",
+      "skill_source": "tools/hetu-skills/base/skills/hetu-manage/SKILL.md",
+      "input_schema": {
+        "$ref": "schemas/work-changes.schema.json#/$defs/transform_input"
+      },
+      "decision": "当前工作区通过 execution.invoke；auto直接执行，confirm集中准备并确认；执行前发现实际领域Schema",
+      "recover": "hetu.operations.get",
+      "equivalent_machine_actions": [],
+      "host_boundary": null,
+      "installed_evidence": false,
+      "verification": [],
+      "status": "source_wired"
+    },
+    {
+      "action": "hetu.work_changes.calculate",
+      "purpose": "在固定作品投影内编写并运行有界计算，得到供专业领域动作核验的 JSON 参数",
+      "group": "作品状态转换",
+      "effect": "read",
+      "routes": [
+        "exact_management_ref",
+        "workspace_execution"
+      ],
+      "workspace_execution": {
+        "action": "hetu.execution.invoke",
+        "scope": "workspace",
+        "input_template": {
+          "workspace_path": "<当前工作区绝对路径>",
+          "command": {
+            "action": "hetu.work_changes.calculate",
+            "contract_revision": "1",
+            "input": {}
+          }
+        },
+        "command_input": "按本动作input_schema填写，不直接执行模板"
+      },
+      "cli": "hetu --client <client> call hetu.execution.invoke --input -",
+      "proposal_target": null,
+      "mcp": [
+        {
+          "name": "hetu_call_action",
+          "profiles": [
+            "stable"
+          ]
+        }
+      ],
+      "mcp_via_proposal": false,
+      "skill": "hetu-manage",
+      "skill_source": "tools/hetu-skills/base/skills/hetu-manage/SKILL.md",
+      "input_schema": {
+        "$ref": "schemas/work-changes.schema.json#/$defs/transform_input"
+      },
+      "decision": "当前固定基线只读。稳定连接须提供作品及所查关联终点的精确授权",
+      "recover": "hetu.operations.get",
+      "equivalent_machine_actions": [],
+      "host_boundary": null,
+      "installed_evidence": false,
+      "verification": [],
+      "status": "source_wired"
+    },
+    {
+      "action": "hetu.work_changes.methods.save",
+      "purpose": "保留在固定作品基线上复验通过的方法及试算摘要",
+      "group": "作品状态转换",
+      "effect": "submit",
+      "routes": [
+        "exact_management_ref",
+        "fixed_proposal",
+        "workspace_execution"
+      ],
+      "workspace_execution": {
+        "action": "hetu.execution.invoke",
+        "scope": "workspace",
+        "input_template": {
+          "workspace_path": "<当前工作区绝对路径>",
+          "command": {
+            "action": "hetu.work_changes.methods.save",
+            "contract_revision": "1",
+            "input": {}
+          }
+        },
+        "command_input": "按本动作input_schema填写，不直接执行模板"
+      },
+      "cli": "hetu --client <client> call hetu.work_changes.methods.save --input -",
+      "proposal_target": "hetu.work_changes.methods.save",
+      "mcp": [
+        {
+          "name": "hetu_call_action",
+          "profiles": [
+            "stable"
+          ]
+        }
+      ],
+      "mcp_via_proposal": true,
+      "skill": "hetu-manage",
+      "skill_source": "tools/hetu-skills/base/skills/hetu-manage/SKILL.md",
+      "input_schema": {
+        "$ref": "schemas/work-changes.schema.json#/$defs/method_save_input"
+      },
+      "decision": "来源作品精确授权。auto按留存指令直接执行，confirm准备固定方案后决定及执行。跨作品试算携带当前关联授权",
+      "recover": "hetu.operations.get",
+      "equivalent_machine_actions": [],
+      "host_boundary": null,
+      "installed_evidence": false,
+      "verification": [],
+      "status": "source_wired"
+    },
+    {
+      "action": "hetu.work_changes.methods.list",
+      "purpose": "按来源作品分页发现已验证的转换方法",
+      "group": "作品状态转换",
+      "effect": "read",
+      "routes": [
+        "exact_management_ref",
+        "workspace_execution"
+      ],
+      "workspace_execution": {
+        "action": "hetu.execution.invoke",
+        "scope": "workspace",
+        "input_template": {
+          "workspace_path": "<当前工作区绝对路径>",
+          "command": {
+            "action": "hetu.work_changes.methods.list",
+            "contract_revision": "1",
+            "input": {}
+          }
+        },
+        "command_input": "按本动作input_schema填写，不直接执行模板"
+      },
+      "cli": "hetu --client <client> call hetu.execution.invoke --input -",
+      "proposal_target": null,
+      "mcp": [
+        {
+          "name": "hetu_call_action",
+          "profiles": [
+            "stable"
+          ]
+        }
+      ],
+      "mcp_via_proposal": false,
+      "skill": "hetu-manage",
+      "skill_source": "tools/hetu-skills/base/skills/hetu-manage/SKILL.md",
+      "input_schema": {
+        "$ref": "schemas/work-changes.schema.json#/$defs/method_list_input"
+      },
+      "decision": "当前工作区通过 execution.invoke；auto直接执行，confirm集中准备并确认；执行前发现实际领域Schema",
+      "recover": "hetu.operations.get",
+      "equivalent_machine_actions": [],
+      "host_boundary": null,
+      "installed_evidence": false,
+      "verification": [],
+      "status": "source_wired"
+    },
+    {
+      "action": "hetu.work_changes.methods.get",
+      "purpose": "按来源作品和固定摘要读取可在另一作品验证的转换方法",
+      "group": "作品状态转换",
+      "effect": "read",
+      "routes": [
+        "exact_management_ref",
+        "workspace_execution"
+      ],
+      "workspace_execution": {
+        "action": "hetu.execution.invoke",
+        "scope": "workspace",
+        "input_template": {
+          "workspace_path": "<当前工作区绝对路径>",
+          "command": {
+            "action": "hetu.work_changes.methods.get",
+            "contract_revision": "1",
+            "input": {}
+          }
+        },
+        "command_input": "按本动作input_schema填写，不直接执行模板"
+      },
+      "cli": "hetu --client <client> call hetu.execution.invoke --input -",
+      "proposal_target": null,
+      "mcp": [
+        {
+          "name": "hetu_call_action",
+          "profiles": [
+            "stable"
+          ]
+        }
+      ],
+      "mcp_via_proposal": false,
+      "skill": "hetu-manage",
+      "skill_source": "tools/hetu-skills/base/skills/hetu-manage/SKILL.md",
+      "input_schema": {
+        "$ref": "schemas/work-changes.schema.json#/$defs/method_get_input"
+      },
+      "decision": "当前工作区通过 execution.invoke；auto直接执行，confirm集中准备并确认；执行前发现实际领域Schema",
+      "recover": "hetu.operations.get",
+      "equivalent_machine_actions": [],
+      "host_boundary": null,
+      "installed_evidence": false,
+      "verification": [],
+      "status": "source_wired"
+    },
+    {
+      "action": "hetu.work_changes.methods.preview",
+      "purpose": "凭来源作品和固定方法引用，在获权目标作品的当前基线上重新试算",
+      "group": "作品状态转换",
+      "effect": "read",
+      "routes": [
+        "exact_management_ref",
+        "workspace_execution"
+      ],
+      "workspace_execution": {
+        "action": "hetu.execution.invoke",
+        "scope": "workspace",
+        "input_template": {
+          "workspace_path": "<当前工作区绝对路径>",
+          "command": {
+            "action": "hetu.work_changes.methods.preview",
+            "contract_revision": "1",
+            "input": {}
+          }
+        },
+        "command_input": "按本动作input_schema填写，不直接执行模板"
+      },
+      "cli": "hetu --client <client> call hetu.execution.invoke --input -",
+      "proposal_target": null,
+      "mcp": [
+        {
+          "name": "hetu_call_action",
+          "profiles": [
+            "stable"
+          ]
+        }
+      ],
+      "mcp_via_proposal": false,
+      "skill": "hetu-manage",
+      "skill_source": "tools/hetu-skills/base/skills/hetu-manage/SKILL.md",
+      "input_schema": {
+        "$ref": "schemas/work-changes.schema.json#/$defs/method_preview_input"
+      },
+      "decision": "按来源方法固定引用和目标当前基线只读试算。稳定连接跨作品须分别带两个精确授权",
+      "recover": "hetu.operations.get",
+      "equivalent_machine_actions": [],
+      "host_boundary": null,
+      "installed_evidence": false,
+      "verification": [],
+      "status": "source_wired"
+    },
+    {
+      "action": "hetu.work_changes.methods.replay",
+      "purpose": "用原基线投影、参数及运行时复验已保存方法的固定输出摘要",
+      "group": "作品状态转换",
+      "effect": "read",
+      "routes": [
+        "exact_management_ref",
+        "workspace_execution"
+      ],
+      "workspace_execution": {
+        "action": "hetu.execution.invoke",
+        "scope": "workspace",
+        "input_template": {
+          "workspace_path": "<当前工作区绝对路径>",
+          "command": {
+            "action": "hetu.work_changes.methods.replay",
+            "contract_revision": "1",
+            "input": {}
+          }
+        },
+        "command_input": "按本动作input_schema填写，不直接执行模板"
+      },
+      "cli": "hetu --client <client> call hetu.execution.invoke --input -",
+      "proposal_target": null,
+      "mcp": [
+        {
+          "name": "hetu_call_action",
+          "profiles": [
+            "stable"
+          ]
+        }
+      ],
+      "mcp_via_proposal": false,
+      "skill": "hetu-manage",
+      "skill_source": "tools/hetu-skills/base/skills/hetu-manage/SKILL.md",
+      "input_schema": {
+        "$ref": "schemas/work-changes.schema.json#/$defs/method_get_input"
+      },
+      "decision": "当前工作区通过 execution.invoke；auto直接执行，confirm集中准备并确认；执行前发现实际领域Schema",
+      "recover": "hetu.operations.get",
+      "equivalent_machine_actions": [],
+      "host_boundary": null,
+      "installed_evidence": false,
+      "verification": [],
+      "status": "source_wired"
+    },
+    {
+      "action": "hetu.work_changes.methods.skill_package",
+      "purpose": "从已保存方法生成可审阅并由现有Bot安装的技能文件",
+      "group": "作品状态转换",
+      "effect": "read",
+      "routes": [
+        "exact_management_ref",
+        "workspace_execution"
+      ],
+      "workspace_execution": {
+        "action": "hetu.execution.invoke",
+        "scope": "workspace",
+        "input_template": {
+          "workspace_path": "<当前工作区绝对路径>",
+          "command": {
+            "action": "hetu.work_changes.methods.skill_package",
+            "contract_revision": "1",
+            "input": {}
+          }
+        },
+        "command_input": "按本动作input_schema填写，不直接执行模板"
+      },
+      "cli": "hetu --client <client> call hetu.execution.invoke --input -",
+      "proposal_target": null,
+      "mcp": [
+        {
+          "name": "hetu_call_action",
+          "profiles": [
+            "stable"
+          ]
+        }
+      ],
+      "mcp_via_proposal": false,
+      "skill": "hetu-manage",
+      "skill_source": "tools/hetu-skills/base/skills/hetu-manage/SKILL.md",
+      "input_schema": {
+        "$ref": "schemas/work-changes.schema.json#/$defs/method_skill_input"
+      },
+      "decision": "当前工作区通过 execution.invoke；auto直接执行，confirm集中准备并确认；执行前发现实际领域Schema",
+      "recover": "hetu.operations.get",
+      "equivalent_machine_actions": [],
+      "host_boundary": null,
+      "installed_evidence": false,
+      "verification": [],
+      "status": "source_wired"
+    },
+    {
+      "action": "hetu.work_changes.methods.plugin_package",
+      "purpose": "校验所选方法的使用证据，将已保存的方法和参数合同封装为河图插件的只读试算动作",
+      "group": "作品状态转换",
+      "effect": "read",
+      "routes": [
+        "exact_management_ref",
+        "workspace_execution"
+      ],
+      "workspace_execution": {
+        "action": "hetu.execution.invoke",
+        "scope": "workspace",
+        "input_template": {
+          "workspace_path": "<当前工作区绝对路径>",
+          "command": {
+            "action": "hetu.work_changes.methods.plugin_package",
+            "contract_revision": "1",
+            "input": {}
+          }
+        },
+        "command_input": "按本动作input_schema填写，不直接执行模板"
+      },
+      "cli": "hetu --client <client> call hetu.execution.invoke --input -",
+      "proposal_target": null,
+      "mcp": [
+        {
+          "name": "hetu_call_action",
+          "profiles": [
+            "stable"
+          ]
+        }
+      ],
+      "mcp_via_proposal": false,
+      "skill": "hetu-manage",
+      "skill_source": "tools/hetu-skills/base/skills/hetu-manage/SKILL.md",
+      "input_schema": {
+        "$ref": "schemas/work-changes.schema.json#/$defs/method_plugin_input"
+      },
+      "decision": "当前工作区通过 execution.invoke；auto直接执行，confirm集中准备并确认；执行前发现实际领域Schema",
+      "recover": "hetu.operations.get",
+      "equivalent_machine_actions": [],
+      "host_boundary": null,
+      "installed_evidence": false,
+      "verification": [],
+      "status": "source_wired"
+    },
+    {
+      "action": "hetu.work_changes.methods.record_use",
+      "purpose": "保留作者选择的转换试算、复验失败、未采用或已提交记录",
+      "group": "作品状态转换",
+      "effect": "submit",
+      "routes": [
+        "exact_management_ref",
+        "fixed_proposal",
+        "workspace_execution"
+      ],
+      "workspace_execution": {
+        "action": "hetu.execution.invoke",
+        "scope": "workspace",
+        "input_template": {
+          "workspace_path": "<当前工作区绝对路径>",
+          "command": {
+            "action": "hetu.work_changes.methods.record_use",
+            "contract_revision": "1",
+            "input": {}
+          }
+        },
+        "command_input": "按本动作input_schema填写，不直接执行模板"
+      },
+      "cli": "hetu --client <client> call hetu.work_changes.methods.record_use --input -",
+      "proposal_target": "hetu.work_changes.methods.record_use",
+      "mcp": [
+        {
+          "name": "hetu_call_action",
+          "profiles": [
+            "stable"
+          ]
+        }
+      ],
+      "mcp_via_proposal": true,
+      "skill": "hetu-manage",
+      "skill_source": "tools/hetu-skills/base/skills/hetu-manage/SKILL.md",
+      "input_schema": {
+        "$ref": "schemas/work-changes.schema.json#/$defs/method_use_input"
+      },
+      "decision": "来源作品精确授权。auto按留存指令直接执行，confirm准备固定方案后决定及执行。跨作品试算携带当前关联授权",
+      "recover": "hetu.operations.get",
+      "equivalent_machine_actions": [],
+      "host_boundary": null,
+      "installed_evidence": false,
+      "verification": [],
+      "status": "source_wired"
+    },
+    {
+      "action": "hetu.work_changes.methods.list_uses",
+      "purpose": "按所选作品、确切创作目标、方法摘要和结果查询转换记录，按目标或方法比较跨作品实际使用",
+      "group": "作品状态转换",
+      "effect": "read",
+      "routes": [
+        "exact_management_ref",
+        "workspace_execution"
+      ],
+      "workspace_execution": {
+        "action": "hetu.execution.invoke",
+        "scope": "workspace",
+        "input_template": {
+          "workspace_path": "<当前工作区绝对路径>",
+          "command": {
+            "action": "hetu.work_changes.methods.list_uses",
+            "contract_revision": "1",
+            "input": {}
+          }
+        },
+        "command_input": "按本动作input_schema填写，不直接执行模板"
+      },
+      "cli": "hetu --client <client> call hetu.execution.invoke --input -",
+      "proposal_target": null,
+      "mcp": [
+        {
+          "name": "hetu_call_action",
+          "profiles": [
+            "stable"
+          ]
+        }
+      ],
+      "mcp_via_proposal": false,
+      "skill": "hetu-manage",
+      "skill_source": "tools/hetu-skills/base/skills/hetu-manage/SKILL.md",
+      "input_schema": {
+        "$ref": "schemas/work-changes.schema.json#/$defs/method_uses_input"
+      },
+      "decision": "读取所选作品的使用记录。跨作品须为所有作品提供当前精确授权。按方法或目标分组可读取证据摘要和代表应用",
+      "recover": "hetu.operations.get",
+      "equivalent_machine_actions": [],
+      "host_boundary": null,
+      "installed_evidence": false,
+      "verification": [],
+      "status": "source_wired"
+    },
+    {
+      "action": "hetu.work_changes.preview",
+      "purpose": "试算同一作品的文稿、目录、设定、资料及视频成果并返回整组差异",
+      "group": "作品状态转换",
+      "effect": "read",
+      "routes": [
+        "exact_management_ref",
+        "workspace_execution"
+      ],
+      "workspace_execution": {
+        "action": "hetu.execution.invoke",
+        "scope": "workspace",
+        "input_template": {
+          "workspace_path": "<当前工作区绝对路径>",
+          "command": {
+            "action": "hetu.work_changes.preview",
+            "contract_revision": "1",
+            "input": {}
+          }
+        },
+        "command_input": "按本动作input_schema填写，不直接执行模板"
+      },
+      "cli": "hetu --client <client> call hetu.execution.invoke --input -",
+      "proposal_target": null,
+      "mcp": [
+        {
+          "name": "hetu_call_action",
+          "profiles": [
+            "stable"
+          ]
+        }
+      ],
+      "mcp_via_proposal": false,
+      "skill": "hetu-manage",
+      "skill_source": "tools/hetu-skills/base/skills/hetu-manage/SKILL.md",
+      "input_schema": {
+        "$ref": "schemas/work-changes.schema.json#/$defs/preview_input"
+      },
+      "decision": "当前工作区通过 execution.invoke；auto直接执行，confirm集中准备并确认；执行前发现实际领域Schema",
+      "recover": "hetu.operations.get",
+      "equivalent_machine_actions": [],
+      "host_boundary": null,
+      "installed_evidence": false,
+      "verification": [],
+      "status": "source_wired"
+    },
+    {
+      "action": "hetu.work_changes.review_group",
+      "purpose": "按固定方案顺序核对跨作品返工的决定、当前性及原变更结果",
+      "group": "作品状态转换",
+      "effect": "read",
+      "routes": [
+        "client_local"
+      ],
+      "cli": "hetu --client <client> call hetu.work_changes.review_group --input -",
+      "proposal_target": null,
+      "mcp": [
+        {
+          "name": "hetu_call_action",
+          "profiles": [
+            "stable"
+          ]
+        }
+      ],
+      "mcp_via_proposal": false,
+      "skill": "hetu-manage",
+      "skill_source": "tools/hetu-skills/base/skills/hetu-manage/SKILL.md",
+      "input_schema": {
+        "$ref": "schemas/work-changes.schema.json#/$defs/review_group_input"
+      },
+      "decision": "只读汇总所选作品的固定管理方案。稳定连接逐作品核对精确授权",
+      "recover": "hetu.agent_operations.get 原方案",
+      "equivalent_machine_actions": [],
+      "host_boundary": null,
+      "installed_evidence": false,
+      "verification": [
+        "apps/mcp/tests/support/work_change_group.rs",
+        "apps/cli/tests/commands.rs"
+      ],
+      "status": "verified"
+    },
+    {
+      "action": "hetu.work_changes.apply",
+      "purpose": "核对预览并原子提交同一作品的文稿、目录、设定、资料及视频成果",
+      "group": "作品状态转换",
+      "effect": "submit",
+      "routes": [
+        "fixed_proposal",
+        "workspace_execution"
+      ],
+      "workspace_execution": {
+        "action": "hetu.execution.invoke",
+        "scope": "workspace",
+        "input_template": {
+          "workspace_path": "<当前工作区绝对路径>",
+          "command": {
+            "action": "hetu.work_changes.apply",
+            "contract_revision": "1",
+            "input": {}
+          }
+        },
+        "command_input": "按本动作input_schema填写，不直接执行模板"
+      },
+      "cli": "hetu --client <client> call hetu.execution.invoke --input -",
+      "proposal_target": "hetu.work_changes.apply",
+      "mcp": [
+        {
+          "name": "hetu_call_action",
+          "profiles": [
+            "stable"
+          ]
+        }
+      ],
+      "mcp_via_proposal": true,
+      "skill": "hetu-manage",
+      "skill_source": "tools/hetu-skills/base/skills/hetu-manage/SKILL.md",
+      "input_schema": {
+        "$ref": "schemas/work-changes.schema.json#/$defs/apply_input"
+      },
+      "decision": "当前工作区通过 execution.invoke；auto直接执行，confirm集中准备并确认；执行前发现实际领域Schema",
+      "recover": "hetu.operations.get",
+      "equivalent_machine_actions": [],
+      "host_boundary": null,
+      "installed_evidence": false,
+      "verification": [],
+      "status": "source_wired"
+    },
+    {
+      "action": "hetu.work_changes.list",
+      "purpose": "分页查询当前作品的整组变更和撤销记录，可按涉及的文稿筛选",
+      "group": "作品状态转换",
+      "effect": "read",
+      "routes": [
+        "exact_management_ref",
+        "workspace_execution"
+      ],
+      "workspace_execution": {
+        "action": "hetu.execution.invoke",
+        "scope": "workspace",
+        "input_template": {
+          "workspace_path": "<当前工作区绝对路径>",
+          "command": {
+            "action": "hetu.work_changes.list",
+            "contract_revision": "1",
+            "input": {}
+          }
+        },
+        "command_input": "按本动作input_schema填写，不直接执行模板"
+      },
+      "cli": "hetu --client <client> call hetu.execution.invoke --input -",
+      "proposal_target": null,
+      "mcp": [
+        {
+          "name": "hetu_call_action",
+          "profiles": [
+            "stable"
+          ]
+        }
+      ],
+      "mcp_via_proposal": false,
+      "skill": "hetu-manage",
+      "skill_source": "tools/hetu-skills/base/skills/hetu-manage/SKILL.md",
+      "input_schema": {
+        "$ref": "schemas/work-changes.schema.json#/$defs/list_input"
+      },
+      "decision": "当前工作区通过 execution.invoke；auto直接执行，confirm集中准备并确认；执行前发现实际领域Schema",
+      "recover": "hetu.operations.get",
+      "equivalent_machine_actions": [],
+      "host_boundary": null,
+      "installed_evidence": false,
+      "verification": [],
+      "status": "source_wired"
+    },
+    {
+      "action": "hetu.work_changes.get",
+      "purpose": "读取同一作品已提交变更的固定前后修订",
+      "group": "作品状态转换",
+      "effect": "read",
+      "routes": [
+        "exact_management_ref",
+        "workspace_execution"
+      ],
+      "workspace_execution": {
+        "action": "hetu.execution.invoke",
+        "scope": "workspace",
+        "input_template": {
+          "workspace_path": "<当前工作区绝对路径>",
+          "command": {
+            "action": "hetu.work_changes.get",
+            "contract_revision": "1",
+            "input": {}
+          }
+        },
+        "command_input": "按本动作input_schema填写，不直接执行模板"
+      },
+      "cli": "hetu --client <client> call hetu.execution.invoke --input -",
+      "proposal_target": null,
+      "mcp": [
+        {
+          "name": "hetu_call_action",
+          "profiles": [
+            "stable"
+          ]
+        }
+      ],
+      "mcp_via_proposal": false,
+      "skill": "hetu-manage",
+      "skill_source": "tools/hetu-skills/base/skills/hetu-manage/SKILL.md",
+      "input_schema": {
+        "$ref": "schemas/work-changes.schema.json#/$defs/get_input"
+      },
+      "decision": "当前工作区通过 execution.invoke；auto直接执行，confirm集中准备并确认；执行前发现实际领域Schema",
+      "recover": "hetu.operations.get",
+      "equivalent_machine_actions": [],
+      "host_boundary": null,
+      "installed_evidence": false,
+      "verification": [],
+      "status": "source_wired"
+    },
+    {
+      "action": "hetu.work_changes.review",
+      "purpose": "比较同一组变更的固定目录、设定、文稿、资料及视频成果",
+      "group": "作品状态转换",
+      "effect": "read",
+      "routes": [
+        "exact_management_ref",
+        "workspace_execution"
+      ],
+      "workspace_execution": {
+        "action": "hetu.execution.invoke",
+        "scope": "workspace",
+        "input_template": {
+          "workspace_path": "<当前工作区绝对路径>",
+          "command": {
+            "action": "hetu.work_changes.review",
+            "contract_revision": "1",
+            "input": {}
+          }
+        },
+        "command_input": "按本动作input_schema填写，不直接执行模板"
+      },
+      "cli": "hetu --client <client> call hetu.execution.invoke --input -",
+      "proposal_target": null,
+      "mcp": [
+        {
+          "name": "hetu_call_action",
+          "profiles": [
+            "stable"
+          ]
+        }
+      ],
+      "mcp_via_proposal": false,
+      "skill": "hetu-manage",
+      "skill_source": "tools/hetu-skills/base/skills/hetu-manage/SKILL.md",
+      "input_schema": {
+        "$ref": "schemas/work-changes.schema.json#/$defs/review_input"
+      },
+      "decision": "当前工作区通过 execution.invoke；auto直接执行，confirm集中准备并确认；执行前发现实际领域Schema",
+      "recover": "hetu.operations.get",
+      "equivalent_machine_actions": [],
+      "host_boundary": null,
+      "installed_evidence": false,
+      "verification": [],
+      "status": "source_wired"
+    },
+    {
+      "action": "hetu.work_changes.restore_preview",
+      "purpose": "核对待撤销记录的全部当前修订并返回实际作用范围",
+      "group": "作品状态转换",
+      "effect": "read",
+      "routes": [
+        "exact_management_ref",
+        "workspace_execution"
+      ],
+      "workspace_execution": {
+        "action": "hetu.execution.invoke",
+        "scope": "workspace",
+        "input_template": {
+          "workspace_path": "<当前工作区绝对路径>",
+          "command": {
+            "action": "hetu.work_changes.restore_preview",
+            "contract_revision": "1",
+            "input": {}
+          }
+        },
+        "command_input": "按本动作input_schema填写，不直接执行模板"
+      },
+      "cli": "hetu --client <client> call hetu.execution.invoke --input -",
+      "proposal_target": null,
+      "mcp": [
+        {
+          "name": "hetu_call_action",
+          "profiles": [
+            "stable"
+          ]
+        }
+      ],
+      "mcp_via_proposal": false,
+      "skill": "hetu-manage",
+      "skill_source": "tools/hetu-skills/base/skills/hetu-manage/SKILL.md",
+      "input_schema": {
+        "$ref": "schemas/work-changes.schema.json#/$defs/restore_preview_input"
+      },
+      "decision": "当前工作区通过 execution.invoke；auto直接执行，confirm集中准备并确认；执行前发现实际领域Schema",
+      "recover": "hetu.operations.get",
+      "equivalent_machine_actions": [],
+      "host_boundary": null,
+      "installed_evidence": false,
+      "verification": [],
+      "status": "source_wired"
+    },
+    {
+      "action": "hetu.work_changes.restore",
+      "purpose": "按固定记录原子恢复同一作品的整组文稿、目录、设定、资料及视频成果",
+      "group": "作品状态转换",
+      "effect": "submit",
+      "routes": [
+        "fixed_proposal",
+        "workspace_execution"
+      ],
+      "workspace_execution": {
+        "action": "hetu.execution.invoke",
+        "scope": "workspace",
+        "input_template": {
+          "workspace_path": "<当前工作区绝对路径>",
+          "command": {
+            "action": "hetu.work_changes.restore",
+            "contract_revision": "1",
+            "input": {}
+          }
+        },
+        "command_input": "按本动作input_schema填写，不直接执行模板"
+      },
+      "cli": "hetu --client <client> call hetu.execution.invoke --input -",
+      "proposal_target": "hetu.work_changes.restore",
+      "mcp": [
+        {
+          "name": "hetu_call_action",
+          "profiles": [
+            "stable"
+          ]
+        }
+      ],
+      "mcp_via_proposal": true,
+      "skill": "hetu-manage",
+      "skill_source": "tools/hetu-skills/base/skills/hetu-manage/SKILL.md",
+      "input_schema": {
+        "$ref": "schemas/work-changes.schema.json#/$defs/restore_input"
+      },
+      "decision": "当前工作区通过 execution.invoke；auto直接执行，confirm集中准备并确认；执行前发现实际领域Schema",
       "recover": "hetu.operations.get",
       "equivalent_machine_actions": [],
       "host_boundary": null,

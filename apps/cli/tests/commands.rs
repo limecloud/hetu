@@ -206,6 +206,30 @@ fn cold_discovery_selects_contracts_and_reads_methods_without_workspace_state() 
         )["error"]["code"],
         "not_found"
     );
+    let transform = ok(call(
+        &directory,
+        "hetu.collaboration.inspect",
+        json!({"action":"hetu.work_changes.transform","include_schema":true}),
+        0,
+    ));
+    let descriptor = &transform["actions"][0];
+    assert!(descriptor["input_schema"].is_object());
+    let reference = &descriptor["method_resource"];
+    assert_eq!(reference["action"], "hetu.methods.read");
+    let method = ok(call(
+        &directory,
+        reference["action"].as_str().unwrap(),
+        reference["input"].clone(),
+        0,
+    ));
+    assert_eq!(method["sha256"], reference["input"]["expected_sha256"]);
+    assert_eq!(
+        method["page"]["range"]["byte_start"],
+        reference["input"]["offset"]
+    );
+    let section = method["page"]["content"].as_str().unwrap();
+    assert!(section.starts_with("## 同组修改正文、目录和设定"));
+    assert!(section.contains("hetu.work_changes.baseline"));
     assert!(!directory.exists());
 }
 
@@ -616,4 +640,425 @@ fn workspace_auto_and_stable_confirm_use_one_setting_without_management_or_task_
     assert_eq!(invoke(false,"hetu.execution.record_confirmation",json!({"plan_ref":reference,"decision":"confirm","user_instruction":"确认本次章节改名","operation_key":"decision"}))["status"],"succeeded");
     let executed=invoke(true,"hetu.execution.execute",json!({"plan_ref":reference})); assert_eq!(executed["data"]["state"],"completed","{executed}");
     assert_eq!(invoke(false,"hetu.documents.get",json!({"document_id":document}))["data"]["content"],"Agent原文🌿");
+}
+
+#[test]
+fn cli_commits_a_cross_workspace_link_and_recovers_its_fixed_source() {
+    let root = tempfile::tempdir().unwrap();
+    let source_path = root.path().join("source");
+    let target_path = root.path().join("target");
+    let collaboration = root.path().join("collaboration");
+    let open = |path, title| hetu_core::Kernel::open(json!({"mode":"author","workspace_path":path,
+        "create":{"title":title,"locale":"zh-CN","operation_key":"create"}})).unwrap();
+    let source = open(&source_path, "固定来源");
+    let target = open(&target_path, "目标");
+    let author_call = |kernel: &hetu_core::Kernel, action, input| {
+        ok(kernel.request(json!({"action":action,"contract_revision":"1","input":input})))
+    };
+    let endpoint = |kernel: &hetu_core::Kernel| {
+        let works = author_call(kernel, "hetu.works.list", json!({}));
+        let fixed = works["works"][0]["fixed_ref"].clone();
+        let access = author_call(kernel, "hetu.collaboration.authorize_workspace", json!({
+            "work_ref":fixed["work_ref"],"client_adapter":"codex","collaboration_path":collaboration,
+            "operation_key":"authorize"
+        }));
+        (fixed, access["management_ref"].clone())
+    };
+    let (source_ref, source_grant) = endpoint(&source);
+    let (target_ref, target_grant) = endpoint(&target);
+    let invoke = |action, input: Value| {
+        let mut child = Command::new(env!("CARGO_BIN_EXE_hetu"))
+            .env("HETU_LOCAL_SETTINGS_DIR", root.path().join("settings"))
+            .args(["--client","codex","--collaboration-dir"]).arg(&collaboration)
+            .args(["call",action,"--input","-","--json"])
+            .stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn().unwrap();
+        child.stdin.take().unwrap().write_all(&serde_json::to_vec(&input).unwrap()).unwrap();
+        value(child.wait_with_output().unwrap(), 0)
+    };
+    let proposal = ok(invoke("hetu.agent_operations.prepare", json!({
+        "management_ref":target_grant,"related_management_ref":source_grant,"action":"hetu.work_links.create",
+        "summary":"保存目标作品的固定参考","input":{"source_ref":source_ref,"target_ref":target_ref,
+            "relation":"reference","operation_key":"create-link"},"operation_key":"prepare-link"
+    })));
+    let mut execute = json!({"proposal_id":proposal["proposal_id"],"proposal_sha256":proposal["proposal_sha256"]});
+    let mut decision = execute.clone();
+    decision["decision"] = json!("approve");
+    decision["expected_state_revision"] = proposal["state_revision"].clone();
+    decision["operation_key"] = json!("approve-link");
+    author_call(&target, "hetu.agent_operations.decide", decision);
+    execute["management_ref"] = target_grant.clone();
+    execute["operation_key"] = json!("execute-link");
+    let receipt = invoke("hetu.agent_operations.execute", execute.clone());
+    let link_id = &receipt["data"]["result"]["link"]["link_id"];
+    let current = ok(invoke("hetu.work_links.get", json!({"management_ref":target_grant,"related_management_ref":source_grant,
+        "work_ref":target_ref["work_ref"],"link_id":link_id})));
+    assert_eq!(current["related_work"]["summary"]["fixed_ref"], source_ref);
+    std::fs::rename(&source_path, root.path().join("offline")).unwrap();
+    assert_eq!(invoke("hetu.agent_operations.execute", execute), receipt);
+    let saved = author_call(&target, "hetu.work_links.get", json!({"work_ref":target_ref["work_ref"],"link_id":link_id}));
+    assert_eq!(saved["related_status"], "snapshot");
+    assert_eq!(saved["related_work"]["summary"]["fixed_ref"], source_ref);
+}
+
+#[test]
+fn work_change_cli_uses_the_same_preview_and_receipt_across_processes() {
+    let folder = tempfile::tempdir().unwrap();
+    let collaboration = folder.path().join("agent");
+    let methods = ok(call(
+        &collaboration,
+        "hetu.methods.list",
+        json!({"query":"作品与本机管理工作法"}),
+        0,
+    ));
+    let method = &methods["resources"][0];
+    assert_eq!(method["path"], "references/workflows/management.md");
+    let read = |sha256: Value, offset, code| call(
+        &collaboration,
+        "hetu.methods.read",
+        json!({"path":method["path"],"expected_sha256":sha256,"offset":offset,"max_bytes":16384}),
+        code,
+    );
+    let mut rules = String::new();
+    let mut offset = 0;
+    loop {
+        let resource = ok(read(method["sha256"].clone(), offset, 0));
+        let page = &resource["page"];
+        assert_eq!(page["sha256"], method["sha256"]);
+        assert_eq!(page["range"]["byte_start"], offset);
+        rules.push_str(page["content"].as_str().unwrap());
+        let Some(next) = page["next_range"]["byte_start"].as_u64() else { break };
+        assert!(next > offset);
+        offset = next;
+    }
+    assert!(rules.contains("以下示例使用合同修订 `1`"));
+    assert!(rules.contains("def manuscript_patch("));
+    assert_eq!(read(json!("0".repeat(64)), 0, 4)["error"]["code"], "hetu.stale_evidence");
+    let workspace = folder.path().join("work");
+    let author = hetu_core::Kernel::open(json!({
+        "mode":"author","workspace_path":workspace,
+        "create":{"title":"固定正文","locale":"zh-CN","operation_key":"create"}
+    })).unwrap();
+    let process_call = |route: &[&str], action: &str, input: Value, status: i32| {
+        let mut child = Command::new(env!("CARGO_BIN_EXE_hetu"))
+            .env("HETU_LOCAL_SETTINGS_DIR", folder.path().join("settings"))
+            .args(route)
+            .args(["call", action, "--input", "-", "--json"])
+            .stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn().unwrap();
+        child.stdin.take().unwrap().write_all(&serde_json::to_vec(&input).unwrap()).unwrap();
+        value(child.wait_with_output().unwrap(), status)
+    };
+    let run_expected = |action, input, status| {
+        process_call(&["--workspace", workspace.to_str().unwrap()], action, input, status)
+    };
+    let run = |action, input| run_expected(action, input, 0);
+    let works = ok(run("hetu.works.list", json!({})));
+    let work = &works["works"][0]["work_ref"];
+    let documents = ["第一章", "第二章"].map(|title| {
+        let saved = ok(run("hetu.documents.create", json!({
+            "kind":"novel_chapter","title":title,"source_format":"markdown","content":"旧🌿","operation_key":title
+        })));
+        json!({"document_ref":{"document_id":saved["revision"]["document_id"],
+            "revision_id":saved["revision"]["revision_id"],"sha256":saved["revision"]["sha256"]},
+            "patches":[{"byte_start":0,"byte_end":"旧".len(),"quote":"旧","replacement":"新"}]})
+    });
+    let ids = documents.each_ref().map(|document| &document["document_ref"]["document_id"]);
+    let baseline = ok(run("hetu.work_changes.baseline", json!({"work_ref":work,"selection":{"document_ids":ids}})));
+    assert_eq!(baseline["coverage"]["document_count"], 2);
+    let inspected = ok(run("hetu.work_changes.state", json!({"work_ref":work,"baseline":baseline["baseline"]})));
+    assert_eq!(inspected["baseline_sha256"], baseline["baseline"]["sha256"]);
+    assert_eq!(inspected["state"]["documents"][0]["content"], "旧🌿");
+    assert_eq!(inspected["state"]["documents"].as_array().unwrap().len(), 2);
+    let passages = ok(run("hetu.documents.find_passages", json!({
+        "work_ref":work,"document_ids":[ids[0]],"phrases":["旧","旧🌿"]
+    })));
+    assert_eq!(passages["passages"][0]["quote"], "旧🌿");
+    let mut range = passages["passages"][0]["range"].clone();
+    range["byte_end"] = json!("旧".len());
+    let scoped = ok(run("hetu.work_changes.baseline", json!({
+        "work_ref":work,"selection":{"document_ids":ids,"document_ranges":[range]}
+    })));
+    let scoped_state = ok(run("hetu.work_changes.state", json!({"work_ref":work,"baseline":scoped["baseline"]})));
+    assert_eq!(scoped_state["state"]["documents"][0]["ranges"],
+        json!([{"byte_start":0,"byte_end":"旧".len(),"content":"旧"}]));
+    assert_eq!(scoped_state["state"]["documents"][1]["content"], "旧🌿");
+    let order = ok(run("hetu.novels.get", json!({})));
+    let canon = ok(run("hetu.blueprints.get", json!({"work_ref":work})));
+    let chapter_ids = order["novel"]["chapters"].as_array().unwrap().iter().rev()
+        .map(|chapter| &chapter["chapter_id"]).collect::<Vec<_>>();
+    let source = rules.split_once("```rhai\n").unwrap().1.split_once("\n```").unwrap().0;
+    let transform = json!({
+        "work_ref":work,"baseline":baseline["baseline"],
+        "method":{"runtime":inspected["runtime"],"source":source},
+        "expected_state_sha256":inspected["state_sha256"],
+        "parameters":{"quote":"旧","replacement":"新"}
+    });
+    let mut stale = transform.clone();
+    stale["expected_state_sha256"] = json!("0".repeat(64));
+    let denied = run_expected("hetu.work_changes.transform", stale, 4);
+    assert_eq!(denied["error"]["code"], "hetu.stale_evidence");
+    assert_eq!(denied["error"]["transform_diagnostic"]["phase"], "baseline");
+    let converted = ok(run("hetu.work_changes.transform", transform.clone()));
+    assert_eq!(converted["change_input"]["documents"], json!(documents));
+    let mut broken = transform.clone();
+    broken["method"]["source"] = json!("let sample = 1;\nthrow \"示例跳过\";");
+    let diagnose = run_expected("hetu.work_changes.transform", broken.clone(), 5);
+    let diagnostic = &diagnose["error"]["transform_diagnostic"];
+    assert_eq!(diagnostic["phase"], "execute");
+    assert_eq!(diagnostic["reason"], "runtime_error");
+    assert_eq!(diagnostic["line"], 2);
+    assert!(!diagnose.to_string().contains("示例跳过"));
+    let mut failed_input = json!({
+        "work_ref":work,"outcome":"failed","transform":broken,"error_code":"invalid_input",
+        "goal":"调整叙事动机","operation_key":"keep-failure"
+    });
+    assert_eq!(run_expected("hetu.work_changes.methods.record_use", failed_input.clone(), 5)["error"]["code"],
+        "hetu.work_transform_failed");
+    failed_input["error_code"] = json!("hetu.work_transform_failed");
+    let failure = ok(run("hetu.work_changes.methods.record_use", failed_input.clone()));
+    assert_eq!(failure["record"]["evidence"]["transform_diagnostic"], *diagnostic);
+    assert!(!failure.to_string().contains("示例跳过"));
+    assert_eq!(ok(run("hetu.work_changes.methods.record_use", failed_input)), failure);
+    let uses = ok(run("hetu.work_changes.methods.list_uses", json!({
+        "work_ref":work,"outcome":"failed"
+    })));
+    assert_eq!(uses["uses"][0]["evidence"]["error_code"], "hetu.work_transform_failed");
+    assert_eq!(uses["uses"][0]["use_ref"], failure["use_ref"]);
+    let grouped = ok(run("hetu.work_changes.methods.list_uses", json!({
+        "work_ref":work,"group_by_goal":true
+    })));
+    assert_eq!(grouped["goals"], json!([{
+        "goal":"调整叙事动机","method_count":1,"trial":0,"failed":1,"declined":0,"applied":0
+    }]));
+    let retained = ok(run("hetu.work_changes.methods.save", json!({
+        "transform":transform,"title":"转变动机","preview_sha256":converted["preview"]["preview_sha256"],
+        "operation_key":"retain-method"
+    })));
+    let skill = ok(run("hetu.work_changes.methods.skill_package", json!({
+        "work_ref":work,"method_ref":retained["method_ref"],"name":"replace-motive",
+        "parameter_guide":"quote 为唯一旧引句，replacement 为替换内容。"
+    })));
+    assert_eq!(skill["method_file"]["method"], transform["method"]);
+    assert_eq!(skill["method_file"]["expected_method_sha256"], converted["execution"]["method_sha256"]);
+    assert!(skill["method_file"].get("work_ref").is_none());
+    assert!(skill["method_file"].get("parameters").is_none());
+    let bot_store = folder.path().join("bot-store");
+    let bot_call = |input| ok(process_call(
+        &["--client", "generic", "--collaboration-dir", bot_store.to_str().unwrap()],
+        "hetu.bots.request", input, 0
+    ));
+    let bot = bot_call(json!({
+        "method":"create","config":{
+            "name":"方法验收","purpose":"读取隔离方法",
+            "execution":{"provider_id":"codex","surface":"gui","model_id":"gpt-6.1-sol"}
+        },"operation_key":"create-skill-bot"
+    }));
+    let bot_ref = &bot["bot_ref"];
+    let read_skills = || bot_call(json!({"method":"skills_list","bot_id":bot_ref["bot_id"]}));
+    let initial = read_skills();
+    let install = json!({
+        "method":"skills_put","expected_ref":bot_ref,"expected_skills_ref":initial["skills_ref"],
+        "source_id":"replace-motive","label":"替换动机","package_sha256":skill["package_sha256"],
+        "files":skill["files"],"operation_key":"install-retained-method"
+    });
+    let installed = bot_call(install.clone());
+    assert_eq!(bot_call(install), installed);
+    let sources = read_skills();
+    assert_eq!(sources["skills_ref"], installed["skills_ref"]);
+    assert_eq!(sources["sources"][0]["package_sha256"], skill["package_sha256"]);
+    let second_workspace = folder.path().join("second-work");
+    let second_author = hetu_core::Kernel::open(json!({
+        "mode":"author","workspace_path":second_workspace,
+        "create":{"title":"线索复用","locale":"zh-CN","operation_key":"create"}
+    })).unwrap();
+    let from_second = |action, input| ok(process_call(
+        &["--workspace", second_workspace.to_str().unwrap()], action, input, 0
+    ));
+    let second = from_second("hetu.works.list", json!({}));
+    let second_work = &second["works"][0]["work_ref"];
+    let second_doc = from_second("hetu.documents.create", json!({
+        "kind":"novel_chapter","title":"新场景","source_format":"markdown","content":"🌿线索","operation_key":"chapter"
+    }));
+    let second_baseline = from_second("hetu.work_changes.baseline", json!({
+        "work_ref":second_work,"selection":{"document_ids":[second_doc["revision"]["document_id"]]}
+    }));
+    let installed_files = bot_store.join("bots/skill-packages").join(bot_ref["bot_id"].as_str().unwrap());
+    let installed_package = std::fs::read_dir(installed_files).unwrap().next().unwrap().unwrap().path();
+    let method_markdown = std::fs::read_to_string(installed_package.join("skills/replace-motive/references/method.md")).unwrap();
+    let method: Value = serde_json::from_str(method_markdown.split_once("```json\n").unwrap().1.split_once("\n```").unwrap().0).unwrap();
+    assert_eq!(method, skill["method_file"]);
+    let reused = from_second("hetu.work_changes.transform", json!({
+        "work_ref":second_work,"baseline":second_baseline["baseline"],"method":method["method"],
+        "expected_method_sha256":method["expected_method_sha256"],
+        "parameters":{"quote":"线索","replacement":"伏笔"}
+    }));
+    assert_eq!(reused["execution"]["method_sha256"], skill["method_sha256"]);
+    assert_eq!(reused["preview"]["documents"][0]["patches"][0]["replacement"], "伏笔");
+    let connect = |kernel: &hetu_core::Kernel, reference: &Value| ok(kernel.request(json!({
+        "action":"hetu.collaboration.authorize_workspace","contract_revision":"1",
+        "input":{"work_ref":reference,"client_adapter":"codex","collaboration_path":collaboration,
+            "operation_key":"connect-method-reuse"}
+    })))["management_ref"].clone();
+    let source_grant = connect(&author, work);
+    let target_grant = connect(&second_author, second_work);
+    let method_source = json!({"work_ref":work,"method_ref":retained["method_ref"]});
+    let by_reference = ok(process_call(
+        &["--client","codex","--collaboration-dir",collaboration.to_str().unwrap()],
+        "hetu.work_changes.methods.preview",
+        json!({"management_ref":target_grant,"method_management_ref":source_grant,
+            "work_ref":second_work,"source":method_source,"baseline":second_baseline["baseline"],
+            "parameters":{"quote":"线索","replacement":"伏笔"}}), 0,
+    ));
+    assert_eq!(by_reference["method_source"], method_source);
+    for field in ["execution", "preview", "change_input"] {
+        assert_eq!(by_reference[field], reused[field]);
+    }
+    assert!(from_second("hetu.work_changes.methods.list_uses", json!({
+        "work_ref":second_work,"method_sha256":skill["method_sha256"]
+    }))["uses"].as_array().unwrap().is_empty());
+    let source_use = ok(run("hetu.work_changes.methods.record_use", json!({
+        "work_ref":work,"outcome":"trial","goal":"调整叙事动机","transform":transform,
+        "preview_sha256":converted["preview"]["preview_sha256"],"operation_key":"keep-source-trial"
+    })));
+    let second_use = from_second("hetu.work_changes.methods.record_use", json!({
+        "work_ref":second_work,"outcome":"trial","goal":"调整跨章线索",
+        "transform":{
+            "work_ref":second_work,"baseline":second_baseline["baseline"],"method":method["method"],
+            "expected_method_sha256":method["expected_method_sha256"],
+            "parameters":{"quote":"线索","replacement":"伏笔"}
+        },
+        "preview_sha256":reused["preview"]["preview_sha256"],"operation_key":"keep-target-trial"
+    }));
+    let comparison = json!({
+        "management_ref":source_grant,"related_management_refs":[target_grant],
+        "work_ref":work,"comparison_work_refs":[second_work],"group_by_method":true,
+        "method_sha256":skill["method_sha256"]
+    });
+    let compare = |input| ok(process_call(
+        &["--client","codex","--collaboration-dir",collaboration.to_str().unwrap()],
+        "hetu.work_changes.methods.list_uses", input, 0,
+    ));
+    let result = compare(comparison.clone());
+    assert_eq!(result["work_refs"], json!([work,second_work]));
+    assert_eq!(result["methods"], json!([{
+        "method_sha256":skill["method_sha256"],"goal_count":2,"trial":2,"failed":0,
+        "declined":0,"applied":0,"work_count":2,"applied_work_count":0
+    }]));
+    let mut detail = comparison;
+    detail["group_by_method"] = json!(false);
+    let detail = compare(detail);
+    let trials = detail["uses"].as_array().unwrap();
+    assert_eq!(trials.len(), 2);
+    assert!(trials.iter().any(|row| row["work_ref"] == *work && row["use_ref"] == source_use["use_ref"]));
+    assert!(trials.iter().any(|row| row["work_ref"] == *second_work && row["use_ref"] == second_use["use_ref"]));
+    let mut input = converted["change_input"].clone();
+    input["structure"] = json!({"expected":{"revision":order["revision"],"sha256":order["sha256"]},"order":chapter_ids});
+    input["canon"] = json!({"expected":canon["binding"]["blueprint_ref"],"typed_changes":[
+            {"type":"upsert_character","entity":{"character_id":"character_11111111-1111-4111-8111-111111111111",
+                "name":"新人物","aliases":[],"description":"守站人","traits":[],"facts":[],"archived":false}}
+        ]});
+    let preview = ok(run("hetu.work_changes.preview", input.clone()));
+    assert_eq!(preview["preview"]["canon"]["entities"][0]["after"]["name"],"新人物");
+    input["preview_sha256"] = preview["preview"]["preview_sha256"].clone();
+    input["operation_key"] = json!("apply");
+    let written = run("hetu.work_changes.apply", input.clone());
+    assert_eq!(run("hetu.work_changes.apply", input), written);
+    let changed = ok(written);
+    let replayed = ok(run("hetu.work_changes.methods.replay", json!({
+        "work_ref":work,"method_ref":retained["method_ref"]
+    })));
+    assert_eq!(replayed["execution"], converted["execution"]);
+    let reference = &changed["change_ref"];
+    assert_eq!(ok(run("hetu.work_changes.get", json!({"work_ref":work,"change_ref":reference}))), changed);
+    let applied = ok(run("hetu.novels.get", json!({})));
+    assert_eq!(&applied["novel"]["chapters"][0]["chapter_id"], chapter_ids[0]);
+    let updated_canon = ok(run("hetu.blueprints.get", json!({"work_ref":work})));
+    assert_eq!(updated_canon["binding"]["blueprint_ref"], changed["change"]["canon"]["after"]);
+    ok(run("hetu.work_changes.restore", json!({"work_ref":work,"change_ref":reference,"operation_key":"restore"})));
+    assert_eq!(ok(run("hetu.novels.get", json!({})))["novel"]["chapters"], order["novel"]["chapters"]);
+    assert_eq!(ok(run("hetu.blueprints.get", json!({"work_ref":work})))["blueprint"]["characters"], canon["blueprint"]["characters"]);
+    for document in &documents {
+        let read = ok(run("hetu.documents.get", json!({"document_id":document["document_ref"]["document_id"]})));
+        assert_eq!(read["content"], "旧🌿");
+    }
+    let trusted = |action, input| ok(author.request(json!({
+        "action":action,"contract_revision":"1","input":input
+    })));
+    let novel = trusted("hetu.works.get", json!({"work_ref":work}))["summary"]["fixed_ref"].clone();
+    let drama = trusted("hetu.drama.projects.create", json!({
+        "title":"原著改编","mode":"original","operation_key":"adaptation-drama"
+    }));
+    let drama_ref = json!({"kind":"drama","workspace_id":work["workspace_id"],
+        "object_id":drama["project"]["project_id"]});
+    let drama = trusted("hetu.works.get", json!({"work_ref":drama_ref}))["summary"]["fixed_ref"].clone();
+    let link = trusted("hetu.work_links.create", json!({
+        "source_ref":novel,"target_ref":drama,"relation":"adaptation","operation_key":"adaptation-link"
+    }));
+    let grant = |work: &Value, key| trusted("hetu.collaboration.authorize_workspace", json!({
+        "work_ref":work,"client_adapter":"codex","collaboration_path":collaboration,"operation_key":key
+    }))["management_ref"].clone();
+    let primary = grant(work, "grant-novel");
+    let related = grant(&drama_ref, "grant-drama");
+    let stable = |action, mut input: Value, status| {
+        input["management_ref"] = primary.clone();
+        input["related_management_refs"] = json!([related]);
+        process_call(&["--client","codex","--collaboration-dir",collaboration.to_str().unwrap()],
+                     action, input, status)
+    };
+    let saved = ok(run("hetu.documents.get", json!({"document_id":ids[0]})));
+    let doc = json!({"document_id":ids[0],"revision_id":saved["revision"]["revision_id"],"sha256":saved["revision"]["sha256"]});
+    let impact = ok(stable("hetu.work_changes.baseline", json!({"work_ref":work,"selection":{
+        "document_ids":[ids[0]],"impact":[{"document_ref":doc,"byte_start":0,"byte_end":"旧".len(),
+            "adaptation_link_id":link["link"]["link_id"]}]
+    }}), 0));
+    let trial = ok(stable("hetu.work_changes.transform", json!({
+        "work_ref":work,"baseline":impact["baseline"],"method":{"runtime":"rhai-1.27.0/1","source":source},
+        "parameters":{"quote":"旧","replacement":"复核"}
+    }), 0));
+    let mut change = trial["change_input"].clone();
+    change["preview_sha256"] = trial["preview"]["preview_sha256"].clone();
+    change["operation_key"] = json!("apply-with-impact");
+    let prepared = ok(stable("hetu.agent_operations.prepare", json!({
+        "action":"hetu.work_changes.apply","input":change,"summary":"复核原著改动及下游影响","operation_key":"prepare-impact"
+    }), 0));
+    let other_work_call = |action, input, status| process_call(
+        &["--client","codex","--collaboration-dir",collaboration.to_str().unwrap()], action, input, status
+    );
+    let mut second_change = reused["change_input"].clone();
+    second_change["preview_sha256"] = reused["preview"]["preview_sha256"].clone();
+    second_change["operation_key"] = json!("apply-second");
+    let second_plan = ok(other_work_call("hetu.agent_operations.prepare", json!({
+        "management_ref":target_grant,"action":"hetu.work_changes.apply","input":second_change,
+        "summary":"复核第二部小说的线索","operation_key":"prepare-second"
+    }), 0));
+    let group = json!({"items":[{
+        "work_ref":work,"proposal_id":prepared["proposal_id"],"proposal_sha256":prepared["proposal_sha256"],
+        "related_work_refs":[drama_ref]
+    },{
+        "work_ref":second_work,"proposal_id":second_plan["proposal_id"],"proposal_sha256":second_plan["proposal_sha256"]
+    }]});
+    let review_action = "hetu.work_changes.review_group";
+    let initial_group = ok(other_work_call(review_action, group.clone(), 0));
+    assert_eq!(initial_group["completed_count"], 0);
+    let mut missing_evidence = group.clone();
+    missing_evidence["items"][0].as_object_mut().unwrap().remove("related_work_refs");
+    assert_eq!(other_work_call(review_action, missing_evidence, 3)["error"]["code"], "forbidden");
+    let execute = json!({"proposal_id":prepared["proposal_id"],"proposal_sha256":prepared["proposal_sha256"],
+        "operation_key":"execute-impact"});
+    let mut decision = execute.clone();
+    decision["decision"] = json!("approve");
+    decision["expected_state_revision"] = prepared["state_revision"].clone();
+    decision["authorization_note"] = json!("隔离验收批准确切变更");
+    decision["operation_key"] = json!("approve-impact");
+    assert_eq!(ok(stable("hetu.agent_operations.record_decision", decision, 0))["state"], "approved");
+    let committed = stable("hetu.agent_operations.execute", execute, 0);
+    assert_eq!(ok(committed.clone())["state"], "executed");
+    let current_group = ok(other_work_call(review_action, group, 0));
+    assert_eq!(current_group["completed_count"], 1);
+    assert_eq!(current_group["group_sha256"], initial_group["group_sha256"]);
+    assert_eq!(current_group["items"][0]["change_ref"], committed["data"]["result"]["change_ref"]);
+    assert_eq!(current_group["items"][1]["state"], "pending");
+    let recovered = ok(stable("hetu.operations.get", json!({"operation_id":committed["operation"]["id"]}), 0));
+    assert_eq!(recovered["original_result"]["data"]["result"], committed["data"]["result"]);
+    assert!(!recovered.to_string().contains(related["grant_id"].as_str().unwrap()));
+    assert_eq!(ok(run("hetu.documents.get", json!({"document_id":ids[0]})))["content"], "复核🌿");
 }

@@ -382,6 +382,10 @@ impl Kernel {
         if self.granted_work()?.is_none() {
             return Ok(());
         }
+        self.validate_work_canon_sources(reference, bp)
+    }
+
+    pub(super) fn validate_work_canon_sources(&self, reference: &Value, bp: &Value) -> Result<()> {
         let mut document_ids = std::collections::BTreeSet::new();
         for source in blueprint::source_refs(bp) {
             document_ids.insert(text(source, "document_id")?);
@@ -401,6 +405,29 @@ impl Kernel {
             )?;
         }
         Ok(())
+    }
+
+    pub(super) fn stage_work_canon(
+        &self,
+        reference: &Value,
+        bp: &Value,
+        changes: &mut Changes,
+    ) -> Result<()> {
+        if reference["kind"] == "novel" {
+            return self.save_blueprint(bp, changes);
+        }
+        let mut record = self.work_canon_record(reference, None)?.ok_or_else(|| {
+            Error::new(
+                "hetu.canon_initialization_required",
+                "此作品尚未建立自身设定。",
+            )
+        })?;
+        let old_sha = digest(bytes(&record)?);
+        self.advance_record(&mut record, &old_sha)?;
+        record["blueprint"] = bp.clone();
+        schema(&record, &blueprint::bundle(works::definition("work_canon")))?;
+        self.stage_versioned_record(&collection(reference)?, "owner_id", &record, changes)?;
+        self.stage_canon_revision_index(&record, changes)
     }
 
     pub(super) fn dispatch_work_blueprint(
@@ -473,17 +500,7 @@ impl Kernel {
             "作品设定超过单次保存预算。",
         )?;
         if !action.ends_with(".preview_change") {
-            if reference["kind"] == "novel" {
-                self.save_blueprint(&bp, changes)?;
-            } else {
-                let mut record = self.work_canon_record(reference, None)?.unwrap();
-                let old_sha = digest(bytes(&record)?);
-                self.advance_record(&mut record, &old_sha)?;
-                record["blueprint"] = bp.clone();
-                schema(&record, &blueprint::bundle(works::definition("work_canon")))?;
-                self.stage_versioned_record(&collection(reference)?, "owner_id", &record, changes)?;
-                self.stage_canon_revision_index(&record, changes)?;
-            }
+            self.stage_work_canon(reference, &bp, changes)?;
         }
         let mut result = self.work_blueprint_result(reference, &bp, &digest(bytes(&bp)?));
         result["impact"] = impact;

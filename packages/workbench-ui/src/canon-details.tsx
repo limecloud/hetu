@@ -42,6 +42,10 @@ export function CanonEntityDetails({entity,kind,name,language="zh-CN"}:Props){
     {field(t.entities,references(entity.scope?.entity_refs))}
     {field(t.documents,entity.scope?.document_ids?.length?<details><summary>{language==="en"?`${entity.scope.document_ids.length} documents`:`${entity.scope.document_ids.length} 篇文稿`}</summary><ul className="canon-reference-ids">{entity.scope.document_ids.map((id:string)=><li key={id}><code>{id}</code></li>)}</ul></details>:undefined)}
     {field(t.text,entity.parameters?.text)}{field(t.terms,list(entity.parameters?.terms))}{field(t.exceptions,list(entity.parameters?.exceptions))}
+    {field(language==="en"?"Required references":"必须引用",list(entity.parameters?.entity_types?.map((value:string)=>text("entity.kind."+value,value))))}
+    {field(language==="en"?"Facts to check":"核对事实",list(entity.parameters?.predicates?.map((value:string)=>text("fact.predicate."+value,value))))}
+    {field(language==="en"?"Case sensitive":"区分大小写",typeof entity.parameters?.case_sensitive==="boolean"?
+      entity.parameters.case_sensitive?(language==="en"?"Yes":"是"):(language==="en"?"No":"否"):undefined)}
     {field(t.earlier,entity.parameters?.before_event_id?resolve(entity.parameters.before_event_id):undefined)}
     {field(t.later,entity.parameters?.after_event_id?resolve(entity.parameters.after_event_id):undefined)}
     {field(t.place,entity.parameters?.location_ref?resolve(entity.parameters.location_ref):undefined)}{field(t.capability,entity.parameters?.forbidden_capability)}

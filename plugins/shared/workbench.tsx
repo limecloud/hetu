@@ -5,6 +5,7 @@ import {
   type PluginBridge,
   type PluginPreferences,
   type ObjectResult,
+  type Result,
   sameWork,
 } from "@hetu/plugin-sdk";
 declare global {
@@ -23,17 +24,22 @@ export function mountPlugin(options: {
   arrange?: boolean;
 }) {
   function View() {
-    const [objects, setObjects] = useState<any[]>([]),
+    const [objects, setObjects] = useState<any[]>(),
       [record, setRecord] = useState<ObjectResult>(),
       [label, setLabel] = useState(""),
       [message, setMessage] = useState(""),
       [busy, setBusy] = useState(false);
+    const [catalogError, setCatalogError] = useState(""),
+      [catalogLoading, setCatalogLoading] = useState(true);
+    const [recoveryState, setRecoveryState] = useState<"loading" | "ready" | "failed" | "incompatible">("loading");
     type Pending = {
       type: "save" | "invoke";
       input: Record<string, unknown>;
       package_sha256: string;
     };
-    const fixed = useRef<Pending>();
+    const fixed = useRef<{pending: Pending; stored: boolean}>();
+    const executing = useRef(false);
+    const catalogRead = useRef(0);
     const [recoverable, setRecoverable] = useState(false);
     useEffect(() => {
       let active = true;
@@ -53,55 +59,88 @@ export function mountPlugin(options: {
       });
       return () => { active = false; unsubscribe?.(); };
     }, []);
-    async function list(preferred?: string) {
-      const context = await window.hetu.context();
-      const result = unwrap<any>(
-        await window.hetu.request("hetu.extensions.objects.list", {
-          work_ref: context.work_ref,
-          kind: options.kind,
-        }),
-      );
-      setObjects(result.objects);
-      const id =
-        preferred ?? record?.object.object_id ?? result.objects[0]?.object_id;
-      if (id)
-        setRecord(
-          unwrap<ObjectResult>(
-            await window.hetu.request("hetu.extensions.objects.get", {
-              work_ref: context.work_ref,
-              object_id: id,
-            }),
-          ),
+    async function list(preferred = record?.object.object_id, saved?: ObjectResult) {
+      const read = ++catalogRead.current;
+      setCatalogLoading(true);
+      setCatalogError("");
+      try {
+        const context = await window.hetu.context();
+        const result = unwrap<{objects: any[]}>(
+          await window.hetu.request("hetu.extensions.objects.list", {
+            work_ref: context.work_ref,
+            kind: options.kind,
+          }),
         );
+        const id = preferred ?? result.objects[0]?.object_id;
+        const next = saved ?? (id ? unwrap<ObjectResult>(
+          await window.hetu.request("hetu.extensions.objects.get", {
+            work_ref: context.work_ref, object_id: id,
+          }),
+        ) : undefined);
+        if (read !== catalogRead.current) return;
+        setObjects(result.objects);
+        setRecord(next);
+      } catch (error) {
+        if (read === catalogRead.current) setCatalogError((error as Error).message);
+      } finally {
+        if (read === catalogRead.current) setCatalogLoading(false);
+      }
     }
-    useEffect(() => {
-      void (async () => {
-        await list();
+    async function readRecovery(notice = "") {
+      setRecoveryState("loading");
+      try {
         const context = await window.hetu.context(),
           saved = (await window.hetu.buffer()) as Pending | null;
+        fixed.current = undefined;
+        setRecoverable(false);
         if (saved) {
           if (
             saved.package_sha256 !== context.package_sha256 ||
-            !sameWork(saved.input.work_ref, context.work_ref)
+            !sameWork(saved.input?.work_ref, context.work_ref)
           ) {
-            setMessage(
-              "发现其他包版本的恢复记录，已保留；请安装对应版本恢复。",
-            );
+            setRecoveryState("incompatible");
+            setMessage(notice + "已保留原操作，请用对应的作品和插件版本恢复。");
             return;
           }
-          fixed.current = saved;
+          fixed.current = {pending: saved, stored: true};
           setRecoverable(true);
-          setMessage("发现尚未确认的原操作，可查询并恢复。");
+          setMessage(notice
+            ? notice + " 还有待确认的原操作。"
+            : "发现尚未确认的原操作，可查询并恢复。");
+        } else {
+          setMessage(notice);
         }
-      })().catch((e) => setMessage(e.message));
+        setRecoveryState("ready");
+      } catch (error) {
+        fixed.current = undefined;
+        setRecoverable(false);
+        setRecoveryState("failed");
+        setMessage(notice + (error as Error).message);
+      }
+    }
+    useEffect(() => {
+      void readRecovery();
+      void list();
     }, []);
-    async function execute(pending: Pending) {
-      if (busy) return;
-      fixed.current = pending;
-      setRecoverable(true);
+    async function execute(prepare?: () => Promise<Pending>) {
+      if (executing.current) return;
+      executing.current = true;
       setBusy(true);
       try {
-        await window.hetu.buffer(pending);
+        if (prepare && fixed.current) return;
+        const attempt = prepare ? {pending: await prepare(), stored: false} : fixed.current;
+        if (!attempt) return;
+        const {pending, stored} = attempt;
+        fixed.current = attempt;
+        setRecoverable(true);
+        const staged = await window.hetu.buffer(pending, stored ? pending : null);
+        if (staged === false && !stored) {
+          await readRecovery("另一入口先登记了操作，当前输入已保留。");
+          void list();
+          return;
+        }
+        attempt.stored = staged !== false;
+        if (prepare && pending.type === "save") setLabel("");
         const receipt = await window.hetu.request<ObjectResult>(
           "hetu.extensions.operations.get",
           {
@@ -114,59 +153,64 @@ export function mountPlugin(options: {
         else {
           if (receipt.error?.code !== "not_found")
             throw new Error(receipt.error?.message ?? "原操作暂时无法查询。");
-          result =
+          if (staged === false) {
+            await readRecovery("原恢复记录已变化，已重新读取。");
+            void list();
+            return;
+          }
+          const written =
             pending.type === "save"
-              ? unwrap<ObjectResult>(
-                  await window.hetu.request(
-                    "hetu.extensions.objects.save",
-                    pending.input,
-                  ),
-                )
-              : unwrap<ObjectResult>(
-                  (await window.hetu.invoke(
-                    "arrange",
-                    Object.fromEntries(
-                      Object.entries(pending.input).filter(
-                        ([key]) => key !== "work_ref",
-                      ),
-                    ),
-                  )) as any,
-                );
+              ? await window.hetu.request<ObjectResult>("hetu.extensions.objects.save", pending.input)
+              : await window.hetu.invoke(
+                  "arrange",
+                  Object.fromEntries(Object.entries(pending.input).filter(([key]) => key !== "work_ref")),
+                ) as Result<ObjectResult>;
+          if (pending.type === "invoke" && written.error?.code === "revision_conflict") {
+            await window.hetu.buffer(null, pending);
+            await readRecovery("关系图已更新。请查看当前修订后重新排列。");
+            void list(pending.input.object_id as string);
+            return;
+          }
+          result = unwrap(written);
         }
+        ++catalogRead.current;
+        setCatalogLoading(false);
         setRecord(result);
-        fixed.current = undefined;
-        setRecoverable(false);
-        await window.hetu.buffer(null);
-        setLabel("");
-        setMessage(
+        await window.hetu.buffer(null, pending);
+        await readRecovery(
           pending.type === "save"
             ? "已保存修订 " + result.object.revision
             : "已重新排列并保存。",
         );
-        await list(result.object.object_id);
+        void list(result.object.object_id, result);
       } catch (e) {
-        setMessage((e as Error).message + " 原操作已保留，可查询恢复。");
+        const detail = (e as Error).message;
+        setMessage(fixed.current ? detail + " 可查询并恢复原操作。" : detail);
       } finally {
+        executing.current = false;
         setBusy(false);
       }
     }
+    const canStart = !busy && !catalogLoading && !catalogError && recoveryState === "ready" && !recoverable;
     async function save(content: unknown) {
-      if (fixed.current) return execute(fixed.current);
-      const context = await window.hetu.context();
-      return execute({
-        type: "save",
-        package_sha256: context.package_sha256,
-        input: {
-          work_ref: context.work_ref,
-          ...(record ? { object_id: record.object.object_id } : {}),
-          kind: options.kind,
-          schema_version: "1",
-          title: record?.object.title ?? options.title,
-          content,
-          expected_revision: record?.object.revision ?? 0,
-          expected_sha256: record?.sha256 ?? "",
-          operation_key: crypto.randomUUID(),
-        },
+      if (!canStart || fixed.current) return;
+      return execute(async () => {
+        const context = await window.hetu.context();
+        return {
+          type: "save",
+          package_sha256: context.package_sha256,
+          input: {
+            work_ref: context.work_ref,
+            ...(record ? { object_id: record.object.object_id } : {}),
+            kind: options.kind,
+            schema_version: "1",
+            title: record?.object.title ?? options.title,
+            content,
+            expected_revision: record?.object.revision ?? 0,
+            expected_sha256: record?.sha256 ?? "",
+            operation_key: crypto.randomUUID(),
+          },
+        };
       });
     }
     return (
@@ -203,11 +247,15 @@ export function mountPlugin(options: {
           )}
         </header>
         {message && <p role="status">{message}</p>}
+        {catalogError && <p role="alert">成果目录暂时无法读取。{catalogError}</p>}
+        {recoveryState === "failed" && (
+          <button disabled={busy} onClick={() => void readRecovery()}>重试读取原操作</button>
+        )}
         {recoverable && (
           <div>
             <button
               disabled={busy}
-              onClick={() => fixed.current && void execute(fixed.current)}
+              onClick={() => void execute()}
             >
               查询并恢复原操作
             </button>
@@ -222,22 +270,12 @@ export function mountPlugin(options: {
             flexWrap: "wrap",
           }}
         >
-          {objects.length > 1 && (
+          {objects && objects.length > 1 && (
             <select
               aria-label="选择成果"
               value={record?.object.object_id}
-              onChange={(e) =>
-                void window.hetu
-                  .context()
-                  .then((c) =>
-                    window.hetu.request<ObjectResult>(
-                      "hetu.extensions.objects.get",
-                      { work_ref: c.work_ref, object_id: e.target.value },
-                    ),
-                  )
-                  .then((r) => setRecord(unwrap(r)))
-                  .catch((e) => setMessage(e.message))
-              }
+              disabled={busy || catalogLoading}
+              onChange={(e) => void list(e.currentTarget.value)}
             >
               {objects.map((o) => (
                 <option key={o.object_id} value={o.object_id}>
@@ -248,6 +286,7 @@ export function mountPlugin(options: {
           )}
           <input
             aria-label="新增条目"
+            disabled={busy}
             value={label}
             onChange={(e) => setLabel(e.target.value)}
             placeholder={
@@ -255,7 +294,7 @@ export function mountPlugin(options: {
             }
           />
           <button
-            disabled={busy || recoverable || !label.trim()}
+            disabled={!canStart || !label.trim()}
             onClick={() =>
               void save(
                 options.add(
@@ -269,7 +308,7 @@ export function mountPlugin(options: {
           </button>
           {!record && (
             <button
-              disabled={busy || recoverable}
+              disabled={!canStart}
               onClick={() => void save(options.initial)}
             >
               创建空白成果
@@ -277,41 +316,38 @@ export function mountPlugin(options: {
           )}
           {options.arrange && record && (
             <button
-              disabled={busy || recoverable}
-              onClick={() => {
-                void window.hetu
-                  .context()
-                  .then((context) =>
-                    execute({
-                      type: "invoke",
-                      package_sha256: context.package_sha256,
-                      input: {
-                        work_ref: context.work_ref,
-                        object_id: record.object.object_id,
-                        operation_key: crypto.randomUUID(),
-                      },
-                    }),
-                  )
-                  .catch((e) => setMessage(e.message));
-              }}
+              disabled={!canStart}
+              onClick={() => void execute(async () => {
+                const context = await window.hetu.context();
+                return {
+                  type: "invoke",
+                  package_sha256: context.package_sha256,
+                  input: {
+                    work_ref: context.work_ref,
+                    object_id: record.object.object_id,
+                    baseline: {revision: record.object.revision, sha256: record.sha256},
+                    operation_key: crypto.randomUUID(),
+                  },
+                };
+              })}
             >
               自动排列
             </button>
           )}
           <button
-            disabled={busy}
-            onClick={() => void list().catch((e) => setMessage(e.message))}
+            disabled={busy || catalogLoading}
+            onClick={() => void list()}
           >
             重新读取
           </button>
         </div>
         {record ? (
           options.render(record.object.content)
-        ) : (
+        ) : objects && !catalogError && !catalogLoading ? (
           <p style={{ padding: "60px 0", color: "var(--muted)" }}>
             还没有成果。可让 AI 准备，或创建空白成果。
           </p>
-        )}
+        ) : null}
       </div>
     );
   }

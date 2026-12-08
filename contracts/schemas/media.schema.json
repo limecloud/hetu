@@ -36,6 +36,29 @@
         "creator_statement"
       ]
     },
+    "derivation": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "asset_refs": {
+          "type": "array", "minItems": 1, "maxItems": 8, "uniqueItems": true,
+          "items": {"$ref": "#/$defs/asset_ref"}
+        },
+        "require_current_sources": {"type": "boolean"},
+        "tool": {"type": "string", "minLength": 1, "maxLength": 200},
+        "method_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+        "method": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "tool_version": {"type": "string", "minLength": 1, "maxLength": 200},
+            "source": {"type": "string", "minLength": 1, "maxLength": 4096}
+          },
+          "required": ["tool_version", "source"]
+        }
+      },
+      "required": ["asset_refs", "tool", "method_sha256"]
+    },
     "blob": {
       "type": "object",
       "additionalProperties": false,
@@ -165,6 +188,7 @@
         "blob": {
           "$ref": "#/$defs/blob"
         },
+        "derivation": {"$ref": "#/$defs/derivation"},
         "work_ref": {
           "$ref": "#/$defs/work_ref"
         }
@@ -186,6 +210,7 @@
         "original_filename",
         "blob"
       ],
+      "dependentRequired": {"derivation": ["work_ref"]},
       "allOf": [
         {
           "if": {
@@ -472,11 +497,13 @@
         "inline_source": {
           "$ref": "#/$defs/inline_source"
         },
+        "staged_source": {"$ref": "#/$defs/upload_ref"},
         "work_ref": {
           "$ref": "#/$defs/work_ref"
         }
       },
       "required": [],
+      "dependentRequired": {"staged_source": ["work_ref"]},
       "oneOf": [
         {
           "required": [
@@ -487,13 +514,19 @@
           "required": [
             "inline_source"
           ]
-        }
+        },
+        {"required": ["staged_source"]}
       ]
     },
     "import_input": {
       "type": "object",
       "additionalProperties": false,
+      "dependentRequired": {"derivation": ["work_ref"], "staged_source": ["work_ref"]},
+      "dependentSchemas": {
+        "derivation": {"anyOf": [{"required": ["inline_source"]}, {"required": ["staged_source"]}]}
+      },
       "properties": {
+        "derivation": {"$ref": "#/$defs/derivation"},
         "file_path": {
           "type": "string",
           "minLength": 1,
@@ -549,6 +582,7 @@
         "inline_source": {
           "$ref": "#/$defs/inline_source"
         },
+        "staged_source": {"$ref": "#/$defs/upload_ref"},
         "work_ref": {
           "$ref": "#/$defs/work_ref"
         }
@@ -572,8 +606,64 @@
           "required": [
             "inline_source"
           ]
-        }
+        },
+        {"required": ["staged_source"]}
       ]
+    },
+    "upload_ref": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "upload_id": {"type": "string", "pattern": "^assetupload_[0-9a-f-]{36}$"},
+        "sha256": {"$ref": "#/$defs/upload_sha256"}
+      },
+      "required": ["upload_id", "sha256"]
+    },
+    "upload_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "upload_key": {"type": "string", "minLength": 1, "maxLength": 128},
+    "upload_begin_input": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "work_ref": {"$ref": "#/$defs/work_ref"},
+        "filename": {"type": "string", "minLength": 1, "maxLength": 255},
+        "size_bytes": {"type": "integer", "minimum": 1, "maximum": 2147483648},
+        "sha256": {"$ref": "#/$defs/upload_sha256"},
+        "operation_key": {"$ref": "#/$defs/upload_key"}
+      },
+      "required": ["work_ref", "filename", "size_bytes", "sha256", "operation_key"]
+    },
+    "upload_get_input": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "work_ref": {"$ref": "#/$defs/work_ref"},
+        "upload_ref": {"$ref": "#/$defs/upload_ref"}
+      },
+      "required": ["work_ref", "upload_ref"]
+    },
+    "upload_append_input": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "work_ref": {"$ref": "#/$defs/work_ref"},
+        "upload_ref": {"$ref": "#/$defs/upload_ref"},
+        "offset": {"type": "integer", "minimum": 0, "maximum": 2147483647},
+        "base64": {"type": "string", "minLength": 4, "maxLength": 699052},
+        "chunk_sha256": {"$ref": "#/$defs/upload_sha256"},
+        "operation_key": {"$ref": "#/$defs/upload_key"}
+      },
+      "required": ["work_ref", "upload_ref", "offset", "base64", "chunk_sha256", "operation_key"]
+    },
+    "upload_discard_input": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "work_ref": {"$ref": "#/$defs/work_ref"},
+        "upload_ref": {"$ref": "#/$defs/upload_ref"},
+        "operation_key": {"$ref": "#/$defs/upload_key"}
+      },
+      "required": ["work_ref", "upload_ref", "operation_key"]
     },
     "asset_update_input": {
       "type": "object",

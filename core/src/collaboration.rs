@@ -313,7 +313,7 @@ impl CollaborationHub {
             let preparation = matches!(action, "hetu.agent_operations.prepare" | "hetu.agent_operations.record_decision" | "hetu.agent_operations.execute");
             let read = if mode != "auto" { self.request_is_read(action, input)? }
                 else { crate::execution::read_only_effect(action, &descriptor["effect"], input) };
-            ensure(mode == "auto" || read || preparation,
+            ensure(mode == "auto" || read || preparation || crate::execution::asset_upload_continuation(action),
                 "hetu.execution_confirmation_required", "请将本次写入准备为固定执行计划，确认后连续执行；管理和任务引用不能代替本次确认。")?;
             run()
         })
@@ -420,6 +420,11 @@ impl CollaborationHub {
         }
         if action == "hetu.collaboration.library" {
             return Ok(domain::success(action, "collaboration", self.library(&request["input"], cancelled)?));
+        }
+        if action == "hetu.work_changes.review_group" {
+            return Ok(domain::success(
+                action, "collaboration", self.review_work_change_group(&request["input"], cancelled)?,
+            ));
         }
         if action == "hetu.capabilities.map" {
             return Ok(domain::success(

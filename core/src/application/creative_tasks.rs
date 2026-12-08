@@ -105,7 +105,7 @@ fn candidate_references(submission: &Value, task_ref: &Value) -> Value {
         json!({"task_ref":task_ref,"submission_id":submission["submission_id"],"candidate_id":candidate["candidate_id"]})
     }).collect::<Vec<_>>())
 }
-fn check_span<'a>(content: &'a str, range: &Value) -> Result<&'a str> {
+pub(super) fn check_span<'a>(content: &'a str, range: &Value) -> Result<&'a str> {
     let start = usize::try_from(integer(range, "byte_start")?)
         .map_err(|_| Error::new("hetu.invalid_source_ref", "选区超出范围。"))?;
     let end = usize::try_from(integer(range, "byte_end")?)
@@ -123,7 +123,7 @@ fn check_span<'a>(content: &'a str, range: &Value) -> Result<&'a str> {
     )?;
     Ok(selected)
 }
-fn nonoverlapping(ranges: &[Value]) -> Result<Vec<Value>> {
+pub(super) fn nonoverlapping(ranges: &[Value]) -> Result<Vec<Value>> {
     let mut ordered = ranges.to_vec();
     ordered.sort_by_key(|r| {
         (

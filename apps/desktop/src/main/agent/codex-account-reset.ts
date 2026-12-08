@@ -4,7 +4,7 @@ import path from "node:path";
 import { projectCodexAccountUsage, usageObject, usageUnixMillis,
   type CodexAccountResetOutcome, type CodexAccountResetResult, type CodexAccountUsage } from "../../shared/codex-account-usage.ts";
 import { CodexRpcError, type CodexRpc } from "./codex-rpc.ts";
-import { withLocalStoreLock } from "./attachment-store-lock.ts";
+import { withLocalStoreLock } from "../local-store-lock.ts";
 import { atomicJson } from "./session-storage.ts";
 
 export type CodexResetScope = { key: string; accountId?: string };

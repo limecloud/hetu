@@ -34,7 +34,7 @@
     "../../packages/workbench-ui/src/navigation-resize.tsx": "83a1f2c4dbc9dd085a95bede09d3772184e94ac458d0a4696d1cc0b597ffec30",
     "../../packages/workbench-ui/src/popovers.ts": "465ee08102c7dc5e7102f71b100918deb8d4f4b423ead6da79cd481e23fc3c4b",
     "../../packages/workbench-ui/src/context-menu.tsx": "ba80055b4d255aefb6bfafdf4962d86d25c7ed23ba733c743fb09ec33e51c54e",
-    "../../assets/localization/context-menu.json": "a94c0d1b56ba77a5d143680c66872e15d2973a9350dca95709d9887f887d67f5",
+    "../../assets/localization/context-menu.json": "e7214ad104a5d931d034de609f78f96ef9fee83cf2aa713deff93311c1e9ee90",
     "../../packages/workbench-ui/src/context-labels.ts": "cc976ead7127b488a18a9c7f3e69c2dd6101f296d24daaab26dad2fb49888f31",
     "../../packages/workbench-ui/src/video-feedback.tsx": "5a407efa2b4ea975e87165e248c1e2c99ba73bf80ce613cd01353bc85c28602b",
     "../../packages/workbench-ui/src/library.tsx": "05f2bae005483a71a444f56ba815b74eec0c8d24a70d329f35e411ddf03b6ecf",
@@ -51,7 +51,7 @@
     "../../contracts/agent-session-defaults.json": "3e82e1be468008a6bda749e6c80664fcb592cc5465fcff47933facef97889409",
     "../../packages/workbench-ui/src/agent-preferences.ts": "dc94599e7d2573b706f5c2d7a239dd41d2182fcafe9ea6996b30a208da0859ed",
     "../../packages/workbench-ui/src/domain-text.ts": "dcd5baecb97510565b98a5a0776afa6e5409967f3673fce207f994f3ae422d4d",
-    "../../packages/workbench-ui/src/canon-details.tsx": "cc9f28e39edd060b40b323c72679ed2094e07b0424d8ef8fdfb6b67e827fbc18",
+    "../../packages/workbench-ui/src/canon-details.tsx": "d03d26d8fd213d3f959d33bceb983a00b7b2c929f1c484899e02745e07641324",
     "../../packages/workbench-ui/src/asset-bytes.ts": "2f05d9fa6f6a5a74ffa3b023b551df4b4465df24b5393041c076c3e41eea09f7",
     "../../packages/workbench-ui/src/image-region.ts": "7fc3c5f181759c2d17e12b50902f5ae18de88837f18a3df47aef274fffdded67",
     "../../packages/workbench-ui/src/image-region.tsx": "47fa1bd84a9627c0cf5546057ffe2fbb43c96342290b9e41ce1f984d1bd51dd0",
@@ -78,8 +78,8 @@
     "../../packages/workbench-ui/src/task-feedback-history.css": "0e0940167699c5a8aa10f4d3e85f43aaf455251de0b37195c9a59852cd83f96d",
     "../../assets/fonts/OFL-Geist.txt": "021caa749f89fecd7c2e40a50499de29e84d2bc19251659b47d499c2fbfffc17",
     "scripts/build.mjs": "614fee33fe3b5c496ca54a490621576c3746dc4cdf149e76669db48e1b54d355",
-    "package.json": "9058d8ccb39d585a4f885bd31aa91ad11a46cc238f58040c8d0aa441e1dbdb71",
-    "THIRD-PARTY-NOTICES.txt": "f8da2e92ce87daf26c9d6d8b2e1ba99a8a28da89a09d3fa48f498b0f337cad8b",
+    "package.json": "8886f5a8a1d8317a58b73a45f4e4b5673e388a4deb30462d3ead799316aa7b46",
+    "THIRD-PARTY-NOTICES.txt": "ffd73d169dd9822e8b702a54a9708431ed09e949ab51f907dc93687fdcc2c199",
     "src/local/host.ts": "97844772ecf15c8b00d49361b430a6b58ca2e3afd7f1cff0cd10dface1203fbc",
     "src/local/server.ts": "c40349033848d72726e6180b519c9e933f3808c6af817aeaf4260301d64c3c2b",
     "src/local/index.html": "cf3b26ccee1cb4ab97070cdc31462a783a45a5501c9bde76caffb6a1715cb44f"
@@ -88,7 +88,7 @@
     "host.js": "2172d6a93a1c54e5247e5e0909487ea463b325cecf3b2d5a61ae7946ca0078b1",
     "server.mjs": "cde8ccbf7a8d9e09f8bcaa2ff53331144e8cd8c1b9cc44e03faf7347ba38cd29",
     "index.html": "452c2e34aa9b55ddf13a57fc1f6c5970198b90b7ecb3a88ab0c3d12844069fdc",
-    "task-view.html": "e19bcc8d57e63b081f50bfab825c4fefa1d027d22073fa0999446bf2d1dc88ac",
-    "THIRD-PARTY-NOTICES.txt": "a030494346eb08a0bf06cf88955fe4b00b0ef20e48959691b177b210613b5b2b"
+    "task-view.html": "a03235204f3a6dde97c162bb5124fa9559dc73340510e82e1f0b1db8b337fa70",
+    "THIRD-PARTY-NOTICES.txt": "882b27620fdeb473bb4c886ad3ae958b6ecde7334a041ec9bb0dade7a4c55c40"
   }
 }

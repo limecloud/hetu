@@ -44,6 +44,60 @@ fn asset(k: &Kernel, work: &Value, key: &str) -> Value {
 fn asset_ref(v: &Value) -> Value {
     json!({"asset_id":v["asset"]["asset_id"],"revision":v["asset"]["revision"],"sha256":v["sha256"]})
 }
+
+#[test]
+fn cancelled_final_media_chunk_resumes_at_original_offset_and_key() {
+    let (root, kernel, _, work) = setup();
+    let content = include_bytes!("../../apps/desktop/tests/fixtures/preview.mp4");
+    let sha = format!("{:x}", Sha256::digest(content));
+    let begin = ok(call(&kernel, "assets.upload_begin", json!({
+        "work_ref":work, "filename":"预演.mp4", "size_bytes":content.len(),
+        "sha256":sha, "operation_key":"begin-preview"
+    })));
+    assert!(content.len() < begin["chunk_bytes"].as_u64().unwrap() as usize);
+    let reference = &begin["upload_ref"];
+    let upload = root.path().join("作品/.hetu/asset-uploads")
+        .join(reference["upload_id"].as_str().unwrap());
+    let payload = upload.join("payload");
+    let input = json!({"work_ref":work, "upload_ref":reference, "offset":0,
+        "chunk_sha256":sha, "base64":STANDARD.encode(content), "operation_key":"final-chunk"});
+    let checks_after_write = std::cell::Cell::new(0);
+    let interrupted = kernel.request_cancellable(json!({
+        "action":"hetu.assets.upload_append","contract_revision":"1","input":input
+    }), &|| {
+        if !payload.exists() {
+            return false;
+        }
+        checks_after_write.set(checks_after_write.get() + 1);
+        checks_after_write.get() > 1
+    });
+    assert_eq!(interrupted["error"]["code"], "cancelled", "{interrupted}");
+    assert_eq!(std::fs::read(&payload).unwrap(), content);
+    drop(kernel);
+
+    let reopened = Kernel::open(json!({"workspace_path":root.path().join("作品"),"mode":"author"})).unwrap();
+    let status = json!({"work_ref":work,"upload_ref":reference});
+    let waiting = ok(call(&reopened, "assets.upload_get", status.clone()));
+    assert_eq!(waiting["state"], "receiving");
+    assert_eq!(waiting["received_bytes"], 0);
+    let mut different = input.clone();
+    let mut bytes = content.to_vec();
+    bytes[0] ^= 1;
+    different["base64"] = json!(STANDARD.encode(&bytes));
+    different["chunk_sha256"] = json!(format!("{:x}", Sha256::digest(&bytes)));
+    assert_eq!(call(&reopened,"assets.upload_append",different)["error"]["code"], "idempotency_conflict");
+    let receipt = call(&reopened, "assets.upload_append", input.clone());
+    assert_eq!(ok(receipt.clone())["state"], "ready");
+    assert_eq!(call(&reopened, "assets.upload_append", input), receipt);
+    let mut discard = status.clone();
+    discard["operation_key"] = json!("release-preview");
+    let released = call(&reopened, "assets.upload_discard", discard.clone());
+    assert_eq!(ok(released.clone())["state"], "discarded");
+    assert!(!payload.exists());
+    assert_eq!(call(&reopened, "assets.upload_discard", discard), released);
+    assert_eq!(ok(call(&reopened, "assets.upload_get", status))["state"], "discarded");
+}
+
 fn update(v: &Value, key: &str) -> Value {
     let a = &v["asset"];
     json!({"asset_id":a["asset_id"],"expected":{"revision":a["revision"],"sha256":v["sha256"]},"title":key,
@@ -239,6 +293,63 @@ fn inline_media_import_is_reviewed_then_executed_by_original_agent_and_replayed_
     let revised = ok(call(&k, "assets.update", update(&done["result"], "更名")));
     assert_eq!(revised["asset"]["work_ref"], work);
     assert_eq!(revised["asset"]["blob"], done["result"]["asset"]["blob"]);
+
+    let source = "参数：原样保留 🌿";
+    let derivation = json!({
+        "asset_refs":[asset_ref(&done["result"])],
+        "tool":"固定测试方法","method_sha256":format!("{:x}", Sha256::digest(source)),
+        "method":{"tool_version":"1.0","source":source}
+    });
+    let mut derived = import_input(&k, &work, "派生素材");
+    derived["derivation"] = derivation.clone();
+    let mut mismatched = derived.clone();
+    mismatched["derivation"]["asset_refs"][0]["sha256"] = json!("0".repeat(64));
+    let prepare = |input, key| agent(&h, &g, "agent_operations.prepare", json!({
+        "action":"hetu.assets.import","input":input,"summary":"核对派生素材","operation_key":key
+    }));
+    assert_eq!(prepare(mismatched, "wrong-derivation")["error"]["code"], "hetu.stale_evidence");
+    let mut wrong_method = derived.clone();
+    wrong_method["derivation"]["method"]["source"] = json!("相同声明下的不同原文");
+    assert_eq!(prepare(wrong_method, "wrong-method")["error"]["code"], "hetu.stale_evidence");
+    let mut oversized = derived.clone();
+    let long_source = "中".repeat(1366);
+    oversized["derivation"]["method_sha256"] = json!(format!("{:x}", Sha256::digest(&long_source)));
+    oversized["derivation"]["method"]["source"] = json!(long_source);
+    assert_eq!(prepare(oversized, "oversized-method")["error"]["code"], "hetu.budget_exceeded");
+    let mut current_only = derived.clone();
+    current_only["operation_key"] = json!("derived-current");
+    current_only["derivation"]["require_current_sources"] = json!(true);
+    assert_eq!(prepare(current_only.clone(), "stale-source-at-prepare")["error"]["code"], "revision_conflict");
+    current_only["derivation"]["asset_refs"] = json!([asset_ref(&revised)]);
+    let approved_current = ok(prepare(current_only, "current-source-at-prepare"));
+    ok(call(&k, "agent_operations.decide", json!({
+        "proposal_id":approved_current["proposal_id"],"proposal_sha256":approved_current["proposal_sha256"],
+        "expected_state_revision":1,"decision":"approve","operation_key":"approve-current-derivation"
+    })));
+    ok(call(&k, "assets.update", update(&revised, "导入执行前更新")));
+    let stale_execution = json!({"proposal_id":approved_current["proposal_id"],
+        "proposal_sha256":approved_current["proposal_sha256"],"operation_key":"execute-current-derivation"});
+    for _ in 0..2 {
+        let conflicted = agent(&h, &g, "agent_operations.execute", stale_execution.clone());
+        assert_eq!(conflicted["error"]["code"], "revision_conflict", "{conflicted}");
+    }
+    assert_eq!(ok(agent(&h, &g, "assets.list", json!({"work_ref":work})))["assets"].as_array().unwrap().len(), 1);
+    let plan = ok(prepare(derived, "prepare-derivation"));
+    assert_eq!(plan["preview"]["metadata"]["derivation"], derivation);
+    ok(call(&k, "agent_operations.decide", json!({
+        "proposal_id":plan["proposal_id"],"proposal_sha256":plan["proposal_sha256"],
+        "expected_state_revision":1,"decision":"approve","operation_key":"approve-derivation"
+    })));
+    let execution = json!({"proposal_id":plan["proposal_id"],"proposal_sha256":plan["proposal_sha256"],
+        "operation_key":"execute-derivation"});
+    let receipt = agent(&h, &g, "agent_operations.execute", execution.clone());
+    let registered = ok(receipt.clone());
+    assert_eq!(registered["result"]["asset"]["derivation"], derivation);
+    let fixed = ok(agent(&h, &g, "assets.get", json!({
+        "asset_id":registered["result"]["asset"]["asset_id"],"revision":registered["result"]["asset"]["revision"]
+    })));
+    assert_eq!(fixed["asset"]["derivation"], derivation);
+    assert_eq!(agent(&h, &g, "agent_operations.execute", execution), receipt);
 }
 
 #[test]

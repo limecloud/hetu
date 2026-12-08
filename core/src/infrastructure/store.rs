@@ -42,6 +42,8 @@ struct Transaction {
     version: u32,
     completed: bool,
     changes: Vec<Change>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    discard_upload_id: Option<String>,
 }
 
 #[derive(PartialEq, Eq)]
@@ -511,15 +513,42 @@ impl Store {
                 "事务 payload 摘要不匹配。",
             )?;
         }
+        let discarded_payload = if let Some(id) = tx.discard_upload_id.as_deref() {
+            let id = crate::domain::checked_id(id, "assetupload")?;
+            let upload = format!(".hetu/asset-uploads/{id}/upload.json");
+            let manifest = tx.changes.iter().find(|change| change.path == upload)
+                .ok_or_else(|| Error::new("hetu.recovery_required", "释放暂存的事务缺少状态记录。"))?;
+            let record = self.json(&manifest.payload)?;
+            ensure(
+                record["state"] == "discarded" && record["upload_ref"]["upload_id"] == id,
+                "hetu.recovery_required",
+                "释放暂存的事务与状态记录不符。",
+            )?;
+            Some(format!(".hetu/asset-uploads/{id}/payload"))
+        } else {
+            None
+        };
         for change in &tx.changes {
             if !self.exists(&change.path)? || digest(self.read(&change.path)?) != change.after {
                 self.install(&change.path, &self.read(&change.payload)?, false)?;
             }
         }
+        if let Some(path) = discarded_payload {
+            self.discard_media_upload(&path)?;
+        }
+        tx.discard_upload_id = None;
         tx.completed = true;
         self.install(journal, &serde_json::to_vec(&tx)?, false)
     }
     pub fn transaction(&self, changes: &BTreeMap<String, Vec<u8>>) -> Result<()> {
+        self.transaction_with_upload_discard(changes, None)
+    }
+
+    pub(crate) fn transaction_with_upload_discard(
+        &self,
+        changes: &BTreeMap<String, Vec<u8>>,
+        discard_upload_id: Option<&str>,
+    ) -> Result<()> {
         let _visible = self.file_lock(".hetu/visibility.lock", FlockOperation::LockExclusive)?;
         self.recover_locked()?;
         let root = format!(".hetu/transactions/{}", id("txn"));
@@ -528,6 +557,7 @@ impl Store {
             version: 1,
             completed: false,
             changes: Vec::new(),
+            discard_upload_id: discard_upload_id.map(str::to_owned),
         };
         for (index, (path, bytes)) in changes.iter().enumerate() {
             self.parent(path, true)?;
@@ -692,6 +722,62 @@ mod tests {
         assert_eq!(store.read("first.json").unwrap(), b"new-first");
         assert_eq!(store.read("second.json").unwrap(), b"new-second");
     }
+
+    #[test]
+    fn interrupted_upload_discard_finishes_file_release_before_exposing_receipt() {
+        let root = tempfile::tempdir().unwrap();
+        let store = Store::open(root.path()).unwrap();
+        store.directory(".hetu/transactions").unwrap();
+        let upload_id = id("assetupload");
+        let prefix = format!(".hetu/asset-uploads/{upload_id}");
+        let state = format!("{prefix}/upload.json");
+        let media = format!("{prefix}/payload");
+        let reservations = ".hetu/asset-uploads/reservations.json";
+        let receipt = ".hetu/operations/discard-test.json";
+        let ready = serde_json::to_vec(&serde_json::json!({
+            "upload_ref":{"upload_id":upload_id},"state":"ready"
+        })).unwrap();
+        let discarded = serde_json::to_vec(&serde_json::json!({
+            "upload_ref":{"upload_id":upload_id},"state":"discarded"
+        })).unwrap();
+        let reserved = serde_json::to_vec(&BTreeMap::from([(upload_id.clone(), 8)])).unwrap();
+        store.install(&state, &ready, true).unwrap();
+        store.install(&media, b"MP4 data", true).unwrap();
+        store.install(reservations, &reserved, true).unwrap();
+        let transaction_root = format!(".hetu/transactions/{}", id("txn"));
+        let journal = format!("{transaction_root}/journal.json");
+        let mut tx = Transaction {
+            version: 1,
+            completed: false,
+            changes: Vec::new(),
+            discard_upload_id: Some(upload_id),
+        };
+        for (index, (path, before, data)) in [
+            (state.as_str(), Some(digest(&ready)), discarded.as_slice()),
+            (reservations, Some(digest(&reserved)), b"{}"),
+            (receipt, None, b"{\"state\":\"discarded\"}"),
+        ].into_iter().enumerate() {
+            let payload = format!("{transaction_root}/{index}.data");
+            store.install(&payload, data, true).unwrap();
+            tx.changes.push(Change { path: path.into(), before, after: digest(data), payload });
+        }
+        store.install(&journal, &serde_json::to_vec(&tx).unwrap(), true).unwrap();
+        // 模拟状态和回执已落盘，进程尚未来得及释放文件。
+        store.install(&state, &discarded, false).unwrap();
+        store.install(receipt, b"{\"state\":\"discarded\"}", true).unwrap();
+        drop(store);
+
+        let reopened = Store::open(root.path()).unwrap();
+        let _read = reopened.read_lock().unwrap();
+        assert_eq!(reopened.read(&state).unwrap(), discarded);
+        assert_eq!(reopened.read(reservations).unwrap(), b"{}");
+        assert_eq!(reopened.read(receipt).unwrap(), b"{\"state\":\"discarded\"}");
+        assert!(!reopened.exists(&media).unwrap());
+        let completed: Transaction = serde_json::from_slice(&reopened.read(&journal).unwrap()).unwrap();
+        assert!(completed.completed);
+        assert!(completed.discard_upload_id.is_none());
+    }
+
     fn prepared(store: &Store) -> String {
         store.directory(".hetu/transactions").unwrap();
         store.install("first.json", b"old-first", true).unwrap();
@@ -700,6 +786,7 @@ mod tests {
         let tx = Transaction {
             version: 1,
             completed: false,
+            discard_upload_id: None,
             changes: vec![
                 Change {
                     path: "first.json".into(),

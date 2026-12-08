@@ -14,6 +14,7 @@ import {clipboardMarkdown} from "./clipboard-markdown.ts";
 export function useEditorContextMenu(props: {
   surface: React.RefObject<AuthorEditorHandle>; format: TextFormat; raw: boolean; disabled: boolean; saved: boolean; language?: string;
   notify(message: string): void; comment(quote: EditorContextTarget["quote"]): void; ai(quote: EditorContextTarget["quote"]): void;
+  trial?(quote: EditorContextTarget["quote"]): Promise<void>;
   search(text: string): void; info(): void;
   move?(target: EditorContextTarget): void | Promise<void>;
   restoreMove?: () => void | Promise<void>;
@@ -81,6 +82,10 @@ export function useEditorContextMenu(props: {
       action("delete", target.empty ? t("delete_block") : t("delete"), () => {target.cut();}, unavailable, {danger: true}), separator("review"),
       action("comment", t("comment"), () => {target.requireCurrent(); props.comment(target.quote);}, !props.saved || props.disabled || !target.quote.quote),
       action("ai", t("ai"), () => {target.requireCurrent(); props.ai(target.quote);}, !props.saved || props.disabled || !target.quote.quote),
+      ...(props.trial ? [action("trial", t("ai_trial"), () => {
+        target.requireCurrent();
+        return props.trial?.(target.quote);
+      }, unavailable || !target.quote.quote)] : []),
       action("search", t("search"), () => {target.requireCurrent(); props.search(target.text);}, !target.text),
       action("info", t("info"), props.info),
     );

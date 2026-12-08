@@ -5,7 +5,7 @@ import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "re
 import {flushSync} from "react-dom";
 import {createPortal} from "react-dom";
 import type { SurfaceContext } from "./contributions.tsx";
-import { desktop, data } from "./bridge.ts";
+import { desktop, data, requestAgent } from "./bridge.ts";
 import { AuthorEditor, selectedSource, type AuthorEditorHandle, type EditorContext } from "./editor.tsx";
 import { AuthorLifecycle, type AdoptedDocument } from "./author-review.tsx";
 import { ArtworkLibrary } from "./artwork.tsx";
@@ -24,7 +24,7 @@ import {EditorControls, EditorInlineControls} from "./editor-controls.tsx";
 import { useManuscriptStatistics } from "./manuscript-statistics.ts";
 import { useReadingPosition } from "./reading-position.ts";
 import {useEditorContextMenu} from "./editor-context-menu.tsx";
-import {useContextMenu} from "@hetu/workbench-ui";
+import {contextText, useContextMenu} from "@hetu/workbench-ui";
 import {contextKey} from "./text-context-menus.tsx";
 import {DocumentRename} from "./document-rename.tsx";
 import {DocumentMove, type DocumentMoveSource} from "./document-move.tsx";
@@ -35,6 +35,7 @@ import {documentTitleInSource} from "./document-title.ts";
 import {WritingTools, impactEpisodeOptions, type ImpactReselectionDraft} from "./writing-tools.tsx";
 import {SavedDocument} from "./saved-document.tsx";
 import {RevisionReviewLink, useRevisionReview} from "./revision-review.tsx";
+import {DocumentDraftTrial} from "./document-draft-trial.tsx";
 
 export type DocumentsHost={active:boolean;initialRevisionId?:string;searchMatch?:WorkTextMatch;dirty(value:boolean):Promise<void>;loaded?(value:any):void;saved(value:any):void;openDocument?(id:string,match?:WorkTextMatch):void|Promise<void>};
 export function Documents(props:SurfaceContext&{host?:DocumentsHost}) {
@@ -106,6 +107,9 @@ function CurrentDocuments({ work, documentId, notify, ai, reviewTask,host }: Sur
   const restoreReady = useRef(false);
   const busy = busyState !== false, editorLocked = busyState === "loading" && !restoreReady.current;
   const reader = useRef<HTMLElement>(null);
+  const draftTrial = useRef<{revisionId: string; content: string; operationKey: string}>();
+  const [trialPending, setTrialPending] = useState(false);
+  const [choosingDrafts, setChoosingDrafts] = useState(false);
   const [impactReselection, setImpactReselection] = useState<{
     workKey: string; documentId: string; draft: ImpactReselectionDraft;
   }>();
@@ -302,14 +306,58 @@ function CurrentDocuments({ work, documentId, notify, ai, reviewTask,host }: Sur
     setQuote(null);
     text.current = value;
     setContent(value);
-    await (host?.dirty??desktop.dirty)(value !== current.current?.content);
-    if (current.current)
-      await desktop.buffer(current.current.document.document_id, {
+    const buffer = current.current && desktop.buffer(current.current.document.document_id, {
         content: value,
         base: current.current,
         pending: pending.current,
         work_ref: work,
       });
+    await Promise.all([buffer, (host?.dirty??desktop.dirty)(value !== current.current?.content)]);
+  }
+  async function keepDraft() {
+    const base = current.current;
+    if (!base || busy || saving.current || composition.current || reference || pending.current || text.current === base.content) return;
+    const value = {content: text.current, base, work_ref: work};
+    saving.current = true;
+    setBusy("saving");
+    try {
+      await desktop.buffer(base.document.document_id, value);
+      if (current.current !== base || text.current !== value.content || composition.current)
+        throw new Error("草稿已有新的编辑，请重新保留。");
+      capturePosition();
+      await (host?.dirty??desktop.dirty)(false);
+      if (current.current !== base || text.current !== value.content || composition.current) {
+        await (host?.dirty??desktop.dirty)(true);
+        throw new Error("草稿已有新的编辑，请重新保留。");
+      }
+      text.current = base.content;
+      setContent(base.content);
+      setRecovery(value);
+      setEditing(false);
+      setQuote(null);
+      setTextSelection(null);
+      notify("草稿已保留，可继续打开其他文稿。");
+    } catch (error) {
+      notify((error as Error).message);
+    } finally {
+      saving.current = false;
+      setBusy(false);
+    }
+  }
+  async function chooseDrafts() {
+    if (saving.current || composition.current || reference || busy || trialPending) return;
+    const base = current.current;
+    const content = text.current;
+    try {
+      if (base && (content !== base.content || pending.current)) {
+        await desktop.buffer(base.document.document_id, {content, base, pending: pending.current, work_ref: work});
+        if (current.current !== base || text.current !== content || composition.current || saving.current)
+          throw new Error("当前草稿已变化，请重新打开选择。");
+      }
+      setChoosingDrafts(true);
+    } catch (error) {
+      notify((error as Error).message);
+    }
   }
   async function save() {
     if (!current.current || composition.current || reference || saving.current) return;
@@ -350,6 +398,7 @@ function CurrentDocuments({ work, documentId, notify, ai, reviewTask,host }: Sur
       void desktop.read("hetu.documents.history", { document_id: fixed.document_id })
         .then((result) => setHistory(data(result).revisions ?? []))
         .catch((error) => notify("修订已保存，历史列表读取失败：" + error.message));
+      return result.revision;
     } catch (error) {
       notify(
         (error as Error).message + " 原操作已保留，可用相同输入再次保存。",
@@ -357,6 +406,53 @@ function CurrentDocuments({ work, documentId, notify, ai, reviewTask,host }: Sur
     } finally {
       saving.current = false;
       setBusy(false);
+    }
+  }
+  async function handoffTrial(saveFirst: boolean, range?: SourceQuote) {
+    if (!current.current || reference || composition.current || saving.current || busy || trialPending) return;
+    setTrialPending(true);
+    const base = current.current.revision;
+    const selectedContent = text.current;
+    try {
+      const position = range ? {byte_start: range.byte_start, byte_end: range.byte_end} : {};
+      if (range) {
+        const bytes = new TextEncoder().encode(selectedContent);
+        const quote = new TextDecoder("utf-8", {fatal: true}).decode(bytes.subarray(range.byte_start, range.byte_end));
+        if (!quote || quote !== range.quote) throw new Error("文稿选区已变化，请重新选择正文。");
+      }
+      if (pending.current && !saveFirst) throw new Error("请先核对原保存结果。");
+      if (range && selectedContent === current.current.content) {
+        await requestAgent("work.changes.trial", {
+          document_id: base.document_id, revision_id: base.revision_id, ...position,
+        });
+      } else if (saveFirst) {
+        const saved = await save();
+        if (!saved) return;
+        if (current.current?.revision.revision_id !== saved.revision_id ||
+            text.current !== current.current.content) throw new Error("保存后还有新的编辑，请先核对当前稿件。");
+        await requestAgent("work.changes.trial", {
+          document_id: saved.document_id, revision_id: saved.revision_id,
+        });
+      } else {
+        const previous = draftTrial.current;
+        const fixed = previous && previous.revisionId === base.revision_id && previous.content === selectedContent
+          ? previous : {revisionId: base.revision_id, content: selectedContent, operationKey: crypto.randomUUID()};
+        draftTrial.current = fixed;
+        const captured = data(await desktop.workChanges("captureDraft", {
+          document_ref: {document_id: base.document_id, revision_id: base.revision_id, sha256: base.sha256},
+          content: selectedContent, operation_key: fixed.operationKey,
+        }));
+        if (text.current !== selectedContent || current.current?.revision.revision_id !== base.revision_id)
+          throw new Error("文稿已变化，请重新选用当前编辑稿。");
+        await requestAgent("work.changes.trial", {
+          document_id: base.document_id, revision_id: base.revision_id, draft_ref: captured.draft_ref, ...position,
+        });
+      }
+      notify(desktop.agentSessionHost ? "试算请求已放入当前会话草稿。" : "试算请求已就绪，请在当前对话继续。");
+    } catch (error) {
+      notify((error as Error).message);
+    } finally {
+      setTrialPending(false);
     }
   }
   async function saveNote(fixed: any) {
@@ -384,11 +480,11 @@ function CurrentDocuments({ work, documentId, notify, ai, reviewTask,host }: Sur
     }
   }
   useEffect(() => {
-    if (reference || !preferences.autosave || !editing || busy || composing || !current.current ||
+    if (reference || !preferences.autosave || !editing || busy || composing || choosingDrafts || !current.current ||
         pending.current || text.current === current.current.content) return;
     const timer = setTimeout(() => { void save(); }, 1800);
     return () => clearTimeout(timer);
-  }, [preferences.autosave, editing, busy, composing, content, reference]);
+  }, [preferences.autosave, editing, busy, composing, choosingDrafts, content, reference]);
   function display(edit: boolean, source = false) {
     if (busyState === "loading") return;
     if (edit === editing && source === sourceMode) return;
@@ -465,7 +561,8 @@ function CurrentDocuments({ work, documentId, notify, ai, reviewTask,host }: Sur
       dirty: !reference && (content !== selected.content || !!pending.current),
       busy, composing,
       save,
-      preserve:async()=>{if(current.current)await desktop.buffer(current.current.document.document_id,{content:text.current,base:current.current,pending:pending.current,work_ref:work});},
+      preserve:async()=>{if(current.current && (pending.current || text.current !== current.current.content))
+        await desktop.buffer(current.current.document.document_id,{content:text.current,base:current.current,pending:pending.current,work_ref:work});},
       reload:()=>selected&&load({...selected.document,episode_id:selected.episode_id}),
       ai: () => reference && reviewTask ? reviewTask(reference.task_ref.task_id) : ai({ document_id: selected.document.document_id, revision_id: selected.revision.revision_id, ...(quote ?? {}) }),
     } : undefined);
@@ -631,6 +728,9 @@ function CurrentDocuments({ work, documentId, notify, ai, reviewTask,host }: Sur
       {id: "review", separator: true},
       {id: "comment", label: "添加批注", disabled: busy || !saved || !fixed, action: comment},
       {id: "ai", label: "让 AI 处理选区", disabled: busy || !saved || !fixed, action: () => {requireCurrent(); if (fixed) ai({document_id: selected.document.document_id, revision_id: selected.revision.revision_id, ...fixed});}},
+      {id: "trial", label: contextText("context.ai_trial", readingPreferences.language),
+        disabled: busy || !!reference || !fixed || trialPending || !!pending.current,
+        action: () => {requireCurrent(); if (fixed) return handoffTrial(false, fixed);}},
       {id: "search", label: "查找所选文字", disabled: !plain, action: () => {setSearchRequest({query: plain, nonce: Date.now()}); openSearch();}},
       {id: "edit", label: "编辑", disabled: !!reference || busy, action: () => display(true)},
       {id: "info", label: "文稿信息与来源", action: () => shell.setInspector(true)},
@@ -640,6 +740,7 @@ function CurrentDocuments({ work, documentId, notify, ai, reviewTask,host }: Sur
     disabled: editorLocked || composing || !!reference, saved: !!selected && !busy && content === selected.content, language: readingPreferences.language, notify,
     comment: quote => {setTextSelection(quote); setQuote(quote); setCommentRequest({documentId: selected.document.document_id, revision: selected.revision.revision_id, quote, nonce: Date.now()});},
     ai: quote => ai({document_id: selected.document.document_id, revision_id: selected.revision.revision_id, ...quote}),
+    trial: busy || trialPending || pending.current ? undefined : quote => handoffTrial(false, quote),
     search: query => {setSearchRequest({query, nonce: Date.now()}); openSearch();}, info: () => shell.setInspector(true),
     move: openMove, restoreMove: lastMove?.document_id === selected?.document.document_id ? restoreMove : undefined});
   const final = selected?.document.finalization_ref;
@@ -675,6 +776,10 @@ function CurrentDocuments({ work, documentId, notify, ai, reviewTask,host }: Sur
   return (
     <div ref={layout} className="document-layout">
       {contextMenu.dialogs}
+      {choosingDrafts && <DocumentDraftTrial documents={documents} onClose={() => {
+        setChoosingDrafts(false);
+        workspace.current?.querySelector<HTMLElement>('summary[aria-label="文稿操作"]')?.focus();
+      }} onHandoff={() => notify("试算请求已就绪，请在当前对话继续。")}/>}
       {renaming && <DocumentRename document={renaming} onClose={() => setRenaming(undefined)} onSaved={result => {
         const loaded = current.current;
         if (loaded?.document.document_id === result.document.document_id && loaded.revision.revision_id === renaming.current_revision_id) {
@@ -705,6 +810,16 @@ function CurrentDocuments({ work, documentId, notify, ai, reviewTask,host }: Sur
                   <button disabled={busy || !!reference || content !== selected.content} onClick={() => void duplicate({...selected.document,current_revision_id:selected.revision.revision_id}).catch(error=>notify(error.message))}>复制文稿</button>
                   <button onClick={() => void desktop.copy(displayedContent).then(() => notify("已复制完整原稿。"), error => notify(error.message))}>复制原稿</button>
                   <button onClick={() => reference && reviewTask ? reviewTask(reference.task_ref.task_id) : ai({document_id: selected.document.document_id, revision_id: selected.revision.revision_id, ...(quote ?? {})})}>让 AI 处理本稿</button>
+                  {!reference && (content !== selected.content || pending.current) && <>
+                    <button disabled={busy || composing || trialPending || !!pending.current}
+                      onClick={() => void handoffTrial(false)}>用未保存稿试算</button>
+                    <button disabled={busy || composing || trialPending}
+                      onClick={() => void handoffTrial(true)}>保存后交给 AI 试算</button>
+                    <button disabled={busy || composing || trialPending || !!pending.current}
+                      onClick={() => void keepDraft()}>保留草稿并继续阅读</button>
+                  </>}
+                  {!reference && <button disabled={busy || composing || trialPending || loading}
+                    onClick={() => void chooseDrafts()}>选择未保存稿试算</button>}
                   <button disabled={!!reference} onClick={() => {setShowImages(!showImages); shell.setInspector(true);}}>{showImages ? "收起本稿图片" : "本稿图片"}</button>
                   <button disabled={!!reference} onClick={() => shell.setInspector(true)}>比较修订与定稿</button>
                   <button disabled={!!reference} onClick={() => shell.setInspector(true)}>文稿信息</button>
@@ -716,7 +831,10 @@ function CurrentDocuments({ work, documentId, notify, ai, reviewTask,host }: Sur
                   if (workspace.current && current.current?.document.document_id === revision.document_id)
                     await load({...selected.document, episode_id: selected.episode_id}, false, revision);
                 }}/>
-          <div className="manuscript-stage" ref={scroll} tabIndex={0} aria-label="正文滚动区" onScroll={() => capturePosition()}>
+          <div className="manuscript-stage" ref={scroll} tabIndex={0} aria-label="正文滚动区" onScroll={() => capturePosition()}
+            onKeyDown={event => {
+              if (!editing && event.target === event.currentTarget && contextKey(event)) readingMenu(event);
+            }}>
             <section className={"manuscript-paper"+(isScreenplay?" screenplay-paper":"")}>
               {readFailure}
               {!shell.searchTarget && searchPanel}

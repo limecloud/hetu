@@ -23,17 +23,19 @@ import "./mcp-workbench.css";
 const sections = [
   {title: "创作资料", ids: ["novel.outlines", "work.canon", "work.images", "work.resources", "work.media"]},
   {title: "协作与审核", ids: ["work.tasks", "work.links", "work.management"]},
-  {title: "版本与交付", ids: ["work.versions", "work.import", "work.delivery"]},
+  {title: "版本与交付", ids: ["work.changes", "work.versions", "work.import", "work.delivery"]},
 ];
 const labels: Record<string, [string, IconName]> = {
   "work.profile": ["作品资料", "file"], "novel.reader": ["小说", "book"], "drama.reader": ["剧本", "file"], "video.review": ["视频", "film"],
   "novel.outlines": ["作品大纲", "file"], "work.canon": ["作品设定", "layers"], "work.images": ["图片成果", "image"], "work.resources": ["资料与素材", "file"], "work.media": ["素材与线索", "image"],
   "work.tasks": ["参考稿审核", "shield"], "work.links": ["关联作品", "link"], "work.management": ["管理方案", "shield"], "work.versions": ["文稿版本", "branch"], "work.import": ["原稿导入", "file"], "work.delivery": ["作品交付", "export"],
+  "work.changes": ["变更历史", "branch"],
 };
 
 /** MCP App自己装配内容工作面，Agent对话始终由外部宿主持有。 */
 function McpWorkbench() {
   const [active, setActive] = useState("library");
+  const [managementRoute, setManagementRoute] = useState<import("../../desktop/src/work-change-group.ts").ManagementRoute>();
   const [agentStatus, setAgentStatus] = useState<AgentStatus>({state: "idle"});
   const {state, setState, works, setWorks, busy, initializing, run, refresh, libraryError, refreshLibrary, notice, setNotice} = useAuthoringState(route => {
     setActive(route.task_id ? "work.tasks" : "work.profile");
@@ -105,6 +107,7 @@ function McpWorkbench() {
     } finally {
       if (opensReader) setOpeningContent(false);
     }
+    setManagementRoute(undefined);
     setProfilePluginFocus(undefined);
     setAttachment(undefined); setProfessional(false);
     if (documentId && state.work) viewStorage.setItem(documentSelectionKey(state.work), documentId);
@@ -115,9 +118,15 @@ function McpWorkbench() {
   async function selectWork(item: {work_ref: WorkRef}, target = "work.profile") {
     if (documentTools?.dirty) throw new Error("请先保存当前修改，再切换作品。");
     const next = await desktop.library("open", {work_ref: item.work_ref});
+    setManagementRoute(undefined);
     setState(next); setWorks(next.works ?? []);
     setNavigationVisible(!matchMedia("(max-width:760px)").matches); setSidebarLayer(target === "work.profile" ? "document" : "project");
     setSidebarPanel("directory"); setFocus(false); setActive(target);
+  }
+  async function navigateManagement(route: import("../../desktop/src/work-change-group.ts").ManagementRoute) {
+    const work_ref = route.kind === "group" ? route.group.work_ref : route.proposal.work_ref;
+    if (!state.work || !sameWork(state.work, work_ref)) await selectWork({work_ref}, "work.management");
+    setManagementRoute(route);
   }
   async function openDocument(id: string) {
     if (!state.work || state.work.kind === "video") return;
@@ -257,7 +266,9 @@ function McpWorkbench() {
           {id: "archive", label: item.archived ? "从废纸篓恢复" : "移入废纸篓", disabled: busy || item.unavailable, action: () => run(async () => {await desktop.library("archive", {work_ref: item.work_ref, archived: !item.archived}); await refresh();})},
         ]}/> : active === "plugins" ? <><div className="toolbar"><h1>创作插件</h1><button disabled={busy} onClick={() => void run(async () => setState(await desktop.install()))}>安装插件包</button></div><AuthoringPlugins state={state} busy={busy} run={run} setState={setState} navigate={navigate}/></> : active.startsWith("fallback:") ? <div className="content workbench-page"><PluginResults key={active + state.epoch} owner={active.slice(9)} title={state.plugins.find((plugin: any) => plugin.id === active.slice(9))?.display["zh-CN"] ?? "插件"} enabled={state.plugins.some((plugin: any) => plugin.id === active.slice(9) && plugin.state === "active")} back={() => void run(() => navigate("plugins"))}/></div> : Component ? <div className={readerActive ? "content manuscript-content" : "content workbench-page"} data-surface={active}>
           {!readerActive && <div className="surface-heading"><h1>{title}</h1><div className="surface-heading-actions" ref={setPageActionsTarget}/></div>}
-          <Component key={active + state.epoch} work={state.work} documentId={readerActive ? activeDocumentId : undefined} notify={setNotice} ai={object => void run(() => ai(object))} reviewTask={taskId => {setAgentStatus({state: "waiting_for_audit", taskId}); setActive("work.tasks");}} openDocument={id => void run(() => openDocument(id))} openContent={() => void run(() => navigate(contentRoute(state.work)))} plugins={state.views} openPlugin={view => void run(() => openPlugin(view))}
+          <Component key={active + state.epoch + (active === "work.management" ? managementRoute?.kind === "proposal" ? managementRoute.proposal.proposal_id : managementRoute?.kind ?? "" : "")} work={state.work} documentId={readerActive ? activeDocumentId : undefined} notify={setNotice} ai={object => void run(() => ai(object))} reviewTask={taskId => {setAgentStatus({state: "waiting_for_audit", taskId}); setActive("work.tasks");}} openDocument={id => void run(() => openDocument(id))} openContent={() => void run(() => navigate(contentRoute(state.work)))} plugins={state.views} openPlugin={view => void run(() => openPlugin(view))}
+            managementRoute={active === "work.management" ? managementRoute : undefined}
+            navigateManagement={route => void run(() => navigateManagement(route))}
             pluginReturnFocus={profilePluginFocus && profilePluginFocus.epoch === state.epoch ? {key: profilePluginFocus.key, handled: () => setProfilePluginFocus(undefined)} : undefined}/>
         </div> : <div className="surface"/>}
       </main>

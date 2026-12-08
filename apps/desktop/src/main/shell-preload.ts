@@ -37,6 +37,7 @@ contextBridge.exposeInMainWorld(
     tasks: invoke("desktop:tasks"),
     author: invoke("desktop:author"),
     management: invoke("desktop:management"),
+    workChanges: invoke("desktop:workChanges"),
     settings: invoke("desktop:settings"),
     readingState: invoke("desktop:reading-state"),
     fonts: invoke("desktop:fonts"),

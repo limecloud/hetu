@@ -160,6 +160,14 @@ export class ResourceReview {
       ...(cursor ? { cursor } : {}),
     });
   }
+  async requireSaved(id: string) {
+    const saved = await this.#owned(id);
+    const journal = await this.journal(id);
+    const buffer = await this.draft(id);
+    if (journal?.status === "pending" || Object.entries(buffer?.edits ?? {})
+      .some(([field, value]) => value !== saved.resource[field]))
+      throw new Error(`「${saved.resource.title}」有未保存的改动或待恢复的操作。请先处理资料。`);
+  }
   #file(id: string) {
     if (!/^resource_[0-9a-f-]{36}$/.test(id)) throw new Error("资料引用无效。");
     return path.join(

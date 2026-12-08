@@ -21,6 +21,7 @@ import { AppServer } from "./rpc.ts";
 import { CreativeLibrary } from "./library.ts";
 import {ReadingStateStore} from "./reading-state.ts";
 import { RecoveryStore } from "./recovery.ts";
+import { pluginBuffer } from "./plugin-buffers.ts";
 import { createWorkSession, type WorkSession } from "./work-session.ts";
 import { SettingsReview } from "./settings.ts";
 import { workAgentRequest, workAssociation } from "./work-agent.ts";
@@ -101,7 +102,16 @@ async function select(work:WorkRef){if(dirty)throw new Error("请先保存当前
   epoch++;await closePlugin();await session?.dispose();await server?.close();server=next;selected=work;const ticket=epoch;
   session=createWorkSession(work,next,{profile,recovery,active:()=>epoch===ticket&&server===next,
     workspacePath: directory,
-    scopedReview:async(action,input)=>{const current=await context(agentClient()).status();if(!current.authorized&&current.management_ref)throw new Error("当前作品的 Agent 连接已断开，请重新连接或发起协作。");const access=await machineAccess();return scopedCli(cli,agentClient(),collaboration,action,{...input,management_ref:access.management_ref});},
+    resolveWorkspace: reference => library.resolve(reference),
+    scopedReview: async (action, input) => {
+      const ctx = context(agentClient());
+      let status = await ctx.status();
+      if (!status.authorized && !status.management_ref) status = await ensureWorkConnection(ctx);
+      if (!status.authorized) throw new Error("当前作品的 Agent 连接已断开，请重新连接或发起协作。");
+      const result = await scopedCli(cli, ctx.client, collaboration, action, {...input, management_ref: status.management_ref});
+      ctx.check();
+      return result;
+    },
     confirm:async(message,detail,accept)=>await ask("confirm",{message,detail,accept})===true,
     chooseFile:options=>ask("choose_file",{options}),saveFile:options=>ask("save_file",{options}),
     agentClient,collaborationContext:context,coreCliBinary:()=>cli,copy:text=>{copied=text;},
@@ -133,8 +143,26 @@ async function pluginRequest(action:string,input:any){
  return context.call("plugins/request",{context:context.context,request:{action,contract_revision:"1",input}});
 }
 async function pluginInvoke(action:string,input:any){
- if(!pluginView)throw new Error("插件工作面已关闭。");const current=pluginView,pkg=pluginHost.package(current.owner);
- if(!pluginBackend){pluginBackend=new BackendSupervisor({node:process.execPath,electron:true,bootstrap:path.join(import.meta.dirname,"plugin-worker.mjs"),snapshot:await installations.snapshot(pkg),pkg,work_ref:selected!,request:pluginRequest,core_actions:unwrap(await pluginRequest("hetu.capabilities.get",{})).actions});await pluginBackend.initialize();}
+ const current=pluginView;
+ if(!current)throw new Error("插件工作面已关闭。");
+ if(!pluginBackend){
+  const pkg=pluginHost.package(current.owner);
+  const [snapshot,capabilities]=await Promise.all([
+   installations.snapshot(pkg),
+   pluginRequest("hetu.capabilities.get",{}),
+  ]);
+  const backend=new BackendSupervisor({
+   node:process.execPath,bootstrap:path.join(import.meta.dirname,"plugin-worker.mjs"),
+   snapshot,pkg,work_ref:selected!,request:pluginRequest,core_actions:unwrap(capabilities).actions,
+  });
+  try {
+   await backend.initialize();
+   pluginBackend=backend;
+  } catch(error) {
+   await backend.dispose().catch(()=>{});
+   throw error;
+  }
+ }
  return pluginBackend.invoke(action,input);
 }
 async function pluginCall(channel:string,method:string,args:any[]){
@@ -143,7 +171,10 @@ async function pluginCall(channel:string,method:string,args:any[]){
  if(method==="context")return {work_ref:selected,package_sha256:current.package_sha256,view_id:current.view,navigation:pluginHost.package(current.owner).manifest.contributions.views.find(view=>view.id===current.view)?.navigation??"host"};
  if(method==="request")return pluginRequest(args[0],args[1]);
  if(method==="invoke")return pluginInvoke(args[0],args[1]);
- if(method==="buffer"){const file=path.join(profile,"plugin-buffers",selected!.workspace_id,selected!.object_id,current.owner,current.view+".json");if(args[0]===undefined)return recovery.read(file);await recovery.write(file,args[0],8*1024*1024);return true;}
+ if(method==="buffer")return pluginBuffer(profile,{...current,work:ctx.work},"mcp",args,()=>{
+  check();
+  if(pluginView!==current||ctx.packageSha!==current.package_sha256)throw new Error("插件上下文已变化。");
+ },recovery);
  if(method==="host")return pluginService(args[0],args[1]??{},{work:selected!,check,request:pluginRequest,preferences:()=>(pluginPreferences(localState)),
   handoff:async input=>{const access=await machineAccess();check();copied=pluginWorkText(input,selected!,current.owner,access.management_ref,pluginConnection(current.owner,selected!),agentClient());},
   openDocument:async document_id=>{events.push({name:"onOpenDocument",value:{work_ref:selected,document_id}});},
@@ -257,7 +288,15 @@ async function dispatch(method:string,args:any[]){
     return {prompt,work_ref:work};
   }
   if(page.startsWith("fallback:")){const owner=page.slice(9),ctx=await pluginContext(owner);const fixed=await pluginResultHandoff(ctx,owner,object);ctx.check();copied=pluginResultText(fixed,pluginConnection(owner,ctx.work),agentClient());}
-  else {const access=await machineAccess();copied=await workHandoff(page,object,{work:selected!,authoring:session!.authoring,environment:handoffEnvironment(),workspacePath:library.resolve(selected!),executionPolicy:()=>settings.get(),summary:async()=>unwrap(await server!.request("workspace/request",{action:"hetu.works.get",contract_revision:"1",input:{work_ref:selected}})).summary,check:access.check,managementRef:access.management_ref,pluginConnection:pluginView?pluginConnection(pluginView.owner,selected!):undefined});}
+  else {
+    const work=selected!, current=session!, currentServer=server!;
+    const access=await machineAccess();access.check();
+    copied=await workHandoff(page,object,{work,authoring:current.authoring,environment:handoffEnvironment(),
+      workspacePath:library.resolve(work),executionPolicy:()=>settings.get(),
+      summary:async()=>unwrap(await currentServer.request("workspace/request",{action:"hetu.works.get",contract_revision:"1",input:{work_ref:work}})).summary,
+      check:access.check,managementRef:access.management_ref,methodComparisonHandoff:current.methodComparisonHandoff,
+      pluginConnection:pluginView?pluginConnection(pluginView.owner,work):undefined});
+  }
   return {copied:true};
  }
  if(method==="mediaChunk"){check();const [url,offset,length]=args;if(!Number.isSafeInteger(offset)||!Number.isSafeInteger(length)||length<1||length>512*1024)throw new Error("媒体读取预算无效。");const response=await session!.media.handle(new Request(url,{headers:{range:`bytes=${offset}-${offset+length-1}`}}));if(response.status!==206)throw new Error("固定媒体读取失败。");return {base64:Buffer.from(await response.arrayBuffer()).toString("base64")};}

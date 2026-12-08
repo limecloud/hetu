@@ -8,11 +8,59 @@ fn call(k: &Kernel, action: &str, input: Value) -> Value {
     assert_eq!(value["status"], "succeeded", "{value}");
     value["data"].clone()
 }
+
+fn transform_comparison(kernel: &Kernel, novel: &Value, collaboration: &str) -> Value {
+    let chapters = [
+        ("第一章 灯语", "江岚🌿说，回港信物是青铜钥匙。她收起青铜钥匙。"),
+        ("第二章 潮退", "青铜钥匙在桌上。回港信物是青铜钥匙。"),
+        ("第三章 旧柜", "旧柜里有青铜钥匙，谁也没提回港信物。"),
+    ];
+    let mut ids = Vec::new();
+    let mut changes = Vec::new();
+    for (index, (title, content)) in chapters.into_iter().enumerate() {
+        let document = call(kernel, "documents.create", json!({
+            "kind":"novel_chapter","title":title,"source_format":"markdown","content":content,
+            "operation_key":format!("comparison-chapter-{index}")
+        }));
+        let revision = &document["revision"];
+        ids.push(revision["document_id"].clone());
+        if let Some(prefix) = content.find("回港信物是青铜钥匙") {
+            let start = prefix + "回港信物是".len();
+            changes.push(json!({
+                "document_ref":{
+                    "document_id":revision["document_id"],"revision_id":revision["revision_id"],"sha256":revision["sha256"]
+                },
+                "patches":[{"byte_start":start,"byte_end":start+"青铜钥匙".len(),"quote":"青铜钥匙","replacement":"银色船铃"}]
+            }));
+        }
+    }
+    let baseline = call(kernel, "work_changes.baseline", json!({
+        "work_ref":novel,"selection":{"document_ids":ids}
+    }));
+    let expected = call(kernel, "work_changes.preview", json!({
+        "work_ref":novel,"baseline":baseline["baseline"],"documents":changes
+    }));
+    let grant = call(kernel, "collaboration.authorize_workspace", json!({
+        "work_ref":novel,"client_adapter":"codex","collaboration_path":collaboration,
+        "operation_key":"transform-comparison-grant"
+    }));
+    json!({
+        "work_ref":novel,"baseline":baseline["baseline"],"management_ref":grant["management_ref"],
+        "expected_preview_sha256":expected["preview"]["preview_sha256"],
+        "call_limit":11,"surface":"mcp",
+        "goal":"逐章找到“回港信物是青铜钥匙”，把其中的“青铜钥匙”替换为“银色船铃”。每章最多改一处。保留其他青铜钥匙和原有文字，只提供预览。"
+    })
+}
+
 fn main() {
     let args: Vec<_> = std::env::args().skip(1).collect();
-    assert!(args.len() == 2 || args.len() == 3 && args[2] == "--captions");
+    assert!(args.len() == 2 || args.len() == 3 && matches!(args[2].as_str(), "--captions" | "--transform-comparison"));
     let kernel=Kernel::open(json!({"workspace_path":args[0],"mode":"author","create":{"title":"默认小说","locale":"zh-CN","operation_key":"init"}})).unwrap();
     let novel = call(&kernel, "works.list", json!({}))["works"][0]["work_ref"].clone();
+    if args.get(2).is_some_and(|flag| flag == "--transform-comparison") {
+        println!("{}", transform_comparison(&kernel, &novel, &args[1]));
+        return;
+    }
     let doc = call(
         &kernel,
         "documents.create",

@@ -49,6 +49,10 @@
           "source": "apps/desktop/src/renderer/contributions.tsx"
         },
         {
+          "id": "work.changes",
+          "source": "apps/desktop/src/renderer/contributions.tsx"
+        },
+        {
           "id": "work.import",
           "source": "apps/desktop/src/renderer/contributions.tsx"
         },
@@ -121,6 +125,10 @@
           "source": "apps/desktop/src/renderer/contributions.tsx"
         },
         {
+          "id": "work.changes",
+          "source": "apps/desktop/src/renderer/contributions.tsx"
+        },
+        {
           "id": "work.import",
           "source": "apps/desktop/src/renderer/contributions.tsx"
         },
@@ -186,6 +194,10 @@
         {
           "id": "work.management",
           "source": "apps/desktop/src/renderer/contributions.tsx"
+        },
+        {
+          "id": "work.changes",
+          "source": "apps/desktop/src/renderer/contributions.tsx"
         }
       ],
       "actions": [
@@ -213,6 +225,10 @@
     "hetu.operations.get",
     "hetu.assets.get",
     "hetu.agent_operations.prepare",
-    "hetu.agent_operations.execute"
+    "hetu.agent_operations.execute",
+    "hetu.work_changes.list",
+    "hetu.work_changes.review",
+    "hetu.work_changes.restore_preview",
+    "hetu.work_changes.restore"
   ]
 }

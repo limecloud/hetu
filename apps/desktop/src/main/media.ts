@@ -46,10 +46,20 @@ export class MediaAccess {
       )
     )
       throw new Error("请提供固定素材版本。");
-    const value = await this.server.request("media/open", {
+    return this.#open("media/open", {
       ...input,
       work_ref: work,
     });
+  }
+  async openReview(input: Record<string, unknown>, registrations: unknown[]) {
+    const {evidence, ...opened} = await this.#open("media/open_review", {
+      work_ref: this.work, input, registrations,
+    });
+    return {...opened, title:evidence.title, range:evidence.range, time_base:evidence.time_base};
+  }
+  async #open(method: string, input: Record<string, unknown>) {
+    this.#check();
+    const value = await this.server.request(method, input);
     try {
       this.#check();
     } catch (error) {
@@ -64,6 +74,7 @@ export class MediaAccess {
       url: `hetu-media://${key}/source`,
       media_type: value.media_type,
       size_bytes: value.size_bytes,
+      evidence: value.evidence,
     };
   }
   async release(address: string) {

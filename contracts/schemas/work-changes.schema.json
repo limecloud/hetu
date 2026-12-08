@@ -1,0 +1,976 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "HetuWorkChanges",
+  "$defs": {
+    "work_ref": {"$ref": "https://hetu.limeai.run/schemas/work.schema.json#/$defs/work_ref"},
+    "document_ref": {"$ref": "document-lifecycle.schema.json#/$defs/document_ref"},
+    "patch": {"$ref": "creative-task.schema.json#/$defs/patch"},
+    "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "operation_key": {"type": "string", "minLength": 1, "maxLength": 128},
+    "review_group_input": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["items"],
+      "properties": {
+        "items": {
+          "type": "array", "minItems": 2, "maxItems": 8,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["work_ref", "proposal_id", "proposal_sha256"],
+            "properties": {
+              "work_ref": {"$ref": "#/$defs/work_ref"},
+              "proposal_id": {"type": "string", "pattern": "^proposal_[0-9a-f-]{36}$"},
+              "proposal_sha256": {"$ref": "#/$defs/sha256"},
+              "related_work_refs": {
+                "type": "array", "minItems": 1, "maxItems": 8, "uniqueItems": true,
+                "items": {"$ref": "#/$defs/work_ref"}
+              }
+            }
+          }
+        }
+      }
+    },
+    "draft_ref": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {"sha256": {"$ref": "#/$defs/sha256"}},
+      "required": ["sha256"]
+    },
+    "draft_refs": {
+      "type": "array", "minItems": 1, "maxItems": 24, "uniqueItems": true,
+      "items": {"$ref": "#/$defs/draft_ref"}
+    },
+    "draft_capture_input": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "work_ref": {"$ref": "#/$defs/work_ref"},
+        "document_ref": {"$ref": "#/$defs/document_ref"},
+        "content": {"type": "string", "maxLength": 131072},
+        "documents": {
+          "type": "array", "minItems": 1, "maxItems": 24,
+          "items": {
+            "type": "object", "additionalProperties": false,
+            "properties": {
+              "document_ref": {"$ref": "#/$defs/document_ref"},
+              "content": {"type": "string", "maxLength": 131072}
+            },
+            "required": ["document_ref", "content"]
+          }
+        },
+        "operation_key": {"$ref": "#/$defs/operation_key"}
+      },
+      "required": ["work_ref", "operation_key"],
+      "oneOf": [
+        {"required": ["document_ref", "content"], "not": {"required": ["documents"]}},
+        {"required": ["documents"], "not": {"anyOf": [
+          {"required": ["document_ref"]}, {"required": ["content"]}
+        ]}}
+      ]
+    },
+    "draft_read_input": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "work_ref": {"$ref": "#/$defs/work_ref"},
+        "draft_ref": {"$ref": "#/$defs/draft_ref"},
+        "offset": {"type": "integer", "minimum": 0, "maximum": 131072}
+      },
+      "required": ["work_ref", "draft_ref"]
+    },
+    "baseline_selection": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "document_ids": {"$ref": "#/$defs/object_ids"},
+        "document_ranges": {
+          "type": "array", "minItems": 1, "maxItems": 48, "uniqueItems": true,
+          "description": "固定所选文稿的非重叠片段，坐标基于已保存原文或本次选入草稿的 UTF-8 字节。",
+          "items": {
+            "type": "object", "additionalProperties": false,
+            "properties": {
+              "document_id": {"type": "string", "pattern": "^doc_[0-9a-f-]{36}$"},
+              "document_ref": {"$ref": "#/$defs/document_ref", "description": "检索命中的已保存原稿修订，固定基线时核对。"},
+              "byte_start": {"type": "integer", "minimum": 0, "maximum": 16777216},
+              "byte_end": {"type": "integer", "minimum": 1, "maximum": 16777216}
+            },
+            "required": ["document_id", "byte_start", "byte_end"]
+          }
+        },
+        "draft_refs": {"$ref": "#/$defs/draft_refs"},
+        "resource_ids": {"$ref": "#/$defs/object_ids"},
+        "resource_usage_ids": {
+          "type": "array", "minItems": 1, "maxItems": 24, "uniqueItems": true,
+          "items": {"$ref": "#/$defs/resource_usage_id"}
+        },
+        "media_ids": {"$ref": "#/$defs/object_ids"},
+        "derived_asset_refs": {
+          "type": "array", "minItems": 1, "maxItems": 16, "uniqueItems": true,
+          "items": {"$ref": "video-review.schema.json#/$defs/asset_ref"}
+        },
+        "plugin_candidates": {
+          "$ref": "#/$defs/plugin_candidates", "uniqueItems": true
+        },
+        "include_episode_directory": {
+          "type": "boolean",
+          "description": "固定剧本或视频分集及其归档状态，供目录试算。"
+        },
+        "plugin_objects": {
+          "type": "array", "minItems": 1, "maxItems": 24, "uniqueItems": true,
+          "items": {
+            "type": "object", "additionalProperties": false,
+            "properties": {
+              "owner_plugin_id": {"type": "string", "maxLength": 120, "pattern": "^[a-z0-9-]+(?:\\.[a-z0-9-]+)+$"},
+              "object_id": {"type": "string", "pattern": "^ext_[0-9a-f-]{36}$"}
+            },
+            "required": ["owner_plugin_id", "object_id"]
+          }
+        },
+        "plugin_object_fields": {
+          "type": "array", "minItems": 1, "maxItems": 64, "uniqueItems": true,
+          "items": {
+            "type": "object", "additionalProperties": false,
+            "required": ["owner_plugin_id", "object_id", "path"],
+            "properties": {
+              "owner_plugin_id": {"type": "string", "maxLength": 120, "pattern": "^[a-z0-9-]+(?:\\.[a-z0-9-]+)+$"},
+              "object_id": {"type": "string", "pattern": "^ext_[0-9a-f-]{36}$"},
+              "path": {"type": "string", "maxLength": 512, "pattern": "^/(?:[^~]|~[01])*$"}
+            }
+          }
+        },
+        "work_link_ids": {
+          "type": "array",
+          "maxItems": 24,
+          "uniqueItems": true,
+          "items": {"type": "string", "pattern": "^worklink_[0-9a-f-]{36}$"}
+        },
+        "impact": {
+          "type": "array", "minItems": 1, "maxItems": 4, "uniqueItems": true,
+          "items": {"$ref": "#/$defs/impact_path"}
+        },
+        "include_source_details": {
+          "type": "boolean",
+          "description": "固定所选范围内的资料用法，并向转换脚本提供获权资料正文、媒体时基与镜头映射。"
+        },
+        "include_impact_plugin_details": {
+          "type": "boolean",
+          "description": "向试算投影提供所选影响路径中已匹配的固定专业工程内容。"
+        },
+        "impact_plugin_fields": {
+          "type": "array", "minItems": 1, "maxItems": 64, "uniqueItems": true,
+          "description": "仅投影所选影响路径中已匹配的专业工程字段，固定完整工程修订。与全文展开互斥。",
+          "items": {
+            "type": "object", "additionalProperties": false,
+            "required": ["work_ref", "owner_plugin_id", "object_id", "path"],
+            "properties": {
+              "work_ref": {"$ref": "#/$defs/work_ref"},
+              "owner_plugin_id": {"type": "string", "maxLength": 120, "pattern": "^[a-z0-9-]+(?:\\.[a-z0-9-]+)+$"},
+              "object_id": {"type": "string", "pattern": "^ext_[0-9a-f-]{36}$"},
+              "path": {"type": "string", "maxLength": 512, "pattern": "^/(?:[^~]|~[01])*$"}
+            }
+          }
+        },
+        "include_impact_scene_details": {
+          "type": "boolean",
+          "description": "向试算投影提供所选影响路径中固定剧本场次的原文。"
+        }
+      },
+      "dependentRequired": {
+        "include_impact_plugin_details": ["impact"],
+        "impact_plugin_fields": ["impact"],
+        "include_impact_scene_details": ["impact"]
+      },
+      "not": {
+        "required": ["impact_plugin_fields", "include_impact_plugin_details"],
+        "properties": {"include_impact_plugin_details": {"const": true}}
+      }
+    },
+    "impact_path": {
+      "type": "object", "additionalProperties": false,
+      "properties": {
+        "document_ref": {"$ref": "#/$defs/document_ref"},
+        "byte_start": {"type": "integer", "minimum": 0},
+        "byte_end": {"type": "integer", "minimum": 1},
+        "resource_usage_id": {"$ref": "#/$defs/resource_usage_id"},
+        "canon_entity_ref": {"$ref": "#/$defs/canon_entity_ref"},
+        "media_origin": {"$ref": "#/$defs/media_origin"},
+        "canon_source": {
+          "enum": ["resource_usage", "registered_scene"],
+          "description": "从资料用法或改编骨架已登记的人物、地点查找关联。省略时沿资料用法。"
+        },
+        "adaptation_link_id": {"$ref": "#/$defs/impact_link_id"},
+        "registered_targets": {
+          "type": "object", "additionalProperties": false,
+          "properties": {
+            "drama_work_ref": {"$ref": "#/$defs/work_ref"},
+            "video_work_ref": {"$ref": "#/$defs/work_ref"}
+          },
+          "required": ["drama_work_ref"]
+        },
+        "scene_candidates": {
+          "type": "array", "minItems": 1, "maxItems": 4,
+          "items": {"$ref": "#/$defs/impact_scene_candidate"}
+        },
+        "script_document_ids": {"$ref": "#/$defs/object_ids"},
+        "script_plugins": {"$ref": "#/$defs/impact_plugins"},
+        "discover_plugin_objects": {"type": "boolean"},
+        "production": {
+          "type": "object", "additionalProperties": false,
+          "properties": {
+            "link_id": {"$ref": "#/$defs/impact_link_id"},
+            "media_ids": {"$ref": "#/$defs/object_ids"},
+            "plugin_objects": {"$ref": "#/$defs/impact_plugins"}
+          },
+          "required": ["link_id"]
+        }
+      },
+      "dependentRequired": {
+        "canon_source": ["canon_entity_ref", "adaptation_link_id"]
+      },
+      "allOf": [
+        {
+          "if": {"required": ["media_origin"]},
+          "then": {
+            "if": {"properties": {"media_origin": {"required": ["production_link_id"]}}},
+            "else": {
+              "required": ["scene_candidates"],
+              "not": {"anyOf": [
+                {"required": ["adaptation_link_id"]}, {"required": ["script_plugins"]},
+                {"required": ["discover_plugin_objects"]}
+              ]}
+            }
+          },
+          "else": {
+            "if": {"not": {"anyOf": [{"required": ["adaptation_link_id"]}, {"required": ["registered_targets"]}]}},
+            "then": {
+              "required": ["scene_candidates"],
+              "not": {"anyOf": [
+                {"required": ["script_document_ids"]}, {"required": ["script_plugins"]},
+                {"required": ["discover_plugin_objects"]}, {"required": ["production"]}
+              ]}
+            }
+          }
+        },
+        {
+          "if": {"required": ["registered_targets"]},
+          "then": {
+            "required": ["document_ref", "byte_start", "byte_end"],
+            "not": {"anyOf": [{"required": ["adaptation_link_id"]}, {"required": ["production"]}]}
+          }
+        }
+      ],
+      "oneOf": [
+        {"required": ["document_ref", "byte_start", "byte_end"], "not": {"anyOf": [
+          {"required": ["resource_usage_id"]}, {"required": ["canon_entity_ref"]}, {"required": ["media_origin"]}
+        ]}},
+        {"required": ["resource_usage_id"], "not": {"anyOf": [
+          {"required": ["media_origin"]},
+          {"required": ["canon_entity_ref"]}, {"required": ["document_ref"]},
+          {"required": ["byte_start"]}, {"required": ["byte_end"]}
+        ]}},
+        {"required": ["canon_entity_ref"], "not": {"anyOf": [
+          {"required": ["media_origin"]},
+          {"required": ["resource_usage_id"]},
+          {"required": ["document_ref"]}, {"required": ["byte_start"]}, {"required": ["byte_end"]}
+        ]}},
+        {"required": ["media_origin"], "not": {"anyOf": [
+          {"required": ["document_ref"]}, {"required": ["byte_start"]}, {"required": ["byte_end"]},
+          {"required": ["resource_usage_id"]}, {"required": ["canon_entity_ref"]},
+          {"required": ["script_document_ids"]}, {"required": ["production"]}
+        ]}}
+      ]
+    },
+    "impact_scene_candidate": {
+      "type": "object", "additionalProperties": false,
+      "properties": {
+        "work_ref": {"$ref": "#/$defs/work_ref"},
+        "document_ref": {"$ref": "#/$defs/document_ref"},
+        "range": {
+          "type": "object", "additionalProperties": false,
+          "properties": {
+            "byte_start": {"type": "integer", "minimum": 0, "maximum": 16777216},
+            "byte_end": {"type": "integer", "minimum": 1, "maximum": 16777216}
+          },
+          "required": ["byte_start", "byte_end"]
+        },
+        "reason": {"type": "string", "minLength": 1, "maxLength": 500}
+      },
+      "required": ["work_ref", "document_ref", "range", "reason"]
+    },
+    "media_origin": {
+      "type": "object", "additionalProperties": false,
+      "properties": {
+        "media_ref": {"$ref": "video-review.schema.json#/$defs/media_ref"},
+        "range": {"$ref": "video-review.schema.json#/$defs/tick_range"},
+        "production_link_id": {"$ref": "#/$defs/impact_link_id"}
+      },
+      "required": ["media_ref"]
+    },
+    "canon_entity_ref": {
+      "$ref": "resources.schema.json#/$defs/create_input/properties/entity_refs/items",
+      "required": ["work_ref", "blueprint_id"],
+      "description": "从当前小说的固定设定实体查找已登记的资料用法和下游证据。"
+    },
+    "impact_link_id": {"type": "string", "pattern": "^worklink_[0-9a-f-]{36}$"},
+    "impact_plugins": {
+      "type": "array", "maxItems": 8, "uniqueItems": true,
+      "items": {"$ref": "#/$defs/baseline_selection/properties/plugin_objects/items"}
+    },
+    "object_ids": {
+      "type": "array",
+      "maxItems": 24,
+      "uniqueItems": true,
+      "items": {"type": "string", "minLength": 1, "maxLength": 64}
+    },
+    "baseline_ref": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "selection": {"$ref": "#/$defs/baseline_selection"},
+        "sha256": {"$ref": "#/$defs/sha256"}
+      },
+      "required": ["selection", "sha256"]
+    },
+    "baseline_input": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "work_ref": {"$ref": "#/$defs/work_ref"},
+        "selection": {"$ref": "#/$defs/baseline_selection"},
+        "expected_sha256": {"$ref": "#/$defs/sha256"}
+      },
+      "required": ["work_ref", "selection"]
+    },
+    "state_input": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "work_ref": {"$ref": "#/$defs/work_ref"},
+        "baseline": {"$ref": "#/$defs/baseline_ref"}
+      },
+      "required": ["work_ref", "baseline"]
+    },
+    "change_ref": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "change_id": {"type": "string", "pattern": "^workchange_[0-9a-f-]{36}$"},
+        "sha256": {"$ref": "#/$defs/sha256"}
+      },
+      "required": ["change_id", "sha256"]
+    },
+    "documents": {
+      "type": "array",
+      "maxItems": 24,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "document_ref": {"$ref": "#/$defs/document_ref"},
+          "patches": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 100,
+            "items": {"$ref": "#/$defs/patch"}
+          }
+        },
+        "required": ["document_ref", "patches"]
+      }
+    },
+    "structure": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "expected": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "revision": {"type": "integer", "minimum": 1, "maximum": 9007199254740991},
+            "sha256": {"$ref": "#/$defs/sha256"}
+          },
+          "required": ["revision", "sha256"]
+        },
+        "novel": {"$ref": "#/$defs/novel_directory"},
+        "episodes": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 1000,
+          "items": {"oneOf": [
+            {"$ref": "#/$defs/episode_position"},
+            {"$ref": "#/$defs/new_episode_position"}
+          ]}
+        },
+        "order": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 1000,
+          "uniqueItems": true,
+          "items": {"type": "string", "minLength": 1, "maxLength": 64}
+        }
+      },
+      "required": ["expected"],
+      "oneOf": [{"required": ["order"]}, {"required": ["novel"]}, {"required": ["episodes"]}]
+    },
+    "episode_position": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "episode_id": {"type": "string", "pattern": "^[dv]episode_[0-9a-f-]{36}$"},
+        "revision": {"type": "integer", "minimum": 1, "maximum": 9007199254740991},
+        "sha256": {"$ref": "#/$defs/sha256"},
+        "archived": {"type": "boolean"},
+        "document_ref": {"$ref": "#/$defs/document_ref"}
+      },
+      "required": ["episode_id", "revision", "sha256", "archived"]
+    },
+    "new_episode_position": {
+      "type": "object", "additionalProperties": false,
+      "properties": {
+        "new_episode": {
+          "type": "object", "additionalProperties": false,
+          "properties": {
+            "title": {"type": "string", "minLength": 1, "maxLength": 200},
+            "language_tag": {"enum": ["zh-CN", "en"]},
+            "plan": {"type": "string", "maxLength": 20000},
+            "brief": {"type": "string", "maxLength": 100000}
+          },
+          "required": ["title"],
+          "oneOf": [
+            {"required": ["language_tag"], "properties": {"brief": false}},
+            {"required": ["brief"], "properties": {"language_tag": false, "plan": false}}
+          ]
+        }
+      },
+      "required": ["new_episode"]
+    },
+    "novel_volume": {"$ref": "novel.schema.json#/$defs/volume"},
+    "novel_directory": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "volumes": {
+          "type": "array", "maxItems": 1000,
+          "items": {"$ref": "#/$defs/novel_volume"}
+        },
+        "chapters": {
+          "type": "array", "maxItems": 1000,
+          "items": {
+            "type": "object", "additionalProperties": false,
+            "properties": {
+              "chapter_id": {"type": "string", "pattern": "^chapter_[0-9a-f-]{36}$"},
+              "title": {"type": "string", "minLength": 1, "maxLength": 200},
+              "volume_id": {
+                "type": ["string", "null"],
+                "pattern": "^volume_[0-9a-f-]{36}$"
+              }
+            },
+            "required": ["volume_id"],
+            "oneOf": [{"required": ["chapter_id"]}, {"required": ["title"]}]
+          }
+        },
+        "archive": {
+          "type": "array", "maxItems": 24, "uniqueItems": true,
+          "items": {"$ref": "#/$defs/document_ref"}
+        }
+      },
+      "required": ["volumes", "chapters"]
+    },
+    "canon": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "expected": {
+          "$ref": "urn:hetu:schema:blueprint:1.0.0#/$defs/expected",
+          "required": ["blueprint_id"]
+        },
+        "typed_changes": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 200,
+          "items": {"$ref": "urn:hetu:schema:blueprint:1.0.0#/$defs/change"}
+        }
+      },
+      "required": ["expected", "typed_changes"]
+    },
+    "transform_input": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "work_ref": {"$ref": "#/$defs/work_ref"},
+        "baseline": {"$ref": "#/$defs/baseline_ref"},
+        "method": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "runtime": {"type": "string", "minLength": 1, "maxLength": 40},
+            "source": {"type": "string", "minLength": 1, "maxLength": 16384}
+          },
+          "required": ["runtime", "source"]
+        },
+        "expected_method_sha256": {"$ref": "#/$defs/sha256"},
+        "expected_state_sha256": {"$ref": "#/$defs/sha256"},
+        "parameters": {"type": "object", "maxProperties": 64}
+      },
+      "required": ["work_ref", "baseline", "method", "parameters"]
+    },
+    "transform_output": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "documents": {"$ref": "#/$defs/documents"},
+        "structure": {"$ref": "#/$defs/structure"},
+        "canon": {"$ref": "#/$defs/canon"},
+        "resource_usages": {"$ref": "#/$defs/resource_usages"},
+        "resource_changes": {"$ref": "#/$defs/resource_changes"},
+        "media_changes": {"$ref": "#/$defs/media_changes"},
+        "plugin_candidates": {"$ref": "#/$defs/plugin_candidates"}
+      },
+      "required": ["documents"]
+    },
+    "method_save_input": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "transform": {"$ref": "#/$defs/transform_input"},
+        "title": {"type": "string", "minLength": 1, "maxLength": 120},
+        "preview_sha256": {"$ref": "#/$defs/sha256"},
+        "operation_key": {"$ref": "#/$defs/operation_key"}
+      },
+      "required": ["transform", "title", "preview_sha256", "operation_key"]
+    },
+    "method_get_input": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "work_ref": {"$ref": "#/$defs/work_ref"},
+        "method_ref": {"$ref": "#/$defs/method_use_ref"}
+      },
+      "required": ["work_ref", "method_ref"]
+    },
+    "method_preview_input": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "work_ref": {"$ref": "#/$defs/work_ref"},
+        "source": {"$ref": "#/$defs/method_get_input"},
+        "baseline": {"$ref": "#/$defs/baseline_ref"},
+        "parameters": {"type": "object", "maxProperties": 64}
+      },
+      "required": ["work_ref", "source", "baseline", "parameters"]
+    },
+    "method_list_input": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "work_ref": {"$ref": "#/$defs/work_ref"},
+        "method_sha256": {"$ref": "#/$defs/sha256"},
+        "cursor": {"type": "string", "maxLength": 100},
+        "limit": {"type": "integer", "minimum": 1, "maximum": 50}
+      },
+      "required": ["work_ref"]
+    },
+    "method_skill_input": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "work_ref": {"$ref": "#/$defs/work_ref"},
+        "method_ref": {"$ref": "#/$defs/method_use_ref"},
+        "name": {"type": "string", "minLength": 1, "maxLength": 60, "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"},
+        "parameter_guide": {"type": "string", "minLength": 1, "maxLength": 1500}
+      },
+      "required": ["work_ref", "method_ref", "name", "parameter_guide"]
+    },
+    "method_plugin_input": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "work_ref": {"$ref": "#/$defs/work_ref"},
+        "method_ref": {"$ref": "#/$defs/method_use_ref"},
+        "usage_evidence": {
+          "type": "object", "additionalProperties": false,
+          "properties": {
+            "comparison_work_refs": {"$ref": "#/$defs/method_comparison_works"},
+            "goals": {"$ref": "#/$defs/method_comparison_goals"},
+            "evidence_sha256": {"$ref": "#/$defs/sha256"},
+            "use_ref": {"$ref": "#/$defs/method_use_ref"}
+          },
+          "required": ["goals", "evidence_sha256", "use_ref"]
+        },
+        "plugin_id": {"type": "string", "maxLength": 120, "pattern": "^[a-z0-9-]+(\\.[a-z0-9-]+)+$"},
+        "version": {"type": "string", "maxLength": 32, "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"},
+        "license": {"type": "string", "minLength": 1, "maxLength": 200},
+        "action_id": {"type": "string", "maxLength": 60, "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$"},
+        "description": {
+          "type": "object", "additionalProperties": false,
+          "properties": {
+            "zh-CN": {"type": "string", "minLength": 1, "maxLength": 1000},
+            "en": {"type": "string", "minLength": 1, "maxLength": 1000}
+          },
+          "required": ["zh-CN", "en"]
+        },
+        "work_kinds": {
+          "type": "array", "minItems": 1, "maxItems": 3, "uniqueItems": true,
+          "items": {"enum": ["novel", "drama", "video"]}
+        },
+        "parameters_schema": {
+          "type": "object", "required": ["type"], "properties": {"type": {"const": "object"}}
+        }
+      },
+      "required": ["work_ref", "method_ref", "plugin_id", "version", "license", "action_id",
+        "description", "work_kinds", "parameters_schema"]
+    },
+    "method_use_ref": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {"sha256": {"$ref": "#/$defs/sha256"}},
+      "required": ["sha256"]
+    },
+    "method_use_input": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "work_ref": {"$ref": "#/$defs/work_ref"},
+        "outcome": {"enum": ["trial", "failed", "declined", "applied"]},
+        "transform": {"$ref": "#/$defs/transform_input"},
+        "retain_method_title": {"type": "string", "minLength": 1, "maxLength": 120, "description": "留存成功试算或已应用变更绑定的方法时填写"},
+        "method_candidate_ref": {"$ref": "#/$defs/plugin_candidate_ref"},
+        "preview_sha256": {"$ref": "#/$defs/sha256"},
+        "professional": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["candidate_ref", "change_input", "result_sha256"],
+          "properties": {
+            "candidate_ref": {"$ref": "#/$defs/plugin_candidate_ref"},
+            "change_input": {"$ref": "#/$defs/preview_input"},
+            "result_sha256": {"$ref": "#/$defs/sha256"}
+          }
+        },
+        "error_code": {
+          "enum": ["hetu.work_transform_failed", "hetu.budget_exceeded", "invalid_input", "revision_conflict", "hetu.blueprint_locked", "forbidden"]
+        },
+        "trial_ref": {"$ref": "#/$defs/method_use_ref"},
+        "change_ref": {"$ref": "#/$defs/change_ref"},
+        "goal": {"$ref": "#/$defs/method_use_goal"},
+        "note": {"type": "string", "minLength": 1, "maxLength": 500},
+        "operation_key": {"$ref": "#/$defs/operation_key"}
+      },
+      "required": ["work_ref", "outcome", "operation_key"],
+      "allOf": [
+        {"if": {"required": ["method_candidate_ref"]}, "then": {"required": ["change_ref", "retain_method_title"], "properties": {"outcome": {"const": "applied"}}}}
+      ],
+      "oneOf": [
+        {
+          "properties": {"outcome": {"const": "trial"}, "error_code": false, "trial_ref": false, "change_ref": false},
+          "required": ["transform", "preview_sha256"]
+        },
+        {
+          "properties": {"outcome": {"const": "failed"}, "preview_sha256": false, "trial_ref": false, "change_ref": false, "retain_method_title": false, "professional": false},
+          "required": ["transform", "error_code"]
+        },
+        {
+          "properties": {"outcome": {"const": "declined"}, "transform": false, "preview_sha256": false, "error_code": false, "change_ref": false, "goal": false, "retain_method_title": false, "professional": false},
+          "required": ["trial_ref"]
+        },
+        {
+          "properties": {"outcome": {"const": "applied"}, "transform": false, "preview_sha256": false, "error_code": false, "goal": false, "retain_method_title": false, "professional": false},
+          "required": ["trial_ref", "change_ref"]
+        },
+        {
+          "properties": {"outcome": {"const": "applied"}, "transform": false, "preview_sha256": false, "error_code": false, "trial_ref": false, "professional": false},
+          "required": ["change_ref", "retain_method_title"]
+        }
+      ]
+    },
+    "method_use_goal": {"type": "string", "minLength": 1, "maxLength": 120, "pattern": "^[^\\r\\n\\t]+$"},
+    "method_comparison_works": {
+      "type": "array", "minItems": 1, "maxItems": 7, "uniqueItems": true,
+      "items": {"$ref": "#/$defs/work_ref"}
+    },
+    "method_comparison_goals": {
+      "type": "array", "minItems": 1, "maxItems": 16, "uniqueItems": true,
+      "items": {"$ref": "#/$defs/method_use_goal"}
+    },
+    "method_uses_input": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "work_ref": {"$ref": "#/$defs/work_ref"},
+        "comparison_work_refs": {"$ref": "#/$defs/method_comparison_works"},
+        "method_sha256": {"$ref": "#/$defs/sha256"},
+        "method_sha256s": {
+          "type": "array", "minItems": 1, "maxItems": 8, "uniqueItems": true,
+          "items": {"$ref": "#/$defs/sha256"}
+        },
+        "outcome": {"enum": ["trial", "failed", "declined", "applied"]},
+        "goal": {"$ref": "#/$defs/method_use_goal"},
+        "goals": {"$ref": "#/$defs/method_comparison_goals"},
+        "group_by_goal": {"type": "boolean"},
+        "group_by_method": {"type": "boolean"},
+        "include_evidence": {"type": "boolean"},
+        "cursor": {"type": "string", "maxLength": 100},
+        "limit": {"type": "integer", "minimum": 1, "maximum": 50}
+      },
+      "required": ["work_ref"],
+      "allOf": [
+        {"if": {"required": ["include_evidence"], "properties": {"include_evidence": {"const": true}}},
+          "then": {"anyOf": [
+            {"required": ["group_by_method"], "properties": {"group_by_method": {"const": true}}},
+            {"required": ["group_by_goal"], "properties": {"group_by_goal": {"const": true}}}
+          ]}},
+        {"if": {"required": ["method_sha256s"]},
+          "then": {
+            "required": ["group_by_method"],
+            "properties": {"group_by_method": {"const": true}, "method_sha256": false}
+          }},
+        {"not": {"required": ["goal", "goals"]}},
+        {"not": {
+          "required": ["group_by_goal", "group_by_method"],
+          "properties": {"group_by_goal": {"const": true}, "group_by_method": {"const": true}}
+        }}
+      ]
+    },
+    "preview_input": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "work_ref": {"$ref": "#/$defs/work_ref"},
+        "documents": {"$ref": "#/$defs/documents"},
+        "baseline": {"$ref": "#/$defs/baseline_ref"},
+        "structure": {"$ref": "#/$defs/structure"},
+        "canon": {"$ref": "#/$defs/canon"},
+        "resource_usages": {"$ref": "#/$defs/resource_usages"},
+        "resource_changes": {"$ref": "#/$defs/resource_changes"},
+        "media_changes": {"$ref": "#/$defs/media_changes"},
+        "plugin_candidates": {"$ref": "#/$defs/plugin_candidates"},
+        "professional_calculation": {"$ref": "#/$defs/professional_calculation"},
+        "professional_calculations": {"$ref": "#/$defs/professional_calculations"}
+      },
+      "not": {"required": ["professional_calculation", "professional_calculations"]},
+      "required": ["work_ref", "documents"]
+    },
+    "apply_input": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "work_ref": {"$ref": "#/$defs/work_ref"},
+        "documents": {"$ref": "#/$defs/documents"},
+        "baseline": {"$ref": "#/$defs/baseline_ref"},
+        "structure": {"$ref": "#/$defs/structure"},
+        "canon": {"$ref": "#/$defs/canon"},
+        "resource_usages": {"$ref": "#/$defs/resource_usages"},
+        "resource_changes": {"$ref": "#/$defs/resource_changes"},
+        "media_changes": {"$ref": "#/$defs/media_changes"},
+        "plugin_candidates": {"$ref": "#/$defs/plugin_candidates"},
+        "professional_calculation": {"$ref": "#/$defs/professional_calculation"},
+        "professional_calculations": {"$ref": "#/$defs/professional_calculations"},
+        "preview_sha256": {"$ref": "#/$defs/sha256"},
+        "operation_key": {"$ref": "#/$defs/operation_key"}
+      },
+      "not": {"required": ["professional_calculation", "professional_calculations"]},
+      "required": ["work_ref", "documents", "preview_sha256", "operation_key"]
+    },
+    "professional_calculations": {"type": "array", "minItems": 1, "maxItems": 8, "uniqueItems": true, "items": {"$ref": "#/$defs/professional_calculation"}},
+    "professional_calculation": {
+      "type": "object", "additionalProperties": false,
+      "properties": {
+        "transform": {"$ref": "#/$defs/transform_input"},
+        "candidate_ref": {"$ref": "#/$defs/plugin_candidate_ref"},
+        "result_sha256": {"$ref": "#/$defs/sha256"}
+      },
+      "required": ["transform", "candidate_ref", "result_sha256"]
+    },
+    "resource_usage_id": {"type": "string", "pattern": "^usage_[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"},
+    "revision": {"type": "integer", "minimum": 1, "maximum": 9007199254740991},
+    "resource_ref": {
+      "type": "object", "additionalProperties": false,
+      "properties": {
+        "resource_id": {"type": "string", "pattern": "^resource_[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"},
+        "revision": {"$ref": "#/$defs/revision"},
+        "sha256": {"$ref": "#/$defs/sha256"}
+      },
+      "required": ["resource_id", "revision", "sha256"]
+    },
+    "resource_result_key": {"type": "string", "pattern": "^[a-zA-Z0-9_-]{1,64}$"},
+    "plugin_candidates": {
+      "type": "array", "minItems": 1, "maxItems": 8,
+      "items": {"$ref": "#/$defs/plugin_candidate_ref"}
+    },
+    "plugin_candidate_ref": {
+      "type": "object", "additionalProperties": false,
+      "properties": {
+        "owner_plugin_id": {"type": "string", "maxLength": 120, "pattern": "^[a-z0-9-]+(\\.[a-z0-9-]+)+$"},
+        "kind": {"type": "string", "minLength": 1, "maxLength": 120},
+        "operation_key": {"type": "string", "minLength": 1, "maxLength": 200},
+        "sha256": {"$ref": "#/$defs/sha256"}
+      },
+      "required": ["owner_plugin_id", "kind", "operation_key", "sha256"]
+    },
+    "media_change": {"$ref": "video-review.schema.json#/$defs/media_change"},
+    "media_changes": {
+      "type": "array", "minItems": 1, "maxItems": 24,
+      "items": {"$ref": "#/$defs/media_change"}
+    },
+    "resource_content": {"$ref": "resources.schema.json#/$defs/content_fields"},
+    "resource_changes": {
+      "type": "array", "minItems": 1, "maxItems": 24,
+      "items": {
+        "type": "object", "additionalProperties": false,
+        "properties": {
+          "key": {"$ref": "#/$defs/resource_result_key"},
+          "resource_ref": {"$ref": "#/$defs/resource_ref"},
+          "content": {"$ref": "#/$defs/resource_content"},
+          "archive": {"const": true}
+        },
+        "required": ["key"],
+        "oneOf": [
+          {"required": ["content"]},
+          {"required": ["resource_ref", "archive"]}
+        ]
+      }
+    },
+    "resource_usages": {
+      "type": "array", "minItems": 1, "maxItems": 24,
+      "items": {
+        "type": "object", "additionalProperties": false,
+        "properties": {
+          "usage_id": {"$ref": "#/$defs/resource_usage_id"},
+          "expected": {
+            "type": "object", "additionalProperties": false,
+            "properties": {
+              "revision": {"$ref": "#/$defs/revision"},
+              "sha256": {"$ref": "#/$defs/sha256"}
+            },
+            "required": ["revision", "sha256"]
+          },
+          "resource_ref": {"oneOf": [
+            {"$ref": "#/$defs/resource_ref"},
+            {"type": "object", "additionalProperties": false,
+              "properties": {"result_key": {"$ref": "#/$defs/resource_result_key"}},
+              "required": ["result_key"]}
+          ]},
+          "target_ref": {
+            "type": "object", "additionalProperties": false,
+            "properties": {
+              "document_id": {"type": "string", "pattern": "^doc_[0-9a-f-]{36}$"},
+              "revision_id": {"type": "string", "pattern": "^rev_[0-9a-f-]{36}$"},
+              "result_sha256": {"$ref": "#/$defs/sha256"},
+              "byte_start": {"type": "integer", "minimum": 0},
+              "byte_end": {"type": "integer", "minimum": 0},
+              "quote": {"type": "string"}
+            },
+            "required": ["document_id", "byte_start", "byte_end", "quote"],
+            "oneOf": [{"required": ["revision_id"]}, {"required": ["result_sha256"]}]
+          },
+          "role": {"type": "string", "maxLength": 200, "minLength": 1},
+          "archived": {"type": "boolean"}
+        },
+        "dependentRequired": {"usage_id": ["expected"], "expected": ["usage_id"]},
+        "required": ["resource_ref", "target_ref", "role", "archived"]
+      }
+    },
+    "list_input": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "work_ref": {"$ref": "#/$defs/work_ref"},
+        "document_id": {"type": "string", "pattern": "^doc_[0-9a-f-]{36}$"},
+        "cursor": {"type": "string", "maxLength": 100},
+        "limit": {"type": "integer", "minimum": 1, "maximum": 50}
+      },
+      "required": ["work_ref"]
+    },
+    "get_input": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "work_ref": {"$ref": "#/$defs/work_ref"},
+        "change_ref": {"$ref": "#/$defs/change_ref"}
+      },
+      "required": ["work_ref", "change_ref"]
+    },
+    "review_input": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "work_ref": {"$ref": "#/$defs/work_ref"},
+        "change_ref": {"$ref": "#/$defs/change_ref"},
+        "document_id": {"type": "string", "pattern": "^doc_[0-9a-f-]{36}$"},
+        "side": {"enum": ["before", "after"]},
+        "offset": {"type": "integer", "minimum": 0, "maximum": 16777216},
+        "plugin_change": {"$ref": "#/$defs/plugin_change_selection"}
+      },
+      "dependentRequired": {"document_id": ["side"], "side": ["document_id"], "offset": ["document_id"]},
+      "not": {"required": ["document_id", "plugin_change"]},
+      "required": ["work_ref", "change_ref"]
+    },
+    "video_clip_selection": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "side": {"enum": ["before", "after"]},
+        "edit_id": {"type": "string", "minLength": 1, "maxLength": 100},
+        "clip_id": {"type": "string", "minLength": 1, "maxLength": 100}
+      },
+      "required": ["side", "edit_id", "clip_id"]
+    },
+    "plugin_change_selection": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "candidate_sha256": {"$ref": "#/$defs/sha256"},
+        "clip": {"$ref": "#/$defs/video_clip_selection"},
+        "offset": {"type": "integer", "minimum": 0, "maximum": 16777216},
+        "snapshot": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "side": {"enum": ["before", "after"]},
+            "offset": {"type": "integer", "minimum": 0, "maximum": 16777216}
+          },
+          "required": ["side"]
+        },
+        "field": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "index": {"type": "integer", "minimum": 0, "maximum": 16777216},
+            "side": {"enum": ["before", "after"]},
+            "offset": {"type": "integer", "minimum": 0, "maximum": 16777216}
+          },
+          "required": ["index", "side"]
+        }
+      },
+      "not": {"anyOf": [
+        {"required": ["offset", "field"]},
+        {"required": ["offset", "snapshot"]},
+        {"required": ["field", "snapshot"]},
+        {"required": ["clip", "offset"]},
+        {"required": ["clip", "field"]},
+        {"required": ["clip", "snapshot"]}
+      ]},
+      "required": ["candidate_sha256"]
+    },
+    "restore_preview_input": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "work_ref": {"$ref": "#/$defs/work_ref"},
+        "change_ref": {"$ref": "#/$defs/change_ref"},
+        "plugin_candidates": {"$ref": "#/$defs/plugin_candidates"}
+      },
+      "required": ["work_ref", "change_ref"]
+    },
+    "restore_input": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "work_ref": {"$ref": "#/$defs/work_ref"},
+        "change_ref": {"$ref": "#/$defs/change_ref"},
+        "plugin_candidates": {"$ref": "#/$defs/plugin_candidates"},
+        "operation_key": {"$ref": "#/$defs/operation_key"}
+      },
+      "required": ["work_ref", "change_ref", "operation_key"]
+    }
+  }
+}

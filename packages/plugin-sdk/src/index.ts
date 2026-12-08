@@ -9,6 +9,10 @@ export interface TypeContribution {
   kind: string;
   schema_version: string;
   schema: Record<string, unknown>;
+  /** 成组撤销时需要按原记录保留新增身份并归档的顶层集合。 */
+  restore_archive_collections?: string[];
+  /** 类型的完整内容由公共保存 Schema 和 Core 来源规则校验。 */
+  work_change_candidate_mode?: "schema";
 }
 export interface ViewContribution {
   id: string;
@@ -120,6 +124,8 @@ export interface PluginBridge {
   context(): Promise<PluginContext>;
   /** 仅当前作品、插件与视图的本机恢复稿；不属于已保存作品。 */
   buffer(value?: unknown): Promise<unknown>;
+  /** 核对完整旧值后写入。首次写入传 null，返回 false 时重新读取。 */
+  buffer(value: unknown, expected: unknown): Promise<boolean>;
   /** 关闭视图前完成恢复稿；拒绝时保留当前视图。 */
   onBeforeClose?(callback: () => void | Promise<void>): () => void;
   /** 桌面工作面服务；handoff只返回已复制，不返回私密授权。 */

@@ -1,5 +1,17 @@
 import type { WorkRef, WorkSurface } from "@hetu/plugin-sdk";
+import type { ImpactMediaRequest } from "../main/management.ts";
 import type { NotificationAudio } from "../shared/notification-sound.ts";
+export type MediaPreviewRequest =
+  | {asset_id: string; revision: number; sha256: string}
+  | ImpactMediaRequest;
+export type OpenMediaPreview = {
+  url: string;
+  title?: string;
+  media_type?: string;
+  range?: {start_tick: number; end_tick: number};
+  time_base?: {numerator: number; denominator: number};
+  attachPlayer?(player: HTMLMediaElement, onError: () => void): () => void;
+};
 export interface DesktopBridge {
   professional(method:"catalog"|"capabilities"|"method"|"prepare",input:import("../professional-contract.ts").ProfessionalInput):Promise<any>;
   execution(request: {action: string; contract_revision: string; input: Record<string, unknown>}): Promise<any>;
@@ -23,6 +35,7 @@ export interface DesktopBridge {
   covers(method: "get" | "requests" | "candidates" | "choose_file" | "prepare" | "commit" | "recover" | "acknowledge", input?: Record<string, unknown>): Promise<any>;
   migrations(method: "preview" | "approve" | "continue", input: Record<string, unknown>): Promise<any>;
   versions(method: "status" | "snapshots" | "snapshot" | "diff" | "snapshot_diff" | "history" | "version" | "journal" | "prepare" | "commit" | "recover" | "acknowledge" | "continue", input?: Record<string, unknown>): Promise<any>;
+  workChanges(method: "list" | "review" | "prepare" | "restore" | "captureDraft" | "listDrafts" | "captureDrafts" | "methodUses" | "replayMethodUse" | "groupOptions" | "reviewGroup", input?: Record<string, unknown>): Promise<any>;
   settings(method: "notification_test" | "notification_sound_pick" | "notification_sound_preview" | "bots" | "bot_items" | "skill_share" | "computer" | "computer_skill" | "runtime_catalog" | "runtime_models" | "storage_cancel" | "storage_inspect" | "storage_prepare" | "storage_operation" | "storage_execute" | "preferences" | "get" | "list" | "operation" | "prepare" | "manual" | "update" | "commit" | "recover" | "acknowledge" | "handoff" | "continue" | "select_suite", input?: Record<string, unknown>): Promise<any>;
   settingsWindow(method: "open" | "close"): Promise<void>;
   shortcutState?(input:{recording?:boolean;context?:"workspace"|"terminal"|"chat"|"editor"|"settings"}):Promise<void>;
@@ -45,8 +58,8 @@ export interface DesktopBridge {
   state(): Promise<any>;
   select(ref: WorkRef): Promise<any>;
   read(action: string, input: Record<string, unknown>): Promise<any>;
-  media(method: "open" | "release", input: Record<string, unknown>): Promise<any>;
-  openMediaPreview?(input: {asset_id: string; revision: number; sha256: string}, signal: AbortSignal): Promise<{url: string}>;
+  media(method: "open" | "proposal" | "release", input: Record<string, unknown>): Promise<any>;
+  openMediaPreview?(input: MediaPreviewRequest, signal: AbortSignal): Promise<OpenMediaPreview>;
   resources(
     method: "list" | "get" | "draft" | "usages" | "prepare" | "commit" | "recover" | "acknowledge",
     input?: Record<string, unknown>,
@@ -78,12 +91,14 @@ export interface DesktopBridge {
     method:
       | "list"
       | "get"
+      | "source"
       | "verify"
       | "prepare"
       | "commit"
       | "recover"
       | "acknowledge"
-      | "continue",
+      | "continue"
+      | "restore-request",
     input?: Record<string, unknown>,
   ): Promise<any>;
   tasks(

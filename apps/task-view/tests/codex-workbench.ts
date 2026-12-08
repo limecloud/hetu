@@ -6,11 +6,16 @@ import path from "node:path";
 import type { CallToolResult, ReadResourceResult } from "@modelcontextprotocol/client";
 
 /** 使用隔离配置转发真实App交互，不启动模型轮次或读取开发者的Codex配置。 */
-export async function codexWorkbench(binary: string, command: string, env: Record<string, string>) {
+export async function codexWorkbench(
+  binary: string,
+  command: string,
+  env: Record<string, string>,
+  args = ["--client", "codex", "--collaboration-dir", env.HETU_COLLABORATION_DIR],
+) {
   const directory = await mkdtemp(path.join(tmpdir(), "hetu-codex-workbench-"));
   await writeFile(path.join(directory, "config.toml"), [
     "[mcp_servers.hetu]", `command = ${JSON.stringify(command)}`,
-    `args = ${JSON.stringify(["--client", "codex", "--collaboration-dir", env.HETU_COLLABORATION_DIR])}`, "startup_timeout_sec = 45", "tool_timeout_sec = 360",
+    `args = ${JSON.stringify(args)}`, "startup_timeout_sec = 45", "tool_timeout_sec = 360",
     "[mcp_servers.hetu.env]", ...Object.entries(env).map(([name, value]) => `${name} = ${JSON.stringify(value)}`),
   ].join("\n"));
   const child = spawn(binary, ["app-server"], { env: { ...process.env, CODEX_HOME: directory }, stdio: ["pipe", "pipe", "ignore"] });

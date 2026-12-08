@@ -32,6 +32,7 @@
       {
         "kind": "timeline",
         "schema_version": "1",
+        "work_change_candidate_mode": "schema",
         "schema": {
           "type": "object",
           "additionalProperties": false,

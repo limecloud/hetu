@@ -20,6 +20,7 @@ ROUTES = {
     "baseline": ("随包基础能力", "hetu-setup"),
     "blueprints": ("设定与规则", "hetu-outline"),
     "documents": ("章节、正文与定稿", "hetu-manage"),
+    "work_changes": ("作品状态转换", "hetu-manage"),
     "drafts": ("参考稿与采纳", "hetu-draft"),
     "reviews": ("审核与返工", "hetu-revise"),
     "plot": ("剧情与一致性", "hetu-drama"),
@@ -73,6 +74,7 @@ ALTERNATIVES = {
     "hetu.covers.list_candidates": ["hetu.creative_tasks.get", "hetu.assets.list"],
 }
 HOST_BOUNDARIES = {
+    "hetu.work_changes.drafts.capture": "作者在文稿工作面选定一篇或多篇编辑稿，Agent 按固定引用试算。",
     "hetu.annotations.list": "作者私密批注；对外反馈使用hetu.task_feedback.list。",
     "hetu.annotations.save": "作者私密批注；Agent反馈使用hetu.task_feedback.save。",
     "hetu.creative_tasks.mark_copied": "宿主剪贴板状态；机器执行不要求复制提示词。",
@@ -88,6 +90,10 @@ WORKFLOWS = [
      "path": ["发现能力及精确作品", "核对原稿、完整目录和摘要", "登记真实导入指令", "固定分批方案并执行", "逐篇回读及原键恢复"]},
     {"goal": "整理资料、目录、设定或执行作者取舍", "skill": "hetu-manage", "entry": "hetu.agent_operations.catalog",
      "path": ["读取对象及固定修订", "按领域Schema准备方案", "展示差异并记录真实决定", "原Agent执行", "回读领域结果"]},
+    {"goal": "保留、复用及安装已验证的作品转换方法", "skill": "hetu-manage", "entry": "hetu.work_changes.methods.list",
+     "path": ["在来源作品试算并按执行模式留存确切方法", "从方法目录取得固定引用", "按来源授权和固定方法引用在目标作品试算", "记录作者选择保留的试算、失败、未采用与正式变更", "审阅固定技能文件", "沿原Bot技能安装并核对包摘要"]},
+    {"goal": "对照多部作品的方法记录并准备固化", "skill": "hetu-manage", "entry": "hetu.work_changes.methods.list_uses",
+     "path": ["固定所选作品的读取范围", "按方法查应用并按原目标回读代表变更", "提出目标分组供作者选择", "核对去重计数和固定证据", "复验原试算", "交回适用条件、参数和验证项", "沿所选应用凭据打包并核验实际安装"]},
     {"goal": "起草、改稿或整理大纲", "skill": "hetu-setup", "entry": "hetu.creative_tasks.list",
      "path": ["恢复已有任务或准备确切新任务", "按任务类型选择写作Skill", "按需读取固定上下文", "提交参考成果", "阅读反馈并沿原任务继续"]},
     {"goal": "剧本复盘、全剧分集规划与场次创作", "skill": "hetu-drama", "entry": "hetu.drama.projects.get",
@@ -139,7 +145,21 @@ def build():
     inputs = ["contracts/actions.json", "contracts/tools/catalog.json", "integrations/catalog.json",
               "core/src/execution.rs", "core/src/application/mod.rs", "core/src/local_settings.rs",
               "core/src/application/agent_operations.rs", "core/src/collaboration/authoring.rs",
-              "core/src/application/creative_tasks.rs", "core/src/application/work_scope.rs"]
+              "core/src/application/creative_tasks.rs", "core/src/application/work_scope.rs",
+              "contracts/schemas/media.schema.json", "core/src/application/asset_uploads.rs",
+              "contracts/schemas/work-changes.schema.json", "core/src/application/work_changes.rs",
+              "core/src/application/work_changes/group.rs",
+              "core/src/application/document_passages.rs",
+              "core/src/application/work_changes/transform.rs", "core/src/application/work_changes/methods.rs",
+              "core/src/application/work_changes/history.rs", "core/src/application/work_changes/drafts.rs",
+              "core/src/application/work_changes/impact.rs",
+              "core/src/application/work_changes/episode_directory.rs",
+              "core/src/application/work_changes/media_changes.rs", "contracts/schemas/video-review.schema.json",
+              "core/src/application/extensions/work_change_candidates.rs",
+              "core/src/application/work_changes/resource_changes.rs",
+              "core/src/application/work_changes/resource_usages.rs", "contracts/schemas/resources.schema.json",
+              "core/src/application/work_changes/novel_directory.rs", "core/src/application/work_links.rs",
+              "core/src/application/resources.rs", "core/src/application/video_review.rs"]
     evidence_path = "docs/research/evidence/2026-11-16-agent-capabilities.json"
     evidence = json.loads(read(evidence_path)) if (ROOT / evidence_path).exists() else {}
     verified = evidence.get("verified_actions", {})
@@ -149,6 +169,9 @@ def build():
         name = action["name"]
         module = name.split(".")[1]
         group, skill = ROUTES.get(module, ("接入与恢复", "hetu-setup"))
+        upload = name.startswith("hetu.assets.upload_")
+        if upload:
+            skill = "hetu-manage"
         if ".preview_import" in name or ".import" in name:
             skill = "hetu-import"
         mapped = [t for t in tools if t["action"] == name]
@@ -162,7 +185,7 @@ def build():
             routes.append("exact_task_ref")
         if name in proposals:
             routes.append("fixed_proposal")
-        if not routes and not action["author_only"]:
+        if not routes and not action["author_only"] and module != "work_changes":
             routes.append("workspace_agent")
         decision = "按任务或读取范围执行"
         recover = "hetu.operations.get"
@@ -183,6 +206,9 @@ def build():
         elif name == "hetu.git.record_snapshot_decision":
             decision = "固定 snapshot_id/SHA 和提交身份；登记不提交"
             recover = "hetu.git.get_snapshot"
+        elif upload:
+            decision = "同作品及原传输连接。confirm 先批准固定传输，再沿原引用继续"
+            recover = "hetu.assets.upload_get 或 hetu.operations.get 原键"
         elif module == "import_authorizations":
             decision = "真实导入指令＋完整固定篇目范围"
             recover = "hetu.import_authorizations.get"
@@ -192,9 +218,24 @@ def build():
         alternatives = ALTERNATIVES.get(name, [])
         boundary = HOST_BOUNDARIES.get(name)
         # 当前工作区执行策略可达旧作者动作；独立替代合同和宿主私密边界保持原分类。
-        if not routes and not alternatives and not boundary and "workspace" in action.get("scopes", ["workspace"]):
+        if (not routes or module == "work_changes" or upload) and not alternatives and not boundary and "workspace" in action.get("scopes", ["workspace"]):
             routes.append("workspace_execution")
-            decision = "当前工作区通过 execution.invoke；auto直接执行，confirm集中准备并确认；执行前发现实际领域Schema"
+            if not upload:
+                decision = "当前工作区通过 execution.invoke；auto直接执行，confirm集中准备并确认；执行前发现实际领域Schema"
+        exact_method_write = name in {"hetu.work_changes.methods.save", "hetu.work_changes.methods.record_use"} and "exact_management_ref" in routes
+        if exact_method_write:
+            decision = "来源作品精确授权。auto按留存指令直接执行，confirm准备固定方案后决定及执行。跨作品试算携带当前关联授权"
+        if name == "hetu.work_changes.methods.preview":
+            decision = "按来源方法固定引用和目标当前基线只读试算。稳定连接跨作品须分别带两个精确授权"
+        if name == "hetu.work_changes.methods.list_uses":
+            decision = "读取所选作品的使用记录。跨作品须为所有作品提供当前精确授权。按方法或目标分组可读取证据摘要和代表应用"
+        if name in {"hetu.work_changes.state", "hetu.work_changes.calculate"}:
+            decision = "当前固定基线只读。稳定连接须提供作品及所查关联终点的精确授权"
+        if name == "hetu.documents.find_passages":
+            decision = "按当前获权小说或剧本只读定位原稿。原稿修订变化时重新检索"
+        if name == "hetu.work_changes.review_group":
+            decision = "只读汇总所选作品的固定管理方案。稳定连接逐作品核对精确授权"
+            recover = "hetu.agent_operations.get 原方案"
         if not routes:
             decision = "仅作者入口；机器路径缺口须逐项处理"
         if alternatives:
@@ -208,9 +249,9 @@ def build():
         entries.append({"action": name, "purpose": action["purpose"], "group": group,
                         "effect": action["effect"], "routes": routes,
                         **({"workspace_execution": {"action": "hetu.execution.invoke", "scope": "workspace", "input_template": {"workspace_path": "<当前工作区绝对路径>", "command": {"action": name, "contract_revision": action["contract_revision"], "input": {}}}, "command_input": "按本动作input_schema填写，不直接执行模板"}} if "workspace_execution" in routes else {}),
-                        "cli": "hetu --client <client> call " + ("hetu.execution.invoke" if "workspace_execution" in routes else "hetu.agent_operations.prepare" if name in proposals else name) + " --input -",
+                        "cli": "hetu --client <client> call " + (name if exact_method_write or upload else "hetu.execution.invoke" if "workspace_execution" in routes else "hetu.agent_operations.prepare" if name in proposals else name) + " --input -",
                         "proposal_target": name if name in proposals else None,
-                        "mcp": [{"name": t["name"], "profiles": t["profiles"]} for t in mapped] + ([{"name":"hetu_call_action","profiles":["stable"]}] if "workspace_execution" in routes else []),
+                        "mcp": [{"name": t["name"], "profiles": t["profiles"]} for t in mapped] + ([{"name":"hetu_call_action","profiles":["stable"]}] if "workspace_execution" in routes or name in {"hetu.work_changes.review_group", "hetu.documents.find_passages"} else []),
                         "mcp_via_proposal": name in proposals,
                         "skill": skill, "skill_source": skill_path,
                         "input_schema": action.get("input_schema", {"$ref": action.get("input_schema_ref")}),
@@ -261,6 +302,10 @@ def build():
              "- 默认产品：小说、剧本及视频基础能力随应用提供，无需额外创作插件；`hetu.baseline.inspect`核对合同，装配、业务及创作品质分别验收。",
              "- 维护边界：本清单只维护宿主能力及插件发现入口；各插件自行维护功能清单和 manifest，AI按安装包继续发现，不在宿主重复登记插件功能。",
              "- 创作库登记：桌面与 MCP App 支持从条目菜单移除指定本机登记或清理缺失目录的登记。机器目录通过 `hetu.collaboration.library` 读取同一登记；移除由作者在工作台确认。",
+             "- 改编依据：通过固定管理方案登记原著选区或人物、地点到确切场次，使用 `hetu.work_changes.baseline` 读取获权终点的固定影响。工作台从同一方案展开场次和媒体。参见[关联动作](30-应用API详细设计.md#261-对象来源与授权)。",
+             "- 作品状态转换：从 `hetu.collaboration.inspect` 读取实际动作 Schema，沿 `method_resource` 读取随当前运行时交付的固定工作法。参见[作品状态转换接口](30-应用API详细设计.md#作品状态转换接口)。",
+             "- 对照试算的审阅和回读复用 `hetu.agent_operations.prepare`、`hetu.agent_operations.get` 与 `hetu.work_changes.get`，按原报告和具体事件核对方案、明确决定和正式变更。参见[对照验收](19-测试策略与验收矩阵.md#作品状态转换验收)。",
+             "- 正文选区试算：从阅读或编辑菜单交接，使用 `hetu.handoffs.get` 固定选区与文稿修订，沿 `work_changes.state` 和 `work_changes.transform` 读取并试算。参见[作品状态转换接口](30-应用API详细设计.md#作品状态转换接口)。",
              "- 文稿编排：文字格式、段落上下移动、选区块字母排序、复制块和分组复用同一原文、撤销及`hetu.documents.save`修订写入；桌面与MCP App共用命令，CLI／MCP读取固定修订后按执行模式提交同一写入，不另存界面专用正文。",
              "- 外部写作交接：桌面与MCP App提供写作、扩写润色、续写、章纲、审稿纠错及小说改编提示词预览；复用`hetu.handoffs.get`核验作品、文稿修订与选区。MCP App按能力向当前Agent发送或准备草稿，复制始终保留；Codex也可直接经`hetu_call_action`驱动固定任务。预览不执行Agent，发送受理不代表完成，结果未知不自动重发；实际写入仍经公开机器动作与原任务完成。",
              "- 宿主内容提及：`openai/mentions`连接`hetu_search_mentions`，属于只读App适配，不是新领域写入动作。稳定连接按已有精确作品范围投影名称，固定任务连接只列原任务来源；资源按原修订、摘要及当前权限回读。源码、协议、安装与真实宿主状态分别归27、19和38；不注册任意文件编辑器。",

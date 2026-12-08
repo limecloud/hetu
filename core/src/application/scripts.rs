@@ -67,6 +67,22 @@ impl Kernel {
     pub(super) fn get_script_mapping(&self, input: &Value) -> Result<Value> {
         let doc_id = checked_id(text(input, "document_id")?, "doc")?;
         let current = self.document_content(&doc_id, None)?;
+        let (mapping, skeleton, _) = self.fixed_script_mapping(&doc_id, &current)?;
+        let mut state = self.script_state(&mapping, &skeleton)?;
+        if current["revision"]["revision_id"] != mapping["revision_id"] {
+            state["stale_reasons"].as_array_mut().unwrap().push(json!({"code":"script_changed","current_revision_id":current["revision"]["revision_id"]}));
+        }
+        state["stale"] = json!(!state["stale_reasons"].as_array().unwrap().is_empty());
+        state["mapping"] = mapping;
+        state["current_revision_id"] = current["revision"]["revision_id"].clone();
+        Ok(state)
+    }
+
+    pub(super) fn fixed_script_mapping(
+        &self,
+        doc_id: &str,
+        current: &Value,
+    ) -> Result<(Value, drama::Skeleton, Value)> {
         let origin = &current["document"]["structure_origin"];
         ensure(!origin.is_null(), "not_found", "该文档没有骨架结构映射。")?;
         let path = format!("packages/drama/mappings/{doc_id}.json");
@@ -109,7 +125,7 @@ impl Kernel {
             "hetu.integrity_failure",
             "映射固定骨架摘要不一致。",
         )?;
-        let fixed = self.document_content(&doc_id, Some(text(&mapping, "revision_id")?))?;
+        let fixed = self.document_content(doc_id, Some(text(&mapping, "revision_id")?))?;
         if let Some(episode_id) = mapping["episode_id"].as_str() {
             skeleton
                 .episodes
@@ -136,14 +152,9 @@ impl Kernel {
             "hetu.integrity_failure",
             "结构映射与固定剧本或骨架不一致。",
         )?;
-        let mut state = self.script_state(&mapping, &skeleton)?;
-        if current["revision"]["revision_id"] != mapping["revision_id"] {
-            state["stale_reasons"].as_array_mut().unwrap().push(json!({"code":"script_changed","current_revision_id":current["revision"]["revision_id"]}));
-        }
-        state["stale"] = json!(!state["stale_reasons"].as_array().unwrap().is_empty());
-        state["mapping"] = mapping;
-        state["current_revision_id"] = current["revision"]["revision_id"].clone();
-        Ok(state)
+        let blueprint_ref = json!({"blueprint_id":bp["blueprint_id"],
+            "revision":skeleton.blueprint_revision,"sha256":skeleton.blueprint_sha256});
+        Ok((mapping, skeleton, blueprint_ref))
     }
 
     fn script_state(&self, mapping: &Value, skeleton: &drama::Skeleton) -> Result<Value> {

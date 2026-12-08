@@ -159,6 +159,7 @@ impl WorkbenchRuntime {
             "versions",
             "author",
             "management",
+            "workChanges",
             "buffer",
             "install",
             "toggle",

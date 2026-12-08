@@ -1,5 +1,6 @@
 use super::*;
 use crate::{domain::media, infrastructure::media as files};
+use std::collections::BTreeSet;
 
 fn collection(object: &str) -> &'static str {
     if object == "asset" { "assets" } else { "cues" }
@@ -58,6 +59,9 @@ impl Kernel {
     }
     pub(super) fn inspect_asset(&self, input: &Value) -> Result<Value> {
         self.media_owner(input, None)?;
+        if input.get("staged_source").is_some() {
+            return self.open_staged_asset(input).map(|(_, inspection)| inspection);
+        }
         if let Some((filename, content)) = self.inline_import_source(input)? {
             let mut result = media::inspect_content(&content)?;
             result["original_filename"] = json!(filename);
@@ -152,6 +156,7 @@ impl Kernel {
                     && record.get("work_ref") == current.get("work_ref")
                     && (object != "asset"
                         || record["blob"] == current["blob"]
+                            && record.get("derivation") == current.get("derivation")
                             && record["original_filename"] == current["original_filename"]),
                 "hetu.integrity_failure",
                 "不可变的素材内容或对象身份被改写。",
@@ -204,10 +209,102 @@ impl Kernel {
             record[field] = input[field].clone();
         }
     }
+
+    pub(super) fn verify_asset_derivation(&self, input: &Value) -> Result<bool> {
+        let Some(derivation) = input.get("derivation") else { return Ok(true); };
+        let work = &input["work_ref"];
+        ensure(
+            !text(derivation, "tool")?.trim().is_empty(),
+            "invalid_input",
+            "请填写实际使用的媒体处理工具。",
+        )?;
+        if let Some(method) = derivation.get("method") {
+            let source = text(method, "source")?;
+            ensure(
+                !source.trim().is_empty() && !text(method, "tool_version")?.trim().is_empty(),
+                "invalid_input",
+                "请填写媒体处理原文与实际工具版本。",
+            )?;
+            ensure(source.len() <= 4096, "hetu.budget_exceeded", "媒体处理原文超过 4 KiB。")?;
+            ensure(
+                digest(source.as_bytes()) == text(derivation, "method_sha256")?,
+                "hetu.stale_evidence",
+                "媒体处理原文的摘要不符。",
+            )?;
+        }
+        let require_current = derivation["require_current_sources"] == true;
+        for reference in derivation["asset_refs"].as_array().unwrap() {
+            let asset = self.read_derivation_source(work, reference, require_current)?;
+            self.verify_asset_blob(&asset)?;
+        }
+        self.asset_source_delivery_eligible(input)
+    }
+
+    fn read_derivation_source(
+        &self,
+        work: &Value,
+        reference: &Value,
+        require_current: bool,
+    ) -> Result<Value> {
+        let (asset, sha, head) = self.read_media_record(
+            "asset",
+            text(reference, "asset_id")?,
+            Some(integer(reference, "revision")?),
+        )?;
+        ensure(asset["work_ref"] == *work, "forbidden", "派生素材来源须属于当前作品。")?;
+        ensure(reference["sha256"] == sha, "hetu.stale_evidence", "派生素材的来源摘要不符。")?;
+        ensure(
+            !require_current || asset["revision"] == head["revision"],
+            "revision_conflict",
+            "派生处理使用的当前素材已出现新修订，请核对原来源和当前修订。",
+        )?;
+        Ok(asset)
+    }
+
+    pub(super) fn check_current_derivation_sources(&self, asset: &Value) -> Result<()> {
+        let derivation = &asset["derivation"];
+        if derivation["require_current_sources"] == true {
+            for reference in derivation["asset_refs"].as_array().unwrap() {
+                self.read_derivation_source(&asset["work_ref"], reference, true)?;
+            }
+        }
+        Ok(())
+    }
+
+    fn asset_source_delivery_eligible(&self, asset: &Value) -> Result<bool> {
+        let work = &asset["work_ref"];
+        let mut pending: Vec<Value> = asset["derivation"]["asset_refs"].as_array().cloned().unwrap_or_default();
+        let mut visited = BTreeSet::new();
+        let mut eligible = true;
+        while let Some(reference) = pending.pop() {
+            let id = text(&reference, "asset_id")?;
+            let revision = integer(&reference, "revision")?;
+            let expected = text(&reference, "sha256")?;
+            if !visited.insert((id.to_owned(), revision, expected.to_owned())) {
+                continue;
+            }
+            ensure(visited.len() <= 256, "hetu.budget_exceeded", "派生素材来源超过核验预算。")?;
+            let (source, sha, head) = self.read_media_record("asset", id, Some(revision))?;
+            ensure(
+                source["work_ref"] == *work && expected == sha,
+                "hetu.integrity_failure",
+                "派生素材的来源归属或摘要不一致。",
+            )?;
+            eligible &= media::delivery_eligible(&source) && media::delivery_eligible(&head);
+            pending.extend(source["derivation"]["asset_refs"].as_array().into_iter().flatten().cloned());
+        }
+        Ok(eligible)
+    }
+
     pub(super) fn import_asset(&self, input: &Value, changes: &mut Changes) -> Result<Value> {
         let owner = self.media_owner(input, None)?;
         media::validate_metadata(input)?;
-        let inspection = self.inspect_asset(input)?;
+        let staged = input.get("staged_source").map(|_| self.open_staged_asset(input)).transpose()?;
+        let inspection = match &staged {
+            Some((_, inspection)) => inspection.clone(),
+            None => self.inspect_asset(input)?,
+        };
+        let sources_eligible = self.verify_asset_derivation(input)?;
         ensure(
             inspection["sha256"] == input["expected_file"]["sha256"]
                 && inspection["size_bytes"] == input["expected_file"]["size_bytes"],
@@ -234,9 +331,14 @@ impl Kernel {
             record["work_ref"] = owner;
         }
         Self::asset_metadata(input, &mut record);
+        if let Some(derivation) = input.get("derivation") {
+            record["derivation"] = derivation.clone();
+        }
         validate_record(&record, "asset")?;
         // 原字节先流式持久化，再通过共同事务公开元数据与回执；未登记对象不出现在列表。
-        if let Some((_, content)) = self.inline_import_source(input)? {
+        if let Some((mut file, _)) = staged {
+            self.store.import_media(&path, &mut file, &input["expected_file"])?;
+        } else if let Some((_, content)) = self.inline_import_source(input)? {
             self.store
                 .import_media_bytes(&path, &content, &input["expected_file"])?;
         } else {
@@ -246,7 +348,7 @@ impl Kernel {
         }
         let sha = self.stage_media_record("asset", &record, changes)?;
         Ok(
-            json!({"asset":record,"sha256":sha,"delivery_eligible":media::delivery_eligible(&record),"media_verified":true}),
+            json!({"asset":record,"sha256":sha,"delivery_eligible":media::delivery_eligible(&record) && sources_eligible,"media_verified":true}),
         )
     }
     pub(super) fn update_asset(&self, input: &Value, changes: &mut Changes) -> Result<Value> {
@@ -265,9 +367,10 @@ impl Kernel {
         record["updated_at"] = json!(now());
         record["actor_ref"] = json!(self.actor());
         Self::asset_metadata(input, &mut record);
+        let sources_eligible = self.asset_source_delivery_eligible(&record)?;
         let sha = self.stage_media_record("asset", &record, changes)?;
         Ok(
-            json!({"asset":record,"sha256":sha,"delivery_eligible":media::delivery_eligible(&record),"media_verified":true}),
+            json!({"asset":record,"sha256":sha,"delivery_eligible":media::delivery_eligible(&record) && sources_eligible,"media_verified":true}),
         )
     }
     fn verify_asset_blob(&self, record: &Value) -> Result<()> {
@@ -302,9 +405,10 @@ impl Kernel {
             text(input, "asset_id")?,
             input["revision"].as_u64(),
         )?;
+        let sources_eligible = self.asset_source_delivery_eligible(&asset)?;
         Ok(
             json!({"asset":asset,"sha256":sha,"current_revision":current["revision"],"current_rights_status":current["rights_status"],
-            "is_head":asset["revision"] == current["revision"],"delivery_eligible":media::delivery_eligible(&asset) && media::delivery_eligible(&current),"media_verified":false}),
+            "is_head":asset["revision"] == current["revision"],"delivery_eligible":media::delivery_eligible(&asset) && media::delivery_eligible(&current) && sources_eligible,"media_verified":false}),
         )
     }
     fn cue_sources(&self, cue: &Value) -> Result<Vec<Value>> {
@@ -360,7 +464,7 @@ impl Kernel {
                 "素材摘要或乐律／视觉分类与线索不一致。",
             )?;
             references.push(json!({"reference":reference,"title":asset["title"],"rights_status":current["rights_status"],"current_revision":current["revision"],
-                "metadata_stale":current["revision"] != asset["revision"],"delivery_eligible":current["revision"] == asset["revision"] && media::delivery_eligible(&asset)}));
+                "metadata_stale":current["revision"] != asset["revision"],"delivery_eligible":current["revision"] == asset["revision"] && media::delivery_eligible(&asset) && self.asset_source_delivery_eligible(&asset)?}));
         }
         Ok(references)
     }
@@ -492,7 +596,7 @@ impl Kernel {
                     summary["size_bytes"] = record["blob"]["size_bytes"].clone();
                     summary["media_type"] = record["blob"]["media_type"].clone();
                     summary["media_verified"] = json!(false);
-                    summary["delivery_eligible"] = json!(media::delivery_eligible(&record));
+                    summary["delivery_eligible"] = json!(media::delivery_eligible(&record) && self.asset_source_delivery_eligible(&record)?);
                 } else {
                     summary["archived"] = record["archived"].clone();
                     summary["source_count"] =

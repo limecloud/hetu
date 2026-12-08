@@ -14,6 +14,28 @@ fn resources() -> &'static Value {
     })
 }
 
+pub(crate) fn work_change_method_reference() -> Value {
+    static REFERENCE: OnceLock<Value> = OnceLock::new();
+    REFERENCE.get_or_init(build_work_change_method_reference).clone()
+}
+
+fn build_work_change_method_reference() -> Value {
+    let path = "references/workflows/management.md";
+    let resource = resources()["resources"]
+        .as_array()
+        .and_then(|rows| rows.iter().find(|row| row["path"] == path))
+        .expect("bundled management workflow");
+    let heading = "## 同组修改正文、目录和设定";
+    let offset = resource["content"]
+        .as_str()
+        .and_then(|text| text.find(heading))
+        .expect("bundled work change section");
+    json!({
+        "action": "hetu.methods.read",
+        "input": {"path": path, "expected_sha256": resource["sha256"], "offset": offset}
+    })
+}
+
 pub fn request(action: &str, input: &Value) -> Result<Value> {
     let bundle = resources();
     let rows = bundle["resources"]

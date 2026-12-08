@@ -16,17 +16,55 @@ pub(crate) mod schema;
 pub mod script;
 pub mod validation;
 
+#[derive(Debug, Clone, Copy, serde::Serialize)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum TransformPhase {
+    Baseline,
+    Method,
+    Compile,
+    Execute,
+    Output,
+    Preview,
+}
+
+#[derive(Debug, serde::Serialize)]
+pub(crate) struct TransformDiagnostic {
+    phase: TransformPhase,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    reason: Option<&'static str>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    line: Option<usize>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    column: Option<usize>,
+}
+
 #[derive(Debug)]
 pub struct Error {
     pub code: &'static str,
     pub message: String,
+    pub(crate) transform_diagnostic: Option<TransformDiagnostic>,
 }
 impl Error {
     pub fn new(code: &'static str, message: impl Into<String>) -> Self {
         Self {
             code,
             message: message.into(),
+            transform_diagnostic: None,
         }
+    }
+    pub(crate) fn in_transform(mut self, phase: TransformPhase) -> Self {
+        self.transform_diagnostic.get_or_insert(TransformDiagnostic {
+            phase, reason: None, line: None, column: None,
+        });
+        self
+    }
+    pub(crate) fn at_transform_location(
+        mut self, phase: TransformPhase, reason: &'static str, line: Option<usize>, column: Option<usize>,
+    ) -> Self {
+        self.transform_diagnostic = Some(TransformDiagnostic {
+            phase, reason: Some(reason), line, column,
+        });
+        self
     }
 }
 impl fmt::Display for Error {
@@ -117,5 +155,9 @@ pub fn failure(action: &str, scope: &str, error: &Error) -> Value {
     } else {
         "blocked"
     };
-    json!({"spec_version":"0.2.1","kind":"result","action":action,"contract_revision":"1", "status":status,"context":{"scope_id":scope},"error":{"code":error.code,"message":error.message,"resolution":resolution}})
+    let mut result = json!({"spec_version":"0.2.1","kind":"result","action":action,"contract_revision":"1", "status":status,"context":{"scope_id":scope},"error":{"code":error.code,"message":error.message,"resolution":resolution}});
+    if let Some(diagnostic) = &error.transform_diagnostic {
+        result["error"]["transform_diagnostic"] = json!(diagnostic);
+    }
+    result
 }
