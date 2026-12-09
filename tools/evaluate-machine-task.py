@@ -13,7 +13,7 @@ from pathlib import Path
 from uuid import uuid4
 
 from machine_comparison_results import (
-    COMPARISON_PREVIEW, COMPARISON_PUBLIC_READS, VIDEO_CANDIDATE, VIDEO_CAPABILITIES,
+    COMPARISON_PREVIEW, COMPARISON_PUBLIC_READS, STATE_ACTION, VIDEO_CALCULATE, VIDEO_CANDIDATE, VIDEO_CAPABILITIES,
     child_object, comparison_actions, comparison_read_request, comparison_refusal, summarize_fixed_comparison,
 )
 
@@ -54,14 +54,14 @@ def comparison_requests(actions, video):
                     "用 data.actions 中的 input_schema 调用目标动作。若回包含 action_summary，沿其中的 input_schema_result_path 续读。"
                     "读取 method_resource 时，使用其中的 action 和 input。"
                     "如果任务带 read_request，可直接用该请求读取固定状态。"
-                    "状态回包含 trial 时，选择工具目录允许的动作，合并 trial.fixed_input 和该动作的 input_patch，填写 fill 指定的路径。"
+                    "状态回包含 trial_request 时，复制这个请求，只填 trial_fill 指定的字段。"
                     "读取状态或试算时，从任务原样复制 work_ref 和 baseline，服务会附上当前作品授权。"
                     "首次调用省略 view。续读时重复原动作与原输入，按回包 read 指引在工具顶层传 view。"
                     + (" 原样调用任务中的 plugin_read_request，查询 put_edit 的实际 Schema。"
                        "目录回包带 put_edit_read_request 时，原样调用以取得完整动作 Schema。"
-                       "使用 hetu.plugins.invoke 时，input 包含插件引用、能力摘要、action、arguments 和 prepare_work_change。"
-                       "仅在工具目录允许时可使用 hetu.work_changes.calculate 编写临时转换。"
-                       "候选使用固定对象修订及模型准备的剪辑，operation_key 由服务提供。" if video else "")
+                       "预设动作复制 candidate_request，按当前 Schema 填写 input.arguments.edit。"
+                       "临时转换填写 trial_request 的 input.method.source。用 Rhai 从 state.plugin_objects 计算完整的插件 arguments。"
+                       "核对成功计算返回的 candidate_request，再原样调用它准备候选。操作键由服务提供。" if video else "")
                 ),
                 "inputSchema": {"type": "object", "additionalProperties": False,
                                 "properties": {"action": {"enum": sorted(actions)},
@@ -105,6 +105,21 @@ def attach_video_schema_request(result, fixed):
             **comparison_read_request(fixed, VIDEO_CAPABILITIES),
             "view": {"result_path": f"/actions/{index}", "expected_result_sha256": digest},
         }
+
+
+def attach_trial_request(data, action):
+    trial = child_object(data, "trial")
+    selected = next((item for item in trial.get("actions", []) if item["action"] == action), None)
+    if selected is not None:
+        data["trial_request"] = {"action": action, "input": {**trial["fixed_input"], **selected["input_patch"]}}
+        data["trial_fill"] = selected["fill"]
+
+
+def video_candidate_request(fixed, arguments):
+    return {"action": VIDEO_CANDIDATE, "input": {
+        **fixed["plugin"], "capabilities_sha256": fixed["capabilities_sha256"],
+        "action": "put_edit", "prepare_work_change": True, "arguments": arguments,
+    }}
 
 
 class Process(subprocess.Popen):
@@ -407,8 +422,19 @@ def main():
                 result = raw.get("result", {}).get("structuredContent", raw)
                 if args.comparison_stdio:
                     result = public_comparison_result(result)
-                    if video and action == VIDEO_CAPABILITIES and "view" not in command:
-                        attach_video_schema_request(result, fixed)
+                    if result.get("status") == "succeeded":
+                        data = child_object(result, "data")
+                        if action == STATE_ACTION and (not video or args.comparison_path == "transform"):
+                            attach_trial_request(data, VIDEO_CALCULATE if video else COMPARISON_PREVIEW[args.comparison_path])
+                        if video and action == VIDEO_CAPABILITIES and "view" not in command:
+                            attach_video_schema_request(result, fixed)
+                            if args.comparison_path == "actions" and data.get("capabilities_sha256") == fixed["capabilities_sha256"]:
+                                data["candidate_request"] = video_candidate_request(fixed, fixed["object"])
+                        if video and action == VIDEO_CALCULATE:
+                            output = child_object(data, "output")
+                            if isinstance(output.get("edit"), dict) and all(output.get(key) == expected
+                                    for key, expected in fixed["object"].items()):
+                                data["candidate_request"] = video_candidate_request(fixed, output)
                 provenance = raw.get("result", {}).get("_meta", {}).get("provenance")
                 if operation_key and "result" in raw:
                     report.pop("pending_operation")

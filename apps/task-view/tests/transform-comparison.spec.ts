@@ -285,6 +285,12 @@ test("真实视听插件区分两条路径的合法候选和目标命中", async
       };
       const capabilities = await call("hetu.plugins.capabilities", fixed.plugin);
       expect(capabilities.status, JSON.stringify(capabilities.error)).toBe("succeeded");
+      const candidateInput = {...binding, action: "put_edit", prepare_work_change: true, arguments: fixed.object};
+      if (arm === "actions") {
+        expect(capabilities.data.candidate_request).toEqual({action: "hetu.plugins.invoke", input: candidateInput});
+      } else {
+        expect(capabilities.data.candidate_request).toBeUndefined();
+      }
       const discovered: {id: string; input_schema: {properties: Record<string, unknown>}}[] =
         capabilities.data.actions ?? [];
       let putEditContract = discovered.find(action => action.id === "put_edit");
@@ -333,9 +339,16 @@ test("真实视听插件区分两条路径的合法候选和目标命中", async
       const legal = await putEdit({...original, id: "original-order"});
       expect(legal.data.result.data.candidate_ref.sha256).toMatch(/^[a-f0-9]{64}$/);
 
-      const calculateInput = {...stateInput, expected_state_sha256: state.data.state_sha256,
-        parameters: {a_cut_ms: 400, c_cut_ms: 200},
-        method: {runtime: state.data.runtime, source: `
+      const fixedCalculation = {...stateInput, expected_state_sha256: state.data.state_sha256,
+        parameters: {}, method: {runtime: state.data.runtime}};
+      if (arm === "transform") {
+        expect(state.data.trial_request).toEqual({action: "hetu.work_changes.calculate", input: fixedCalculation});
+        expect(state.data.trial_fill).toEqual(["/method/source"]);
+      } else {
+        expect(state.data.trial_request).toBeUndefined();
+      }
+      const calculateInput = {...(state.data.trial_request?.input ?? fixedCalculation),
+        parameters: {a_cut_ms: 400, c_cut_ms: 200}, method: {runtime: state.data.runtime, source: `
           fn part(clip, id, start, end) {
             clip.id = id;
             clip.source_start = start;
@@ -365,15 +378,20 @@ test("真实视听插件区分两条路径的合法候选和目标命中", async
             expected_sha256: project.object_ref.sha256, edit: edit}
         `}};
       let next;
+      let candidateRequest: {action: string; input: object} | undefined;
       if (arm === "transform") {
         const wrongBasis = await call("hetu.work_changes.calculate", {
           ...calculateInput, expected_state_sha256: "0".repeat(64),
         });
         expect(wrongBasis.error).toMatchObject({transform_diagnostic: {phase: "baseline"}});
+        expect(wrongBasis.data?.candidate_request).toBeUndefined();
         failedCalculationEvent = wrongBasis.event;
         const calculated = await call("hetu.work_changes.calculate", calculateInput);
         expect(calculated.status, JSON.stringify(calculated.error)).toBe("succeeded");
         expect(calculated.data.output).toMatchObject(fixed.object);
+        candidateRequest = calculated.data.candidate_request;
+        expect(candidateRequest).toEqual({action: "hetu.plugins.invoke",
+          input: {...candidateInput, arguments: calculated.data.output}});
         next = calculated.data.output.edit;
       } else {
         expect((await call("hetu.work_changes.calculate", calculateInput)).error.code)
@@ -400,7 +418,9 @@ test("真实视听插件区分两条路径的合法候选和目标命中", async
       const changedSaturation = await putEdit({...next, id: "wrong-saturation",
         clips: [{...next.clips[0], saturation_percent: 0}, ...next.clips.slice(1)]});
       expect(changedSaturation.data.result.data.candidate_ref.sha256).toMatch(/^[a-f0-9]{64}$/);
-      const matched = await putEdit(next);
+      const matched = candidateRequest ? await call(candidateRequest.action, candidateRequest.input) :
+        await call(capabilities.data.candidate_request.action, {...capabilities.data.candidate_request.input,
+          arguments: {...capabilities.data.candidate_request.input.arguments, edit: next}});
       expect(matched.data.result.data.candidate_ref.sha256).toMatch(/^[a-f0-9]{64}$/);
       const unchanged = await call("hetu.work_changes.state", stateInput);
       expect(unchanged.status, JSON.stringify(unchanged.error)).toBe("succeeded");
