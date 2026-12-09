@@ -44,7 +44,10 @@ pub(crate) fn summary_read(mut result: Value, action: &str, input: &Value) -> Va
         let sha = projected["data"]["view"]["source_result_sha256"].clone();
         let mut fields = serde_json::Map::new();
         for (key, value) in result["data"].as_object().into_iter().flatten() {
-            let limit = if action == "hetu.local_settings.get" && key == "preferences" {
+            let limit = if (action == "hetu.local_settings.get" && key == "preferences")
+                || (action == "hetu.work_changes.state" && key == "trial")
+                || (action == "hetu.handoffs.get" && key == "fixed_refs")
+            {
                 8192
             } else {
                 1024

@@ -450,9 +450,22 @@ impl Kernel {
         let baseline = &input["baseline"];
         let state = self.work_transform_state(work, baseline)?;
         let state_sha256 = canonical_sha(&state)?;
+        let script_input = json!({
+            "expected_state_sha256":state_sha256,"method":{"runtime":RUNTIME},"parameters":{}
+        });
+        let mut actions = vec![
+            json!({"action":"hetu.work_changes.transform","input_patch":script_input,"fill":["/method/source"]}),
+            json!({"action":"hetu.work_changes.calculate","input_patch":script_input,"fill":["/method/source"]}),
+        ];
+        if baseline["selection"].get("draft_refs").is_none() {
+            actions.insert(0, json!({
+                "action":"hetu.work_changes.preview","input_patch":{},"fill":["/documents"]
+            }));
+        }
         Ok(json!({
             "work_ref":work,"baseline_sha256":baseline["sha256"],"runtime":RUNTIME,
-            "state_sha256":state_sha256,"state":state
+            "state_sha256":state_sha256,"state":state,
+            "trial":{"fixed_input":{"work_ref":work,"baseline":baseline},"actions":actions}
         }))
     }
 

@@ -1001,6 +1001,9 @@ fn selected_drafts_are_captured_atomically_and_handed_off_in_order() {
     let state = ok(call(&agent, "work_changes.state", read_request["input"].clone()));
     assert_eq!(state["state"]["documents"][0]["content"], "乙🌿草稿");
     assert_eq!(state["state"]["documents"][1]["content"], "甲🌿草稿");
+    let actions = state["trial"]["actions"].as_array().unwrap();
+    assert_eq!(actions.iter().map(|action| action["action"].as_str().unwrap()).collect::<Vec<_>>(),
+        ["hetu.work_changes.transform", "hetu.work_changes.calculate"]);
     let result = ok(call(&agent, "work_changes.transform", json!({
         "work_ref":work,"baseline":read_request["input"]["baseline"],"expected_state_sha256":state["state_sha256"],"parameters":{},
         "method":{"runtime":"rhai-1.27.0/1","source":r#"

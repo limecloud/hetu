@@ -719,12 +719,22 @@ test("停止原TUI后关闭标签，从空工作面一次重开即连接",async(
 
 test("尺寸回执迟到且原视图已关闭时不报输入失败，原PTY保持",async({page})=>{
   const original=await host.sessions.get(host.work);host.delayResize();
+  const isResizeFailure = (row: (typeof host.calls)[number]) =>
+    row.method==="failed:agentSession"&&row.args[0]?.[0]==="terminal_resize";
+  const failedBefore = host.calls.filter(isResizeFailure).length;
   try{
-    await page.setViewportSize({width:1200,height:760});await expect.poll(()=>host.resizePending()).toBe(true);
+    await page.setViewportSize({width:1200,height:760});
+    await expect.poll(()=>host.resizePending()).toBeGreaterThan(0);
+    const request = host.calls.findLast(row=>row.method==="agentSession"&&row.args[0]==="terminal_resize")!;
+    const pending = host.resizePending();
+    await page.evaluate(input=>{
+      void window.hetuDesktop.agentSession("terminal_resize",input).catch(()=>{});
+    },request.args[1]);
+    await expect.poll(()=>host.resizePending()).toBeGreaterThan(pending);
     const before=host.calls.filter(row=>row.method==="agentSession"&&row.args[0]==="view_release").length;await closeSession(page);
     await expect.poll(()=>host.calls.filter(row=>row.method==="agentSession"&&row.args[0]==="view_release").length).toBeGreaterThan(before);
   }finally{host.releaseResize();}
-  await expect.poll(()=>host.calls.filter(row=>row.method==="failed:agentSession"&&row.args[0]?.[0]==="terminal_resize").length).toBeGreaterThan(0);
+  await expect.poll(()=>host.calls.filter(isResizeFailure).length-failedBefore).toBeGreaterThanOrEqual(2);
   await expect(page.getByRole("status",{name:"操作反馈"})).not.toContainText("旧请求未发送");expect(original.snapshot().terminal_connected).toBe(true);
 });
 

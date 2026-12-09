@@ -56,6 +56,8 @@ MCP 精确查询单个动作时，若完整 Schema 超过传输预算，`data.ac
 
 编写转换前可用 `state` 读取实际投影。通过通用只读结果投影分页时，按 `/state` 下的 JSON Pointer 和 `expected_result_sha256` 核对每页。在 `transform` 携带 `expected_state_sha256` 可要求试算重新核对所读投影的规范 JSON 摘要。基线或授权变化时沿原校验重新读取。
 
+`state` 的 `trial` 同时返回固定的 `fixed_input` 与试算动作。将 `fixed_input` 与所选动作的 `input_patch` 合并，再填写 `fill` 指定的输入路径。预设预览填写 `/documents`。Rhai 转换和 JSON 计算填写 `/method/source`，使用回包固定的运行时及状态摘要，按需补充 `parameters`。选入未保存稿时，返回可读取该草稿状态的试算动作。附加的作品授权继续沿原请求独立提供。大状态可沿同一结果摘要投影 `/trial`。
+
 设定集较大时，可在基线选择中添加 `canon_fields: {expected, paths}`。先从 `blueprints.get` 取得 `binding.blueprint_ref` 作为 `expected`，再用相对于该设定集的 JSON Pointer 选择字段。转换从 `state.canon.fields` 读取所选的 `path` 和 `value`，从 `state.canon.expected` 读取整份设定的修订及摘要。空 `paths` 只提供修订引用，省略 `canon_fields` 则保留完整设定投影。设定升版或找不到选定字段时拒绝固定基线。所选内容计入 256 KiB 投影预算。试算及提交仍核对整份设定修订。
 
 从创作目标定位正文时，`hetu.documents.find_passages` 在确切小说或剧本内检索已保存原稿。Agent 从目标提取人物、事件或原词变体，提交 `phrases` 中的 1 至 8 个字面线索，可用 `document_ids` 收窄范围。结果按当前卷章或分集顺序返回 UTF-8 字节坐标、原句、邻近上下文和固定文稿修订。匹配区分大小写。同一位置优先返回最长匹配，后续匹配从该段末尾继续。上下文供 Agent 判断命中与创作目标的关系。

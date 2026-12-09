@@ -28,7 +28,7 @@
     "core/src/application/work_changes/novel_directory.rs": "8a9fa8b8022092fb2216d388608b1fdf1319dabd5e0c913dbcf939f21fca94f4",
     "core/src/application/work_changes/resource_changes.rs": "89d4460f81c1018ea31a069a75a761e860f293eed0dd15f174ebd84a1f3c242a",
     "core/src/application/work_changes/resource_usages.rs": "d7911635ff8d7f96d2cc89f0a4dff59303c27cfda3115e1f1f3899eeeb7064c1",
-    "core/src/application/work_changes/transform.rs": "fd742475bda32fb0760eb87ebc565ccfc2095a712f5baa712d1df4d18c161594",
+    "core/src/application/work_changes/transform.rs": "f190c06acb47f885f06ac120d33d193da0773e13782c07b15326d2911d581cc3",
     "core/src/application/work_links.rs": "28318a87c1e98e45a44ec606a480e38a23c67f63096aeec2a67af6a76acd6149",
     "core/src/application/work_scope.rs": "4fa3c193bed674e1aef6d7c01ab7975e4afaf54879e1a8d395134eee48154d1b",
     "core/src/collaboration/authoring.rs": "c7f43e0acde07000325e6a5a0b2a61bb2fdc676dfb76fe300da17e6a64b041aa",

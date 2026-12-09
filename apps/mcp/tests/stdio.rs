@@ -433,6 +433,13 @@ async fn stable_work_transform_state_pages_large_fixed_documents() {
     let sha = &summary["data"]["response"]["source_result_sha256"];
     assert!(sha.is_string(), "{summary}");
     assert_eq!(summary["data"]["baseline_sha256"], baseline["data"]["baseline"]["sha256"]);
+    assert_eq!(summary["data"]["trial"]["fixed_input"], json!({
+        "work_ref":work,"baseline":baseline["data"]["baseline"]
+    }));
+    let mut trial_page = request.clone();
+    trial_page["view"] = json!({"result_path":"/trial","expected_result_sha256":sha});
+    let trial = client.tool("hetu_call_action", trial_page).await;
+    assert_eq!(trial["data"]["view"]["value"], summary["data"]["trial"]);
     let mut reconstructed = String::new();
     while reconstructed.len() < content.len() {
         let mut page = request.clone();
@@ -470,7 +477,7 @@ async fn stable_work_transform_state_pages_large_fixed_documents() {
         }
     })).await;
     assert_eq!(handoff["status"], "succeeded", "{handoff}");
-    assert_eq!(handoff["data"]["fixed_refs"][0]["kind"], "work_change_baseline");
+    assert_eq!(handoff["data"]["fixed_refs"][0]["kind"], "work_change_baseline", "{handoff}");
     assert_eq!(handoff["data"]["fixed_refs"][0]["baseline"], scoped["data"]["baseline"]);
     assert!(!handoff.to_string().contains("🌿"));
     let input = json!({"work_ref":work,"management_ref":grant,"baseline":scoped["data"]["baseline"]});
@@ -481,13 +488,42 @@ async fn stable_work_transform_state_pages_large_fixed_documents() {
     ]));
     assert!(!selected.to_string().contains("灯塔🌿"));
     let patch = json!({"byte_start":start,"byte_end":start + "🌿".len(),"quote":"🌿","replacement":"新芽"});
-    let mut preview = input;
+    let trial = &selected["data"]["trial"];
+    let actions = trial["actions"].as_array().unwrap();
+    assert_eq!(actions[0]["fill"], json!(["/documents"]));
+    let mut preview = trial["fixed_input"].clone();
+    preview["management_ref"] = grant.clone();
     preview["documents"] = json!([{
         "document_ref":selected["data"]["state"]["documents"][0]["document_ref"],"patches":[patch]
     }]);
-    let result = client.tool("hetu_call_action", json!({"action":"hetu.work_changes.preview","input":preview})).await;
+    let result = client.tool("hetu_call_action", json!({"action":actions[0]["action"],"input":preview})).await;
     assert_eq!(result["status"], "succeeded", "{result}");
     assert_eq!(result["data"]["preview"]["coverage"]["document_range_count"], 1);
+    let mut transform = trial["fixed_input"].clone();
+    transform.as_object_mut().unwrap().extend(actions[1]["input_patch"].as_object().unwrap().clone());
+    transform["management_ref"] = grant.clone();
+    assert_eq!(transform["expected_state_sha256"], selected["data"]["state_sha256"]);
+    assert_eq!(transform["method"]["runtime"], selected["data"]["runtime"]);
+    assert_eq!(actions[1]["fill"], json!(["/method/source"]));
+    transform["method"]["source"] = json!(r#"
+        let document = state.documents[0];
+        let span = document.ranges[0];
+        #{documents:[#{document_ref:document.document_ref,patches:[#{
+            byte_start:span.byte_start,byte_end:span.byte_end,quote:span.content,replacement:"新芽"
+        }]}]}
+    "#);
+    let transform_request = json!({"action":actions[1]["action"],"input":transform});
+    let transformed = client.tool("hetu_call_action", transform_request.clone()).await;
+    assert_eq!(transformed["status"], "succeeded", "{transformed}");
+    assert_eq!(transformed["data"]["preview"]["preview_sha256"], result["data"]["preview"]["preview_sha256"]);
+    let advanced = call(&author, "documents.save", json!({
+        "document_id":document_id,"base_revision_id":saved["data"]["revision"]["revision_id"],
+        "source_format":"markdown","content":content.replacen("灯塔", "海边", 1),
+        "operation_key":"advance-trial-base"
+    }));
+    assert_eq!(advanced["status"], "succeeded", "{advanced}");
+    let stale = client.tool("hetu_call_action", transform_request).await;
+    assert_eq!(stale["error"]["code"], "revision_conflict", "{stale}");
     client.close().await;
 }
 

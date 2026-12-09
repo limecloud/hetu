@@ -153,7 +153,13 @@ export async function sessionWorkspaceHost(launch:SessionLaunch={client:"shell",
   const authoring=new Authoring(work,path.join(profile,"author"),recovery,read,()=>true);
   const documents=await read("hetu.documents.list",{work_ref:work,limit:100});
   if(documents.status!=="succeeded")throw Error(JSON.stringify(documents));
-  let failSelect=false,failStart=false,delayedSelect:string|undefined,releaseSelection:(()=>void)|undefined,delayedResize=false,releaseResize:(()=>void)|undefined;
+  let failSelect=false,failStart=false,delayedSelect:string|undefined,releaseSelection:(()=>void)|undefined,delayedResize=false;
+  const resizeWaiters = new Set<() => void>();
+  function releaseResize() {
+    delayedResize = false;
+    for (const release of resizeWaiters) release();
+    resizeWaiters.clear();
+  }
   async function agentSession(method:string,input:any={}){
     if(method==="activity_list"){
       const rows=await activity.list(input.retained);
@@ -230,7 +236,7 @@ export async function sessionWorkspaceHost(launch:SessionLaunch={client:"shell",
     if(method==="view_status")return {binding:views.read(input.view_id,work,1,input.view_instance)};
     if(method==="view_release"){views.release(input);return;}
     if(method==="cancel_queued_send"){views.releaseQueuedSend(input,work,1);return;}
-    if(method==="terminal_resize"&&delayedResize)await new Promise<void>(resolve=>{releaseResize=resolve;});
+    if(method==="terminal_resize"&&delayedResize)await new Promise<void>(resolve=>{resizeWaiters.add(resolve);});
     const queuedSend=method==="send"&&input.queued_send===true;
     if(input.view_id!==undefined&&!queuedSend)views.assert(input,work,1);
     if(method==="select"&&failSelect)throw Error("原会话选择失败，请重试原会话。");
@@ -464,8 +470,8 @@ export async function sessionWorkspaceHost(launch:SessionLaunch={client:"shell",
     async wire(){const file=model?.wire??(externalFixture?protocolLog:undefined);return file?(await readFile(file,"utf8")).split("\n").filter(Boolean).map(row=>JSON.parse(row)):[];},
     url:"http://127.0.0.1:"+(server.address() as {port:number}).port,
     failSelect(value:boolean){failSelect=value;},failStart(value:boolean){failStart=value;},
-    delayResize(){delayedResize=true;},resizePending(){return !!releaseResize;},releaseResize(){delayedResize=false;releaseResize?.();releaseResize=undefined;},
+    delayResize(){delayedResize=true;},resizePending(){return resizeWaiters.size;},releaseResize,
     delaySelect(id:string){delayedSelect=id;},selectionPending(){return !!releaseSelection;},releaseSelect(){delayedSelect=undefined;releaseSelection?.();releaseSelection=undefined;},
-    async close(){shuttingDown=true;releaseBotCatalog();delayedResize=false;releaseResize?.();delayedSelect=undefined;releaseSelection?.();holdSkillProjects=false;releaseSkillProjects?.();await executionSettings.close();await Promise.allSettled([...pendingRpc]);await sessions.stopAll();await sessions.detachAll();await recovery.flush();await core.close();await closeBotRuntime();for(const client of clients)client.end();await new Promise<void>((resolve,reject)=>{server.close(error=>error?reject(error):resolve());server.closeAllConnections();});if(previousShell===undefined)delete process.env.HETU_SHELL_BIN;else process.env.HETU_SHELL_BIN=previousShell;if(model){if(previousCodex===undefined)delete process.env.HETU_CODEX_BIN;else process.env.HETU_CODEX_BIN=previousCodex;if(previousHome===undefined)delete process.env.CODEX_HOME;else process.env.CODEX_HOME=previousHome;}if(externalFixture){if(previousProvider===undefined)delete process.env[providerKey];else process.env[providerKey]=previousProvider;if(previousLog===undefined)delete process.env.TEST_PROTOCOL_LOG;else process.env.TEST_PROTOCOL_LOG=previousLog;if(claudeFixture){if(previousClaudeConfig===undefined)delete process.env.CLAUDE_CONFIG_DIR;else process.env.CLAUDE_CONFIG_DIR=previousClaudeConfig;}}},
+    async close(){shuttingDown=true;releaseBotCatalog();releaseResize();delayedSelect=undefined;releaseSelection?.();holdSkillProjects=false;releaseSkillProjects?.();await executionSettings.close();await Promise.allSettled([...pendingRpc]);await sessions.stopAll();await sessions.detachAll();await recovery.flush();await core.close();await closeBotRuntime();for(const client of clients)client.end();await new Promise<void>((resolve,reject)=>{server.close(error=>error?reject(error):resolve());server.closeAllConnections();});if(previousShell===undefined)delete process.env.HETU_SHELL_BIN;else process.env.HETU_SHELL_BIN=previousShell;if(model){if(previousCodex===undefined)delete process.env.HETU_CODEX_BIN;else process.env.HETU_CODEX_BIN=previousCodex;if(previousHome===undefined)delete process.env.CODEX_HOME;else process.env.CODEX_HOME=previousHome;}if(externalFixture){if(previousProvider===undefined)delete process.env[providerKey];else process.env[providerKey]=previousProvider;if(previousLog===undefined)delete process.env.TEST_PROTOCOL_LOG;else process.env.TEST_PROTOCOL_LOG=previousLog;if(claudeFixture){if(previousClaudeConfig===undefined)delete process.env.CLAUDE_CONFIG_DIR;else process.env.CLAUDE_CONFIG_DIR=previousClaudeConfig;}}},
   };
 }

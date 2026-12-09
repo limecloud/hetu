@@ -54,6 +54,7 @@ def comparison_requests(actions, video):
                     "用 data.actions 中的 input_schema 调用目标动作。若回包含 action_summary，沿其中的 input_schema_result_path 续读。"
                     "读取 method_resource 时，使用其中的 action 和 input。"
                     "如果任务带 read_request，可直接用该请求读取固定状态。"
+                    "状态回包含 trial 时，选择工具目录允许的动作，合并 trial.fixed_input 和该动作的 input_patch，填写 fill 指定的路径。"
                     "读取状态或试算时，从任务原样复制 work_ref 和 baseline，服务会附上当前作品授权。"
                     "首次调用省略 view。续读时重复原动作与原输入，按回包 read 指引在工具顶层传 view。"
                     + (" 用 hetu.plugins.capabilities 查找 put_edit 的实际 Schema，input 原样使用任务的 plugin 对象。"
