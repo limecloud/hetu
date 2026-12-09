@@ -2295,8 +2295,14 @@ for (const surface of ["stdio", "desktop"] as WorkbenchSurface[]) {
         });
         expect(applied.status, applied.stdout + applied.stderr).toBe(0);
         await writeFile(path.join(buffer, document_id + ".json"), JSON.stringify({content: "三次改动"}));
-        await view.getByRole("button", {name: "刷新变更历史", exact: true}).press("Enter", {timeout: 10000});
-        await history.getByRole("button", {name: /^变更 1 篇文稿 \d/}).press("Enter");
+        const refreshHistory = view.getByRole("button", {name: "刷新变更历史", exact: true});
+        await expect(refreshHistory).toBeEnabled();
+        await refreshHistory.press("Enter");
+        const directChange = history.getByRole("button", {name: /^变更 1 篇文稿 \d/});
+        await expect(directChange).toBeEnabled();
+        await directChange.press("Enter");
+        await expect(directChange).toHaveAttribute("aria-current", "true");
+        await expect(prepareRestore).toBeEnabled();
         await prepareRestore.press("Enter");
         await expect(confirmRestore).toBeVisible();
         const latest = (await call("hetu.documents.get", {document_id})).revision;

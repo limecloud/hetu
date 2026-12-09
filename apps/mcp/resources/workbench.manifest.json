@@ -1,10 +1,10 @@
 {
   "schema_version": "1.0.0",
-  "resource_uri": "ui://hetu/workbench/2/1297362eb70435157a0ecef8a6c3c66b882166c4eec41f21ed5d6aca57d78bca",
+  "resource_uri": "ui://hetu/workbench/2/3b0144697c90920944487c39fd47dfe0ac60c818a35e3d3b1180046ba8ccafe2",
   "mime_type": "text/html;profile=mcp-app",
   "sdk": "@modelcontextprotocol/ext-apps@2.0.4",
-  "sha256": "1297362eb70435157a0ecef8a6c3c66b882166c4eec41f21ed5d6aca57d78bca",
-  "size_bytes": 5740543,
+  "sha256": "3b0144697c90920944487c39fd47dfe0ac60c818a35e3d3b1180046ba8ccafe2",
+  "size_bytes": 5740780,
   "source_sha256": {
     "../../packages/workbench-ui/src/reading.css": "a5f13f78e461ce72b64540cc09686e8a78a8d19a835ea9258af1ba6031c694c2",
     "../../packages/workbench-ui/src/manuscript-review.css": "4c7b1e9c6aa3cfe01fcc1a669b25e0edb5b89b23188d5c2bc793f6a761f6d94a",
@@ -154,7 +154,7 @@
     "../desktop/src/renderer/work-agent.css": "1abc211390413b10706f7bb1da9c7ead481200d33b92dfac2ada86480d9d4f12",
     "../desktop/src/renderer/agent-app-install.tsx": "6b96838aad1af90bb7ab8cbc5e5333a7f3b863e07d723aafb54ad912478f688f",
     "../desktop/src/renderer/work-agent.tsx": "e64f17dc2f82221c85de4de2d4be82d4686d049a9743edab7faf7caf7fca55db",
-    "../desktop/src/renderer/revision-review.css": "e565e5fae1067c6eef3dd3c40f5272cb03c4024a9ecaf5bf589fa6800e54f000",
+    "../desktop/src/renderer/revision-review.css": "216b4ff6afff569f954ed61811efeeaefc9e0f073e5b7f302d8a033aa5de9947",
     "../desktop/src/renderer/revision-review.tsx": "520cdea21fd671f3b94a62980f46cb89a1eccf39e690fdc8d0b1c93137eee76d",
     "../desktop/src/renderer/work-profile.tsx": "c18dc9c38aa24e194e63cd59a063727807c59acbad15e693648bb85fd4e79dba",
     "../desktop/src/renderer/work-links.tsx": "158dc36d97bd44d427e2a0e604bfb61e5ed13b28b1d10bdbdfd1cbf83c74dbe2",

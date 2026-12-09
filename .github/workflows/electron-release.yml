@@ -14,7 +14,7 @@ concurrency:
 
 jobs:
   validate:
-    name: Validate macOS workbench
+    name: Validate macOS release source
     if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')
     runs-on: macos-15
     timeout-minutes: 120
@@ -49,8 +49,6 @@ jobs:
         run: python3 "tools/release-electron.py" --check
       - name: Install locked dependencies
         run: npm ci
-      - name: Install MCP App test browser
-        run: npx playwright install chromium
       - name: Verify tooling, Skills and shared resources
         run: |
           python3 -m unittest discover -s tests/tooling -v
@@ -60,22 +58,62 @@ jobs:
           npm run check --workspace @hetu/task-view
       - name: Test Rust workspace
         run: cargo test --locked --workspace --jobs 2 -- --test-threads=2
-      - name: Build headless session workspace host
-        run: |
-          npm run build:desktop
-          cargo build --locked -p hetu-app-server -p hetu-cli -p hetu-mcp --bins --example external_execution_fixture --jobs 2
-      - name: Test CLI launcher, plugins and Electron workbench
+      - name: Test CLI launcher and desktop plugins
         run: |
           npm run test:cli
-          npm run test:task-view
-          npm run test:e2e:headless --workspace @hetu/desktop
           npm run test:plugins
-          npm run test:e2e --workspace @hetu/desktop -- --grep-invert '独立开发应用'
+
+  workbench:
+    name: Validate macOS workbench ${{ matrix.shard }}/4
+    if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')
+    runs-on: macos-15
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    env:
+      MACOSX_DEPLOYMENT_TARGET: "14.0"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "25.0.0"
+          cache: npm
+      - name: Install locked Rust toolchain
+        run: rustup toolchain install 1.93.1 --profile minimal
+      - uses: Swatinem/rust-cache@v2
+        with:
+          cache-on-failure: true
+          key: workbench
+      - name: Install locked dependencies and browser
+        run: |
+          npm ci
+          npx playwright install chromium
+      - name: Build desktop and test fixtures
+        id: fixtures
+        run: |
+          npm run build:desktop
+          cargo build --locked -p hetu-mcp -p hetu-app-server -p hetu-cli -p hetu-plugin-cli \
+            --bins --example task_view_fixture --example plugin_fixture --example baseline_fixture \
+            --example external_execution_fixture --jobs 2
+      - name: Test task view
+        working-directory: apps/task-view
+        run: npx playwright test --shard=${{ matrix.shard }}/4
+      - name: Test headless workbench
+        if: "!cancelled() && steps.fixtures.outcome == 'success'"
+        run: npm run test:e2e:headless --workspace @hetu/desktop -- --shard=${{ matrix.shard }}/4
+      - name: Test native Electron workbench
+        if: "!cancelled() && steps.fixtures.outcome == 'success'"
+        run: npm run test:e2e --workspace @hetu/desktop -- --grep-invert '独立开发应用' --shard=${{ matrix.shard }}/4
       - name: Retain validation failure evidence
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: electron-validation-test-results
+          name: electron-validation-test-results-${{ matrix.shard }}
           path: |
             apps/desktop/test-results/
             build/task-view/test-results/
@@ -84,7 +122,7 @@ jobs:
 
   package:
     name: Electron macOS arm64
-    needs: validate
+    needs: [validate, workbench]
     if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')
     runs-on: macos-15
     timeout-minutes: 90
