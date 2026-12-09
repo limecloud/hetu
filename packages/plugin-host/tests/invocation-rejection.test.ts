@@ -24,7 +24,7 @@ test("真实manager/runtime/后端区分调用前拒绝、执行崩溃与插件�
     dependencies: [], permissions: ["objects.write"], runtime: { entry: "backend.mjs" },
     contributions: { views: [], data: [], actions: [{ id: "record", title: "固定记录", effect: "managed_write",
       input_schema: { type: "object", additionalProperties: false, required: ["operation_key", "mode"],
-        properties: { operation_key: { type: "string" }, mode: { enum: ["ok", "crash", "throw", "spoof"] } } } },
+        properties: { operation_key: { type: "string" }, mode: { type: "string", enum: ["ok", "crash", "throw", "spoof"] } } } },
       { id: "read", title: "读取", effect: "read", input_schema: { type: "object", additionalProperties: false } }] },
   }));
   await writeFile(path.join(source, "backend.mjs"), `
@@ -110,6 +110,7 @@ else {
     [{ action: "undeclared" }, /未声明/],
     [{ arguments: { operation_key: "invalid", mode: "ok", author_approved: true } }, /Schema/],
     [{ arguments: { mode: "ok" } }, /缺少必填字段 operation_key/],
+    [{ arguments: { operation_key: "original-wrong-type", mode: ["private-value"] } }, /^插件动作参数不符合Schema。输入位置 \/mode 应为 string。$/],
   ] as const) {
     const result = invoke("ok", extra);
     assert.equal(result.exit, 0, JSON.stringify(result));

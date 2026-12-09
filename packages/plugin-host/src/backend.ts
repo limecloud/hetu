@@ -246,9 +246,18 @@ export class BackendSupervisor {
     );
     if (!validate(input)) {
       const issue = validate.errors?.[0];
-      const missing = issue?.keyword === "required" ? issue.params.missingProperty : undefined;
-      const detail = typeof missing === "string" && /^[a-zA-Z0-9_-]{1,128}$/.test(missing)
-        ? `缺少必填字段 ${missing}。` : "";
+      let detail = "";
+      if (issue?.keyword === "required") {
+        const missing = issue.params.missingProperty;
+        if (typeof missing === "string" && /^[a-zA-Z0-9_-]{1,128}$/.test(missing))
+          detail = `缺少必填字段 ${missing}。`;
+      } else if (issue?.keyword === "type") {
+        const expected = issue.params.type;
+        const location = issue.instancePath || "/";
+        if (typeof expected === "string" && /^(object|array|string|number|integer|boolean|null)$/.test(expected)
+            && location.length <= 160 && /^\/[a-zA-Z0-9_/-]*$/.test(location))
+          detail = `输入位置 ${location} 应为 ${expected}。`;
+      }
       throw new PluginInvocationRejected(`插件动作参数不符合Schema。${detail}`);
     }
     if (this.#effect) throw new PluginInvocationRejected("插件正在执行其他动作。");

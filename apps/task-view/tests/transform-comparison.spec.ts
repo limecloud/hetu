@@ -249,6 +249,7 @@ test("真实视听插件区分两条路径的合法候选和目标命中", async
   const casePath = path.join(directory, "case.json");
   const entry = (name: string) => path.resolve(import.meta.dirname, "../../../tools", name);
   const pluginNode = process.env.HETU_PACKAGED_APP ? machineBinary("node") : process.env.HETU_PLUGIN_NODE ?? process.execPath;
+  const pluginManager = process.env.HETU_PLUGIN_MANAGER;
   const fixture = spawnSync("python3", [
     entry("prepare-video-comparison.py"), "--fixture", fixtureBinary("baseline_fixture"),
     "--cli", cli, "--plugin-directory", pluginDirectory!, "--root", directory,
@@ -273,7 +274,7 @@ test("真实视听插件区分两条路径的合法候选和目标命中", async
       args: [entry("evaluate-machine-task.py"), "--cli", cli, "--mcp", machineBinary("hetu-mcp"),
         "--root", root, "--case", "video", "--goal", fixed.goal, "--collaboration-dir", collaboration,
         "--comparison-input", casePath, "--comparison-path", arm, "--comparison-stdio"],
-      env: { HETU_PLUGIN_NODE: pluginNode },
+      env: {HETU_PLUGIN_NODE: pluginNode, ...(pluginManager ? {HETU_PLUGIN_MANAGER: pluginManager} : {})},
     });
     try {
       await client.connect(transport);
@@ -353,9 +354,9 @@ test("真实视听插件区分两条路径的合法候选和目标命中", async
         });
       if (arm === "actions") {
         const request = capabilities.data.candidate_request;
-        const missing = await call(request.action, request.input);
-        expect(missing.error).toMatchObject({code: "hetu.plugin_operation_failed",
-          message: expect.stringContaining("缺少必填字段 edit")});
+        const invalidType = await call(request.action, {...request.input, arguments: {...request.input.arguments, edit: [original]}});
+        expect(invalidType.error).toMatchObject({code: "hetu.plugin_operation_failed",
+          message: expect.stringContaining("输入位置 /edit 应为 object")});
       }
       const confused = await call("hetu.plugins.invoke", {...fixed.plugin, action_id: "put_edit", arguments: {edit: original}});
       expect(confused.error.code).toBe("comparison_tool_unavailable");
