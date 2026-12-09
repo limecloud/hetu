@@ -188,7 +188,9 @@ class ComparisonTests(unittest.TestCase):
             followup = {"action": "hetu.collaboration.inspect", "input": {"action": "hetu.work_changes.preview"}}
             native = json.dumps({"name": "hetu_call_action", "arguments": request})
             malformed = json.dumps({"name": "hetu_call_action", "arguments": followup})[:-1]
-            responses = iter([f"<tool_call>{native[:-1]}</tool_call>", f"<tool_call>{malformed}</tool_call>",
+            malformed_native = f"<tool_call>{malformed}</tool_call>"
+            malformed_plain = json.dumps(followup)[:-1]
+            responses = iter([f"<tool_call>{native[:-1]}</tool_call>", malformed_native, malformed_plain,
                               json.dumps(followup), '{"done":"已读回"}'])
             mlx = SimpleNamespace(load=lambda _: (object(), tokenizer), stream_generate=lambda *args, **kwargs: [
                 SimpleNamespace(text=next(responses), prompt_tokens=10, generation_tokens=5)])
@@ -218,19 +220,30 @@ class ComparisonTests(unittest.TestCase):
             retry = retry_messages[-1]["content"]
             self.assertTrue(retry.startswith("工具回包：\n" + returned + "\n\n"))
             self.assertRegex(retry, r"工具参数 JSON 第 1 行第 \d+ 列")
+            self.assertIn(client.rejected_output_excerpt(malformed_native), retry)
+            self.assertNotIn("<tool_call>", retry)
             self.assertIn("直接输出一个普通 JSON 对象", retry)
             self.assertIsNone(prompts[3][1])
-            self.assertEqual(json.loads(prompts[3][0][-2]["content"]), followup)
-            self.assertNotIn("上一条输出无法执行", prompts[3][0][-3]["content"])
+            second_retry = prompts[3][0][-1]["content"]
+            self.assertRegex(second_retry, r"响应 JSON 第 1 行第 \d+ 列")
+            self.assertIn(client.rejected_output_excerpt(malformed_plain), second_retry)
+            self.assertNotIn(client.rejected_output_excerpt(malformed_native), second_retry)
+            self.assertIsNone(prompts[4][1])
+            self.assertEqual(json.loads(prompts[4][0][-2]["content"]), followup)
+            self.assertNotIn("上一条输出无法执行", prompts[4][0][-3]["content"])
             report = json.loads((record / "evaluation.json").read_bytes())
             self.assertTrue(report["comparison"]["complete"])
             self.assertEqual([(event["action"], event["input"], event["forwarded"], event["result"]["status"])
                               for event in report["events"]],
                              [(call["action"], call["input"], True, "succeeded") for call in (request, followup)])
             receipt = json.loads(output.getvalue().splitlines()[-1])
-            self.assertEqual((receipt["generation_end"], receipt["invalid_model_outputs"]), ("done", 1))
+            self.assertEqual((receipt["generation_end"], receipt["invalid_model_outputs"]), ("done", 2))
             self.assertEqual(receipt["recovered_read_requests"], 1)
-            self.assertEqual(receipt["usage"], {"input_tokens": 40, "output_tokens": 20})
+            long_excerpt = client.rejected_output_excerpt("开头" + "中" * 3000 + "</think>结尾")
+            self.assertLess(len(long_excerpt), 1700)
+            self.assertNotIn("</think>", long_excerpt)
+            self.assertTrue(json.loads(long_excerpt).endswith("</think>结尾"))
+            self.assertEqual(receipt["usage"], {"input_tokens": 50, "output_tokens": 25})
 
     def test_discovery_records_the_requested_result_view(self):
         with tempfile.TemporaryDirectory(prefix="hetu-discovery-test-") as temporary:

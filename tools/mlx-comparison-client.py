@@ -103,6 +103,14 @@ def chat_messages(system, task, schema, history, native_tools, retry):
     return messages
 
 
+def rejected_output_excerpt(response):
+    response = response.strip()
+    if len(response) > 1600:
+        response = response[:800] + "\n…\n" + response[-800:]
+    # 原输出可能含模板控制标记。作为引用交回，避免分词器把它当成新消息或工具调用。
+    return json.dumps(response, ensure_ascii=False).replace("<", "\\u003c").replace(">", "\\u003e")
+
+
 def run(args):
     import mlx_lm
     from mlx_lm.sample_utils import make_sampler
@@ -173,7 +181,8 @@ def run(args):
                         end_reason = "invalid_output"
                         break
                     native_tools = []
-                    retry = (f"上一条输出无法执行。{error}。"
+                    retry = (f"上一条输出无法执行。{error}。\n"
+                             f"失败输出摘录（JSON 字符串）\n{rejected_output_excerpt(response)}\n"
                              "下一条直接输出一个普通 JSON 对象，顶层写 action 和 input，按需写 view。")
                     if not called:
                         retry += "首次读取固定状态时，直接输出任务中 read_request 的值。"
