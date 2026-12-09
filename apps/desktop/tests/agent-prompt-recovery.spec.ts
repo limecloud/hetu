@@ -116,7 +116,16 @@ test("Bot工作面重开保留技能节点选择、输入滚动和撤销，普�
   await bots.getByLabel("聊天操作",{exact:true}).click();await bots.getByRole("button",{name:"关闭外部工作面",exact:true}).click();await expect(bots).toHaveCount(0);await expect(ordinary).toHavePromptText("普通会话保持原稿");expect(await sameEditor(ordinary,"ordinaryPrompt")).toBe(true);expect(await r.page.evaluate(()=>(window as any).botPrompt.isDestroyed)).toBe(true);
   await r.page.getByRole("button",{name:"Bots",exact:true}).click();await expect(input).toHavePromptText(text);expect(await sameEditor(input,"botPrompt")).toBe(true);expect(await range(input)).toEqual(selected);expect(await input.evaluate(element=>element.scrollTop)).toBe(scrollTop);await expect(pill).toHaveAttribute("data-agent-skill-path",skill.path);
   await input.focus();await input.press(mod+"+z");await expect(input).toHavePromptText(original);await input.press(mod+"+Shift+z");await expect(input).toHavePromptText(text);
-  const pane=bots.locator(".execution-pane").first();await expect(pane.getByRole("button",{name:"向右分屏",exact:true})).toBeEnabled();await pane.getByLabel("新建聊天",{exact:true}).click();await pane.getByRole("menuitem",{name:"新建 Codex 聊天",exact:true}).click();await expect.poll(async()=>(await call({method:"sessions",bot_id:botId})).total).toBe(2);await expect(input).toHavePromptText("");expect(await sameEditor(input,"botPrompt")).toBe(false);
+  const pane=bots.locator(".execution-pane").first();
+  await expect(pane.getByRole("button",{name:"向右分屏",exact:true})).toBeEnabled();
+  await pane.getByLabel("新建聊天",{exact:true}).click();
+  await pane.getByRole("menuitem",{name:"新建 Codex 聊天",exact:true}).click();
+  const chats=()=>call({method:"sessions",bot_id:botId});
+  await expect.poll(async()=>(await chats()).total,{timeout:30000}).toBe(2);
+  const side=(await chats()).sessions.find((row:any)=>!row.is_home);
+  await expect(pane.locator(`.execution-tab[data-session-id="${side.session_id}"]`)).toHaveAttribute("data-active","true",{timeout:30000});
+  await expect(input).toHavePromptText("");
+  expect(await sameEditor(input,"botPrompt")).toBe(false);
   await input.fill("旁支独立输入");await bots.locator('.execution-tab[data-session-id="'+home.session_id+'"]').getByRole("tab").click();await expect(input).toHavePromptText(text);expect(await sameEditor(input,"botPrompt")).toBe(true);await expect(pill).toHaveAttribute("data-agent-skill-path",skill.path);
   const value=await call({method:"session_read",session_id:home.session_id,format:"conversation"});expect(value.gui_skill_refs).toEqual([{name:skill.name,path:skill.path}]);expect((await frames(r.modelWire)).filter(row=>row.method==="turn/start")).toHaveLength(0);await r.page.screenshot({path:info.outputPath("bot-restored-selection.png")});await writeFile(info.outputPath("result.json"),JSON.stringify({node_selection:selected,scroll_top:scrollTop,undo_redo:true,ordinary_and_side_isolated:true,exact_path:true,model_turns:0},null,2));
  }finally{if(botId){const sessions=await call({method:"sessions",bot_id:botId}).catch(()=>undefined);for(const row of sessions?.sessions??[]){const value=await call({method:"session_read",session_id:row.session_id});await call({method:"session_stop",session_id:row.session_id,generation:value.generation,operation_key:"cleanup-"+row.session_id}).catch(()=>{});}}await closeApplication(r.application);}

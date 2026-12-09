@@ -113,6 +113,24 @@ DOMAIN_METHOD = "先分辨情节中承担相同作用的物品。保留仅作场
 
 
 class ComparisonTests(unittest.TestCase):
+    def test_recovers_only_the_exact_first_read_request(self):
+        spec = importlib.util.spec_from_file_location("mlx_comparison", ROOT / "tools/mlx-comparison-client.py")
+        client = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(client)
+        tokenizer = SimpleNamespace(tool_call_start="<tool_call>", tool_call_end="</tool_call>")
+        tools = [{"function": {"name": "hetu_call_action"}}]
+        request = {"action": "hetu.work_changes.state", "input": {"work_ref": {"kind": "video"},
+                   "baseline": {"sha256": "a" * 64}}}
+        wrapper = json.dumps({"name": "hetu_call_action", "arguments": request})
+        native = f"<tool_call>{wrapper[:-1]}</tool_call>"
+        plain = json.dumps(request)[:-1]
+        self.assertEqual(client.recover_read_request(native, tokenizer, tools, request), request)
+        self.assertEqual(client.recover_read_request(plain, tokenizer, [], request), request)
+        for raw in (plain[:-1], plain.replace("a" * 64, "b" * 64), plain.replace(".state", ".preview"),
+                    native + native, native.removesuffix("</tool_call>"), native.replace("hetu_call_action", "other_tool")):
+            with self.subTest(raw=raw):
+                self.assertIsNone(client.recover_read_request(raw, tokenizer, tools, request))
+
     def test_local_client_accepts_one_native_tool_call(self):
         spec = importlib.util.spec_from_file_location("mlx_comparison", ROOT / "tools/mlx-comparison-client.py")
         client = importlib.util.module_from_spec(spec)
@@ -167,7 +185,7 @@ class ComparisonTests(unittest.TestCase):
             followup = {"action": "hetu.collaboration.inspect", "input": {"action": "hetu.work_changes.preview"}}
             native = json.dumps({"name": "hetu_call_action", "arguments": request})
             malformed = json.dumps({"name": "hetu_call_action", "arguments": followup})[:-1]
-            responses = iter([f"<tool_call>{native}</tool_call>", f"<tool_call>{malformed}</tool_call>",
+            responses = iter([f"<tool_call>{native[:-1]}</tool_call>", f"<tool_call>{malformed}</tool_call>",
                               json.dumps(followup), '{"done":"已读回"}'])
             mlx = SimpleNamespace(load=lambda _: (object(), tokenizer), stream_generate=lambda *args, **kwargs: [
                 SimpleNamespace(text=next(responses), prompt_tokens=10, generation_tokens=5)])
@@ -208,6 +226,7 @@ class ComparisonTests(unittest.TestCase):
                              [(call["action"], call["input"], True, "succeeded") for call in (request, followup)])
             receipt = json.loads(output.getvalue().splitlines()[-1])
             self.assertEqual((receipt["generation_end"], receipt["invalid_model_outputs"]), ("done", 1))
+            self.assertEqual(receipt["recovered_read_requests"], 1)
             self.assertEqual(receipt["usage"], {"input_tokens": 40, "output_tokens": 20})
 
     def test_discovery_records_the_requested_result_view(self):

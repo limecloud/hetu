@@ -479,6 +479,7 @@ for (const surface of ["stdio", "codex"] as const) test(`${surface} 作者对照
     const invocation = {...identity, ...scope, action: packageInput.action_id,
       capabilities_sha256: capabilities.data.capabilities_sha256, arguments: {baseline, parameters}};
     const currentTrial = callMachine("hetu.plugins.invoke", invocation);
+    expect(currentTrial.status, currentTrial.error?.message).toBe("succeeded");
     const directTrial = callMachine("hetu.work_changes.transform", {...scope, baseline, method, parameters});
     expect(directTrial.status, directTrial.error?.message).toBe("succeeded");
     expect(currentTrial.data?.result).toMatchObject({status: "succeeded", data: {

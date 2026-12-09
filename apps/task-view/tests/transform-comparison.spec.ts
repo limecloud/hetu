@@ -292,7 +292,13 @@ test("真实视听插件区分两条路径的合法候选和目标命中", async
         const index = capabilities.data.action_index?.put_edit;
         expect(index).toEqual(expect.any(Number));
         const view = capabilities.data.response.read.input.view;
-        const page = await call("hetu.plugins.capabilities", fixed.plugin, {...view, result_path: `/actions/${index}`});
+        const read = capabilities.data.put_edit_read_request;
+        expect(read).toEqual({
+          action: "hetu.plugins.capabilities", input: fixed.plugin, view: {...view, result_path: `/actions/${index}`},
+        });
+        const stale = await call(read.action, read.input, {...read.view, expected_result_sha256: "0".repeat(64)});
+        expect(stale.isError).toBe(true);
+        const page = await call(read.action, read.input, read.view);
         expect(page.status, JSON.stringify(page.error)).toBe("succeeded");
         putEditContract = page.data.view.value;
       }

@@ -19,7 +19,8 @@ from itertools import combinations
 from statistics import median
 
 from machine_comparison_results import (
-    VIDEO_CANDIDATE, child_object, comparison_actions, comparison_read_request, comparison_refusal, summarize_fixed_comparison,
+    VIDEO_CANDIDATE, VIDEO_CAPABILITIES, child_object, comparison_actions, comparison_read_request, comparison_refusal,
+    summarize_fixed_comparison,
 )
 
 
@@ -34,12 +35,13 @@ PUBLIC_FIELDS = (
 )
 SYSTEM_PROMPT = (
     "按用户给出的固定任务准备候选。先将任务的 read_request 原样交给 hetu_call_action 读取状态。"
+    "若任务带 plugin_read_request，按原样查询插件目录。后续只使用工具目录允许的动作。"
     "再发现本次允许的动作与参数，按实际状态准备并验证候选。"
     "可以根据真实工具结果修正。完成后概括结果，让使用者能够审阅。"
 )
 EFFORT = "medium"
 CLIENT_TOKEN_FIELDS = ("input_tokens", "cache_read_input_tokens", "cache_creation_input_tokens", "output_tokens")
-CLIENT_GENERATION_FIELDS = ("generation_end", "invalid_model_outputs")
+CLIENT_GENERATION_FIELDS = ("generation_end", "invalid_model_outputs", "recovered_read_requests")
 
 
 class CoreError(ValueError):
@@ -948,6 +950,10 @@ def main():
             or not isinstance(task.get("baseline"), dict)):
         parser.error("请提供固定的 MCP 对照样本")
     task["read_request"] = comparison_read_request(task)
+    if task.get("comparison_kind") == "video_cut":
+        if not isinstance(task.get("plugin"), dict) or task["plugin"].get("work_ref") != task["work_ref"]:
+            parser.error("视听对照须提供与作品绑定的插件引用")
+        task["plugin_read_request"] = comparison_read_request(task, VIDEO_CAPABILITIES)
     prompt = json.dumps(task, ensure_ascii=False, sort_keys=True).encode()
     variants = PATH_VARIANTS
     prompts = dict.fromkeys(variants, prompt)

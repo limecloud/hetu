@@ -61,6 +61,28 @@ def validate_answer(answer):
     raise ValueError("工具参数须包含字符串 action 和对象 input，可选对象 view")
 
 
+def recover_read_request(response, tokenizer, tools, expected):
+    if not isinstance(expected, dict) or expected.get("action") != "hetu.work_changes.state":
+        return None
+    body = response.strip()
+    native = bool(tools and body.startswith(tokenizer.tool_call_start))
+    if native:
+        if not body.endswith(tokenizer.tool_call_end):
+            return None
+        body = body.removeprefix(tokenizer.tool_call_start).removesuffix(tokenizer.tool_call_end).strip()
+    if not body.startswith("{") or not body.endswith("}"):
+        return None
+    try:
+        repaired = json.loads(body + "}")
+    except json.JSONDecodeError:
+        return None
+    if native and repaired == {"name": tools[0]["function"]["name"], "arguments": expected}:
+        return repaired["arguments"]
+    if not native and repaired == expected:
+        return repaired
+    return None
+
+
 def chat_messages(system, task, schema, history, native_tools, retry):
     if not native_tools:
         system += "\n用 JSON 对象直接提供工具参数。工具合同如下。\n" + json.dumps(schema, ensure_ascii=False)
@@ -90,7 +112,7 @@ def run(args):
     model, tokenizer = mlx_lm.load(str(args.directory))
     session_id = uuid4().hex
     called = 0
-    input_tokens = output_tokens = invalid = turns = 0
+    input_tokens = output_tokens = invalid = recovered = turns = 0
     end_reason = "tool_budget"
     started = monotonic()
     with subprocess.Popen(mcp_args, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
@@ -144,17 +166,20 @@ def run(args):
             try:
                 answer = parse_answer(response, tokenizer, native_tools)
             except ValueError as error:
-                invalid += 1
-                if invalid == 3:
-                    end_reason = "invalid_output"
-                    break
-                native_tools = []
-                retry = (f"上一条输出无法执行。{error}。"
-                         "下一条直接输出一个普通 JSON 对象，顶层写 action 和 input，按需写 view。")
-                if not called:
-                    retry += "首次读取固定状态时，直接输出任务中 read_request 的值。"
-                retry += '结束时输出 {"done":"说明"}。'
-                continue
+                answer = None if called else recover_read_request(response, tokenizer, native_tools, task.get("read_request"))
+                if answer is None:
+                    invalid += 1
+                    if invalid == 3:
+                        end_reason = "invalid_output"
+                        break
+                    native_tools = []
+                    retry = (f"上一条输出无法执行。{error}。"
+                             "下一条直接输出一个普通 JSON 对象，顶层写 action 和 input，按需写 view。")
+                    if not called:
+                        retry += "首次读取固定状态时，直接输出任务中 read_request 的值。"
+                    retry += '结束时输出 {"done":"说明"}。'
+                    continue
+                recovered += 1
             if "done" in answer:
                 end_reason = "done"
                 break
@@ -175,7 +200,7 @@ def run(args):
     emit({"type": "result", "subtype": "success", "is_error": False, "session_id": session_id,
           "num_turns": turns, "duration_api_ms": round((monotonic() - started) * 1000), "total_cost_usd": 0,
           "usage": {"input_tokens": input_tokens, "output_tokens": output_tokens},
-          "generation_end": end_reason, "invalid_model_outputs": invalid})
+          "generation_end": end_reason, "invalid_model_outputs": invalid, "recovered_read_requests": recovered})
 
 
 if __name__ == "__main__":

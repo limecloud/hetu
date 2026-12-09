@@ -13,7 +13,7 @@ from pathlib import Path
 from uuid import uuid4
 
 from machine_comparison_results import (
-    COMPARISON_PREVIEW, COMPARISON_PUBLIC_READS, VIDEO_CANDIDATE,
+    COMPARISON_PREVIEW, COMPARISON_PUBLIC_READS, VIDEO_CANDIDATE, VIDEO_CAPABILITIES,
     child_object, comparison_actions, comparison_read_request, comparison_refusal, summarize_fixed_comparison,
 )
 
@@ -57,9 +57,11 @@ def comparison_requests(actions, video):
                     "状态回包含 trial 时，选择工具目录允许的动作，合并 trial.fixed_input 和该动作的 input_patch，填写 fill 指定的路径。"
                     "读取状态或试算时，从任务原样复制 work_ref 和 baseline，服务会附上当前作品授权。"
                     "首次调用省略 view。续读时重复原动作与原输入，按回包 read 指引在工具顶层传 view。"
-                    + (" 用 hetu.plugins.capabilities 查找 put_edit 的实际 Schema，input 原样使用任务的 plugin 对象。"
-                       "能力目录返回 action_index 时，按动作 ID 取下标，并沿原回包摘要投影 /actions/<下标>。"
-                       "准备候选时使用固定插件、对象修订及剪辑，operation_key 由服务提供。" if video else "")
+                    + (" 原样调用任务中的 plugin_read_request，查询 put_edit 的实际 Schema。"
+                       "目录回包带 put_edit_read_request 时，原样调用以取得完整动作 Schema。"
+                       "使用 hetu.plugins.invoke 时，input 包含插件引用、能力摘要、action、arguments 和 prepare_work_change。"
+                       "仅在工具目录允许时可使用 hetu.work_changes.calculate 编写临时转换。"
+                       "候选使用固定对象修订及模型准备的剪辑，operation_key 由服务提供。" if video else "")
                 ),
                 "inputSchema": {"type": "object", "additionalProperties": False,
                                 "properties": {"action": {"enum": sorted(actions)},
@@ -89,6 +91,20 @@ def public_comparison_result(value):
     if isinstance(value, list):
         return [public_comparison_result(item) for item in value]
     return value
+
+
+def attach_video_schema_request(result, fixed):
+    if result.get("status") != "succeeded":
+        return
+    data = child_object(result, "data")
+    index = child_object(data, "action_index").get("put_edit")
+    response = child_object(data, "response")
+    digest = response.get("source_result_sha256")
+    if type(index) is int and index >= 0 and isinstance(digest, str):
+        data["put_edit_read_request"] = {
+            **comparison_read_request(fixed, VIDEO_CAPABILITIES),
+            "view": {"result_path": f"/actions/{index}", "expected_result_sha256": digest},
+        }
 
 
 class Process(subprocess.Popen):
@@ -391,6 +407,8 @@ def main():
                 result = raw.get("result", {}).get("structuredContent", raw)
                 if args.comparison_stdio:
                     result = public_comparison_result(result)
+                    if video and action == VIDEO_CAPABILITIES and "view" not in command:
+                        attach_video_schema_request(result, fixed)
                 provenance = raw.get("result", {}).get("_meta", {}).get("provenance")
                 if operation_key and "result" in raw:
                     report.pop("pending_operation")
