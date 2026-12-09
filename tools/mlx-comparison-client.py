@@ -12,9 +12,17 @@ from uuid import uuid4
 os.environ["HF_HUB_OFFLINE"] = "1"
 os.environ["TRANSFORMERS_OFFLINE"] = "1"
 
+MAX_GENERATION_TOKENS = 2048
+
 
 def emit(value):
     print(json.dumps(value, ensure_ascii=False), flush=True)
+
+
+class OutputError(ValueError):
+    def __init__(self, category, message):
+        super().__init__(message)
+        self.category = category
 
 
 def parse_answer(text, tokenizer, tools):
@@ -29,24 +37,24 @@ def parse_answer(text, tokenizer, tools):
         call = text.split(tool_start, 1)[1]
         body, end, remaining = call.partition(tokenizer.tool_call_end)
         if not end:
-            raise ValueError("工具调用缺少结束标记")
+            raise OutputError("unclosed_tool_call", "工具调用缺少结束标记")
         if tool_start in remaining:
-            raise ValueError("一次只能发出一个工具调用")
+            raise OutputError("multiple_tool_calls", "一次只能发出一个工具调用")
         try:
-            request = tokenizer.tool_parser(body, tools)
+            request = tokenizer.tool_parser(body.strip(), tools)
         except json.JSONDecodeError as error:
-            raise ValueError(f"工具参数 JSON 第 {error.lineno} 行第 {error.colno} 列无法解析，请检查该处括号和分隔符") from None
+            raise OutputError("invalid_tool_json", f"工具参数 JSON 第 {error.lineno} 行第 {error.colno} 列无法解析，请检查该处括号和分隔符") from None
         except (ValueError, KeyError, TypeError):
-            raise ValueError("工具调用无法解析，请按照当前工具模板核对函数和参数") from None
+            raise OutputError("invalid_tool_call", "工具调用无法解析，请按照当前工具模板核对函数和参数") from None
         if not isinstance(request, dict) or request.get("name") != tools[0]["function"]["name"]:
-            raise ValueError("工具名与目录不符")
+            raise OutputError("unexpected_tool", "工具名与目录不符")
         return validate_answer(request.get("arguments"))
     if text.startswith("```json\n") and text.endswith("```"):
         text = text[8:-3]
     try:
         answer = json.loads(text)
     except json.JSONDecodeError as error:
-        raise ValueError(f"响应 JSON 第 {error.lineno} 行第 {error.colno} 列无法解析，请检查该处括号和分隔符") from None
+        raise OutputError("invalid_response_json", f"响应 JSON 第 {error.lineno} 行第 {error.colno} 列无法解析，请检查该处括号和分隔符") from None
     return validate_answer(answer)
 
 
@@ -58,7 +66,7 @@ def validate_answer(answer):
                 and isinstance(answer.get("input"), dict) and isinstance(answer.get("view", {}), dict)):
             # 未公布的动作同样交给记录器，保留模型选路失败的证据。
             return answer
-    raise ValueError("工具参数须包含字符串 action 和对象 input，可选对象 view")
+    raise OutputError("invalid_request_shape", "工具参数须包含字符串 action 和对象 input，可选对象 view")
 
 
 def recover_read_request(response, tokenizer, tools, expected):
@@ -152,12 +160,14 @@ def run(args):
         if tokenizer.has_tool_calling and tokenizer.tool_call_start and tokenizer.tool_call_end and tokenizer.tool_parser:
             native_tools = [{"type": "function", "function": {"name": schema["name"],
                              "description": schema["description"], "parameters": schema["inputSchema"]}}]
+        supported_tools = native_tools
         system = args.system_prompt + (
             '\n每次只发出一个工具调用，完成或无法继续时输出 {"done":"说明"}。'
             "将任务中的 read_request 作为首次工具参数。首次请求省略 view。"
         )
         history = []
         retry = None
+        retried_native_shape = False
         for _ in range(task["call_limit"] + 3):
             messages = chat_messages(system, task, schema, history, native_tools, retry)
             prompt = tokenizer.apply_chat_template(messages, tools=native_tools or None, tokenize=True,
@@ -165,27 +175,34 @@ def run(args):
             if len(prompt) > 28_000:
                 end_reason = "context_budget"
                 break
-            chunks = list(mlx_lm.stream_generate(model, tokenizer, prompt=prompt, max_tokens=2048,
+            chunks = list(mlx_lm.stream_generate(model, tokenizer, prompt=prompt, max_tokens=MAX_GENERATION_TOKENS,
                                                  sampler=make_sampler(temp=0.0)))
             turns += 1
             response = "".join(chunk.text for chunk in chunks)
             input_tokens += chunks[-1].prompt_tokens
             output_tokens += chunks[-1].generation_tokens
             try:
-                answer = parse_answer(response, tokenizer, native_tools)
-            except ValueError as error:
+                answer = parse_answer(response, tokenizer, supported_tools)
+            except OutputError as error:
                 answer = None if called else recover_read_request(response, tokenizer, native_tools, task.get("read_request"))
                 if answer is None:
                     invalid += 1
+                    emit({"type": "output_diagnostic", "turn": turns, "category": error.category,
+                          "length_limited": getattr(chunks[-1], "finish_reason", None) == "length"
+                          or chunks[-1].generation_tokens >= MAX_GENERATION_TOKENS})
                     if invalid == 3:
                         end_reason = "invalid_output"
                         break
-                    native_tools = []
                     retry = (f"上一条输出无法执行。{error}。\n"
-                             f"失败输出摘录（JSON 字符串）\n{rejected_output_excerpt(response)}\n"
-                             "下一条直接输出一个普通 JSON 对象，顶层写 action 和 input，按需写 view。")
-                    if not called:
-                        retry += "首次读取固定状态时，直接输出任务中 read_request 的值。"
+                             f"失败输出摘录（JSON 字符串）\n{rejected_output_excerpt(response)}\n")
+                    if native_tools and error.category == "invalid_request_shape" and not retried_native_shape:
+                        retried_native_shape = True
+                        retry += "继续使用当前原生工具格式，每次只调用一次，input 须为对象。"
+                    else:
+                        native_tools = []
+                        retry += "下一条直接输出一个普通 JSON 对象，顶层写 action 和 input，按需写 view。"
+                        if not called:
+                            retry += "首次读取固定状态时，直接输出任务中 read_request 的值。"
                     retry += '结束时输出 {"done":"说明"}。'
                     continue
                 recovered += 1

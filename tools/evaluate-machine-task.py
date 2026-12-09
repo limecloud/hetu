@@ -46,6 +46,28 @@ def comparison_requests(actions, video):
         elif method == "ping":
             response["result"] = {}
         elif method == "tools/list":
+            guidance = "状态回包含 trial_request 时，复制这个请求，只填 trial_fill 指定的字段。"
+            scope_guidance = "读取状态或试算时，从任务原样复制 work_ref 和 baseline，服务会附上当前作品授权。"
+            video_guidance = ""
+            if video:
+                guidance = ""
+                scope_guidance = "读取状态时，从任务原样复制 work_ref 和 baseline，服务会附上当前作品授权。"
+                video_guidance = (
+                    "原样调用任务中的 plugin_read_request，读取 put_edit 的实际 Schema。"
+                    "目录回包带 put_edit_read_request 时，原样调用以取得完整动作 Schema。"
+                )
+                if VIDEO_CALCULATE in actions:
+                    video_guidance += (
+                        "先调用状态回包中的 trial_request。把自行编写的 Rhai 源码填入 input.method.source，"
+                        "从 state.plugin_objects 计算完整的插件 arguments。"
+                        "试算成功后，原样调用计算回包中的 candidate_request 准备候选。"
+                    )
+                else:
+                    video_guidance += (
+                        "调用插件能力回包中的 candidate_request，保留固定字段，"
+                        "按当前 Schema 填写 input.arguments.edit 对象。"
+                    )
+                video_guidance += "操作键由服务提供。"
             response["result"] = {"tools": [{
                 "name": COMPARISON_TOOL,
                 "description": (
@@ -54,14 +76,9 @@ def comparison_requests(actions, video):
                     "用 data.actions 中的 input_schema 调用目标动作。若回包含 action_summary，沿其中的 input_schema_result_path 续读。"
                     "读取 method_resource 时，使用其中的 action 和 input。"
                     "如果任务带 read_request，可直接用该请求读取固定状态。"
-                    "状态回包含 trial_request 时，复制这个请求，只填 trial_fill 指定的字段。"
-                    "读取状态或试算时，从任务原样复制 work_ref 和 baseline，服务会附上当前作品授权。"
-                    "首次调用省略 view。续读时重复原动作与原输入，按回包 read 指引在工具顶层传 view。"
-                    + (" 原样调用任务中的 plugin_read_request，查询 put_edit 的实际 Schema。"
-                       "目录回包带 put_edit_read_request 时，原样调用以取得完整动作 Schema。"
-                       "预设动作复制 candidate_request，按当前 Schema 填写 input.arguments.edit。"
-                       "临时转换填写 trial_request 的 input.method.source。用 Rhai 从 state.plugin_objects 计算完整的插件 arguments。"
-                       "核对成功计算返回的 candidate_request，再原样调用它准备候选。操作键由服务提供。" if video else "")
+                    + guidance + scope_guidance
+                    + "首次调用省略 view。续读时重复原动作与原输入，按回包 read 指引在工具顶层传 view。"
+                    + video_guidance
                 ),
                 "inputSchema": {"type": "object", "additionalProperties": False,
                                 "properties": {"action": {"enum": sorted(actions)},

@@ -162,6 +162,19 @@ class ComparisonTests(unittest.TestCase):
         literal["input"]["source"] = "<tool_call>是稿件原文。"
         self.assertEqual(client.parse_answer(json.dumps(literal), tokenizer, tools), literal)
 
+        arguments = {"action": "hetu.work_changes.calculate", "input": literal["input"]}
+        xml = ("<function=hetu_call_action>\n<parameter=action>\nhetu.work_changes.calculate\n</parameter>\n"
+               f"<parameter=input>\n{json.dumps(literal['input'], ensure_ascii=False)}\n</parameter>\n</function>")
+
+        def parse_xml_tool(body, _):
+            self.assertEqual(body, xml)
+            return {"name": "hetu_call_action", "arguments": arguments}
+
+        tokenizer.tool_parser = parse_xml_tool
+        self.assertEqual(client.parse_answer(f"<tool_call>\n{xml}\n \n</tool_call>", tokenizer, tools), arguments)
+        with self.assertRaisesRegex(client.OutputError, "工具调用缺少结束标记"):
+            client.parse_answer(f"<tool_call>\n{xml}", tokenizer, tools)
+
     def test_local_client_recovers_malformed_native_call_through_stdio(self):
         spec = importlib.util.spec_from_file_location("mlx_comparison", ROOT / "tools/mlx-comparison-client.py")
         client = importlib.util.module_from_spec(spec)
@@ -187,13 +200,15 @@ class ComparisonTests(unittest.TestCase):
                        "input": {key: fixed[key] for key in ("work_ref", "baseline")}}
             followup = {"action": "hetu.collaboration.inspect", "input": {"action": "hetu.work_changes.preview"}}
             native = json.dumps({"name": "hetu_call_action", "arguments": request})
-            malformed = json.dumps({"name": "hetu_call_action", "arguments": followup})[:-1]
-            malformed_native = f"<tool_call>{malformed}</tool_call>"
-            malformed_plain = json.dumps(followup)[:-1]
-            responses = iter([f"<tool_call>{native[:-1]}</tool_call>", malformed_native, malformed_plain,
-                              json.dumps(followup), '{"done":"已读回"}'])
+            valid_followup = json.dumps({"name": "hetu_call_action", "arguments": followup})
+            invalid_shape = json.dumps({"name": "hetu_call_action", "arguments": {**request, "input": []}})
+            malformed_native = f"<tool_call>{valid_followup[:-1]}</tool_call>"
+            responses = iter([f"<tool_call>{invalid_shape}</tool_call>", f"<tool_call>{native[:-1]}</tool_call>",
+                              malformed_native, f"<tool_call>{valid_followup}</tool_call>", '{"done":"已读回"}'])
+            finish_reasons = iter(["stop", "stop", "length", "stop", "stop"])
             mlx = SimpleNamespace(load=lambda _: (object(), tokenizer), stream_generate=lambda *args, **kwargs: [
-                SimpleNamespace(text=next(responses), prompt_tokens=10, generation_tokens=5)])
+                SimpleNamespace(text=next(responses), prompt_tokens=10, generation_tokens=5,
+                                finish_reason=next(finish_reasons))])
             record = directory / "record"
             recorder = [sys.executable, str(ROOT / "tools/evaluate-machine-task.py"),
                         "--cli", str(ROOT / "target/debug/hetu"), "--mcp", str(ROOT / "target/debug/hetu-mcp"),
@@ -207,12 +222,15 @@ class ComparisonTests(unittest.TestCase):
                   patch.object(sys, "stdout", output)):
                 client.run(SimpleNamespace(model="fixture", directory=directory, recorder=json.dumps(recorder),
                                            system_prompt="读取作品固定状态。"))
-            self.assertTrue(prompts[0][1] and prompts[1][1])
-            native_history = prompts[1][0]
+            self.assertTrue(prompts[0][1] and prompts[1][1] and prompts[2][1])
+            shape_retry = prompts[1][0][-1]["content"]
+            self.assertIn(client.rejected_output_excerpt(f"<tool_call>{invalid_shape}</tool_call>"), shape_retry)
+            self.assertIn("继续使用当前原生工具格式", shape_retry)
+            native_history = prompts[2][0]
             self.assertEqual(native_history[-1]["role"], "tool")
             returned = native_history[-1]["content"]
             self.assertEqual(json.loads(returned)["status"], "succeeded")
-            retry_messages, retry_tools = prompts[2]
+            retry_messages, retry_tools = prompts[3]
             self.assertIsNone(retry_tools)
             self.assertIn("hetu_call_action", retry_messages[0]["content"])
             self.assertEqual(json.loads(retry_messages[-2]["content"]), request)
@@ -223,11 +241,7 @@ class ComparisonTests(unittest.TestCase):
             self.assertIn(client.rejected_output_excerpt(malformed_native), retry)
             self.assertNotIn("<tool_call>", retry)
             self.assertIn("直接输出一个普通 JSON 对象", retry)
-            self.assertIsNone(prompts[3][1])
-            second_retry = prompts[3][0][-1]["content"]
-            self.assertRegex(second_retry, r"响应 JSON 第 1 行第 \d+ 列")
-            self.assertIn(client.rejected_output_excerpt(malformed_plain), second_retry)
-            self.assertNotIn(client.rejected_output_excerpt(malformed_native), second_retry)
+            self.assertNotIn(client.rejected_output_excerpt(f"<tool_call>{invalid_shape}</tool_call>"), retry)
             self.assertIsNone(prompts[4][1])
             self.assertEqual(json.loads(prompts[4][0][-2]["content"]), followup)
             self.assertNotIn("上一条输出无法执行", prompts[4][0][-3]["content"])
@@ -239,6 +253,16 @@ class ComparisonTests(unittest.TestCase):
             receipt = json.loads(output.getvalue().splitlines()[-1])
             self.assertEqual((receipt["generation_end"], receipt["invalid_model_outputs"]), ("done", 2))
             self.assertEqual(receipt["recovered_read_requests"], 1)
+            messages = output.getvalue().splitlines()
+            diagnostics = [{"turn": 1, "category": "invalid_request_shape", "length_limited": False},
+                           {"turn": 3, "category": "invalid_tool_json", "length_limited": True}]
+            runner = load_runner()
+            partial = runner.read_client_stream(io.BytesIO("\n".join(messages[:-1]).encode()))
+            self.assertEqual(partial["output_diagnostics"], diagnostics)
+            self.assertFalse(partial["session_verified"])
+            complete = runner.read_client_stream(io.BytesIO(output.getvalue().encode()))
+            self.assertEqual(complete["output_diagnostics"], diagnostics)
+            self.assertTrue(complete["session_verified"])
             long_excerpt = client.rejected_output_excerpt("开头" + "中" * 3000 + "</think>结尾")
             self.assertLess(len(long_excerpt), 1700)
             self.assertNotIn("</think>", long_excerpt)

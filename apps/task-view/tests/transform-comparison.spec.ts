@@ -281,6 +281,15 @@ test("真实视听插件区分两条路径的合法候选和目标命中", async
       const [tool] = (await client.listTools()).tools;
       const actions = (tool.inputSchema.properties?.action as { enum: string[] }).enum;
       expect(actions.includes("hetu.work_changes.calculate")).toBe(arm === "transform");
+      expect(tool.description).toContain("plugin_read_request");
+      if (arm === "transform") {
+        expect(tool.description).toContain("把自行编写的 Rhai 源码填入 input.method.source");
+        expect(tool.description).toContain("试算成功后，原样调用计算回包中的 candidate_request");
+        expect(tool.description).not.toContain("调用插件能力回包中的 candidate_request");
+      } else {
+        expect(tool.description).toContain("调用插件能力回包中的 candidate_request");
+        expect(tool.description).not.toContain("trial_request");
+      }
       let attemptedCalls = 0;
       const call = async (action: string, input: object, view?: object) => {
         const event = attemptedCalls++;

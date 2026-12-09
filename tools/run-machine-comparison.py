@@ -42,6 +42,10 @@ SYSTEM_PROMPT = (
 EFFORT = "medium"
 CLIENT_TOKEN_FIELDS = ("input_tokens", "cache_read_input_tokens", "cache_creation_input_tokens", "output_tokens")
 CLIENT_GENERATION_FIELDS = ("generation_end", "invalid_model_outputs", "recovered_read_requests")
+OUTPUT_ERROR_CATEGORIES = {
+    "unclosed_tool_call", "multiple_tool_calls", "invalid_tool_json", "invalid_tool_call",
+    "unexpected_tool", "invalid_response_json", "invalid_request_shape",
+}
 
 
 class CoreError(ValueError):
@@ -59,6 +63,7 @@ def read_client_stream(stream):
     tool_calls = set()
     tool_ids = set()
     results = []
+    output_diagnostics = []
     errors = 0
     for line in stream:
         digest.update(line)
@@ -89,6 +94,12 @@ def read_client_stream(stream):
                 tool_ids.add(part["id"])
         if event.get("type") == "result":
             results.append(event)
+        if event.get("type") == "output_diagnostic" and len(output_diagnostics) < 3:
+            category = event.get("category")
+            if (isinstance(category, str) and category in OUTPUT_ERROR_CATEGORIES
+                    and type(event.get("turn")) is int and event["turn"] > 0
+                    and type(event.get("length_limited")) is bool):
+                output_diagnostics.append({key: event[key] for key in ("turn", "category", "length_limited")})
     launch = initialized[0] if len(initialized) == 1 else {}
     result = results[0] if len(results) == 1 else {}
     servers = launch.get("mcp_servers", [])
@@ -118,6 +129,7 @@ def read_client_stream(stream):
             "total_cost_usd", "usage", "modelUsage",
         )},
         **{key: result[key] for key in CLIENT_GENERATION_FIELDS if key in result},
+        **({"output_diagnostics": output_diagnostics} if output_diagnostics else {}),
         "session_verified": isinstance(session_id, str) and bool(session_id) and session_id == result.get("session_id"),
     }
 
