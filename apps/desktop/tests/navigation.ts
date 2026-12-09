@@ -82,7 +82,7 @@ export async function observeApplicationShutdown(application:ElectronApplication
 }
 
 /** 走作者关闭窗口的路径，保留恢复稿落盘期间的调试连接。 */
-export async function closeApplication(application: ElectronApplication, via: "window" | "app" = "app") {
+export async function closeApplication(application: ElectronApplication, via: "window" | "app" = "app", native = false) {
   const child = application.process();
   const confirmExit = async () => {
     await expect.poll(() => child.exitCode, { timeout: 30000 }).toBe(0);
@@ -121,7 +121,7 @@ export async function closeApplication(application: ElectronApplication, via: "w
   },2500):undefined;
   let requestError:unknown;
   let nativeState:unknown;
-  if(process.env.HETU_TEST_NATIVE_CLOSE==="1"){
+  if((native && process.platform === "darwin") || process.env.HETU_TEST_NATIVE_CLOSE==="1"){
     if(process.platform!=="darwin"||!Number.isSafeInteger(child.pid)||child.pid!<2)throw Error("原生窗口关闭专项需要macOS及确切的隔离应用PID。");
     const title=await application.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows().find(window=>!window.webContents.getURL().includes("?view=settings"))?.getTitle());
     nativeState={via,pid:child.pid,main_window:title};

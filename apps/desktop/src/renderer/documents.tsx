@@ -559,6 +559,8 @@ function CurrentDocuments({ work, documentId, notify, ai, reviewTask,host }: Sur
       scenes: scenes.map((scene,index)=>({number:String(scene.number??index+1),title:displayedContent.slice(scene.textFrom,scene.textTo).trim(),open:()=>jumpScene(scene.from)})),
       readOnly: !!reference,
       dirty: !reference && (content !== selected.content || !!pending.current),
+      hasUnsavedChanges: () => !!current.current &&
+        (saving.current || !!pending.current || text.current !== current.current.content),
       busy, composing,
       save,
       preserve:async()=>{if(current.current && (pending.current || text.current !== current.current.content))

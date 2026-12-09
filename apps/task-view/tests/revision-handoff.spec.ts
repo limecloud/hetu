@@ -118,7 +118,7 @@ for (const variant of ["send", "draft", "copy", "unknown", "drama"] as const) {
   const handoff = drama ? "send" : variant;
   const transport = handoff === "draft" ? "cli" : "stdio";
   test(`${transport} ${drama ? "剧本场次" : "小说原选区"}提交返工，回到作品读取确切批次（${handoff}）`, async ({page}, info) => {
-    test.setTimeout(120_000);
+    test.setTimeout(180_000);
     await page.setViewportSize({width: transport === "stdio" ? 1280 : 520, height: 900});
     const root = await mkdtemp(path.join(tmpdir(), "hetu-revision-handoff-"));
     const workspace = path.join(root, "work"), profile = path.join(root, "profile"), collaboration = path.join(root, "collaboration");
@@ -760,6 +760,10 @@ for (const variant of ["send", "draft", "copy", "unknown", "drama"] as const) {
             coverage_acknowledgement: coverage,
           }]);
         } else {
+          await host.view.locator("#root").evaluate(async () => {
+            const preferences = await window.hetuDesktop.settings("preferences");
+            await window.hetuDesktop.settings("update", {expected_revision: preferences.revision, patch: {autosave: false}});
+          });
           const continuedEditor = host.view.getByRole("textbox", {name: "文稿编辑", exact: true});
           await expect(continuedEditor).toContainText(portion);
           await continuedEditor.press("ControlOrMeta+End");

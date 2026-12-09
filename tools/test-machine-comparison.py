@@ -123,9 +123,19 @@ class ComparisonTests(unittest.TestCase):
         call = f"<tool_call>{payload}</tool_call>"
         self.assertEqual(client.parse_answer(call, tokenizer, tools), arguments)
         self.assertEqual(client.parse_answer(json.dumps(arguments), tokenizer, []), arguments)
-        self.assertIsNone(client.parse_answer(call + call, tokenizer, tools))
-        self.assertIsNone(client.parse_answer(call.replace("hetu_call_action", "other_tool"), tokenizer, tools))
-        self.assertIsNone(client.parse_answer(call.removesuffix("</tool_call>"), tokenizer, tools))
+        for invalid, reason in [
+            (call + call, "一次只能发出一个工具调用"),
+            (call.replace("hetu_call_action", "other_tool"), "工具名与目录不符"),
+            (call.removesuffix("</tool_call>"), "工具调用缺少结束标记"),
+            (f"<tool_call>{payload[:-1]}</tool_call>", r"工具参数 JSON 第 1 行第 \d+ 列"),
+            ('{"action":"read","input":[]}', "工具参数须包含字符串 action 和对象 input"),
+        ]:
+            with self.subTest(reason=reason), self.assertRaisesRegex(ValueError, reason):
+                client.parse_answer(invalid, tokenizer, tools)
+        literal = {"action": "trial", "input": {"source": 'let marker = "</think>";'}}
+        self.assertEqual(client.parse_answer(json.dumps(literal), tokenizer, []), literal)
+        call = "<tool_call>" + json.dumps({"name": "hetu_call_action", "arguments": literal}) + "</tool_call>"
+        self.assertEqual(client.parse_answer("先检查原引用</think> " + call, tokenizer, tools), literal)
 
     def test_discovery_records_the_requested_result_view(self):
         with tempfile.TemporaryDirectory(prefix="hetu-discovery-test-") as temporary:

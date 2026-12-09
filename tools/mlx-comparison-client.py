@@ -18,39 +18,44 @@ def emit(value):
 
 
 def parse_answer(text, tokenizer, tools):
-    if tokenizer.think_end:
-        text = text.rsplit(tokenizer.think_end, 1)[-1]
     text = text.strip()
+    if tokenizer.think_end and not text.startswith(("{", "```json", tokenizer.tool_call_start or "<tool_call>")):
+        # 思考结束标记也可能是原文或脚本的一部分。
+        text = text.split(tokenizer.think_end, 1)[-1].strip()
     if tools and tokenizer.tool_call_start in text:
         call = text.split(tokenizer.tool_call_start, 1)[1]
         body, end, remaining = call.partition(tokenizer.tool_call_end)
-        if not end or tokenizer.tool_call_start in remaining:
-            return None
+        if not end:
+            raise ValueError("工具调用缺少结束标记")
+        if tokenizer.tool_call_start in remaining:
+            raise ValueError("一次只能发出一个工具调用")
         try:
             request = tokenizer.tool_parser(body, tools)
+        except json.JSONDecodeError as error:
+            raise ValueError(f"工具参数 JSON 第 {error.lineno} 行第 {error.colno} 列无法解析，请检查该处括号和分隔符") from None
         except (ValueError, KeyError, TypeError):
-            return None
+            raise ValueError("工具调用无法解析，请按照当前工具模板核对函数和参数") from None
         if not isinstance(request, dict) or request.get("name") != tools[0]["function"]["name"]:
-            return None
+            raise ValueError("工具名与目录不符")
         return validate_answer(request.get("arguments"))
     if text.startswith("```json\n") and text.endswith("```"):
         text = text[8:-3]
     try:
-        return validate_answer(json.loads(text))
-    except ValueError:
-        return None
+        answer = json.loads(text)
+    except json.JSONDecodeError as error:
+        raise ValueError(f"响应 JSON 第 {error.lineno} 行第 {error.colno} 列无法解析，请检查该处括号和分隔符") from None
+    return validate_answer(answer)
 
 
 def validate_answer(answer):
-    if not isinstance(answer, dict):
-        return None
-    if set(answer) == {"done"} and isinstance(answer["done"], str):
-        return answer
-    if set(answer) <= {"action", "input", "view"} and isinstance(answer.get("input"), dict) and isinstance(answer.get("action"), str):
-        # 未公布的动作同样交给记录器，保留模型选路失败的证据。
-        if "view" not in answer or isinstance(answer["view"], dict):
+    if isinstance(answer, dict):
+        if set(answer) == {"done"} and isinstance(answer["done"], str):
             return answer
-    return None
+        if (set(answer) <= {"action", "input", "view"} and isinstance(answer.get("action"), str)
+                and isinstance(answer.get("input"), dict) and isinstance(answer.get("view", {}), dict)):
+            # 未公布的动作同样交给记录器，保留模型选路失败的证据。
+            return answer
+    raise ValueError("工具参数须包含字符串 action 和对象 input，可选对象 view")
 
 
 def run(args):
@@ -114,13 +119,16 @@ def run(args):
             response = "".join(chunk.text for chunk in chunks)
             input_tokens += chunks[-1].prompt_tokens
             output_tokens += chunks[-1].generation_tokens
-            answer = parse_answer(response, tokenizer, native_tools)
-            if answer is None:
+            try:
+                answer = parse_answer(response, tokenizer, native_tools)
+            except ValueError as error:
                 invalid += 1
                 if invalid == 3:
                     end_reason = "invalid_output"
                     break
-                messages.append({"role": "user", "content": '上一条输出无法解析。请发出一次工具调用或以 {"done":"说明"} 完成。'})
+                messages.append({"role": "user", "content":
+                    f"上一条输出无法执行。{error}。"
+                    '请发出一次完整工具调用，或以 {"done":"说明"} 完成。'})
                 continue
             if "done" in answer:
                 end_reason = "done"

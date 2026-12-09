@@ -19,6 +19,7 @@ export interface DocumentTools {
   readOnly?: boolean;
   readOnlyLabel?: string;
   dirty: boolean;
+  hasUnsavedChanges?: () => boolean;
   busy: boolean;
   composing?: boolean;
   save: () => void | Promise<void>;

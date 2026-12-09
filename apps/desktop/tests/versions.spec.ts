@@ -137,7 +137,7 @@ test("CLI准备独立文稿快照、Electron审阅批准、无窗口提交及真
     const capturedDraft=await captureAgentDraft(app!,page!);
     await page!.getByRole("button", { name: "让 AI 接续此版本", exact: true }).click();
     await expect.poll(capturedDraft).toContain(id);
-    await closeApplication(app!); app = undefined;
+    await closeApplication(app!, "app", true); app = undefined;
     const dir = path.join(profile, "version-decisions"), file = path.join(dir, (await readdir(dir))[0]);
     const recovery = JSON.parse(await readFile(file, "utf8"));
     await writeFile(file, JSON.stringify({ ...recovery, status: "pending" }));
@@ -170,5 +170,5 @@ test("CLI准备独立文稿快照、Electron审阅批准、无窗口提交及真
     const current = data(await page!.evaluate((doc) => (window as any).hetuDesktop.read("hetu.documents.get", { document_id: doc }), context.document.document_id));
     expect(current.content).toContain("灯塔在黎明前亮起");
     await page!.screenshot({ path: info.outputPath("electron-versions.png") });
-  } finally { await client?.close(); if (app) await closeApplication(app); }
+  } finally { await client?.close(); if (app) await closeApplication(app, "app", true); }
 });

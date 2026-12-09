@@ -410,7 +410,18 @@ export function AgentContent({work,snapshot,sessionTitle,children,notify,reviewT
     const element=panel.current,complete=closeResult.current,beforeClose=beforeTabClose.current;
     const valid=()=>element?.isConnected&&element===panel.current&&currentScope.current===closedKey&&closeResult.current===complete;
     try{
-      for(const key of closingDocuments){if(!valid())return;if(!dirty.current.get(key))continue;const current=tools.current.get(key);if(!current)throw Error("请先重新显示文稿，再处理未保存修改。");if(current.composing)throw Error("请先完成正文输入。");if(save){await current.save();if(dirty.current.get(key))throw Error("修改尚未保存，文稿标签和恢复稿已保留。");}else await current.preserve?.();}
+      for(const key of closingDocuments){
+        if(!valid())return;
+        if(!dirty.current.get(key))continue;
+        const current=tools.current.get(key);
+        if(!current)throw Error("请先重新显示文稿，再处理未保存修改。");
+        if(current.composing)throw Error("请先完成正文输入。");
+        if(save){
+          await current.save();
+          if(current.hasUnsavedChanges?.()??dirty.current.get(key))
+            throw Error("修改尚未保存，文稿标签和恢复稿已保留。");
+        }else await current.preserve?.();
+      }
       if(!valid())return;
       if(beforeClose&&!await beforeClose()){if(valid())cancelClose();return;}
       if(!valid())return;

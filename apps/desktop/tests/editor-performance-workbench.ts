@@ -54,26 +54,28 @@ export async function measureEditorInput(page: Page, view: Page | FrameLocator, 
   await documentAction(view, "编辑");
   await editor.press(process.platform === "darwin" ? "Meta+ArrowDown" : "Control+End");
   const samplesPerGroup = 35;
-  // 等待浏览器内完成的样本，避免在两帧之间轮询 DOM。
-  const timings = await editor.evaluateHandle((node, count) => {
-    const resolveSamples: ((elapsed: number) => void)[] = [];
-    const samples = Array.from({length: count}, () => new Promise<number>(resolve => {
-      resolveSamples.push(resolve);
-    }));
+  const notifySample = "hetuEditorInputSample";
+  const resolveSamples: ((elapsed: number) => void)[] = [];
+  const timings = Array.from({length: 3 * samplesPerGroup}, () => new Promise<number>(resolve => {
+    resolveSamples.push(resolve);
+  }));
+  await page.exposeFunction(notifySample, (index: number, elapsed: number) => resolveSamples[index]?.(elapsed));
+  // 由浏览器在两帧结束后报告样本，测量期间无需发出额外调试请求。
+  await editor.evaluate((node, callback) => {
     let next = 0;
     node.addEventListener("beforeinput", () => {
-      const resolve = resolveSamples[next++];
+      const index = next++;
       const started = performance.now();
-      requestAnimationFrame(() => requestAnimationFrame(() => resolve(performance.now() - started)));
+      const report = (window as unknown as Record<string, (index: number, elapsed: number) => void>)[callback];
+      requestAnimationFrame(() => requestAnimationFrame(() => report(index, performance.now() - started)));
     });
-    return samples;
-  }, 3 * samplesPerGroup);
+  }, notifySample);
   const warmup = 5;
   const sampleInput = async (group: number) => {
     const samples: number[] = [];
     for (let index = 0; index < samplesPerGroup; index++) {
       await page.keyboard.insertText("续");
-      samples.push(await timings.evaluate((items, sample) => items[sample], group * samplesPerGroup + index));
+      samples.push(await timings[group * samplesPerGroup + index]);
     }
     const sorted = samples.slice(warmup).sort((left, right) => left - right);
     const percentile = (fraction: number) => sorted[Math.ceil(sorted.length * fraction) - 1];
@@ -89,7 +91,6 @@ export async function measureEditorInput(page: Page, view: Page | FrameLocator, 
   await editor.press("Escape");
   await editor.focus();
   const styled = await sampleInput(2);
-  await timings.dispose();
   return {
     platform: process.platform, os_release: release(), arch: process.arch, cpu: cpus()[0]?.model,
     logical_cpus: cpus().length, memory_bytes: totalmem(), viewport, han_characters: 100000,

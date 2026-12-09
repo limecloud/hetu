@@ -45,6 +45,7 @@ test("文稿在原会话标签直接编辑，切换保留撤销与草稿，关�
   await directory.getByRole("button",{name:"第一章 灯塔",exact:true}).click();await expect(document.getByRole("button",{name:"恢复编辑",exact:true})).toBeVisible();
   await document.getByRole("button",{name:"恢复编辑",exact:true}).click();await expect(editor).toContainText("关闭时保留的恢复稿。");
   await r.page.getByRole("button",{name:"关闭预览 第一章 灯塔 *",exact:true}).click();await close.getByRole("button",{name:"保存并关闭",exact:true}).click();await expect(close).toHaveCount(0);
+  expect((await call("hetu.documents.get",{document_id:original.document.document_id})).content).toContain("关闭时保留的恢复稿。");
   await r.page.getByRole("button",{name:"新建会话",exact:true}).click();await createExecutionChat(r.page,"kilo");
   const input=r.page.getByRole("textbox",{name:"发送给 Agent",exact:true});await input.fill("保留的会话草稿");await input.blur();
   const before=await r.page.evaluate(()=>window.hetuDesktop.agentSession("get")),wire=await readFile(r.wire,"utf8");

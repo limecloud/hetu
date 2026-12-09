@@ -343,6 +343,8 @@ test.describe("新版模型选项",()=>{
     expect(calls()).toHaveLength(0);
     await page.mouse.up();
     await expect.poll(()=>session.snapshot().reasoning_effort).toBe("xhigh");
+    await expect(trigger).toBeEnabled();
+    await expect(slider).toBeEnabled();
     await slider.press("ArrowLeft");
     await expect.poll(()=>session.snapshot().reasoning_effort).toBe("high");
     let releaseReceipt!:()=>void;
@@ -661,6 +663,7 @@ test.describe("Codex 子代理列表", () => {
     await expect.poll(()=>transcript.evaluate(node=>node.scrollHeight-node.clientHeight)).toBeGreaterThan(48);
     await transcript.evaluate(node=>{node.scrollTop=0;});
     await expect.poll(()=>transcript.evaluate(node=>node.scrollTop)).toBe(0);
+    await transcript.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
     await atomicJson(control,{action:"worker-events",events:[message("new-message","最新记录")]});
     const latest=page.getByRole("button",{name:/回到最新/});
     await expect(latest).toBeVisible();

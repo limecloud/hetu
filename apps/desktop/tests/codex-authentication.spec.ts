@@ -73,7 +73,7 @@ test("登录前保留草稿，原生登录接续原会话，账号或渠道变�
    await expect.poll(async()=>(await get()).authentication?.state).toBe(authentication);
    if(authentication!=="ready")await expect(page.getByRole("button",{name:"重新连接",exact:true})).toBeEnabled();
   };
-  await setIdentity({...identity,account:{...identity.account,userId:"qa-other"}});await expect.poll(async()=>(await get()).authentication?.state).toBe("changed");await expect(page.getByRole("button",{name:"发送",exact:true})).toBeDisabled();
+  await setIdentity({...identity,account:{...identity.account,userId:"qa-other"}});await expect.poll(async()=>(await get()).authentication?.state).toBe("changed");await expect(page.getByRole("button",{name:/^(发送|连接后发送)$/})).toBeDisabled();
   await page.screenshot({path:info.outputPath("identity-changed.png")});
   expect((await get()).generation).toBeGreaterThan(connected.generation!);expect((await get()).thread_id).toBe(connected.thread_id);
   await app.evaluate(()=>(globalThis as any).holdNextReconnect=true);

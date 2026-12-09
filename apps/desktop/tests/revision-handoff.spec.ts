@@ -37,6 +37,8 @@ for (const transport of ["MCP", "CLI"] as const) {
       await page.getByRole("button", {name: "打开作品 默认小说", exact: true}).click();
       await openDirectory(page);
       await page.getByRole("button", {name: title, exact: true}).click();
+      const backdrop = page.getByRole("button", {name: "关闭会话导航", exact: true});
+      if (await backdrop.isVisible()) await backdrop.click();
     };
 
     const author = await AppServer.open(machineBinary("hetu-app-server"), workspace);

@@ -108,7 +108,7 @@ export function VideoReview({ work, notify, ai, videoResult }: SurfaceContext) {
   }, [episode, reload, work]);
   useEffect(() => {
     let current = true;
-    setView(undefined); setPrevious(undefined); setFeedback([]); setFeedbackCursor(undefined); setJournal(undefined); setNeedsRecovery(false); setComment(""); setError(""); setMediaError(""); setPosition(0);
+    setView(undefined); setPrevious(undefined); setFeedback([]); setFeedbackCursor(undefined); setJournal(undefined); setNeedsRecovery(false); setComment(""); setMediaError(""); setPosition(0);
     if (!selected) { setMediaLoading(false); return; }
     setMediaLoading(true);
     Promise.all([desktop.video("media", { media_ref: selected }), desktop.video("feedback", { media_ref: selected }), desktop.video("draft", { media_ref: selected }), desktop.video("journal")]).then(([value, notes, draft, operation]) => {
@@ -169,6 +169,7 @@ export function VideoReview({ work, notify, ai, videoResult }: SurfaceContext) {
     fn();
   }
   function selectMedia(media_ref: MediaRef | undefined) {
+    setError("");
     requested.current = media_ref ? {video_episode_id: episode, media_ref} : undefined;
     setSelected(media_ref);
   }
