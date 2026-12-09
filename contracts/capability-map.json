@@ -3,12 +3,12 @@
   "generated_by": "tools/sync-capability-map.py",
   "meaning": "source_wired仅表示源码合同和入口已连线；不证明安装、运行、跨平台或端到端通过。执行时先inspect实际能力。",
   "sources": {
-    "contracts/actions.json": "dcd6071213e095ebfdd21c87909d6562fe074cf40424ca134b0eff0d2769d72c",
+    "contracts/actions.json": "27fb329fc2db19c56571d8898d31ac11ae05c0ddaddbd30db3d50b1f9863945d",
     "contracts/schemas/media.schema.json": "3ecbabf480a91b8c8d82e6f1b8470c8fb4edb3d29f53129270b31eca8c9812a2",
     "contracts/schemas/resources.schema.json": "ea241711c67db552d493e0e3527b15cbf0efeec56281eef720ee1c7c27e34644",
     "contracts/schemas/video-review.schema.json": "25cb6701589dc99bd4a1ba188bb32e9cb5a91f205b13479b263734c102daa54a",
     "contracts/schemas/work-changes.schema.json": "8453024d48627fbd348afa676493a54c8136a4d92d9cc23d250c29eda182c0c8",
-    "contracts/tools/catalog.json": "a1100dc64123b433d7dd69019d245264abab3027be25db639ef5cbaf90066dd6",
+    "contracts/tools/catalog.json": "a38ee98855003c3fd8c506c7e85a386f5869e6a54e30dcaf699e6dd34a01e13a",
     "core/src/application/agent_operations.rs": "5dab14eb84e255561dc58f7d97729cc455f6dd6c050e409a798296aebecf650a",
     "core/src/application/asset_uploads.rs": "fc9e6ee82fb48768356d3d679d4c424419c8dfe3bd837d803370453b23fd3db6",
     "core/src/application/creative_tasks.rs": "4c58efd1d45ef66e06b192a5472adce23931178b0be4399964528bfca3dd2e02",
@@ -12574,7 +12574,7 @@
     },
     {
       "action": "hetu.plugins.capabilities",
-      "purpose": "发现当前已启用河图插件的公开动作与实时Schema",
+      "purpose": "发现当前已启用河图插件的公开动作与实时Schema，支持按专业动作ID读取单条声明",
       "group": "插件安装与生命周期",
       "effect": "read",
       "routes": [
@@ -12603,6 +12603,12 @@
           "package_sha256": {
             "type": "string",
             "pattern": "^[0-9a-f]{64}$"
+          },
+          "action_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "仅返回此确切ID的专业后端动作声明，保留完整能力目录的摘要"
           },
           "plugin_id": {
             "type": "string",

@@ -1614,7 +1614,7 @@ CLI、MCP、MCP Apps、本地页面和原生端共用上述用例；Apps只在�
 
 | 动作 | 固定输入 | 结果与恢复 |
 | --- | --- | --- |
-| `hetu.plugins.capabilities` | management_ref、work_ref、plugin_id、package_sha256 | 活动包专业动作、扩展数据动作、core_actions及capabilities_sha256；无插件grant |
+| `hetu.plugins.capabilities` | management_ref、work_ref、plugin_id、package_sha256，可选 `action_id` | 活动包的当前能力目录及 `capabilities_sha256`。指定 `action_id` 时返回同一目录的完整专业后端动作声明，未知 ID 返回 `hetu.capability_unavailable` |
 | `hetu.plugins.invoke` | 上述引用、能力摘要、action与arguments | 沿原客户端身份执行；Core原键与recover_action恢复 |
 | `hetu.novels.snapshot` | work_ref、可选revision | 正式目录、固定正文来源及实际字数；无GUI依赖 |
 | `hetu.documents.rename` | document_id、base_revision_id、title、operation_key | 当前修订CAS、相同正文内容的新修订；重放原回执 |
@@ -1629,6 +1629,8 @@ CLI、MCP、MCP Apps、本地页面和原生端共用上述用例；Apps只在�
 插件调用在专业动作分派前因活动包、能力摘要、动作声明或专业输入Schema不符而拒绝时，返回 `hetu.plugin_operation_failed` 及确切原因；动作开始后的进程异常、超时和回执丢失仍为 `hetu.outcome_unknown`，沿原键恢复。跨进程判定及不接受插件自报未执行的边界见[发现合同](plugin/21-核心格式与动态能力发现.md#调用前拒绝与结果未知)。
 
 专业输入缺必填字段时，宿主可在拒绝消息中指出声明中的字段名。消息仅包含受长度和字符限制的合同字段名，调用方可按当前动作 Schema 补齐输入后重试。
+
+已知专业后端动作 ID 时可在原作品和包绑定上直接传 `action_id`。回包的 `action.input_schema` 来自当前完整目录，沿回包的能力摘要准备调用。声明过大时按标准结果投影续读 `/action/input_schema`。查询沿原授权校验，包更新或停用后旧绑定失败。
 
 ## 固定媒体的插件公共读取
 

@@ -19,8 +19,8 @@ from itertools import combinations
 from statistics import median
 
 from machine_comparison_results import (
-    VIDEO_CANDIDATE, VIDEO_CAPABILITIES, child_object, comparison_actions, comparison_read_request, comparison_refusal,
-    summarize_fixed_comparison,
+    COMPARISON_PUBLIC_READS, VIDEO_CANDIDATE, VIDEO_CAPABILITIES, child_object, comparison_actions,
+    comparison_read_request, comparison_refusal, summarize_fixed_comparison,
 )
 
 
@@ -35,7 +35,7 @@ PUBLIC_FIELDS = (
 )
 SYSTEM_PROMPT = (
     "按用户给出的固定任务准备候选。先将任务的 read_request 原样交给 hetu_call_action 读取状态。"
-    "若任务带 plugin_read_request，按原样查询插件目录。后续只使用工具目录允许的动作。"
+    "若任务带 plugin_read_request，按原样读取插件能力。后续只使用工具目录允许的动作。"
     "再发现本次允许的动作与参数，按实际状态准备并验证候选。"
     "可以根据真实工具结果修正。完成后概括结果，让使用者能够审阅。"
 )
@@ -619,9 +619,10 @@ def comparison_core(args, fixed, action, parameters):
     if fixed.get("comparison_kind") == "video_cut":
         env["HETU_PLUGIN_STATE_DIR"] = str(args.case_file.parent / "profile")
         env["HETU_LOCAL_SETTINGS_DIR"] = str(args.case_file.parent / "settings")
+    body = parameters if action in COMPARISON_PUBLIC_READS else {**parameters, "management_ref": fixed["management_ref"]}
     run = subprocess.run([args.cli, "--client", "codex", "--collaboration-dir", args.collaboration_dir,
                           "call", action, "--input", "-", "--json"],
-                         input=json.dumps({**parameters, "management_ref": fixed["management_ref"]}).encode(),
+                         input=json.dumps(body).encode(),
                          stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=60, env=env)
     reply = json.loads(run.stdout)
     if run.returncode != 0 or reply["status"] != "succeeded":
@@ -953,7 +954,20 @@ def main():
     if task.get("comparison_kind") == "video_cut":
         if not isinstance(task.get("plugin"), dict) or task["plugin"].get("work_ref") != task["work_ref"]:
             parser.error("视听对照须提供与作品绑定的插件引用")
-        task["plugin_read_request"] = comparison_read_request(task, VIDEO_CAPABILITIES)
+        try:
+            catalog = comparison_core(args, fixed, "hetu.collaboration.inspect", {
+                "action": VIDEO_CAPABILITIES, "include_schema": True, "limit": 1,
+            })
+            [capabilities] = catalog["actions"]
+            if capabilities["name"] != VIDEO_CAPABILITIES:
+                raise ValueError("插件能力动作不符。")
+            properties = capabilities["input_schema"]["properties"]
+        except (KeyError, OSError, ValueError, subprocess.SubprocessError):
+            parser.exit(2, "无法读取当前 CLI 的插件发现 Schema。\n")
+        request = comparison_read_request(task, VIDEO_CAPABILITIES)
+        if "action_id" in properties:
+            request = {**request, "input": {**request["input"], "action_id": "put_edit"}}
+        task["plugin_read_request"] = request
     prompt = json.dumps(task, ensure_ascii=False, sort_keys=True).encode()
     variants = PATH_VARIANTS
     prompts = dict.fromkeys(variants, prompt)

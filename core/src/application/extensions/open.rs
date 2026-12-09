@@ -51,12 +51,28 @@ impl Kernel {
                     "invalid_input", "结果投影只允许只读动作，不能重新执行写入。")?;
             }
         }
-        crate::plugin_settings::request_cancellable(
+        let result = crate::plugin_settings::request_cancellable(
             runtime.get("execution_binding").unwrap_or(&runtime["management_binding"])["client_adapter"].as_str().unwrap_or(""),
             action,
             &runtime,
             cancelled,
-        )
+        )?;
+        if action == "hetu.plugins.capabilities"
+            && let Some(id) = input["action_id"].as_str()
+        {
+            let descriptor = result["actions"]
+                .as_array()
+                .and_then(|actions| actions.iter().find(|item| item["id"] == id))
+                .ok_or_else(|| Error::new("hetu.capability_unavailable", "插件未声明该专业后端动作。"))?;
+            return Ok(json!({
+                "plugin_id": result["plugin_id"],
+                "package_sha256": result["package_sha256"],
+                "work_ref": result["work_ref"],
+                "capabilities_sha256": result["capabilities_sha256"],
+                "action": descriptor,
+            }));
+        }
+        Ok(result)
     }
 
     pub(crate) fn plugin_invocation_is_read(&self, input: &Value) -> Result<bool> {

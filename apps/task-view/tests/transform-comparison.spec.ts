@@ -28,10 +28,13 @@ function reviewCommands(directory: string, fixed: {management_ref: object}) {
     expect(reply.stdout).not.toContain("grant_id");
     return result;
   }
-  function call(action: string, input: object) {
-    const reply = spawnSync(cli, ["--client", "codex", "--collaboration-dir", collaboration,
+  function rawCall(action: string, input: object) {
+    return spawnSync(cli, ["--client", "codex", "--collaboration-dir", collaboration,
       "call", action, "--input", "-", "--json"], {env, encoding: "utf8", timeout: 30_000,
       input: JSON.stringify({...input, management_ref: fixed.management_ref})});
+  }
+  function call(action: string, input: object) {
+    const reply = rawCall(action, input);
     expect(reply.status, reply.stderr + reply.stdout).toBe(0);
     return JSON.parse(reply.stdout).data;
   }
@@ -43,7 +46,7 @@ function reviewCommands(directory: string, fixed: {management_ref: object}) {
       decision, authorization_note: "仅隔离测试中的审阅决定", operation_key: `fixture-${decision}-${proposal_id}`});
     return ref;
   }
-  return {run, output, call, decide};
+  return {run, output, call, rawCall, decide};
 }
 
 test("独立 Codex 客户端共用固定输入并记录两种预览", async () => {
@@ -257,6 +260,7 @@ test("真实视听插件区分两条路径的合法候选和目标命中", async
   expect(publicTask).not.toContain("expected_timeline");
   const stateInput = { work_ref: fixed.work_ref, baseline: fixed.baseline };
   const binding = { ...fixed.plugin, capabilities_sha256: fixed.capabilities_sha256 };
+  const reviews = reviewCommands(directory, fixed);
   const reports = [];
   let failedCalculationEvent: number | undefined;
   let revisedCandidateEvent: number | undefined;
@@ -319,6 +323,23 @@ test("真实视听插件区分两条路径的合法候选和目标命中", async
           brightness_percent: {type: "integer"}, saturation_percent: {type: "integer"},
         },
       }}}});
+      if (arm === "actions") {
+        const exactInput = {...fixed.plugin, action_id: "put_edit"};
+        const exact = await call("hetu.plugins.capabilities", exactInput);
+        expect(exact.status, JSON.stringify(exact.error)).toBe("succeeded");
+        const exactData = {...binding, action: putEditContract};
+        expect(exact.data).toMatchObject(exactData);
+        expect(exact.data.actions).toBeUndefined();
+        expect(reviews.call("hetu.plugins.capabilities", exactInput)).toEqual({...exactData,
+          management_ref: fixed.management_ref});
+        const missing = await call("hetu.plugins.capabilities", {...exactInput, action_id: "nonexistent_action"});
+        expect(missing.error.code).toBe("hetu.capability_unavailable");
+        const stalePackage = reviews.rawCall("hetu.plugins.capabilities", {...exactInput, package_sha256: "0".repeat(64)});
+        expect(JSON.parse(stalePackage.stdout).error.code).toBe("hetu.plugin_operation_failed");
+        const otherWork = {...fixed.work_ref, object_id: "video_00000000-0000-4000-8000-000000000000"};
+        const forbidden = reviews.rawCall("hetu.plugins.capabilities", {...exactInput, work_ref: otherWork});
+        expect(JSON.parse(forbidden.stdout).error.code).toBe("forbidden");
+      }
       const state = await call("hetu.work_changes.state", stateInput);
       expect(state.status, JSON.stringify(state.error)).toBe("succeeded");
       const project = state.data.state.plugin_objects[0];
@@ -456,7 +477,6 @@ test("真实视听插件区分两条路径的合法候选和目标命中", async
   }
   expect(reports[0].input_sha256).toBe(reports[1].input_sha256);
   expect(reports[0].goal_sha256).toBe(reports[1].goal_sha256);
-  const reviews = reviewCommands(directory, fixed);
   const actionsFile = path.join(directory, "actions", "evaluation.json");
   const transformFile = path.join(directory, "transform", "evaluation.json");
   const event = reports[1].first_matching_candidate.event;

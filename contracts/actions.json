@@ -9200,7 +9200,7 @@
     },
     {
       "name": "hetu.plugins.capabilities",
-      "purpose": "发现当前已启用河图插件的公开动作与实时Schema",
+      "purpose": "发现当前已启用河图插件的公开动作与实时Schema，支持按专业动作ID读取单条声明",
       "contract_revision": "1",
       "effect": "read",
       "author_only": false,
@@ -9214,6 +9214,12 @@
           "package_sha256": {
             "type": "string",
             "pattern": "^[0-9a-f]{64}$"
+          },
+          "action_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "仅返回此确切ID的专业后端动作声明，保留完整能力目录的摘要"
           },
           "plugin_id": {
             "type": "string",
