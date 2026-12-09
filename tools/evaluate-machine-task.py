@@ -443,9 +443,11 @@ def main():
                                 data["candidate_request"] = video_candidate_request(fixed, output)
                 provenance = raw.get("result", {}).get("_meta", {}).get("provenance")
                 if operation_key:
-                    receipt = child_object(child_object(result, "data"), "result") if result.get("status") == "succeeded" else result
+                    plugin_reply = result.get("status") == "succeeded"
+                    receipt = child_object(child_object(result, "data"), "result") if plugin_reply else result
+                    settled_statuses = {"succeeded", "blocked", "failed"} if plugin_reply else {"blocked"}
                     error = child_object(receipt, "error")
-                    if (receipt.get("status") in {"succeeded", "blocked"}
+                    if (receipt.get("status") in settled_statuses
                             and error.get("code") != "hetu.outcome_unknown"
                             and child_object(error, "resolution").get("kind") != "recover"):
                         report.pop("pending_operation")
