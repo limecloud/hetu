@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """离线验收对照编排、计数与真实 Core 回执。"""
 import argparse
+import fcntl
+import hashlib
 import importlib.util
 import json
 import os
@@ -9,7 +11,10 @@ import shlex
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
+from copy import deepcopy
+from types import SimpleNamespace
 from uuid import uuid4
 
 
@@ -37,6 +42,10 @@ def fixture_client(argv):
     tool = f"mcp__{name}__hetu_call_action"
     path = server["args"][server["args"].index("--comparison-path") + 1]
     mode = os.environ.get("HETU_TEST_COMPARISON_MODE", "normal")
+    if mode == "domain-method":
+        assert path == "actions"
+        assert "expected_preview_sha256" not in task and "management_ref" not in task
+        assert task.get("domain_method", DOMAIN_METHOD) == DOMAIN_METHOD
     session = uuid4().hex
 
     def emit(value):
@@ -44,6 +53,13 @@ def fixture_client(argv):
 
     emit({"type": "system", "subtype": "init", "session_id": session, "tools": [tool],
           "mcp_servers": [{"name": name, "status": "connected", "source": "test"}]})
+    if mode == "interrupt":
+        marker = Path(os.environ["HETU_TEST_COMPARISON_MARKERS"])
+        (marker / "started").write_text(session)
+        deadline = time.monotonic() + 15
+        while not (marker / "release").exists() and time.monotonic() < deadline:
+            time.sleep(0.02)
+        return 2
     calls = []
     if mode == "partial" and path == "actions":
         emit({"type": "result", "subtype": "error", "session_id": session, "is_error": True})
@@ -63,7 +79,7 @@ def fixture_client(argv):
 
             scope = {key: task[key] for key in ("work_ref", "baseline")}
             state = call("hetu.work_changes.state", scope)
-            if path == "actions":
+            if path == "actions" and (mode != "domain-method" or "domain_method" in task):
                 anchor, quote = "回港信物是", "青铜钥匙"
                 changes = []
                 for document in state["state"]["documents"]:
@@ -83,11 +99,151 @@ def fixture_client(argv):
     emit({"type": "assistant", "message": {"model": args.model, "content": calls}})
     emit({"type": "result", "subtype": "success", "session_id": session, "is_error": False,
           "total_cost_usd": 0.03 if path == "transform" else 0.02,
-          "usage": {"input_tokens": 10, "output_tokens": 5}})
+          "usage": {"input_tokens": 14 if "domain_method" in task else 10, "output_tokens": 5}})
     return 0
 
 
+DOMAIN_METHOD = "先分辨情节中承担相同作用的物品。保留仅作场景陈设的同名物品。\n"
+
+
 class ComparisonTests(unittest.TestCase):
+    def test_local_client_accepts_one_native_tool_call(self):
+        spec = importlib.util.spec_from_file_location("mlx_comparison", ROOT / "tools/mlx-comparison-client.py")
+        client = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(client)
+        tokenizer = SimpleNamespace(think_end="</think>", tool_call_start="<tool_call>",
+                                    tool_call_end="</tool_call>", tool_parser=lambda body, _: json.loads(body))
+        tools = [{"function": {"name": "hetu_call_action"}}]
+        arguments = {"action": "hetu.collaboration.inspect", "input": {"action": "hetu.work_changes.state"}}
+        payload = json.dumps({"name": "hetu_call_action", "arguments": arguments})
+        call = f"<tool_call>{payload}</tool_call>"
+        self.assertEqual(client.parse_answer(call, tokenizer, tools), arguments)
+        self.assertEqual(client.parse_answer(json.dumps(arguments), tokenizer, []), arguments)
+        self.assertIsNone(client.parse_answer(call + call, tokenizer, tools))
+        self.assertIsNone(client.parse_answer(call.replace("hetu_call_action", "other_tool"), tokenizer, tools))
+        self.assertIsNone(client.parse_answer(call.removesuffix("</tool_call>"), tokenizer, tools))
+
+    def test_discovery_records_the_requested_result_view(self):
+        with tempfile.TemporaryDirectory(prefix="hetu-discovery-test-") as temporary:
+            directory = Path(temporary)
+            case = directory / "case.json"
+            connection = directory / "connection"
+            with case.open("wb") as stream:
+                subprocess.run([ROOT / "target/debug/examples/baseline_fixture", directory / "work",
+                                connection, "--transform-comparison"], stdout=stream, check=True, timeout=30)
+            fixed = json.loads(case.read_bytes())
+            view = {"result_path": "/actions", "limit": 1}
+            arguments = {"action": "hetu.collaboration.inspect", "input": {
+                "action": "hetu.methods.read", "include_schema": True, "limit": 1}}
+            state = {"action": "hetu.work_changes.state",
+                     "input": {"work_ref": fixed["work_ref"], "baseline": fixed["baseline"]}}
+            messages = [
+                {"method": "tools/list", "params": {}},
+                {"method": "tools/call", "params": {"name": "hetu_call_action", "arguments": arguments}},
+                {"method": "tools/call", "params": {"name": "hetu_call_action", "arguments": {**arguments, "view": view}}},
+                {"method": "tools/call", "params": {"name": "hetu_call_action", "arguments": {**state, "input": {}}}},
+                {"method": "tools/call", "params": {"name": "hetu_call_action", "arguments": state}},
+            ]
+            requests = "".join(json.dumps({"jsonrpc": "2.0", "id": index, **request}) + "\n"
+                               for index, request in enumerate(messages, start=1))
+            root = directory / "record"
+            process = subprocess.run(
+                [sys.executable, ROOT / "tools/evaluate-machine-task.py",
+                 "--cli", ROOT / "target/debug/hetu", "--mcp", ROOT / "target/debug/hetu-mcp",
+                 "--collaboration-dir", connection, "--root", root, "--case", "novel", "--goal", fixed["goal"],
+                 "--comparison-input", case, "--comparison-path", "actions", "--comparison-stdio"],
+                input=requests, text=True, capture_output=True, check=True, timeout=30,
+            )
+            catalog, exact, projected, refused, recovered = (json.loads(line)["result"] for line in process.stdout.splitlines())
+            self.assertIn('"include_schema":true', catalog["tools"][0]["description"])
+            self.assertEqual(exact["structuredContent"]["data"]["actions"][0]["name"], "hetu.methods.read")
+            self.assertEqual(projected["structuredContent"]["data"]["view"]["result_path"], "/actions")
+            self.assertEqual(refused["structuredContent"]["error"]["resolution"], state)
+            self.assertEqual(recovered["structuredContent"]["status"], "succeeded")
+            first, second, failed, retried = json.loads((root / "evaluation.json").read_bytes())["events"]
+            self.assertNotIn("view", first)
+            self.assertEqual(second["view"], view)
+            self.assertFalse(failed["forwarded"])
+            self.assertTrue(retried["forwarded"])
+
+    def test_series_resumes_unstarted_slots_after_launcher_is_killed(self):
+        with tempfile.TemporaryDirectory(prefix="hetu-resume-test-") as temporary:
+            directory = Path(temporary)
+            case = directory / "case.json"
+            connection = directory / "connection"
+            root = directory / "series"
+            with case.open("wb") as stream:
+                subprocess.run([ROOT / "target/debug/examples/baseline_fixture", directory / "work",
+                                connection, "--transform-comparison"], stdout=stream, check=True, timeout=30)
+            client = directory / "fixture-client"
+            client.write_text(f"#!/bin/sh\nexec {shlex.quote(sys.executable)} {shlex.quote(str(Path(__file__).resolve()))} fixture-client \"$@\"\n")
+            client.chmod(0o700)
+            command = [sys.executable, RUNNER, "--claude", client, "--case-file", case,
+                       "--collaboration-dir", connection, "--cli", ROOT / "target/debug/hetu",
+                       "--mcp", ROOT / "target/debug/hetu-mcp", "--root", root, "--budget-usd", "0.1",
+                       "--timeout", "30", "--model", "fixture-new", "--repetitions", "2"]
+            resume = [*command, "--resume"]
+            running = subprocess.Popen(command, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                env={**os.environ, "HETU_TEST_COMPARISON_MODE": "interrupt", "HETU_TEST_COMPARISON_MARKERS": temporary})
+            try:
+                deadline = time.monotonic() + 15
+                while not (directory / "started").is_file() and running.poll() is None and time.monotonic() < deadline:
+                    time.sleep(0.02)
+                self.assertTrue((directory / "started").is_file())
+                running.kill()
+                running.wait(timeout=5)
+                busy = subprocess.run(resume, capture_output=True, timeout=5)
+                self.assertIn("原系列仍在执行".encode(), busy.stderr)
+                self.assertFalse((root / "01-transform").exists())
+            finally:
+                (directory / "release").touch()
+                if running.poll() is None:
+                    running.kill()
+                    running.wait(timeout=5)
+            deadline = time.monotonic() + 10
+            with (root / ".series.lock").open("rb") as lock:
+                while True:
+                    try:
+                        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                        break
+                    except BlockingIOError:
+                        if time.monotonic() >= deadline:
+                            raise
+                        time.sleep(0.02)
+            wrong_plan = subprocess.run([*resume, "--timeout", "31"], capture_output=True, timeout=5)
+            self.assertIn("与原对照计划不符".encode(), wrong_plan.stderr)
+            resumed = subprocess.run(resume, capture_output=True, timeout=90)
+            self.assertEqual(resumed.returncode, 2, resumed.stderr)
+            series_path = root / "series.json"
+            series = json.loads(series_path.read_bytes())
+            interrupted, *observed = series["runs"]
+            self.assertEqual(interrupted["outcome"], "interrupted")
+            self.assertFalse(interrupted["eligible"])
+            self.assertIsNone(interrupted["client_cost_usd"])
+            self.assertEqual([run["client_cost_usd"] for run in observed], [0.03, 0.03, 0.02])
+            self.assertEqual(series["client_cost_summary"], {
+                "planned_client_budget_usd": "0.4", "client_reported_cost_usd": "0.08",
+                "runs_with_cost": 3, "started_without_cost": 1, "unstarted_runs": 0,
+            })
+            self.assertEqual(len({run["session_id"] for run in observed}), 3)
+            self.assertEqual(series["comparison_summary"]["within_model"][0]["eligible_pairs"], 1)
+            self.assertEqual(resumed.stderr, b"")
+
+            # 模拟客户端已留存真实 MCP 回执，系列更新前的中断。
+            last_report = root / observed[-1]["report"]
+            last_bytes = last_report.read_bytes()
+            last_report.rename(directory / "run-before-resume.json")
+            series_path.write_text(json.dumps({**series, "runs": series["runs"][:-1]}))
+            recovered = subprocess.run(resume, capture_output=True, timeout=10)
+            self.assertEqual(recovered.returncode, 2, recovered.stderr)
+            self.assertEqual(recovered.stderr, b"")
+            self.assertEqual(last_report.read_bytes(), last_bytes)
+            self.assertEqual(json.loads(series_path.read_bytes()), series)
+
+            last_report.write_bytes(last_bytes + b"\n")
+            inconsistent = subprocess.run(resume, capture_output=True, timeout=5)
+            self.assertIn("与原运行报告不符".encode(), inconsistent.stderr)
+
     def run_series(self, directory, client, case, connection, mode, *args):
         paths = ["--claude", client, "--case-file", case, "--collaboration-dir", connection,
                  "--cli", ROOT / "target/debug/hetu", "--mcp", ROOT / "target/debug/hetu-mcp",
@@ -109,7 +265,8 @@ class ComparisonTests(unittest.TestCase):
             client = directory / "fixture-client"
             client.write_text(f"#!/bin/sh\nexec {shlex.quote(sys.executable)} {shlex.quote(str(Path(__file__).resolve()))} fixture-client \"$@\"\n")
             client.chmod(0o700)
-            output, series = self.run_series(directory / "normal", client, case, connection, "normal",
+            normal = directory / "normal"
+            output, series = self.run_series(normal, client, case, connection, "normal",
                 "--model", "fixture-old", "--model", "fixture-new", "--repetitions", "2")
             self.assertEqual(output.returncode, 0, series["runs"])
             self.assertEqual(series["planned_runs"], 8)
@@ -127,6 +284,24 @@ class ComparisonTests(unittest.TestCase):
             self.assertAlmostEqual(within["median_right_minus_left"]["client_cost_usd"], 0.01)
             self.assertEqual(within["median_right_minus_left"]["tool_call_count"], -2)
             self.assertEqual(summary["between_models"][0]["both_matching"], 2)
+            original_series = series
+            runner = load_runner()
+            run_file = normal / series["runs"][0]["report"]
+            receipt = json.loads(run_file.read_bytes())
+            report = json.loads((run_file.parent / "mcp" / "evaluation.json").read_bytes())
+            fixed = json.loads(case.read_bytes())
+
+            def verified(report):
+                return runner.verified_evaluation(report, receipt["client"], "fixture-old", "actions", fixed, series)
+
+            self.assertTrue(verified(report))
+            missing_hit = deepcopy(report)
+            missing_hit["comparison"]["first_matching_preview"] = None
+            self.assertFalse(verified(missing_hit))
+            wrong_action = deepcopy(report)
+            wrong_action["comparison"]["first_matching_preview"].update(
+                event=0, elapsed_ms=report["events"][0]["elapsed_since_start_ms"])
+            self.assertFalse(verified(wrong_action))
 
             output, series = self.run_series(directory / "partial", client, case, connection, "partial",
                 "--model", "fixture-new")
@@ -134,6 +309,260 @@ class ComparisonTests(unittest.TestCase):
             self.assertEqual([run["outcome"] for run in series["runs"]], ["client_failed", "unknown"])
             self.assertIn("evaluation_unverified", series["runs"][1]["issues"])
             self.assertEqual(series["comparison_summary"]["within_model"][0]["eligible_pairs"], 0)
+
+            method = directory / "method.md"
+            method.write_text(DOMAIN_METHOD, encoding="utf-8")
+            output, series = self.run_series(directory / "methods", client, case, connection, "domain-method",
+                "--model", "fixture-new", "--repetitions", "2", "--fixed-path", "actions", "--domain-method", method)
+            self.assertEqual(output.returncode, 0, series["runs"])
+            self.assertEqual(series["domain_method_sha256"], hashlib.sha256(method.read_bytes()).hexdigest())
+            self.assertEqual(series["fixed_path"], "actions")
+            self.assertEqual([run["path"] for run in series["runs"]], ["actions"] * 4)
+            self.assertEqual([run["domain_method"] for run in series["runs"]],
+                             ["omitted", "included", "included", "omitted"])
+            expected_task = json.loads(case.read_bytes())
+            task = {key: expected_task[key] for key in load_runner().PUBLIC_FIELDS if key in expected_task}
+            task["read_request"] = {"action": "hetu.work_changes.state",
+                                    "input": {key: task[key] for key in ("work_ref", "baseline")}}
+            augmented = json.dumps({**task, "domain_method": DOMAIN_METHOD}, ensure_ascii=False, sort_keys=True).encode()
+            with_method_sha = hashlib.sha256(augmented).hexdigest()
+            baseline_sha = series["public_task_sha256"]
+            self.assertNotEqual(baseline_sha, with_method_sha)
+            self.assertEqual([run["prompt_sha256"] for run in series["runs"]],
+                             [baseline_sha, with_method_sha, with_method_sha, baseline_sha])
+            within = series["comparison_summary"]["within_model"][0]
+            self.assertEqual((within["left_domain_method"], within["right_domain_method"]), ("omitted", "included"))
+            self.assertEqual(within["eligible_pairs"], 2)
+            self.assertEqual(within["right_only_matching"], 2)
+            self.assertEqual(within["median_right_minus_left"]["tool_call_count"], 1)
+            self.assertEqual(within["median_right_minus_left"]["input_tokens"], 4)
+            self.assertEqual(within["median_right_minus_left"]["output_tokens"], 0)
+            self.assertIsNone(within["median_right_minus_left"]["cache_read_input_tokens"])
+            for run in series["runs"]:
+                run_file = directory / "methods" / run["report"]
+                record = json.loads(run_file.read_bytes())
+                self.assertEqual(record["prompt_sha256"], run["prompt_sha256"])
+                self.assertEqual(record["domain_method"], run["domain_method"])
+                self.assertEqual(record["comparison"]["input_sha256"], series["evaluation_input_sha256"])
+
+            cli = ROOT / "target/debug/hetu"
+            options = ["--cli", cli, "--case-file", case, "--collaboration-dir", connection]
+
+            def invoke(command, *arguments):
+                return subprocess.run([sys.executable, RUNNER, command, *options, *arguments],
+                                      capture_output=True, timeout=30)
+
+            def core(action, values):
+                args = {**values, "management_ref": expected_task["management_ref"]}
+                result = subprocess.run([cli, "--client", "codex", "--collaboration-dir", connection,
+                                         "call", action, "--input", "-", "--json"], input=json.dumps(args).encode(),
+                                        capture_output=True, timeout=15)
+                self.assertEqual(result.returncode, 0, result.stdout)
+                return json.loads(result.stdout)["data"]
+
+            def make_reference(index, filename):
+                run_file = normal / original_series["runs"][index]["report"]
+                run_report = json.loads(run_file.read_bytes())
+                evaluation = run_file.parent / "mcp" / "evaluation.json"
+                event = run_report["comparison"]["first_matching_preview"]["event"]
+                reply = invoke("prepare-review", "--evaluation", evaluation, "--event", str(event))
+                self.assertEqual(reply.returncode, 0, reply.stderr)
+                reference = directory / filename
+                reference.write_bytes(reply.stdout)
+                return reference, evaluation, event, json.loads(reply.stdout)
+
+            first_ref, first_evaluation, first_event, first = make_reference(0, "rejected.json")
+            second_ref, _, _, second = make_reference(3, "applied.json")
+            self.assertEqual(first["preview_sha256"], second["preview_sha256"])
+            self.assertNotEqual(first["proposal_id"], second["proposal_id"])
+
+            def decide(proposal, decision):
+                ref = {key: proposal[key] for key in ("proposal_id", "proposal_sha256")}
+                state = core("hetu.agent_operations.get", ref)
+                core("hetu.agent_operations.record_decision", {**ref, "expected_state_revision": state["state_revision"],
+                    "decision": decision, "authorization_note": "隔离样本中的审阅决定", "operation_key": "test-" + decision})
+                return ref
+
+            decide(first, "reject")
+            executable = decide(second, "approve")
+            arguments = ["--series", normal / "series.json", "--review", first_ref, "--review", second_ref]
+            reviewed = invoke("review-series", *arguments)
+            self.assertEqual(reviewed.returncode, 0, reviewed.stderr)
+            outcomes = [row["review_outcome"] for row in json.loads(reviewed.stdout)["runs"]]
+            self.assertEqual(outcomes, ["rejected", "no_review_reference", "no_review_reference",
+                                       "approved_pending_execution", *["no_review_reference"] * 4])
+            applied = core("hetu.agent_operations.execute", {**executable, "operation_key": "test-execute"})
+            reviewed = invoke("review-series", *arguments)
+            self.assertEqual(reviewed.returncode, 0, reviewed.stderr)
+            report = json.loads(reviewed.stdout)
+            self.assertEqual(report["runs"][3]["review"]["change_ref"], applied["result"]["change_ref"])
+            self.assertEqual([row["review_outcomes"] for row in report["cohorts"]],
+                             [{"rejected": 1, "no_review_reference": 1}, {"no_review_reference": 2},
+                              {"applied_after_approval": 1, "no_review_reference": 1}, {"no_review_reference": 2}])
+            self.assertNotIn("grant_id", reviewed.stdout.decode())
+
+            work = expected_task["work_ref"]
+            baseline = core("hetu.work_changes.baseline", {
+                "work_ref": work, "selection": expected_task["baseline"]["selection"],
+            })["baseline"]
+            state = core("hetu.work_changes.state", {"work_ref": work, "baseline": baseline})["state"]
+            selected = next(document for document in state["documents"] if "银色船铃" in document["content"])
+            quote = "银色船铃".encode()
+            offset = selected["content"].encode().index(quote)
+
+            def revise(parent, key, replacement):
+                change = {"work_ref": work, "baseline": baseline, "documents": [{
+                    "document_ref": selected["document_ref"], "patches": [{
+                        "byte_start": offset, "byte_end": offset + len(quote), "quote": quote.decode(),
+                        "replacement": replacement,
+                    }],
+                }]}
+                preview = core("hetu.work_changes.preview", change)["preview"]
+                return core("hetu.agent_operations.prepare", {
+                    "action": "hetu.work_changes.apply", "summary": "保留原返工链",
+                    "revises": {**parent, "note": "准确的原作者意见只读自原管理方案"},
+                    "operation_key": "prepare-" + key,
+                    "input": {**change, "preview_sha256": preview["preview_sha256"], "operation_key": key},
+                })
+
+            ref_keys = ("proposal_id", "proposal_sha256")
+            reference = lambda proposal: {key: proposal[key] for key in ref_keys}
+            middle = revise(reference(first), "rework-first", "打磨过的船铃")
+            last = revise(reference(middle), "rework-final", "修好的银铃")
+            review_arguments = ["--evaluation", first_evaluation, "--event", str(first_event),
+                                "--proposal-id", first["proposal_id"], "--proposal-sha256", first["proposal_sha256"]]
+            middle_args = ["--rework-proposal", *reference(middle).values()]
+            last_args = ["--rework-proposal", *reference(last).values()]
+            waiting = invoke("read-decision", *review_arguments, *middle_args, *last_args)
+            self.assertEqual(waiting.returncode, 0, waiting.stderr)
+            waiting_report = json.loads(waiting.stdout)
+            self.assertEqual(waiting_report["latest_review_outcome"], "pending")
+            self.assertIsNone(waiting_report["review_chain_timing"]["initial_proposal_to_latest_decision_ms"])
+            self.assertGreaterEqual(waiting_report["review_chain_timing"]["initial_proposal_to_latest_rework_ms"], 0)
+            self.assertNotIn("准确的原作者意见", waiting.stdout.decode())
+            for extra, message in [
+                (last_args, "返工未指向"),
+                (middle_args * 2, "同一方案只能"),
+                (["--rework-proposal", *reference(second).values()], "返工未指向"),
+                (["--rework-proposal", middle["proposal_id"], "0" * 64], "hetu.stale_evidence"),
+            ]:
+                refused = invoke("read-decision", *review_arguments, *extra)
+                self.assertEqual(refused.returncode, 2, refused.stdout)
+                self.assertIn(message, refused.stderr.decode())
+
+            state = core("hetu.agent_operations.get", reference(last))
+            core("hetu.agent_operations.record_decision", {**reference(last), "expected_state_revision": state["state_revision"],
+                "decision": "approve", "authorization_note": "隔离样本的返工决定", "operation_key": "test-approve-last"})
+            revised = core("hetu.agent_operations.execute", {**reference(last), "operation_key": "test-execute-last"})
+            first_ref.write_text(json.dumps({**first, "rework_refs": [reference(middle), reference(last)]}))
+            recovered = invoke("review-series", *arguments)
+            self.assertEqual(recovered.returncode, 0, recovered.stderr)
+            result = json.loads(recovered.stdout)
+            first_run = result["runs"][0]
+            self.assertEqual(first_run["review_outcome"], "rejected")
+            self.assertEqual(first_run["latest_review_outcome"], "applied_after_approval")
+            self.assertEqual(first_run["review"]["reworks"][-1]["change_ref"], revised["result"]["change_ref"])
+            times = first_run["review"]["review_chain_timing"]
+            self.assertGreaterEqual(times["initial_proposal_to_latest_decision_ms"],
+                                    times["initial_proposal_to_latest_rework_ms"])
+            self.assertEqual(result["cohorts"][0]["reworked_runs"], 1)
+            self.assertEqual(result["cohorts"][0]["review_chain_timing"]["initial_proposal_to_latest_decision_ms"],
+                             {"samples": 1, "median": times["initial_proposal_to_latest_decision_ms"]})
+
+            duplicate = invoke("review-series", *arguments, "--review", first_ref)
+            self.assertEqual(duplicate.returncode, 2)
+            self.assertIn("每次运行只选择一份审阅成果", duplicate.stderr.decode())
+            wrong_series = invoke("review-series", "--series", directory / "methods" / "series.json", "--review", first_ref)
+            self.assertEqual(wrong_series.returncode, 2)
+            self.assertIn("审阅引用不属于当前对照系列", wrong_series.stderr.decode())
+            first_evaluation.write_bytes(first_evaluation.read_bytes() + b"\n")
+            modified = invoke("review-series", *arguments)
+            self.assertEqual(modified.returncode, 2)
+            self.assertIn("评估报告字节与原运行摘要不符", modified.stderr.decode())
+
+    def test_review_intervals_require_ordered_times_with_timezone(self):
+        elapsed = load_runner().elapsed_between
+        started = "2026-12-09T15:12:03.050+08:00"
+        self.assertEqual(elapsed(started, "2026-12-09T07:12:03.250Z"), 200)
+        self.assertEqual(elapsed(started, started), 0)
+        for end in (None, "missing", "2026-12-09T07:12:04", "2026-12-09T07:12:03Z"):
+            self.assertIsNone(elapsed(started, end))
+
+    def test_video_summary_is_recomputed_from_original_candidate_events(self):
+        runner = load_runner()
+        work = {"kind": "video", "object_id": "fixed"}
+        binding = {"work_ref": work, "package_sha256": "package", "plugin_id": "video"}
+        time_base = {"num": 1, "den": 25}
+        clip = {"take_id": "take", "track": "video", "source_start": 0, "source_end": 10,
+                "source_time_base": time_base, "output_start": 0, "output_end": 10, "output_time_base": time_base,
+                "speed_num": 1, "speed_den": 1}
+        edit = {"id": "retake", "duration": 10, "time_base": time_base,
+                "clips": [clip], "archived": False, "render_source_index": None}
+        expected = {**{key: edit.get(key) for key in ("time_base", "duration", "archived", "render_source_index")},
+                    "clips": [{**clip, "brightness_percent": 100}], "caption_tracks": []}
+        fixed = {"comparison_kind": "video_cut", "work_ref": work, "plugin": binding, "baseline": {"sha256": "fixed"},
+                 "goal": "固定时间线", "surface": "mcp", "original_edit_id": "original",
+                 "object": {"object_id": "project", "expected_revision": 2, "expected_sha256": "project-digest"},
+                 "capabilities_sha256": "capabilities", "call_limit": 3, "expected_timeline": expected}
+        binaries = {"evaluation_input_sha256": "input", "mcp_sha256": "mcp"}
+        events = []
+        for index, saturation in enumerate((0, 100, None)):
+            key = f"candidate-{index}"
+            selected = ({**clip, "saturation_percent": saturation} if saturation is not None else
+                        {**clip, "saturation_keyframes": [
+                            {"retimed_source_tick": 0, "percent": 100, "interpolation": "linear"},
+                            {"retimed_source_tick": 9, "percent": 0, "interpolation": "hold"},
+                        ]})
+            result = {"action": "hetu.plugins.invoke", "status": "succeeded", "data": {
+                "package_sha256": binding["package_sha256"], "plugin_id": binding["plugin_id"],
+                "capabilities_sha256": fixed["capabilities_sha256"],
+                "invocation": {"action": "put_edit", "operation_key": key},
+                "result": {"status": "succeeded", "data": {"candidate_ref": {"sha256": key}}},
+            }}
+            events.append({"surface": "mcp", "action": "hetu.plugins.invoke", "forwarded": True, "binary_sha256": "mcp",
+                "input": {**binding, "capabilities_sha256": fixed["capabilities_sha256"], "prepare_work_change": True,
+                          "action": "put_edit", "arguments": {**fixed["object"], "edit": {**edit, "clips": [selected]}}},
+                "operation_key": key, "elapsed_since_start_ms": (index + 1) * 10,
+                "result": result, "result_sha256": runner.result_sha256(result)})
+        comparison = {key: fixed[key] for key in ("comparison_kind", "work_ref", "plugin", "baseline", "surface", "call_limit")}
+        comparison.update(complete=True, client_transport="stdio", input_sha256="input", model_label="fixture",
+                          path="transform", latency_origin="client_launch",
+                          goal_sha256=hashlib.sha256(fixed["goal"].encode()).hexdigest())
+        comparison.update(runner.summarize_fixed_comparison(events, fixed, "transform"))
+        report = {"comparison": comparison, "events": events, "mcp_processes": [{"binary_sha256": "mcp", "exit_code": 0}]}
+
+        def verified(value):
+            return runner.verified_evaluation(value, {"tool_call_count": 3}, "fixture", "transform", fixed, binaries)
+
+        self.assertTrue(verified(report))
+        self.assertEqual(comparison["first_legal_candidate"]["event"], 0)
+        self.assertEqual(comparison["first_matching_candidate"]["event"], 1)
+        for field in ("brightness_range", "saturation_range"):
+            with self.subTest(unexpected_filter_range=field):
+                ranged = deepcopy(events)
+                ranged[1]["input"]["arguments"]["edit"]["clips"][0][field] = {"start_tick": 2, "end_tick": 9}
+                self.assertIsNone(runner.summarize_fixed_comparison(ranged, fixed, "transform")["first_matching_candidate"])
+        for index in (0, 2):
+            with self.subTest(claimed_match=index):
+                edited = deepcopy(report)
+                edited["comparison"]["first_matching_candidate"].update(
+                    event=index, elapsed_ms=events[index]["elapsed_since_start_ms"],
+                    candidate_ref=events[index]["result"]["data"]["result"]["data"]["candidate_ref"])
+                self.assertFalse(verified(edited))
+        out_of_order = deepcopy(report)
+        out_of_order["events"][2]["elapsed_since_start_ms"] = 19
+        self.assertFalse(verified(out_of_order))
+        wrong_binding = deepcopy(report)
+        wrong_binding["events"][2]["input"]["arguments"]["expected_revision"] = 1
+        self.assertFalse(verified(wrong_binding))
+        projected_candidate = deepcopy(report)
+        projected_candidate["events"][2]["view"] = {"result_path": "/result", "limit": 1}
+        self.assertFalse(verified(projected_candidate))
+        wrong_receipt = deepcopy(report)
+        result = wrong_receipt["events"][2]["result"]
+        result["data"]["invocation"]["operation_key"] = "other-run"
+        wrong_receipt["events"][2]["result_sha256"] = runner.result_sha256(result)
+        self.assertFalse(verified(wrong_receipt))
 
     def test_missing_repetitions_duplicate_sessions_and_model_alias(self):
         runner = load_runner()

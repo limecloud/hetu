@@ -557,13 +557,38 @@ test("stdio 工作台跨三个工作区审阅整组方案并离线回读原句",
     operation_key: "prepare-video-review", summary: "从固定视频区间核对候选场次",
     input: {...videoTrial.change_input, preview_sha256: videoTrial.preview.preview_sha256, operation_key: "apply-video-review"},
   });
-  const machineScope = {management_ref:origin.grants.novel,related_management_refs:[destination.grants.drama,production.grants.video]};
+  const {works} = agent("collaboration.library", {});
+  const authorized = (kind: string, title: string) => {
+    const row = works.find((entry: any) => entry.work_ref.kind === kind && entry.title === title && entry.authorized);
+    expect(row, title).toBeTruthy();
+    return row;
+  };
+  const novelEntry = authorized("novel", "默认小说");
+  const dramaEntry = authorized("drama", "默认剧本");
+  const videoEntry = authorized("video", "默认视频");
+  const machineScope = {management_ref: novelEntry.management_ref,
+    related_management_refs: [dramaEntry.management_ref, videoEntry.management_ref]};
+  const adaptations = agent("work_links.list", {...machineScope, work_ref: novelEntry.work_ref});
+  const productions = agent("work_links.list", {work_ref: dramaEntry.work_ref, management_ref: dramaEntry.management_ref,
+    related_management_refs: [videoEntry.management_ref]});
+  expect(adaptations.checked_target_work_refs).toEqual(expect.arrayContaining([dramaEntry.work_ref, videoEntry.work_ref]));
+  expect(adaptations.links).toHaveLength(1);
+  expect(productions.links).toHaveLength(1);
+  const adaptationLink = adaptations.links[0].link;
+  const productionLink = productions.links[0].link;
+  expect(adaptationLink.target_ref.work_ref).toEqual(dramaEntry.work_ref);
+  expect(productionLink.target_ref.work_ref).toEqual(videoEntry.work_ref);
+  const unmappedPassage = "\n江岚合上旧日记。🌿";
+  const located = agent("documents.find_passages", {work_ref: novelEntry.work_ref, management_ref: novelEntry.management_ref,
+    phrases: ["灯塔在黎明前亮起。" + unmappedPassage]});
+  expect(located.passages).toHaveLength(1);
+  const {document_ref: impactSource, byte_start: passageStart, byte_end: passageEnd} = located.passages[0].range;
   const basis = agent("work_changes.baseline", {...machineScope, work_ref: origin.novel, selection: {
       document_ids: [document_id],
       document_ranges: [selectedPassage],
       impact_plugin_fields: [professionalField],
-      impact: [{document_ref: passage_mappings[0].source.document_ref, ...passage_mappings[0].source.range,
-        registered_targets: {drama_work_ref: destination.drama, video_work_ref: production.video},
+      impact: [{document_ref: impactSource, byte_start: passageStart, byte_end: passageEnd, include_passage_coverage: true,
+        adaptation_link_id: adaptationLink.link_id, production: {link_id: productionLink.link_id},
         script_plugins: [{owner_plugin_id: plugin_id, object_id: professionalField.object_id}],
         scene_candidates: [{work_ref: destination.drama, document_ref: candidateScene.document_ref, range: candidateScene.range,
           reason: "船灯可能呼应原著开头的灯塔。"}]}],
@@ -573,6 +598,9 @@ test("stdio 工作台跨三个工作区审阅整组方案并离线回读原句",
   expect(effect.production.link_ref.link_id).toBe(link.link.link_id);
   expect(effect.media.find((item: any) => item.media_ref.media_id === registeredMedia.media_ref.media_id)?.status).toBe("registered");
   expect(effect.scripts[0].scenes[0].document_ref).toEqual(scene.document_ref);
+  expect(effect.passage_coverage).toEqual({status: "partial", gaps: [{
+    byte_start: byte_end, byte_end: passageEnd, quote: unmappedPassage,
+  }]});
   expect(effect.scene_candidates[0].scene.range).toEqual(candidateScene.range);
   expect(effect.scripts[0].scenes).toHaveLength(1);
   const fixedState = agent("work_changes.state", {...machineScope, work_ref:origin.novel, baseline:basis.baseline});
@@ -580,14 +608,37 @@ test("stdio 工作台跨三个工作区审阅整组方案并离线回读原句",
     object_ref: {object_id: professionalField.object_id, sha256: saved.data.sha256},
     fields: [{path: professionalField.path, value: "灯光亮起"}],
   }]);
-  const trial = agent("work_changes.transform", {...machineScope, work_ref:origin.novel, baseline:basis.baseline,
+  const transform = {...machineScope, work_ref:origin.novel, baseline:basis.baseline,
     expected_state_sha256: fixedState.state_sha256,
-    parameters:{end:passage_mappings[0].source.range.byte_end}, method:{runtime:"rhai-1.27.0/1",source:`
+    parameters:{start: byte_start, end: byte_end}, method:{runtime:"rhai-1.27.0/1",source:`
       if state.impact_plugin_details[0].fields[0].value != "灯光亮起" { throw "场次时间线已变化"; }
       #{documents:[#{document_ref:state.documents[0].document_ref,patches:[#{
-        byte_start:0,byte_end:parameters.end,quote:"灯塔在黎明前亮起。",replacement:"灯塔在雨中亮起。"
+        byte_start:parameters.start,byte_end:parameters.end,quote:"灯塔在黎明前亮起。",replacement:"灯塔在雨中亮起。"
       }]}]}
-    `}});
+    `}};
+  const comparison = new Client({name: "work-change-transform-feedback", version: "1"});
+  const comparisonTransport = new StdioClientTransport({command: machineBinary("hetu-mcp"),
+    args: ["--client", "codex", "--collaboration-dir", collaboration], env, stderr: "pipe"} as any);
+  comparisonTransport.stderr?.on("data", () => {});
+  const trial = agent("work_changes.transform", transform);
+  try {
+    await comparison.connect(comparisonTransport);
+    const trialTool = (input: unknown) => comparison.callTool({name: "hetu_call_action",
+      arguments: {action: "hetu.work_changes.transform", input}});
+    const wrongField = {...transform, method: {...transform.method,
+      source: transform.method.source.replace(".fields[0]", ".fields[1]")}};
+    const failed = await trialTool(wrongField);
+    expect(failed.structuredContent).toMatchObject({error: {transform_diagnostic: {
+      phase: "execute", line: expect.any(Number), column: expect.any(Number),
+    }}});
+    const corrected = await trialTool(transform);
+    expect(corrected.structuredContent).toMatchObject({status: "succeeded", data: {
+      execution: trial.execution, change_input: trial.change_input,
+      preview: {preview_sha256: trial.preview.preview_sha256},
+    }});
+  } finally {await comparison.close();}
+  expect(agent("documents.get", {management_ref: machineScope.management_ref, document_id}).content)
+    .toContain("灯塔在黎明前亮起。");
   const review = agent("agent_operations.prepare", {...machineScope, action:"hetu.work_changes.apply",
     operation_key:"prepare-review",summary:"复核三部作品后修改原句",
     input:{...trial.change_input,preview_sha256:trial.preview.preview_sha256,operation_key:"apply-review"},
@@ -641,6 +692,9 @@ test("stdio 工作台跨三个工作区审阅整组方案并离线回读原句",
         continue;
       }
       await expect(impact).toContainText("跨工作区固定镜头");
+      const gaps = impact.getByRole("region", {name: "原文缺少场次映射"});
+      await expect(gaps).toContainText("核对范围为分集目录。");
+      await expect(gaps.locator("blockquote")).toHaveText(unmappedPassage.trim());
       await expect(view.getByRole("region", {name: "固定依据"})).toContainText("已选取 1 项关联专业成果中的 1 个字段。");
       const professionalButton = impact.getByRole("button", {name: "查看成果", exact: true});
       await professionalButton.press("Enter");
@@ -831,17 +885,34 @@ test("stdio 从真实编辑器选择多份草稿并试算", async ({page}) => {
       const selectedDrafts = handoff.fixed_refs.filter((row: any) => row.kind === "work_change_draft");
       expect(selectedDrafts.map((row: any) => row.document_ref.document_id)).toEqual(
         [references[0].document_id, references[1].document_id]);
-      const selection = {
-        document_ids: selectedDrafts.map((row: any) => row.document_ref.document_id),
-        draft_refs: handoff.handoff_object.draft_refs,
-      };
+      const read = handoff.fixed_refs.find((row: any) => row.kind === "work_change_baseline").read_request;
+      expect(read.action).toBe("hetu.work_changes.state");
+      const {baseline} = read.input;
+      expect(baseline.selection.document_ids).toEqual([references[0].document_id, references[1].document_id]);
       const readDraft = (draft_ref: unknown) => agent("work_changes.drafts.read", {work_ref: novel, draft_ref});
-      expect(readDraft(selection.draft_refs[0]).page.content).toBe("甲稿🌿后来编辑");
-      expect(readDraft(selection.draft_refs[1]).page.content).toBe("乙稿🍀");
-      const {baseline, coverage} = agent("work_changes.baseline", {work_ref: novel, selection});
-      expect(coverage.draft_count).toBe(2);
-      const projection = agent("work_changes.state", {work_ref: novel, baseline});
+      expect(readDraft(baseline.selection.draft_refs[0]).page.content).toBe("甲稿🌿后来编辑");
+      expect(readDraft(baseline.selection.draft_refs[1]).page.content).toBe("乙稿🍀");
+      const projection = agent(read.action.replace(/^hetu\./, ""), read.input);
       expect(projection.state.documents.map((row: any) => row.content)).toEqual(["甲稿🌿后来编辑", "乙稿🍀"]);
+      const readThroughMcp = async () => {
+        const client = new Client({name: "hetu-fixed-draft-reader", version: "1"});
+        const transport = new StdioClientTransport({
+          command: machineBinary("hetu-mcp"),
+          args: ["--client", "codex", "--collaboration-dir", collaboration, "--work-ref", JSON.stringify(novel)],
+          stderr: "pipe",
+        });
+        transport.stderr?.on("data", () => {});
+        try {
+          await client.connect(transport);
+          const result = await client.callTool({name: "hetu_call_action", arguments: read});
+          return result.structuredContent;
+        } finally {
+          await client.close();
+        }
+      };
+      expect(await readThroughMcp()).toMatchObject({
+        status: "succeeded", data: {state: projection.state, state_sha256: projection.state_sha256},
+      });
       const trial = agent("work_changes.transform", {work_ref: novel, baseline, parameters: {},
         expected_state_sha256: projection.state_sha256,
         method: {runtime: projection.runtime, source: `let documents = [];
@@ -863,6 +934,7 @@ test("stdio 从真实编辑器选择多份草稿并试算", async ({page}) => {
       const {document_id, revision_id} = references[1];
       await author("documents.save", {document_id, base_revision_id: revision_id,
         content: "第二章的外部新修订", source_format: "markdown", operation_key: "change-selected-base"});
+      expect(await readThroughMcp()).toMatchObject({status: "blocked", error: {code: "revision_conflict"}});
       await submit.click();
       await expect(chooser.getByRole("alert")).toContainText("「第二章 海岸」的正式基线已更新");
       expect(await page.evaluate(() => window.harness.messages.length)).toBe(1);
@@ -887,7 +959,10 @@ test("stdio 从真实编辑器选择多份草稿并试算", async ({page}) => {
         expect(prompt).not.toContain(quote);
         const input = JSON.parse(prompt.slice(prompt.indexOf("\n{") + 1));
         const bound = input.fixed_refs.find((row: any) => row.kind === "work_change_baseline");
-        const projected = agent("work_changes.state", {work_ref: bound.work_ref, baseline: bound.baseline});
+        expect(bound.read_request).toEqual({
+          action: "hetu.work_changes.state", input: {work_ref: bound.work_ref, baseline: bound.baseline},
+        });
+        const projected = agent("work_changes.state", bound.read_request.input);
         const start = Buffer.byteLength(source.slice(0, source.indexOf(quote)));
         expect(projected.state.documents[0].ranges).toEqual([
           {byte_start: start, byte_end: start + Buffer.byteLength(quote), content: quote},
@@ -1035,13 +1110,16 @@ test("stdio 工作台审阅设定到镜头及媒体到原著的固定影响", as
       adaptation_link_id: adaptation.link.link_id, script_document_ids: [script.document.document_id],
       production: {link_id: production.link.link_id, media_ids: [partial.media_ref.media_id]},
     };
-    const directPath = {...impactPath, canon_source: "registered_scene"};
+    const directPath = {...impactPath, canon_source: "registered_scene", include_media_coverage: true};
     const directInput = {work_ref: novel, selection: {impact: [directPath]}};
     const direct = agent("work_changes.baseline", directInput);
     expect(direct.impact[0].scripts[0].scenes).toEqual(expect.arrayContaining([
       expect.objectContaining({document_ref: scene.document_ref, range: scene.range, canon_registration: "location"}),
     ]));
     expect(direct.impact[0].media[0].status).toBe("partially_registered");
+    expect(direct.impact[0].media[0].untraced_ranges).toEqual([
+      {start_tick: 0, end_tick: 250}, {start_tick: 750, end_tick: 4000},
+    ]);
     const sameName = agent("work_changes.baseline", {...directInput, selection: {impact: [{
       ...directPath, canon_entity_ref: {...canonEntity, entity_id: homonym},
     }]}});
@@ -1135,6 +1213,7 @@ test("stdio 工作台审阅设定到镜头及媒体到原著的固定影响", as
       await expect(impact).toContainText("对白核对（已核对登记来源）");
       await expect(impact).toContainText("续剪说明（部分区间可追溯）");
       await expect(impact).toContainText("部分复用的伸缩试剪（部分区间可追溯）");
+      await expect(impact).toContainText("尚未完整追到场次的区间 0 至 0.25 秒、0.75 至 4 秒");
       await expect(impact).toContainText("固定场次镜头（0.5 至 1.5 秒）");
       const results = impact.getByRole("list", {name: "专业成果", exact: true});
       const noteRow = results.getByRole("listitem").filter({hasText: "续剪说明（部分区间可追溯）"});
@@ -1910,7 +1989,8 @@ for (const surface of ["stdio", "desktop"] as WorkbenchSurface[]) {
       const {baseline} = await call("hetu.work_changes.baseline", {
         work_ref: novel,
         selection: {document_ids: [document_id], resource_ids: [source.resource.resource_id],
-          document_ranges: [{document_id, byte_start: 0, byte_end: Buffer.byteLength("旧动机")}]},
+          document_ranges: [{document_id, byte_start: 0, byte_end: Buffer.byteLength("旧动机")}],
+          canon_fields: {expected: canon.binding.blueprint_ref, paths: ["/locations/0/name"]}},
       });
       const resourceId = source.resource.resource_id;
       const resourceRef = {resource_id: resourceId, revision: source.resource.revision, sha256: source.sha256};
@@ -2005,6 +2085,7 @@ for (const surface of ["stdio", "desktop"] as WorkbenchSurface[]) {
         const sources = comparison.getByRole("region", {name: "固定依据"});
         await expect(sources).toContainText("文稿 1 篇，资料 1 份，媒体 0 项。");
         await expect(sources).toContainText("其中 1 篇文稿仅读取所选的 1 处正文。");
+        await expect(sources).toContainText("试算读取所选的 1 个设定字段。");
         await expect(sources).toContainText("覆盖范围限于所选对象及已登记的关系。");
         await expect(comparison.getByRole("heading", {name: "改动目标"})).toBeVisible();
         await expect(comparison).toContainText("旧动机");

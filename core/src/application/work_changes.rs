@@ -45,6 +45,12 @@ pub(super) fn definition(name: &str) -> Value {
         schema["$defs"]["novel_volume"] = domain::novel::definition("volume");
         schema["$defs"]["media_origin"]["properties"]["media_ref"] = video_review::definition("media_ref");
         schema["$defs"]["media_origin"]["properties"]["range"] = video_review::definition("tick_range");
+        let canon_fields_expected = &mut schema["$defs"]["baseline_selection"]["properties"]["canon_fields"]
+            ["properties"]["expected"];
+        let mut blueprint_ref = blueprint::schema()["$defs"]["expected"].clone();
+        blueprint_ref["required"].as_array_mut().unwrap()
+            .extend(canon_fields_expected["required"].as_array().unwrap().iter().cloned());
+        *canon_fields_expected = blueprint_ref;
         let entity = &mut schema["$defs"]["canon_entity_ref"];
         let mut shared = resources::definition("create_input")["properties"]["entity_refs"]["items"].clone();
         shared["required"].as_array_mut().unwrap().extend(entity["required"].as_array().unwrap().iter().cloned());
@@ -460,6 +466,22 @@ impl Kernel {
             "canon":if canon["initialized"] == true {"fixed"} else {"missing"},
             "document_count":documents.len(),"resource_count":resources.len(),"media_count":media.len()
         });
+        if let Some(fields) = selection.get("canon_fields") {
+            ensure(
+                fields["expected"] == references["canon"],
+                "revision_conflict",
+                "设定集已变化，请重新读取并选择字段。",
+            )?;
+            let paths = fields["paths"].as_array().unwrap();
+            for path in paths.iter().filter_map(Value::as_str) {
+                ensure(
+                    canon["blueprint"].pointer(path).is_some(),
+                    "not_found",
+                    "固定设定集没有所选字段。",
+                )?;
+            }
+            coverage["canon_field_count"] = json!(paths.len());
+        }
         if selection["include_episode_directory"] == true {
             let directory = self.fixed_episode_directory(work, &record)?;
             coverage["episode_count"] = json!(directory.len());

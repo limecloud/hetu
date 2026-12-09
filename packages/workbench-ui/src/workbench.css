@@ -769,6 +769,7 @@ button.primary:hover, .create-work-menu > summary.primary:hover { background: va
   }
   .library-page-heading { grid-column: span 2; }
   .library-search-row > .icon-button { justify-self: end; }
+  .library-search-row > select { padding-inline: 6px; font-size: 13px; }
   .library-search { width: 100%; min-width: 0; gap: 5px; padding-inline: 7px; }
   .library-search input { min-width: 0; }
   .library-grid {

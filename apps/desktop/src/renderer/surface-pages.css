@@ -58,7 +58,8 @@
 .work-change-pair h4 { margin: 4px 0; }
 .professional-timeline-review { margin-block: 12px; overflow-wrap: anywhere; }
 .professional-timeline-review select { max-width: 100%; }
-.professional-timeline-review .media-preview video { width: min(100%, 720px); height: auto; }
+.professional-timeline-review .media-preview video,
+.professional-rework-review .media-preview video { width: min(100%, 720px); height: auto; }
 .professional-timeline-side h5 { margin: 12px 0 4px; font-size: 14px; }
 .professional-timeline-side h6 { margin: 8px 0 4px; font-size: 12px; }
 .professional-timeline-side p { margin: 4px 0; }

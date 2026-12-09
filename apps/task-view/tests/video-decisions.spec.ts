@@ -52,6 +52,8 @@ for(const surface of ["desktop","stdio","codex"] as WorkbenchSurface[])test(`${s
   await expect(field).toHaveValue("从比较版保留这条未保存意见。");
   await expect(versions).toHaveValue(refs.first.media_id);
   await review.getByRole("button", {name: "清除草稿", exact: true}).click();
+  await expect(field).toHaveValue("");
+  await expect(openApproved).toBeEnabled();
   await openApproved.press("Enter");
   await expect(versions).toHaveValue(approvedVersion.media_id);
   await expect(versions).toBeFocused();

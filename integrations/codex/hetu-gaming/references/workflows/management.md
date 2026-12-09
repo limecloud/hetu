@@ -109,6 +109,8 @@ def manuscript_patch(content, quote, replacement):
 
 编写脚本前可用 `hetu.work_changes.state` 读取同一 `work_ref` 与 `baseline` 的实际投影。大结果按返回的原请求与只读分页说明，逐项读取 `/state` 下的固定字段。把 `state_sha256` 作为试算的 `expected_state_sha256`，由 Core 核对实际输入。
 
+大型设定集可用 `selection.canon_fields: {expected, paths}` 读取指定字段。从 `blueprints.get` 取得 `binding.blueprint_ref` 填入 `expected`，核对位置和身份后选取 JSON Pointer，例如 `/locations/0/name`。转换从 `state.canon.fields` 读取字段。只需保留设定修订时将 `paths` 设为空数组。提交仍核对整份设定修订。
+
 专业工程的新剪法可通过 `hetu.work_changes.calculate` 计算。先发现插件确切动作 Schema，固定当前工程及素材引用，读取 `state.plugin_objects`。Rhai 从实际片段、源区间和时基生成动作参数，回包的 `output` 供 Agent 检查并交给 `hetu.plugins.invoke`。按插件合同填写原对象修订、摘要和原操作键，以 `prepare_work_change: true` 准备候选。涉及渲染时沿固定素材读取、实际解码检查和派生资产登记处理。用原插件候选重新固定整组试算基线，交回最终差异。
 
 如作者选择留存专业剪法，在候选仍可提交时调用 `methods.record_use`。按实际 Schema 带原计算输入、专业候选、整组试算输入及摘要，从当前执行模式登记成功试算及留存方法。插件动作参数取自原计算输出，另加操作键。采用后以原成功试算和正式变更登记应用。用 `methods.replay` 复验原计算，用 `methods.preview` 在新工程重算，再发现本次可用的插件动作并准备候选。
@@ -130,6 +132,10 @@ def manuscript_patch(content, quote, replacement):
 从原文起步且已知目标作品时，传入 `registered_targets` 的剧本引用、可选视频引用和各自当前精确授权。核对找到的关系、已匹配场次与素材，以及关系缺失的阶段。同一对作品有多条活动关系时，先用现有关系读取选定确切关系，再按其 ID 固定。
 
 用已登记关联固定改编和制作路径。选定下游剧本、媒体及专业成果，或在单部下游作品成果较少时用 `discover_plugin_objects: true` 核对其成果目录。读取 `state.impact` 中已核对的场次、区间和缺项。设定、资料、原著修订变化及已归档用法分别提示，重新核对后再使用对应路径。语义判断另列为 Agent 推断。缺少跨作品读取范围时通过原授权入口核对来源。
+
+同一场次登记了关系原句和骨架来源时，从该场次的 `source_ranges` 核对全部原文区间。从视频反查时从 `novel_sources` 核对固定原句。若同一原句匹配多场，逐场核对实际剧本修订和原句范围。
+
+向下核对选定视频时，用 `include_media_coverage: true` 读取视频时基下的 `untraced_ranges`。沿复用分支查看 `source_untraced_ranges` 和原时基。局部复用仍需在原剪辑工程核对变速及逐帧位置。
 
 转换确需已匹配工程的内容时，在固定影响路径的同一个 `selection` 中设置 `include_impact_plugin_details: true`。从 `state.impact_plugin_details` 读取固定内容，通过 `object_ref` 核对与影响路径的对象及修订一致。工程升版后重新固定输入，投影超限时明确选择所需工程。专业写入仍使用该工程所属作品的连接和原插件。
 
@@ -185,6 +191,8 @@ for document in state.documents {
 
 收到工作台的方法固化交接时，在当前精确授权下使用原作品、目标及 `methods` 中的方法摘要重读。用 `method_sha256s` 一次选入所有待核对方法，设置 `group_by_method: true` 和 `include_evidence: true`。逐一核对 `evidence_sha256` 和各作品的应用引用。任一摘要变化时请作者重新对照。工作台已复验的使用记录可从 `replays` 核对原方法、原预览与执行摘要，需要补验时按固定引用继续。比较各方法的适用条件、参数和验证结果，经作者选择后再打包或安装。缺少已留存的固定方法时，先回查原试算及授权范围内保存的源码和参数。
 
+需要整理或升级留存方法再分发时，可在打包请求中提供 `replacement_method: {runtime, source}`。用 `usage_evidence.replay_refs` 固定所选原应用样例，优先选择不同作品和参数。核对各条 `matches_retained_result`、新方法摘要及入包源码。失败时沿回包指明的使用记录复核原结果，修正后重新试算。
+
 跨作品比较时，用 `comparison_work_refs` 明确列出作者选择的附加作品，并逐部提供 `related_management_refs`。先核对返回的 `work_refs` 和按方法汇总的 `applied_work_count`，再沿原筛选读取每项 `use_ref` 和正式变更。重复试算和已应用的作品数分别向作者说明，供作者决定是否固定成常用方法。
 
 作者要求把已保存的方法装到 Bot 时，调用 `hetu.work_changes.methods.skill_package`，使用来源作品、固定方法引用、技能名和可复用参数说明。审阅返回的 `skill_markdown` 和 `method_file`，包括脚本内的文本与参数示例。沿所选 Bot 的 `skills_list` 读取修订，用 `skills_put` 提交相同文件与包摘要，再核对安装回执和 `skills_list`。引擎实际加载在对应执行端回读。到另一作品执行时，保持包内方法摘要，重新固定作品和参数，先交付试算。
@@ -218,6 +226,8 @@ for document in state.documents {
 分别收到两端的精确授权后，按稳定入口 Schema 使用 `related_management_ref`。读取详情时传所查关系的另一端授权。建立或更新跨工作区关联时，用目标授权准备固定方案，并在准备请求上带来源授权。核对来源资料修订、目标当前修订与关系摘要，展示方案后执行作者的决定。错误对象、撤权及再授权后的旧引用都需要重新核对。
 
 从来源反查另一工作区时，用来源授权作为主授权，在 `work_links.list` 上附带已选目标的精确授权。列表从目标作品的关系修订派生。用同一对授权及确切关联 ID 继续看详情。
+
+已获得多部作品授权但手里没有下游作品 ID 时，在 `work_links.list` 使用来源作品授权和 `related_management_refs`。读完分页，查看 `checked_target_work_refs` 和实际关系。选择原著的改编关系，再以相应剧本为来源核对视频制作关系。用找到的关系 ID 继续固定影响路径。
 
 `hetu.work_links.update_source` 固定当前 link_ref、同一来源的所选 WorkRevisionRef 和目标当前 WorkRevisionRef，经方案审阅后才推进关系。要关联另一作品须新建关系。可信目标工作台可离线查看固定作品资料，`snapshot` 表示当前性未知。名称、简介和目录记录由作品资料覆盖，章节、设定、素材和媒体各自固定。
 

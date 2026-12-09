@@ -14,6 +14,7 @@ import type { VideoResultReference } from "../session-results.ts";
 import type { ImpactMediaSelection, PluginChangeSelection } from "../main/management.ts";
 import { canonKinds, entityName } from "./canon-model.ts";
 import { ProfessionalChangeDetails } from "./professional-change.tsx";
+import { ProfessionalRework } from "./professional-rework.tsx";
 import { ProfessionalTimeline, RevisionClipLocation, type VideoClipFocus } from "./professional-timeline.tsx";
 import { WorkChangeGroup } from "./work-change-group.tsx";
 
@@ -66,6 +67,12 @@ const names: Record<string, string> = {
   mlt_language: "剪辑工程语言",
   burn_in: "叠加字幕",
   brightness_percent: "亮度",
+  saturation_percent: "饱和度",
+  brightness_range: "亮度范围",
+  saturation_range: "饱和度范围",
+  saturation_keyframes: "饱和度关键帧",
+  retimed_source_tick: "变速素材位置",
+  interpolation: "插值方式",
   notes: "备注",
 };
 function fields(
@@ -312,6 +319,7 @@ export type WorkChangeReview = {
     previous_title: string;
     next_revision: number;
     content_review: {
+      rework_changed?: boolean;
       abbreviated: boolean;
       fields: {path: string[]; before: ProfessionalValue; after: ProfessionalValue}[];
     };
@@ -326,6 +334,7 @@ export type WorkChangeReview = {
     resource_count: number;
     media_count: number;
     canon: "fixed" | "missing";
+    canon_field_count?: number;
     resource_usage_count?: number;
     episode_count?: number;
     plugin_object_count?: number;
@@ -490,6 +499,11 @@ type ImpactPath = {
   production?: {archived: boolean};
   adaptation?: {archived: boolean};
   registered_targets?: {adaptation_status: "found" | "missing"; production_status?: "found" | "missing" | "not_checked"};
+  script_scope?: "selected" | "episode_directory";
+  passage_coverage?: {
+    status: "complete" | "partial" | "unmapped" | "not_checked";
+    gaps: {byte_start: number; byte_end: number; quote: string}[];
+  };
   scripts: {title: string; status: string; script_changed?: boolean; scenes: ImpactScene[];
     registered_canon_ref?: {revision: number}; canon_registration_source?: "adaptation_link"}[];
   scene_candidates?: {
@@ -738,6 +752,14 @@ function WorkImpact({paths, proposal}: {paths: ImpactPath[]; proposal?: Proposal
       </p>}
       {path.source.quote && <blockquote>{path.source.quote}</blockquote>}
       {path.status !== "candidate_review" && <p>{impactLabels[path.status]}</p>}
+      {path.passage_coverage?.status === "not_checked" && <p>所选范围内没有可核对的剧本。</p>}
+      {!!path.passage_coverage?.gaps.length && <section aria-label="原文缺少场次映射">
+        <h5>原文缺少场次映射</h5>
+        <p>{path.script_scope === "selected" ? "核对范围为已选剧本。" : "核对范围为分集目录。"}</p>
+        <ul>{path.passage_coverage.gaps.map(gap => <li key={gap.byte_start}>
+          <blockquote>{gap.quote}</blockquote>
+        </li>)}</ul>
+      </section>}
       {path.scripts.map((script, scriptIndex) => <div key={scriptIndex}>
         <p><strong>{script.title}</strong>（{impactLabels[script.status]}
           {script.script_changed && "，沿旧版场次映射"}
@@ -1019,6 +1041,9 @@ export function WorkChangeComparison({review, work, historical = false, proposal
         {coverage.resource_usage_count === undefined ? "" : `已核对 ${coverage.resource_usage_count} 条登记的资料用法。`}
         {coverage.work_link_count ? `已固定 ${coverage.work_link_count} 项跨作品关系及其作品修订。` : ""}</p>
       {coverage.partial_plugin_object_count !== undefined && <p>其中 {coverage.partial_plugin_object_count} 项专业成果仅读取所选的 {coverage.plugin_field_count} 个字段。</p>}
+      {coverage.canon_field_count !== undefined && <p>{coverage.canon_field_count === 0
+        ? "试算只引用设定修订。"
+        : `试算读取所选的 ${coverage.canon_field_count} 个设定字段。`}</p>}
       {coverage.partial_impact_plugin_object_count !== undefined && <p>已选取 {coverage.partial_impact_plugin_object_count} 项关联专业成果中的 {coverage.impact_plugin_field_count} 个字段。</p>}
       <p>覆盖范围限于所选对象及已登记的关系。</p>
     </section>}
@@ -1094,6 +1119,8 @@ export function WorkChangeComparison({review, work, historical = false, proposal
             before.owner_plugin_id === "org.wordflowlab.video-studio" && (proposal || change) &&
             <ProfessionalTimeline key={`timeline-${candidate_ref.sha256}`} sha256={candidate_ref.sha256}
               read={readPluginChange} work={work} onClipFeedback={onClipFeedback}/>}
+          {content_review.rework_changed && candidate_ref && (proposal || change) &&
+            <ProfessionalRework key={`rework-${candidate_ref.sha256}`} sha256={candidate_ref.sha256} read={readPluginChange} work={work}/>}
           <dl>{content_review.fields.map((row, index) =>
             <div className="work-change-field" key={index}>
               <dt>{row.path.map(key => names[key] ?? key).join(" / ") || "内容"}</dt>
@@ -1175,7 +1202,7 @@ export function Management({ work, notify, ai, workflow, managementRoute, naviga
       await list();
       if (managementRoute?.kind === "proposal") await load(managementRoute.proposal);
     });
-  }, [work, workflow]);
+  }, [work.workspace_id, work.kind, work.object_id, workflow]);
   async function recover() {
     setRecovering(true);
     try {
@@ -1273,7 +1300,8 @@ export function Management({ work, notify, ai, workflow, managementRoute, naviga
               <p>
                 {states[selected.state] ?? selected.state}
                 {selected.is_expired ? " 已过期" : ""}
-                {selected.state !== "executed" && !selected.is_current ? " 作品基线已有变化" : ""}
+                {selected.state !== "executed" && !selected.is_current
+                  ? " " + (selected.plugin_blocker?.message ?? "作品基线已有变化") : ""}
               </p>
               <Changes view={selected} work={work} onClipFeedback={focus => {
                 setRevisionClip(focus);

@@ -43,6 +43,7 @@ pub struct Error {
     pub code: &'static str,
     pub message: String,
     pub(crate) transform_diagnostic: Option<TransformDiagnostic>,
+    input_diagnostics: Option<Box<[schema::InputDiagnostic]>>,
 }
 impl Error {
     pub fn new(code: &'static str, message: impl Into<String>) -> Self {
@@ -50,6 +51,7 @@ impl Error {
             code,
             message: message.into(),
             transform_diagnostic: None,
+            input_diagnostics: None,
         }
     }
     pub(crate) fn in_transform(mut self, phase: TransformPhase) -> Self {
@@ -158,6 +160,9 @@ pub fn failure(action: &str, scope: &str, error: &Error) -> Value {
     let mut result = json!({"spec_version":"0.2.1","kind":"result","action":action,"contract_revision":"1", "status":status,"context":{"scope_id":scope},"error":{"code":error.code,"message":error.message,"resolution":resolution}});
     if let Some(diagnostic) = &error.transform_diagnostic {
         result["error"]["transform_diagnostic"] = json!(diagnostic);
+    }
+    if let Some(diagnostics) = &error.input_diagnostics {
+        result["error"]["input_diagnostics"] = json!(diagnostics);
     }
     result
 }

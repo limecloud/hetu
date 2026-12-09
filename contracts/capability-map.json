@@ -3,35 +3,35 @@
   "generated_by": "tools/sync-capability-map.py",
   "meaning": "source_wired仅表示源码合同和入口已连线；不证明安装、运行、跨平台或端到端通过。执行时先inspect实际能力。",
   "sources": {
-    "contracts/actions.json": "527c247a6470ac28f90a1d3f73f016074add09621b82e59dc9c063c8180a966d",
+    "contracts/actions.json": "dcd6071213e095ebfdd21c87909d6562fe074cf40424ca134b0eff0d2769d72c",
     "contracts/schemas/media.schema.json": "3ecbabf480a91b8c8d82e6f1b8470c8fb4edb3d29f53129270b31eca8c9812a2",
     "contracts/schemas/resources.schema.json": "ea241711c67db552d493e0e3527b15cbf0efeec56281eef720ee1c7c27e34644",
     "contracts/schemas/video-review.schema.json": "25cb6701589dc99bd4a1ba188bb32e9cb5a91f205b13479b263734c102daa54a",
-    "contracts/schemas/work-changes.schema.json": "7f91d81a55b968e23864ab7216e6962a898a55cf35d7dd0fc311e88de4965dd6",
+    "contracts/schemas/work-changes.schema.json": "8453024d48627fbd348afa676493a54c8136a4d92d9cc23d250c29eda182c0c8",
     "contracts/tools/catalog.json": "a1100dc64123b433d7dd69019d245264abab3027be25db639ef5cbaf90066dd6",
-    "core/src/application/agent_operations.rs": "2198dd61d846dba30b90c6e2f8ccd233ff2d90ea2ee73dbb7570794bdec64112",
+    "core/src/application/agent_operations.rs": "5dab14eb84e255561dc58f7d97729cc455f6dd6c050e409a798296aebecf650a",
     "core/src/application/asset_uploads.rs": "fc9e6ee82fb48768356d3d679d4c424419c8dfe3bd837d803370453b23fd3db6",
     "core/src/application/creative_tasks.rs": "4c58efd1d45ef66e06b192a5472adce23931178b0be4399964528bfca3dd2e02",
     "core/src/application/document_passages.rs": "aca13e816de7d100ba2298b8d8e66377253a6d5b37804d40f34ca5e7b52c8eb8",
-    "core/src/application/extensions/work_change_candidates.rs": "26ccbcae838122bcdb389f0e939f1123cb9d767eaa1c737dc6fdfe4cbde0539d",
-    "core/src/application/mod.rs": "d37aa014c991130af2382e9c94f47f402fc730df0133c6812d435414015b7024",
+    "core/src/application/extensions/work_change_candidates.rs": "4d3042c1af1666cee026a589cacfbdd927b40692321e048dad1c944057441ec3",
+    "core/src/application/mod.rs": "9e4b783541bc9efbe316b6056a74faa5d35148b2e2585010ba86b93c452603a0",
     "core/src/application/resources.rs": "427d812186b4ce37e1fda90e28c91b38348fc419ca36566685b47c7e784d523d",
     "core/src/application/video_review.rs": "c6c7a7c698d2a8fa9ac722d36d7722f1c6e71b596abe9b0cdd0f4c96f662e66f",
-    "core/src/application/work_changes.rs": "74d0174f0f4c70e71fab501989c7f4c8f96a79cb4444fdb1c381b0a46b071ca5",
+    "core/src/application/work_changes.rs": "92c8309f3767fe62f2cbc52bfdf0353ea034c8eec23274c379c091b172ed8795",
     "core/src/application/work_changes/drafts.rs": "90c341546cc098e11ee9bb5e0105d2fed6e5d1fff309d831468408122f2f902d",
     "core/src/application/work_changes/episode_directory.rs": "0c28465d28a4f99be1d3c1e12e4a906e83229bbb9577d8d6a9109b31f9516a08",
-    "core/src/application/work_changes/group.rs": "946de968660166ba2157c9fb695667da6e423ce483d21b6c240e6f161ba79e38",
+    "core/src/application/work_changes/group.rs": "5babb116be774db72548e18023d4797f945d14d9ad0155d9a120267dd40ce7ef",
     "core/src/application/work_changes/history.rs": "71be0ddee4813e1cc2720e569495332246b9098292bab6164b95aec2f6f96581",
-    "core/src/application/work_changes/impact.rs": "fa0dab40106eb973c1308e0965981414626455ea4284dd0bd42832bd594c7d71",
+    "core/src/application/work_changes/impact.rs": "b6f763414b48b475764065a32491fac897fcb68f1cf33edadf75bcd46fd9799e",
     "core/src/application/work_changes/media_changes.rs": "7adb76150c05797ecbf2f8a689c52b98662bdbf149fdeeb2699616f1d31aeaf0",
-    "core/src/application/work_changes/methods.rs": "e88422f32e4ccf2b2569be894cd6d7ccc7ca0c36c2c300ce8f0e1ceb35c14b49",
+    "core/src/application/work_changes/methods.rs": "aaadc30214ef421e1501dcea5413a108b4e99fa1cbcc319e4b748fe67713e806",
     "core/src/application/work_changes/novel_directory.rs": "8a9fa8b8022092fb2216d388608b1fdf1319dabd5e0c913dbcf939f21fca94f4",
     "core/src/application/work_changes/resource_changes.rs": "89d4460f81c1018ea31a069a75a761e860f293eed0dd15f174ebd84a1f3c242a",
     "core/src/application/work_changes/resource_usages.rs": "d7911635ff8d7f96d2cc89f0a4dff59303c27cfda3115e1f1f3899eeeb7064c1",
-    "core/src/application/work_changes/transform.rs": "3f734a249fed0fb4e66bca129d8f8bc615303d072b15568b6f38668e5603d0cc",
-    "core/src/application/work_links.rs": "1632a630f56ab19800efa3e1f12b42c682ec22fa61ede0db762ad4a0ec5bfcf3",
+    "core/src/application/work_changes/transform.rs": "fd742475bda32fb0760eb87ebc565ccfc2095a712f5baa712d1df4d18c161594",
+    "core/src/application/work_links.rs": "28318a87c1e98e45a44ec606a480e38a23c67f63096aeec2a67af6a76acd6149",
     "core/src/application/work_scope.rs": "4fa3c193bed674e1aef6d7c01ab7975e4afaf54879e1a8d395134eee48154d1b",
-    "core/src/collaboration/authoring.rs": "136115663b8bf274de0f093192c8947f0e03229cdb84a249acb72ea78bb641f8",
+    "core/src/collaboration/authoring.rs": "c7f43e0acde07000325e6a5a0b2a61bb2fdc676dfb76fe300da17e6a64b041aa",
     "core/src/execution.rs": "1e0ad15c0992a560f8e96dd558e337e9064e26205b832d82f30a8c4b42be1e8d",
     "core/src/local_settings.rs": "5b035c2f6b3063bfca76afae55d0e0ab9c2b404b3626fefa93d4d07413699e9d",
     "integrations/catalog.json": "c3b605b329f352f881a7acbc84e12f1b548830e0b912ba0e1628924401f130af",
@@ -10012,7 +10012,7 @@
     },
     {
       "action": "hetu.work_links.list",
-      "purpose": "读取创作对象的双向固定关联",
+      "purpose": "读取创作对象的双向固定关联，按已选目标授权反查下游关系",
       "group": "作品读取与关联",
       "effect": "read",
       "routes": [
@@ -14428,7 +14428,7 @@
     },
     {
       "action": "hetu.work_changes.methods.replay",
-      "purpose": "用原基线投影、参数及运行时复验已保存方法的固定输出摘要",
+      "purpose": "用原投影和参数复验留存方法，或比较替代方法的结果摘要",
       "group": "作品状态转换",
       "effect": "read",
       "routes": [
@@ -14462,7 +14462,7 @@
       "skill": "hetu-manage",
       "skill_source": "tools/hetu-skills/base/skills/hetu-manage/SKILL.md",
       "input_schema": {
-        "$ref": "schemas/work-changes.schema.json#/$defs/method_get_input"
+        "$ref": "schemas/work-changes.schema.json#/$defs/method_replay_input"
       },
       "decision": "当前工作区通过 execution.invoke；auto直接执行，confirm集中准备并确认；执行前发现实际领域Schema",
       "recover": "hetu.operations.get",
@@ -14474,7 +14474,7 @@
     },
     {
       "action": "hetu.work_changes.methods.skill_package",
-      "purpose": "从已保存方法生成可审阅并由现有Bot安装的技能文件",
+      "purpose": "从已保存方法生成可审阅的技能文件，支持用固定历史样例验证替代源码",
       "group": "作品状态转换",
       "effect": "read",
       "routes": [
@@ -14520,7 +14520,7 @@
     },
     {
       "action": "hetu.work_changes.methods.plugin_package",
-      "purpose": "校验所选方法的使用证据，将已保存的方法和参数合同封装为河图插件的只读试算动作",
+      "purpose": "校验历史使用和替代方法，生成带参数合同的河图插件试算动作",
       "group": "作品状态转换",
       "effect": "read",
       "routes": [

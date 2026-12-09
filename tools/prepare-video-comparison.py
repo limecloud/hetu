@@ -11,7 +11,7 @@ PLUGIN_ID = "org.wordflowlab.video-studio"
 GOAL = (
     "从固定工程的原剪辑读取 A、B、C 三段。A 从起点起 400 毫秒切开，C 从起点起 200 毫秒切开。"
     "以 C1、A1、B、C2、A2 的顺序拼成无空隙的五段新剪辑。保留各素材来源、原时基及常速。"
-    "只准备独立、未归档的新候选，不复用原剪辑 ID，不调色、不加字幕、不登记渲染成片。"
+    "只准备独立、未归档的新候选，不复用原剪辑 ID，保留原亮度及饱和度，不加字幕或登记渲染成片。"
 )
 
 
@@ -101,7 +101,7 @@ def prepare(args):
         "plugin_objects": [{"owner_plugin_id": PLUGIN_ID, "object_id": object_id}],
     }})["baseline"]
     public = {"comparison_kind": "video_cut", "work_ref": work, "baseline": basis,
-              "goal": GOAL, "surface": "mcp", "call_limit": 14, "plugin": binding,
+              "goal": GOAL, "surface": "mcp", "call_limit": 16, "plugin": binding,
               "capabilities_sha256": capabilities["capabilities_sha256"],
               "object": {"object_id": object_id, "expected_revision": saved["object"]["revision"],
                          "expected_sha256": saved["sha256"]}}

@@ -167,13 +167,7 @@ fn stage_blueprint_snapshot(store: &Store, bp: &Value, changes: &mut Changes) ->
 fn schema(value: &Value, schema: &Value) -> Result<()> {
     let validator = jsonschema::validator_for(schema)
         .map_err(|_| Error::new("hetu.integrity_failure", "内置输入合同无效。"))?;
-    if let Some(error) = validator.iter_errors(value).next() {
-        return Err(Error::new(
-            "invalid_input",
-            format!("输入不符合合同：{}", error.instance_path),
-        ));
-    }
-    Ok(())
+    domain::schema::input_error(&validator, value).map_or(Ok(()), Err)
 }
 pub(crate) fn validate_action_input(action: &str, input: &Value) -> Result<()> {
     static VALIDATORS: OnceLock<BTreeMap<String, OnceLock<jsonschema::Validator>>> =
@@ -191,13 +185,7 @@ pub(crate) fn validate_action_input(action: &str, input: &Value) -> Result<()> {
         let descriptor = catalog::descriptor(action).expect("registered action");
         jsonschema::validator_for(&descriptor["input_schema"]).expect("embedded action validator")
     });
-    if let Some(error) = validator.iter_errors(input).next() {
-        return Err(Error::new(
-            "invalid_input",
-            format!("输入不符合合同：{}", error.instance_path),
-        ));
-    }
-    Ok(())
+    domain::schema::input_error(validator, input).map_or(Ok(()), Err)
 }
 fn operation_path(action: &str, key: &str, author: bool) -> String {
     format!(

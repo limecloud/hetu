@@ -12,7 +12,7 @@ const MAX_PARAMETERS_BYTES: usize = 8 * 1024;
 const MAX_STATE_BYTES: usize = 256 * 1024;
 const MAX_DATA_BYTES: usize = 512 * 1024;
 
-fn canonical_sha(value: &Value) -> Result<String> {
+pub(super) fn canonical_sha(value: &Value) -> Result<String> {
     Ok(digest(serde_json_canonicalizer::to_vec(value)?))
 }
 
@@ -326,6 +326,25 @@ impl Kernel {
         }
         let current = self.editable_change_work(work)?;
         let canon = self.get_work_blueprint(&json!({"work_ref":work}))?;
+        let mut canon_state = Value::Null;
+        if canon["initialized"] == true {
+            canon_state = json!({"expected":actual["references"]["canon"]});
+            if let Some(paths) = baseline["selection"]["canon_fields"]["paths"].as_array() {
+                let mut size = 0;
+                let mut fields = Vec::with_capacity(paths.len());
+                for path in paths.iter().filter_map(Value::as_str) {
+                    let value = canon["blueprint"].pointer(path).ok_or_else(|| {
+                        Error::new("not_found", "固定设定集没有所选字段。")
+                    })?;
+                    size += bytes(value)?.len();
+                    check_state_budget(size)?;
+                    fields.push(json!({"path":path,"value":value}));
+                }
+                canon_state["fields"] = json!(fields);
+            } else {
+                canon_state["blueprint"] = canon["blueprint"].clone();
+            }
+        }
         let mut state = json!({
             "work_kind":work["kind"],
             "documents":documents,
@@ -333,10 +352,7 @@ impl Kernel {
                 "expected":{"revision":current["revision"],"sha256":actual["references"]["work"]["sha256"]},
                 "order":structure_order(work, &current)?
             },
-            "canon":canon["initialized"].as_bool().filter(|value| *value).map(|_| json!({
-                "expected":actual["references"]["canon"],
-                "blueprint":canon["blueprint"]
-            })),
+            "canon":canon_state,
             "resources":actual["references"]["resources"],
             "media":actual["references"]["media"]
         });

@@ -99,6 +99,18 @@
           }
         },
         "draft_refs": {"$ref": "#/$defs/draft_refs"},
+        "canon_fields": {
+          "type": "object", "additionalProperties": false,
+          "description": "只投影固定设定集的所选字段。expected 使用 blueprints.get 返回的 binding.blueprint_ref。空 paths 只保留修订引用。",
+          "required": ["expected", "paths"],
+          "properties": {
+            "expected": {"$ref": "urn:hetu:schema:blueprint:1.0.0#/$defs/expected", "required": ["blueprint_id"]},
+            "paths": {
+              "type": "array", "maxItems": 32, "uniqueItems": true,
+              "items": {"type": "string", "maxLength": 512, "pattern": "^/(?:[^~]|~[01])*$"}
+            }
+          }
+        },
         "resource_ids": {"$ref": "#/$defs/object_ids"},
         "resource_usage_ids": {
           "type": "array", "minItems": 1, "maxItems": 24, "uniqueItems": true,
@@ -212,6 +224,14 @@
           "type": "array", "minItems": 1, "maxItems": 4,
           "items": {"$ref": "#/$defs/impact_scene_candidate"}
         },
+        "include_passage_coverage": {
+          "type": "boolean",
+          "description": "列出所查剧本中缺少登记场次映射的小说原句，保留其固定 UTF-8 字节区间。"
+        },
+        "include_media_coverage": {
+          "type": "boolean",
+          "description": "向下核对制作成果时，列出尚未完整追到所选场次的本版和复用源片区间。"
+        },
         "script_document_ids": {"$ref": "#/$defs/object_ids"},
         "script_plugins": {"$ref": "#/$defs/impact_plugins"},
         "discover_plugin_objects": {"type": "boolean"},
@@ -258,6 +278,17 @@
             "required": ["document_ref", "byte_start", "byte_end"],
             "not": {"anyOf": [{"required": ["adaptation_link_id"]}, {"required": ["production"]}]}
           }
+        },
+        {
+          "if": {"required": ["include_passage_coverage"]},
+          "then": {"anyOf": [{"required": ["document_ref"]}, {"required": ["resource_usage_id"]}]}
+        },
+        {
+          "if": {"required": ["include_media_coverage"]},
+          "then": {"anyOf": [
+            {"required": ["production"]},
+            {"required": ["registered_targets"], "properties": {"registered_targets": {"required": ["video_work_ref"]}}}
+          ]}
         }
       ],
       "oneOf": [
@@ -493,21 +524,22 @@
       },
       "required": ["expected", "typed_changes"]
     },
+    "transform_method": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "runtime": {"type": "string", "minLength": 1, "maxLength": 40},
+        "source": {"type": "string", "minLength": 1, "maxLength": 16384}
+      },
+      "required": ["runtime", "source"]
+    },
     "transform_input": {
       "type": "object",
       "additionalProperties": false,
       "properties": {
         "work_ref": {"$ref": "#/$defs/work_ref"},
         "baseline": {"$ref": "#/$defs/baseline_ref"},
-        "method": {
-          "type": "object",
-          "additionalProperties": false,
-          "properties": {
-            "runtime": {"type": "string", "minLength": 1, "maxLength": 40},
-            "source": {"type": "string", "minLength": 1, "maxLength": 16384}
-          },
-          "required": ["runtime", "source"]
-        },
+        "method": {"$ref": "#/$defs/transform_method"},
         "expected_method_sha256": {"$ref": "#/$defs/sha256"},
         "expected_state_sha256": {"$ref": "#/$defs/sha256"},
         "parameters": {"type": "object", "maxProperties": 64}
@@ -548,6 +580,19 @@
       },
       "required": ["work_ref", "method_ref"]
     },
+    "method_replay_input": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "work_ref": {"$ref": "#/$defs/work_ref"},
+        "method_ref": {"$ref": "#/$defs/method_use_ref"},
+        "replacement_method": {
+          "$ref": "#/$defs/transform_method",
+          "description": "在原投影及参数上试算替代方法，比较结果与留存摘要。"
+        }
+      },
+      "required": ["work_ref", "method_ref"]
+    },
     "method_preview_input": {
       "type": "object",
       "additionalProperties": false,
@@ -576,6 +621,8 @@
       "properties": {
         "work_ref": {"$ref": "#/$defs/work_ref"},
         "method_ref": {"$ref": "#/$defs/method_use_ref"},
+        "usage_evidence": {"$ref": "#/$defs/method_package_evidence"},
+        "replacement_method": {"$ref": "#/$defs/packaged_replacement_method"},
         "name": {"type": "string", "minLength": 1, "maxLength": 60, "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"},
         "parameter_guide": {"type": "string", "minLength": 1, "maxLength": 1500}
       },
@@ -587,16 +634,8 @@
       "properties": {
         "work_ref": {"$ref": "#/$defs/work_ref"},
         "method_ref": {"$ref": "#/$defs/method_use_ref"},
-        "usage_evidence": {
-          "type": "object", "additionalProperties": false,
-          "properties": {
-            "comparison_work_refs": {"$ref": "#/$defs/method_comparison_works"},
-            "goals": {"$ref": "#/$defs/method_comparison_goals"},
-            "evidence_sha256": {"$ref": "#/$defs/sha256"},
-            "use_ref": {"$ref": "#/$defs/method_use_ref"}
-          },
-          "required": ["goals", "evidence_sha256", "use_ref"]
-        },
+        "usage_evidence": {"$ref": "#/$defs/method_package_evidence"},
+        "replacement_method": {"$ref": "#/$defs/packaged_replacement_method"},
         "plugin_id": {"type": "string", "maxLength": 120, "pattern": "^[a-z0-9-]+(\\.[a-z0-9-]+)+$"},
         "version": {"type": "string", "maxLength": 32, "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"},
         "license": {"type": "string", "minLength": 1, "maxLength": 200},
@@ -619,6 +658,32 @@
       },
       "required": ["work_ref", "method_ref", "plugin_id", "version", "license", "action_id",
         "description", "work_kinds", "parameters_schema"]
+    },
+    "packaged_replacement_method": {
+      "$ref": "#/$defs/transform_method",
+      "description": "待分发源码与运行时。需提供 usage_evidence.replay_refs 并复现每条原结果。"
+    },
+    "method_package_evidence": {
+      "type": "object", "additionalProperties": false,
+      "properties": {
+        "comparison_work_refs": {"$ref": "#/$defs/method_comparison_works"},
+        "goals": {"$ref": "#/$defs/method_comparison_goals"},
+        "evidence_sha256": {"$ref": "#/$defs/sha256"},
+        "use_ref": {"$ref": "#/$defs/method_use_ref"},
+        "replay_refs": {
+          "type": "array", "minItems": 1, "maxItems": 8, "uniqueItems": true,
+          "items": {
+            "type": "object", "additionalProperties": false,
+            "properties": {
+              "work_ref": {"$ref": "#/$defs/work_ref"},
+              "use_ref": {"$ref": "#/$defs/method_use_ref"}
+            },
+            "required": ["work_ref", "use_ref"]
+          },
+          "description": "打包时从所选作品和目标重新复验这些确切记录。"
+        }
+      },
+      "required": ["goals", "evidence_sha256", "use_ref"]
     },
     "method_use_ref": {
       "type": "object",
@@ -920,6 +985,35 @@
       "properties": {
         "candidate_sha256": {"$ref": "#/$defs/sha256"},
         "clip": {"$ref": "#/$defs/video_clip_selection"},
+        "timeline": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "side": {"enum": ["before", "after"]},
+            "edit_id": {"type": "string", "minLength": 1, "maxLength": 100},
+            "offset": {"type": "integer", "minimum": 0, "maximum": 2000},
+            "changed_only": {"type": "boolean"}
+          },
+          "dependentRequired": {"changed_only": ["edit_id"]},
+          "required": ["side"]
+        },
+        "rework_review": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "offset": {"type": "integer", "minimum": 0, "maximum": 16777216},
+            "text": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "id": {"type": "string", "minLength": 1, "maxLength": 100},
+                "side": {"enum": ["before", "after"]},
+                "field": {"enum": ["text", "response", "notes"]}
+              },
+              "required": ["id", "side", "field"]
+            }
+          }
+        },
         "offset": {"type": "integer", "minimum": 0, "maximum": 16777216},
         "snapshot": {
           "type": "object",
@@ -947,7 +1041,15 @@
         {"required": ["field", "snapshot"]},
         {"required": ["clip", "offset"]},
         {"required": ["clip", "field"]},
-        {"required": ["clip", "snapshot"]}
+        {"required": ["clip", "snapshot"]},
+        {"required": ["timeline", "clip"]},
+        {"required": ["timeline", "offset"]},
+        {"required": ["timeline", "field"]},
+        {"required": ["timeline", "snapshot"]},
+        {"required": ["rework_review"], "anyOf": [
+          {"required": ["clip"]}, {"required": ["timeline"]}, {"required": ["field"]},
+          {"required": ["snapshot"]}, {"required": ["offset"]}
+        ]}
       ]},
       "required": ["candidate_sha256"]
     },

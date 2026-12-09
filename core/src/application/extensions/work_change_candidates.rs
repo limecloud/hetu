@@ -1,6 +1,9 @@
 use super::*;
 use std::collections::BTreeSet;
 
+mod video_timeline;
+mod video_rework;
+
 pub(in crate::application) struct PendingPluginChange {
     before: Value,
     current: Value,
@@ -24,8 +27,10 @@ fn restorable_content(original: &Value, applied: &Value, collections: &Value) ->
         for row in rows {
             let identity = text(row, "id")?;
             ensure(
-                !identity.is_empty() && ids.insert(identity) && row["archived"].is_boolean(),
-                "invalid_input", "归档补偿条目须有唯一身份及归档状态。",
+                !identity.is_empty()
+                    && ids.insert(identity)
+                    && row.get("archived").is_none_or(Value::is_boolean),
+                "invalid_input", "归档补偿条目须有唯一身份，显式归档状态须为布尔值。",
             )?;
         }
         Ok(rows)
@@ -50,6 +55,30 @@ fn restorable_content(original: &Value, applied: &Value, collections: &Value) ->
         expected[name] = json!(restored);
     }
     Ok((expected, retained))
+}
+
+#[cfg(test)]
+mod archive_tests {
+    use super::*;
+
+    #[test]
+    fn restore_archives_new_rows_without_rewriting_legacy_rows() {
+        let original = json!({"reworks":[{"id":"legacy"}],"notes":"before"});
+        let applied = json!({
+            "reworks":[{"id":"legacy"},{"id":"new","notes":"result"}],
+            "notes":"applied",
+        });
+        let collections = json!(["reworks"]);
+        let (restored, retained) = restorable_content(&original, &applied, &collections).unwrap();
+        assert!(retained);
+        assert_eq!(restored, json!({
+            "reworks":[{"id":"legacy"},{"id":"new","notes":"result","archived":true}],
+            "notes":"before",
+        }));
+        let mut invalid = applied;
+        invalid["reworks"][1]["archived"] = json!(null);
+        assert!(restorable_content(&original, &invalid, &collections).is_err());
+    }
 }
 
 fn visit_changed_fields(
@@ -240,7 +269,13 @@ fn review_content(before: &Value, after: &Value) -> Result<Value> {
         rows.pop();
         abbreviated = true;
     }
-    Ok(json!({"fields":rows,"abbreviated":abbreviated}))
+    let mut review = json!({"fields":rows,"abbreviated":abbreviated});
+    if video_timeline::check_project(before).is_ok() && video_timeline::check_project(after).is_ok()
+        && ["feedback", "reworks"].iter().any(|key| before["content"][*key] != after["content"][*key])
+    {
+        review["rework_changed"] = json!(true);
+    }
+    Ok(review)
 }
 
 impl Kernel {
@@ -291,30 +326,24 @@ impl Kernel {
         };
         let mut result = if let Some(selection) = selector.get("clip") {
             let chosen = if selection["side"] == "before" { &before } else { &after };
-            ensure(
-                chosen["owner_plugin_id"] == "org.wordflowlab.video-studio"
-                    && chosen["kind"] == "video_studio_project"
-                    && chosen["schema_version"] == "1.0.0",
-                "invalid_input",
-                "此工程版本不支持读取固定剪辑片段。",
-            )?;
+            video_timeline::check_project(chosen)?;
             let edit = chosen["content"]["edits"].as_array().into_iter().flatten()
                 .find(|edit| edit["id"] == selection["edit_id"])
                 .ok_or_else(|| Error::new("not_found", "原方案的这一侧没有此剪辑。"))?;
             let clip = edit["clips"].as_array().into_iter().flatten()
                 .find(|clip| clip["id"] == selection["clip_id"])
                 .ok_or_else(|| Error::new("not_found", "原剪辑没有此片段。"))?;
-            let asset_at = |index: &Value| {
-                index.as_u64().and_then(|index| chosen["source_refs"].get(index as usize))
-                    .filter(|reference| reference["kind"] == "asset")
-            };
             let source = chosen["content"]["takes"].as_array().into_iter().flatten()
                 .find(|take| take["id"] == clip["take_id"])
-                .and_then(|take| asset_at(&take["media_source_index"]));
+                .and_then(|take| video_timeline::asset_at(chosen, &take["media_source_index"]));
             json!({"clip":{
                 "selection":selection,"edit_title":edit["title"],"clip":clip,
-                "source_asset":source,"render_asset":asset_at(&edit["render_source_index"])
+                "source_asset":source,"render_asset":video_timeline::asset_at(chosen, &edit["render_source_index"])
             }})
+        } else if let Some(timeline) = selector.get("timeline") {
+            video_timeline::read(&before, &after, timeline)?
+        } else if let Some(rework) = selector.get("rework_review") {
+            video_rework::read(&before, &after, rework)?
         } else if let Some(snapshot) = selector.get("snapshot") {
             let chosen = if snapshot["side"] == "before" { &before } else { &after };
             let content = serde_json::to_string(&json!({

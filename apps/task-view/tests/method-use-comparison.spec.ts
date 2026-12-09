@@ -1,8 +1,9 @@
 import {test, expect} from "@playwright/test";
-import {mkdir, mkdtemp, writeFile} from "node:fs/promises";
+import {mkdir, mkdtemp, readdir, readFile, stat, symlink, writeFile} from "node:fs/promises";
 import {tmpdir} from "node:os";
 import path from "node:path";
 import {spawnSync} from "node:child_process";
+import {createHash} from "node:crypto";
 import {fixtureBinary, machineBinary} from "../../desktop/tests/acceptance-paths.ts";
 import {AppServer} from "../../desktop/src/main/rpc.ts";
 import {navigate} from "../../desktop/tests/navigation.ts";
@@ -56,8 +57,7 @@ for (const surface of ["stdio", "codex"] as const) test(`${surface} 作者对照
       const transform = {work_ref, baseline, method: variant?.method ?? method, parameters: {quote, replacement}};
       const trial = await call("work_changes.transform", transform);
       const preview_sha256 = trial.preview.preview_sha256;
-      const retain = variant ? {retain_method_title: variant.title}
-        : workspace === source ? {retain_method_title: "替换开篇标记"} : {};
+      const retain = {retain_method_title: variant?.title ?? "替换开篇标记"};
       const run = variant ? "method-review-variant" : "method-review";
       const trialInput = {work_ref, transform, outcome: "trial", goal, preview_sha256,
         operation_key: run + "-trial", ...retain};
@@ -93,9 +93,10 @@ for (const surface of ["stdio", "codex"] as const) test(`${surface} 作者对照
   expect(alternativeUse.method_sha256).not.toBe(targetUse.method_sha256);
   const compareInput = {work_ref: novel, comparison_work_refs: [drama],
     goals: ["统一开篇地名", "统一场次地名"], group_by_method: true, include_evidence: true};
-  function callMachine(action: string, input: object) {
+  function callMachine(action: string, input: object, packageOutput?: string) {
     const result = spawnSync(machineBinary("hetu"), ["--client", "codex", "--collaboration-dir", collaboration,
-      "call", action, "--input", "-", "--json"], {env, encoding: "utf8", input: JSON.stringify(input)});
+      "call", action, "--input", "-", ...(packageOutput ? ["--package-output", packageOutput] : []), "--json"],
+    {env, encoding: "utf8", input: JSON.stringify(input)});
     return JSON.parse(result.stdout);
   }
   function machine(related: object[], management_ref = first.grants.novel) {
@@ -156,7 +157,7 @@ for (const surface of ["stdio", "codex"] as const) test(`${surface} 作者对照
       retained_method: {title: "替换开篇标记", method_ref: {sha256: expect.stringMatching(/^[a-f0-9]{64}$/)}}}),
     expect.objectContaining({work_ref: drama, change_ref: targetUse.change_ref}),
   ]));
-  expect(original.applied_examples.find((example: any) => example.work_ref.kind === "drama").retained_method).toBeUndefined();
+  expect(original.applied_examples.find((example: any) => example.work_ref.kind === "drama").retained_method).toEqual(targetUse.retained);
   const replay = callMachine("hetu.work_changes.methods.replay", {work_ref: novel,
     management_ref: first.grants.novel, method_ref: sourceUse.retained.method_ref});
   expect(replay.status, replay.error?.message).toBe("succeeded");
@@ -184,12 +185,14 @@ for (const surface of ["stdio", "codex"] as const) test(`${surface} 作者对照
   } finally {await authorServer.close();}
 
   await page.setViewportSize({width: 520, height: 900});
-  let substituteReplay = false;
+  await page.emulateMedia({colorScheme: surface === "codex" ? "dark" : "light"});
+  let substituteReplay: "duplicate" | "wrong-method" | undefined;
   const host = await openWorkbenchHost(surface, page, surface === "codex" ? workbenchEnvironment : env, (method, args, run) => {
     if (substituteReplay && method === "handoff" && args[1]?.method_comparison) {
-      args[1].method_comparison.replay_refs = [{
-        method_sha256: sourceUse.method_sha256, source_work_ref: drama, use_ref: alternativeUse.use_ref,
-      }];
+      const comparison = args[1].method_comparison;
+      comparison.replay_refs = substituteReplay === "duplicate"
+        ? [comparison.replay_refs[0], comparison.replay_refs[0]]
+        : [{method_sha256: sourceUse.method_sha256, source_work_ref: drama, use_ref: alternativeUse.use_ref}];
     }
     return run();
   }, "draft");
@@ -239,7 +242,9 @@ for (const surface of ["stdio", "codex"] as const) test(`${surface} 作者对照
     await application.getByText("固定凭据", {exact: true}).press("Enter");
     await expect(application.getByText(targetUse.use_ref.sha256, {exact: true})).toBeVisible();
     await expect(application.getByText(targetUse.change_ref.change_id, {exact: true})).toBeVisible();
-    await expect(application.getByRole("button", {name: "复验原试算", exact: true})).toHaveCount(0);
+    await application.getByRole("button", {name: "复验原试算", exact: true}).press("Enter");
+    await expect(application.getByText("已重现原试算。", {exact: true})).toBeVisible();
+    await expect(retainedApplication.getByText("已重现原试算。", {exact: true})).toBeVisible();
     expect(await comparison.evaluate(element => element.scrollWidth <= element.clientWidth + 1)).toBe(true);
 
     const secondRow = summary.getByRole("listitem").filter({hasText: "校验前缀后替换"});
@@ -262,31 +267,57 @@ for (const surface of ["stdio", "codex"] as const) test(`${surface} 作者对照
       });
       expect(prompt).not.toContain(second.grants.drama.grant_id);
       expect(request.management_ref).toBeDefined();
-      return request.management_ref;
+      return {managementRef: request.management_ref, fixedComparison: request.fixed_refs.find((reference: {kind: string}) =>
+        reference.kind === "work_change_method_comparison")};
     }
     await expect(handoff).toBeDisabled();
     await firstMethod.press("Space");
     await otherMethod.press("Space");
-    substituteReplay = true;
+    await expect(summary).toContainText("将带入 3 条复验样例。");
+    await originalRow.getByRole("button", {name: "查看使用记录"}).press("Enter");
+    const novelSample = retainedApplication.getByRole("checkbox", {name: "作为固化样例"});
+    const dramaSample = application.getByRole("checkbox", {name: "作为固化样例"});
+    await expect(novelSample).toBeChecked();
+    await expect(dramaSample).toBeChecked();
+    await dramaSample.press("Space");
+    await expect(summary).toContainText("将带入 2 条复验样例。");
+    await dramaSample.press("Space");
+    await expect(summary).toContainText("将带入 3 条复验样例。");
+    substituteReplay = "duplicate";
+    await handoff.press("Enter");
+    await expect(comparison.getByRole("alert")).toContainText("请选择不同的复验记录。");
+    substituteReplay = "wrong-method";
     await handoff.press("Enter");
     await expect(comparison.getByRole("alert")).toContainText("复验记录须对应所选方法和创作目标。");
     expect(await page.evaluate(() => window.harness.messages.length)).toBe(0);
-    substituteReplay = false;
+    substituteReplay = undefined;
     await handoff.press("Enter");
     const sourceReplay = {
       reproduced: true, execution: replay.data.execution, original_preview_sha256: replay.data.original_preview_sha256,
       method_ref: sourceUse.retained.method_ref, work_ref: novel, use_ref: sourceUse.use_ref, goal: "统一开篇地名",
     };
+    const originalDramaReplay = callMachine("hetu.work_changes.methods.replay", {work_ref: drama,
+      management_ref: second.grants.drama, method_ref: targetUse.retained.method_ref});
+    expect(originalDramaReplay.status, originalDramaReplay.error?.message).toBe("succeeded");
+    const {reproduced, execution, original_preview_sha256, method_ref} = originalDramaReplay.data;
     const targetReplay = {
+      reproduced, execution, original_preview_sha256, method_ref,
+      work_ref: drama, use_ref: targetUse.use_ref, goal: "统一场次地名",
+    };
+    const alternativeSample = {
       reproduced: true, execution: alternativeReplay.data.execution, original_preview_sha256: alternativeReplay.data.original_preview_sha256,
       method_ref: alternativeUse.retained.method_ref, work_ref: drama, use_ref: alternativeUse.use_ref, goal: "统一场次地名",
     };
-    const currentGrant = await checkHandoff(1, [original, alternative], [sourceReplay, targetReplay]);
+    const {managementRef: currentGrant, fixedComparison} = await checkHandoff(1, [original, alternative],
+      [sourceReplay, targetReplay, alternativeSample]);
     const packageAction = "hetu.work_changes.methods.plugin_package";
     const applicationEvidence = original.applied_examples.find((item: {work_ref: {object_id: string}}) =>
       item.work_ref.object_id === novel.object_id);
     const usageEvidence = {goals: compareInput.goals, comparison_work_refs: [drama],
-      evidence_sha256: original.evidence_sha256, use_ref: applicationEvidence.use_ref};
+      evidence_sha256: original.evidence_sha256, use_ref: applicationEvidence.use_ref,
+      replay_refs: (fixedComparison.replays as typeof sourceReplay[])
+        .filter(sample => sample.execution.method_sha256 === original.method_sha256)
+        .map(({work_ref, use_ref}) => ({work_ref, use_ref}))};
     const packageInput = {work_ref: novel, management_ref: currentGrant, related_management_refs: [second.grants.drama],
       method_ref: applicationEvidence.retained_method.method_ref, usage_evidence: usageEvidence,
       plugin_id: "org.hetu.location-marker-fixture", version: "0.1.0", action_id: "replace-location-marker",
@@ -297,13 +328,88 @@ for (const surface of ["stdio", "codex"] as const) test(`${surface} 作者对照
     const packaged = callMachine(packageAction, packageInput);
     expect(packaged.status, packaged.error?.message).toBe("succeeded");
     expect(packaged.data).toMatchObject({method_sha256: original.method_sha256,
-      usage_evidence: {...usageEvidence, change_ref: sourceUse.change_ref}});
+      verified_parameter_examples: 2,
+      usage_evidence: {...usageEvidence, change_ref: sourceUse.change_ref, replays: [sourceReplay, {
+        work_ref: drama, use_ref: targetUse.use_ref, method_ref: targetUse.retained.method_ref, reproduced: true,
+        execution: {method_sha256: original.method_sha256},
+      }]}});
+    const narrowSchema = {...packageInput.parameters_schema, properties: {
+      ...packageInput.parameters_schema.properties, quote: {type: "string", maxLength: 2},
+    }};
+    const novelExampleOnly = callMachine(packageAction, {...packageInput, parameters_schema: narrowSchema,
+      usage_evidence: {...usageEvidence, replay_refs: usageEvidence.replay_refs.slice(0, 1)}});
+    expect(novelExampleOnly.status, novelExampleOnly.error?.message).toBe("succeeded");
+    expect(novelExampleOnly.data.verified_parameter_examples).toBe(1);
+    const rejectedPackage = callMachine(packageAction, {...packageInput, parameters_schema: narrowSchema});
+    expect(rejectedPackage).toMatchObject({status: "blocked", error: {code: "invalid_input"}});
+    expect(rejectedPackage.error.message).toContain(targetUse.use_ref.sha256);
+    expect(rejectedPackage.error.message).toContain("/parameters/quote");
+    expect(rejectedPackage.error.message).not.toContain("INT.");
+    const skillAction = "hetu.work_changes.methods.skill_package";
+    const skillInput = {work_ref: novel, management_ref: currentGrant, related_management_refs: [second.grants.drama],
+      method_ref: packageInput.method_ref, usage_evidence: usageEvidence,
+      name: "replace-location-marker", parameter_guide: "提供开篇原句和替换内容。"};
+    const skill = callMachine(skillAction, skillInput);
+    expect(skill.status, skill.error?.message).toBe("succeeded");
+    expect(skill.data.usage_evidence).toEqual(packaged.data.usage_evidence);
+    expect(callMachine(skillAction, {...skillInput, related_management_refs: undefined, usage_evidence: undefined}).data.files)
+      .toEqual(skill.data.files);
+    const replacement_method = {...method, source: method.source.replace(
+      "let document = state.documents[0];",
+      'let document = state.documents[0]; if !document.content.starts_with(parameters.quote) {throw "原句不在开篇";}',
+    )};
+    const replacementInput = {...packageInput, replacement_method, version: "0.2.0"};
+    const changedMethod = {...replacement_method, source: replacement_method.source.replace(
+      "replacement: parameters.replacement",
+      'replacement: (if parameters.quote == "INT." { "INT./EXT." } else { parameters.replacement })',
+    )};
+    const failedOutput = path.join(directory, "mismatching-method");
+    const mismatch = callMachine(packageAction, {...replacementInput, replacement_method: changedMethod}, failedOutput);
+    expect(mismatch).toMatchObject({status: "blocked", error: {code: "revision_conflict"}});
+    expect(mismatch.error.message).toContain(targetUse.use_ref.sha256);
+    expect(mismatch.error.message).not.toContain(sourceUse.use_ref.sha256);
+    await expect(stat(failedOutput)).rejects.toMatchObject({code: "ENOENT"});
+    expect(callMachine(packageAction, {...replacementInput,
+      usage_evidence: {...usageEvidence, replay_refs: undefined}})).toMatchObject({
+      status: "blocked", error: {code: "invalid_input", message: expect.stringContaining("原复验记录")},
+    });
+    const replacementDirectory = path.join(directory, "verified-replacement");
+    const replacementPackage = callMachine(packageAction, replacementInput, replacementDirectory);
+    expect(replacementPackage.status, replacementPackage.error?.message).toBe("succeeded");
+    expect(replacementPackage.data).toMatchObject({source_method_sha256: original.method_sha256,
+      method_sha256: alternative.method_sha256, verified_parameter_examples: 2});
+    for (const [index, replay] of replacementPackage.data.usage_evidence.replays.entries()) {
+      expect(replay).toMatchObject({use_ref: usageEvidence.replay_refs[index].use_ref, matches_retained_result: true,
+        original_execution: {method_sha256: original.method_sha256},
+        replacement_execution: {method_sha256: alternative.method_sha256},
+      });
+      expect(replay.replacement_execution.result_sha256).toBe(replay.original_execution.result_sha256);
+    }
+    const replacementSkillInput = {...skillInput, replacement_method};
+    const replacementSkill = callMachine(skillAction, replacementSkillInput);
+    expect(replacementSkill.status, replacementSkill.error?.message).toBe("succeeded");
+    expect(replacementSkill.data).toMatchObject({source_method_sha256: original.method_sha256,
+      method_sha256: alternative.method_sha256, method_file: {method: replacement_method,
+        expected_method_sha256: alternative.method_sha256},
+      usage_evidence: replacementPackage.data.usage_evidence,
+    });
+    expect(replacementSkill.data.files).not.toEqual(skill.data.files);
     expect(callMachine(packageAction, {...packageInput, related_management_refs: undefined}).error.code).toBe("forbidden");
     expect(callMachine(packageAction, {...packageInput, related_management_refs: [currentGrant]}).error.code).toBe("forbidden");
     expect(callMachine(packageAction, {...packageInput, usage_evidence: {...usageEvidence, use_ref: sourceUse.trial_ref}}).error.code)
       .toBe("invalid_input");
     expect(callMachine(packageAction, {...packageInput, usage_evidence: {...usageEvidence, use_ref: targetUse.use_ref}}).status)
       .toBe("blocked");
+    expect(callMachine(skillAction, {...skillInput, related_management_refs: undefined}).error.code).toBe("forbidden");
+    expect(callMachine(skillAction, {...skillInput, usage_evidence: {...usageEvidence,
+      replay_refs: [{work_ref: drama, use_ref: alternativeUse.use_ref}]}}).error.code).toBe("invalid_input");
+    expect(callMachine(packageAction, {...packageInput, usage_evidence: {...usageEvidence,
+      replay_refs: [{work_ref: second.video, use_ref: targetUse.use_ref}]}}).error.code).toBe("forbidden");
+    const sourceOnly = callMachine(usageAction, {...compareInput, management_ref: currentGrant,
+      related_management_refs: [second.grants.drama], goals: [sourceReplay.goal], method_sha256: original.method_sha256});
+    expect(sourceOnly.status, sourceOnly.error?.message).toBe("succeeded");
+    expect(callMachine(packageAction, {...packageInput, usage_evidence: {...usageEvidence, goals: [sourceReplay.goal],
+      evidence_sha256: sourceOnly.data.methods[0].evidence_sha256}}).error.code).toBe("invalid_input");
     const packageClient = new Client({name: "method-package-evidence", version: "1"});
     const packageTransport = new StdioClientTransport({command: machineBinary("hetu-mcp"),
       args: ["--client", "codex", "--collaboration-dir", collaboration], env, stderr: "pipe"});
@@ -312,7 +418,94 @@ for (const surface of ["stdio", "codex"] as const) test(`${surface} 作者对照
       await packageClient.connect(packageTransport);
       const reply = await packageClient.callTool({name: "hetu_call_action", arguments: {action: packageAction, input: packageInput}});
       expect(reply.structuredContent).toMatchObject({status: "succeeded", data: packaged.data});
+      const rejected = await packageClient.callTool({name: "hetu_call_action",
+        arguments: {action: packageAction, input: {...packageInput, parameters_schema: narrowSchema}}});
+      expect(rejected.structuredContent).toMatchObject(rejectedPackage);
+      const replayedSkill = await packageClient.callTool({name: "hetu_call_action", arguments: {action: skillAction, input: skillInput}});
+      expect(replayedSkill.structuredContent).toMatchObject({status: "succeeded", data: skill.data});
+      const {package_directory: _path, ...fixedReplacement} = replacementPackage.data;
+      const packagedReplacement = await packageClient.callTool({name: "hetu_call_action",
+        arguments: {action: packageAction, input: replacementInput}});
+      expect(packagedReplacement.structuredContent).toMatchObject({status: "succeeded", data: fixedReplacement});
     } finally {await packageClient.close();}
+
+    const packageDirectory = path.join(directory, "tested-method-package");
+    const exported = callMachine(packageAction, packageInput, packageDirectory);
+    expect(exported.status, exported.error?.message).toBe("succeeded");
+    expect(exported.data).toEqual({...packaged.data, package_directory: packageDirectory});
+    for (const file of packaged.data.files) {
+      expect(["plugin.json", "backend.mjs"]).toContain(file.path);
+      const content = await readFile(path.join(packageDirectory, file.path));
+      expect(content).toEqual(Buffer.from(file.base64, "base64"));
+      expect(createHash("sha256").update(content).digest("hex")).toBe(file.sha256);
+      expect(content.toString()).not.toContain(targetUse.use_ref.sha256);
+    }
+    const inspected = callMachine("hetu.plugins.inspect_package", {package_directory: packageDirectory});
+    expect(inspected.status, inspected.error?.message).toBe("succeeded");
+    const incompleteDirectory = path.join(directory, "resumed-method-package");
+    await mkdir(incompleteDirectory);
+    await writeFile(path.join(incompleteDirectory, "backend.mjs"), await readFile(path.join(packageDirectory, "backend.mjs")));
+    const resumed = callMachine(packageAction, packageInput, incompleteDirectory);
+    expect(resumed.data).toEqual({...packaged.data, package_directory: incompleteDirectory});
+    expect(callMachine(packageAction, packageInput, incompleteDirectory)).toEqual(resumed);
+    expect(callMachine("hetu.plugins.inspect_package", {package_directory: incompleteDirectory})).toEqual(inspected);
+    const conflictingDirectory = path.join(directory, "different-method-package");
+    await mkdir(conflictingDirectory);
+    await writeFile(path.join(conflictingDirectory, "plugin.json"), "{}");
+    expect(callMachine(packageAction, packageInput, conflictingDirectory).error.code).toBe("revision_conflict");
+    expect(await readdir(conflictingDirectory)).toEqual(["plugin.json"]);
+    expect(await readFile(path.join(conflictingDirectory, "plugin.json"), "utf8")).toBe("{}");
+    await writeFile(path.join(conflictingDirectory, "notes.txt"), "已有内容");
+    expect(callMachine(packageAction, packageInput, conflictingDirectory).error.code).toBe("revision_conflict");
+    expect(await readFile(path.join(conflictingDirectory, "notes.txt"), "utf8")).toBe("已有内容");
+    if (process.platform !== "win32") {
+      const link = path.join(directory, "linked-method-package");
+      await symlink(incompleteDirectory, link, "dir");
+      expect(callMachine(packageAction, packageInput, link + "/").error.code).toBe("revision_conflict");
+    }
+    const identity = {plugin_id: packageInput.plugin_id, package_sha256: inspected.data.package_sha256};
+    const installed = callMachine("hetu.plugins.apply", {...identity, action: "install", package_directory: incompleteDirectory,
+      expected_sha256: callMachine("hetu.plugins.inspect", {}).data.state_sha256,
+      operation_key: "method-contract-install", authorization_note: "隔离验收"});
+    expect(installed.status, installed.error?.message).toBe("succeeded");
+    const scope = {work_ref: novel, management_ref: currentGrant};
+    const capabilities = callMachine("hetu.plugins.capabilities", {...identity, ...scope});
+    expect(capabilities.status, capabilities.error?.message).toBe("succeeded");
+    expect(capabilities.data.actions).toEqual(packaged.data.manifest.contributions.actions);
+    const documents = callMachine("hetu.documents.list", scope).data.documents;
+    const select = {...scope, selection: {document_ids: [documents[0].document_id]}};
+    const {baseline} = callMachine("hetu.work_changes.baseline", select).data;
+    const parameters = {quote: "航标", replacement: "港灯"};
+    const invocation = {...identity, ...scope, action: packageInput.action_id,
+      capabilities_sha256: capabilities.data.capabilities_sha256, arguments: {baseline, parameters}};
+    const currentTrial = callMachine("hetu.plugins.invoke", invocation);
+    const directTrial = callMachine("hetu.work_changes.transform", {...scope, baseline, method, parameters});
+    expect(directTrial.status, directTrial.error?.message).toBe("succeeded");
+    expect(currentTrial.data?.result).toMatchObject({status: "succeeded", data: {
+      change_input: directTrial.data.change_input, preview: directTrial.data.preview, execution: directTrial.data.execution,
+    }});
+    expect(currentTrial.data.result.data).not.toHaveProperty("management_ref");
+    const rejectedInvocation = callMachine("hetu.plugins.invoke", {...invocation,
+      arguments: {baseline, parameters: {...parameters, replacement: 5}}});
+    expect(rejectedInvocation).toMatchObject({status: "blocked", error: {
+      code: "hetu.plugin_operation_failed", message: expect.stringContaining("不符合Schema"),
+    }});
+    expect(callMachine("hetu.work_changes.baseline", select).data.baseline).toEqual(baseline);
+    const checkedReplacement = callMachine("hetu.plugins.inspect_package", {package_directory: replacementDirectory});
+    expect(checkedReplacement.status, checkedReplacement.error?.message).toBe("succeeded");
+    const replacementIdentity = {...identity, package_sha256: checkedReplacement.data.package_sha256};
+    expect(replacementIdentity.package_sha256).not.toBe(identity.package_sha256);
+    const replacementInstall = callMachine("hetu.plugins.apply", {...replacementIdentity, action: "install",
+      package_directory: replacementDirectory, expected_sha256: callMachine("hetu.plugins.inspect", {}).data.state_sha256,
+      operation_key: "method-replacement-install", authorization_note: "隔离验收替代方法"});
+    expect(replacementInstall.status, replacementInstall.error?.message).toBe("succeeded");
+    const replacementCapabilities = callMachine("hetu.plugins.capabilities", {...replacementIdentity, ...scope});
+    expect(replacementCapabilities.status, replacementCapabilities.error?.message).toBe("succeeded");
+    const replaced = callMachine("hetu.plugins.invoke", {...invocation, ...replacementIdentity,
+      capabilities_sha256: replacementCapabilities.data.capabilities_sha256});
+    expect(replaced.data?.result).toMatchObject({status: "succeeded", data: {
+      preview: directTrial.data.preview, execution: {method_sha256: alternative.method_sha256},
+    }});
 
     const currentDiscovery = {...discover, management_ref: currentGrant};
     const cursorBeforeChange = callMachine(usageAction, {...currentDiscovery, limit: 1});
@@ -340,6 +533,7 @@ for (const surface of ["stdio", "codex"] as const) test(`${surface} 作者对照
     expect(updated.evidence_sha256).not.toBe(original.evidence_sha256);
     expect(unchanged).toEqual(alternative);
     expect(callMachine(packageAction, packageInput)).toMatchObject({status: "blocked", error: {code: "hetu.stale_evidence"}});
+    expect(callMachine(skillAction, skillInput)).toMatchObject({status: "blocked", error: {code: "hetu.stale_evidence"}});
     const refreshedPackage = callMachine(packageAction, {...packageInput,
       usage_evidence: {...usageEvidence, evidence_sha256: updated.evidence_sha256}});
     expect(refreshedPackage.status, refreshedPackage.error?.message).toBe("succeeded");

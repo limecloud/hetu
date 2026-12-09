@@ -192,6 +192,7 @@ fn accepts_impact_grants(action: &str) -> bool {
             | "hetu.work_changes.methods.save"
             | "hetu.work_changes.methods.preview"
             | "hetu.work_changes.methods.replay"
+            | "hetu.work_changes.methods.skill_package"
             | "hetu.work_changes.methods.plugin_package"
             | "hetu.work_changes.methods.record_use"
             | "hetu.work_changes.methods.list_uses"
@@ -217,6 +218,12 @@ pub(super) fn extend_catalog(actions: &mut Vec<Value>, include_schema: bool, exa
             }
             if matches!(action["name"].as_str(), Some("hetu.work_links.get" | "hetu.work_links.list" | "hetu.agent_operations.prepare")) {
                 action["input_schema"]["properties"]["related_management_ref"] = reference_schema();
+            }
+            if action["name"] == "hetu.work_links.list" {
+                action["input_schema"]["properties"]["related_management_refs"] =
+                    json!({"type":"array","minItems":1,"maxItems":16,"uniqueItems":true,"items":reference_schema()});
+                action["input_schema"]["not"] =
+                    json!({"required":["related_management_ref","related_management_refs"]});
             }
             if action["name"] == "hetu.work_changes.methods.preview" {
                 action["input_schema"]["properties"]["method_management_ref"] = reference_schema();
@@ -775,11 +782,72 @@ impl CollaborationHub {
             return Ok(source);
         }
         let (target, target_binding, _) = self.open_management_reference(target_reference)?;
-        let detail = action == "hetu.work_links.get";
-        let data = target.outgoing_links_in_target(&target_binding["work_ref"], input, detail)?;
+        let target_work = &target_binding["work_ref"];
+        let data = if action == "hetu.work_links.get" {
+            target.outgoing_link_in_target(target_work, input)?
+        } else {
+            let views = target.outgoing_link_views_in_target(target_work, input)?;
+            target.page_work_link_views(input, views)?
+        };
         record(source_binding)?;
         record(&target_binding)?;
         let mut result = domain::success(action, kernel.scope(), data);
+        result["contract_revision"] = json!("1");
+        Ok(result)
+    }
+
+    fn list_links_in_targets(
+        &self,
+        kernel: &Kernel,
+        source_binding: &Value,
+        references: &[Value],
+        input: &Value,
+        cancelled: &dyn Fn() -> bool,
+    ) -> Result<Value> {
+        let source_work = &input["work_ref"];
+        ensure(source_work.is_object() && source_binding["work_ref"] == *source_work,
+            "forbidden", "请提供来源作品的精确授权。")?;
+        let mut source = kernel.request_cancellable(json!({
+            "action":"hetu.works.get","contract_revision":"1","input":{"work_ref":source_work}
+        }), cancelled);
+        if source["status"] != "succeeded" {
+            source["action"] = json!("hetu.work_links.list");
+            return Ok(source);
+        }
+        let mut workspaces = BTreeMap::from([(kernel.scope().to_owned(), kernel.root_path().to_path_buf())]);
+        let mut targets = BTreeMap::new();
+        for reference in references {
+            ensure(!cancelled(), "cancelled", "关联查询已取消。")?;
+            let (target, binding, _) = self.open_management_reference(reference)?;
+            let work = &binding["work_ref"];
+            let workspace_path = workspaces.entry(target.scope().to_owned())
+                .or_insert_with(|| target.root_path().to_path_buf());
+            ensure(work.is_object() && work != source_work && workspace_path == target.root_path(),
+                "forbidden", "请提供独立且确切的目标作品授权。")?;
+            let identity = serde_json_canonicalizer::to_vec(work)?;
+            ensure(!targets.contains_key(&identity), "forbidden", "同一目标作品只传一份授权。")?;
+            targets.insert(identity, (target, binding, reference));
+        }
+        let mut checked = Vec::new();
+        let mut included_grants = Vec::new();
+        let mut links = Vec::new();
+        for (target, binding, reference) in targets.values() {
+            ensure(!cancelled(), "cancelled", "关联查询已取消。")?;
+            let work = &binding["work_ref"];
+            links.extend(target.outgoing_link_views_in_target(work, input)?);
+            checked.push(work.clone());
+            included_grants.push(reference);
+        }
+        ensure(!cancelled(), "cancelled", "关联查询已取消。")?;
+        for (_, binding, _) in targets.values() {
+            record(binding)?;
+        }
+        record(source_binding)?;
+        let mut query = input.clone();
+        query["related_management_refs"] = json!(included_grants);
+        let mut data = kernel.page_work_link_views(&query, links)?;
+        data["checked_target_work_refs"] = json!(checked);
+        let mut result = domain::success("hetu.work_links.list", kernel.scope(), data);
         result["contract_revision"] = json!("1");
         Ok(result)
     }
@@ -837,6 +905,15 @@ impl CollaborationHub {
             None
         };
         let mut related_reference = routed["input"].as_object_mut().unwrap().remove("related_management_ref");
+        if action == "hetu.work_links.list"
+            && let Some(references) = routed["input"].as_object_mut().unwrap().remove("related_management_refs")
+        {
+            ensure(related_reference.is_none(), "invalid_input", "请选用一份目标授权或一组目标授权。")?;
+            return self.with_business_policy(action, &request["input"], || {
+                self.list_links_in_targets(&kernel, &binding, references.as_array().unwrap(),
+                    &routed["input"], cancelled)
+            });
+        }
         let kernel = if action == "hetu.agent_operations.prepare"
             && let Some(reference) = related_reference.take()
         {
@@ -912,7 +989,7 @@ impl CollaborationHub {
             let input = &routed["input"];
             let comparison_input = match action {
                 "hetu.work_changes.methods.list_uses" => Some(input),
-                "hetu.work_changes.methods.plugin_package" => Some(&input["usage_evidence"]),
+                "hetu.work_changes.methods.skill_package" | "hetu.work_changes.methods.plugin_package" => Some(&input["usage_evidence"]),
                 _ => None,
             };
             let comparison = if let Some(selection) = comparison_input {

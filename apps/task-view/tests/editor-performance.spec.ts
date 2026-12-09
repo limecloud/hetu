@@ -6,6 +6,9 @@ import {machineBinary} from "../../desktop/tests/acceptance-paths.ts";
 import {assertEditorSaved, measureEditorInput, prepareEditorPerformance} from "../../desktop/tests/editor-performance-workbench.ts";
 import {openWorkbenchHost} from "./workbench-host.ts";
 
+// 失败时保留操作轨迹及原始延迟样本，测量期间关闭自动快照。
+test.use({trace: {mode: "retain-on-failure", snapshots: false, screenshots: false}});
+
 test("MCP 工作台十万汉字输入与保存回读", async ({page}, info) => {
   test.setTimeout(120_000);
   const {documentId, source, profile, collaboration} = await prepareEditorPerformance();

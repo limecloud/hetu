@@ -53,6 +53,40 @@ pub(crate) fn summary_read(mut result: Value, action: &str, input: &Value) -> Va
                 fields.insert(key.clone(), value.clone());
             }
         }
+        if action == "hetu.collaboration.inspect"
+            && let Some(requested) = input["action"].as_str()
+            && let Some(actions) = result["data"]["actions"].as_array()
+            && let [descriptor] = actions.as_slice()
+            && descriptor["name"] == requested
+            && descriptor["input_schema"].is_object()
+        {
+            let mut summary = json!({
+                "name": requested,
+                "contract_revision": descriptor["contract_revision"],
+                "input_schema_result_path": "/actions/0/input_schema",
+            });
+            if let Some(method) = descriptor.get("method_resource") {
+                summary["method_resource"] = method.clone();
+            }
+            fields.insert("action_summary".into(), summary);
+        }
+        if action == "hetu.plugins.capabilities"
+            && !fields.contains_key("actions")
+            && let Some(actions) = result["data"]["actions"].as_array()
+        {
+            let index = Value::Object(actions
+                .iter()
+                .enumerate()
+                .filter_map(|(position, descriptor)| {
+                    descriptor["id"].as_str().map(|id| (id.to_owned(), json!(position)))
+                })
+                .collect());
+            if index.as_object().is_some_and(|entries| entries.len() == actions.len() && !entries.is_empty())
+                && serde_json::to_vec(&index).is_ok_and(|raw| raw.len() <= 8192)
+            {
+                fields.insert("action_index".into(), index);
+            }
+        }
         let work_preview = matches!(
             action,
             "hetu.work_changes.preview" | "hetu.work_changes.transform"
@@ -400,6 +434,26 @@ mod tests {
         );
     }
     use sha2::{Digest, Sha256};
+    #[test]
+    fn plugin_capability_summary_routes_to_a_single_action_in_the_original_order() {
+        let action = "hetu.plugins.capabilities";
+        let actions = json!([
+            {"id":"get_project","input_schema":{"description":"资料".repeat(20000)}},
+            {"id":"put_edit","effect":"managed_write","input_schema":{"required":["edit"]}}
+        ]);
+        let result = json!({"status":"succeeded","action":action,"data":{"actions":actions}});
+        let input = json!({"plugin_id":"org.test.video","package_sha256":"a".repeat(64)});
+        let summary = summary_read(result.clone(), action, &input);
+        assert!(size(&summary) <= MAX_RESULT_BYTES);
+        let data = &summary["data"];
+        assert!(data.get("actions").is_none());
+        assert_eq!(data["action_index"], json!({"get_project":0,"put_edit":1}));
+        let mut view = data["response"]["read"]["input"]["view"].clone();
+        view["result_path"] = json!(format!("/actions/{}", data["action_index"]["put_edit"]));
+        let selected = hetu_core::machine::read_projection(result, &view).unwrap();
+        assert_eq!(selected["data"]["view"]["value"], actions[1]);
+    }
+
     #[test]
     fn work_change_read_pagination_keeps_secondary_grants_in_the_callers_request() {
         for (action, grants) in [

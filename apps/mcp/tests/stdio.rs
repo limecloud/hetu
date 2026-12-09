@@ -2,7 +2,7 @@ use hetu_core::Kernel;
 use rmcp::model::ServerJsonRpcMessage;
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
-use std::{collections::BTreeMap, path::Path, process::Stdio, sync::OnceLock, time::Duration};
+use std::{collections::{BTreeMap, BTreeSet}, path::Path, process::Stdio, sync::OnceLock, time::Duration};
 use tokio::{
     io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader},
     process::{Child, ChildStdin, ChildStdout, Command},
@@ -492,6 +492,121 @@ async fn stable_work_transform_state_pages_large_fixed_documents() {
 }
 
 #[tokio::test]
+async fn stable_transform_projects_fixed_fields_from_a_large_canon() {
+    let (root, author) = setup();
+    let work = call(&author, "works.list", json!({}))["data"]["works"][0]["work_ref"].clone();
+    let original = call(&author, "blueprints.get", json!({"work_ref":work}));
+    let location = |index: usize, name: &str, description: String| json!({
+        "type":"upsert_location","entity":{
+            "location_id":format!("location_00000000-0000-4000-8000-{index:012x}"),
+            "name":name,"aliases":[],"description":description,
+            "interior_exterior":"exterior","archived":false
+        }
+    });
+    let mut entries = vec![location(0, "白桦码头", String::new())];
+    for index in 1..=10 {
+        entries.push(location(index, &format!("独立地点 {index}"), "远方旧档".repeat(2_300)));
+    }
+    let canon = call(&author, "blueprints.save", json!({
+        "work_ref":work,"expected":original["data"]["binding"]["blueprint_ref"],
+        "typed_changes":entries,"operation_key":"large-canon"
+    }));
+    assert_eq!(canon["status"], "succeeded", "{}", canon["error"]);
+    assert!(serde_json::to_vec(&canon["data"]["blueprint"]).unwrap().len() > 256 * 1024);
+    let canon_ref = &canon["data"]["binding"]["blueprint_ref"];
+    let document = call(&author, "documents.create", json!({
+        "kind":"novel_chapter","title":"归港","source_format":"markdown",
+        "content":"🌿旧码头正在退潮。","operation_key":"canon-chapter"
+    }));
+    assert_eq!(document["status"], "succeeded", "{document}");
+    let document_id = &document["data"]["revision"]["document_id"];
+    let directory = root.path().join("canon-grant");
+    let grant = call(&author, "collaboration.authorize_workspace", json!({
+        "work_ref":work,"client_adapter":"codex","collaboration_path":directory,"operation_key":"canon-grant"
+    }));
+    let grant = &grant["data"]["management_ref"];
+    let mut client = Client::start_stable(&directory);
+    client.rpc("server/discover", json!({})).await;
+    let baseline_action = "hetu.work_changes.baseline";
+    let schema = client.tool("hetu_inspect_collaboration", json!({"action":baseline_action,"include_schema":true})).await;
+    assert!(schema.to_string().contains("canon_fields"), "{schema}");
+    let action = |name, input| json!({"action":name,"input":input});
+    let mut request = json!({
+        "work_ref":work,"management_ref":grant,"selection":{
+            "document_ids":[document_id],
+            "document_ranges":[{"document_id":document_id,"byte_start":4,"byte_end":13}]
+        }
+    });
+    let full = client.tool("hetu_call_action", action(baseline_action, request.clone())).await;
+    assert_eq!(full["status"], "succeeded", "{full}");
+    let state_request = |record: &Value| json!({
+        "work_ref":work,"management_ref":grant,"baseline":record["data"]["baseline"]
+    });
+    let full_state = client.tool("hetu_call_action", action("hetu.work_changes.state", state_request(&full))).await;
+    assert_eq!(full_state["error"]["code"], "hetu.budget_exceeded");
+
+    request["selection"]["canon_fields"] = json!({"expected":canon_ref,"paths":[]});
+    let metadata = client.tool("hetu_call_action", action(baseline_action, request.clone())).await;
+    let minimal = client.tool("hetu_call_action", action("hetu.work_changes.state", state_request(&metadata))).await;
+    assert_eq!(minimal["data"]["state"]["canon"], json!({"expected":canon_ref,"fields":[]}));
+    request["selection"]["canon_fields"]["paths"] = json!(["/locations/0/missing"]);
+    assert_eq!(client.tool("hetu_call_action", action(baseline_action, request.clone())).await["error"]["code"], "not_found");
+    request["selection"]["canon_fields"]["paths"] = json!(["/locations/0/name"]);
+    let selected = client.tool("hetu_call_action", action(baseline_action, request.clone())).await;
+    assert_eq!(selected["data"]["coverage"]["canon_field_count"], 1, "{selected}");
+    let fixed = state_request(&selected);
+    let projected = client.tool("hetu_call_action", action("hetu.work_changes.state", fixed.clone())).await;
+    assert_eq!(projected["data"]["state"]["canon"], json!({
+        "expected":canon_ref,"fields":[{"path":"/locations/0/name","value":"白桦码头"}]
+    }));
+    assert!(!projected.to_string().contains("远方旧档"));
+    let mut trial = fixed.clone();
+    trial["parameters"] = json!({});
+    trial["method"] = json!({"runtime":"rhai-1.27.0/1","source":r#"
+        let document = state.documents[0];
+        let excerpt = document.ranges[0];
+        #{documents:[#{document_ref:document.document_ref,patches:[#{
+            byte_start:excerpt.byte_start,byte_end:excerpt.byte_end,quote:excerpt.content,
+            replacement:state.canon.fields[0].value
+        }]}]}
+    "#});
+    trial["expected_state_sha256"] = minimal["data"]["state_sha256"].clone();
+    assert_eq!(client.tool("hetu_call_action", action("hetu.work_changes.transform", trial.clone())).await["error"]["code"],
+        "hetu.stale_evidence");
+    trial["expected_state_sha256"] = projected["data"]["state_sha256"].clone();
+    let preview = client.tool("hetu_call_action", action("hetu.work_changes.transform", trial.clone())).await;
+    assert_eq!(preview["status"], "succeeded", "{preview}");
+    assert_eq!(preview["data"]["preview"]["documents"][0]["patches"][0]["quote"], "旧码头");
+    let mut change = preview["data"]["change_input"].clone();
+    change["preview_sha256"] = preview["data"]["preview"]["preview_sha256"].clone();
+    change["operation_key"] = json!("apply-canon-field");
+    let advance = call(&author, "blueprints.save", json!({
+        "work_ref":work,"expected":canon_ref,"typed_changes":[location(1, "更新未选地点", String::new())],
+        "operation_key":"advance-canon"
+    }));
+    assert_eq!(advance["status"], "succeeded", "{}", advance["error"]);
+    assert_eq!(client.tool("hetu_call_action", action(baseline_action, request.clone())).await["error"]["code"], "revision_conflict");
+    assert_eq!(client.tool("hetu_call_action", action("hetu.work_changes.state", fixed)).await["error"]["code"], "revision_conflict");
+    assert_eq!(call(&author, "work_changes.apply", change)["error"]["code"], "revision_conflict");
+    assert_eq!(call(&author, "documents.get", json!({"document_id":document_id}))["data"]["content"], "🌿旧码头正在退潮。");
+
+    request["selection"]["canon_fields"]["expected"] = advance["data"]["binding"]["blueprint_ref"].clone();
+    let refreshed = client.tool("hetu_call_action", action(baseline_action, request)).await;
+    let refreshed_state = client.tool("hetu_call_action", action("hetu.work_changes.state", state_request(&refreshed))).await;
+    trial["baseline"] = refreshed["data"]["baseline"].clone();
+    trial["expected_state_sha256"] = refreshed_state["data"]["state_sha256"].clone();
+    let preview = client.tool("hetu_call_action", action("hetu.work_changes.transform", trial)).await;
+    assert_eq!(preview["status"], "succeeded", "{preview}");
+    let mut change = preview["data"]["change_input"].clone();
+    change["preview_sha256"] = preview["data"]["preview"]["preview_sha256"].clone();
+    change["operation_key"] = json!("apply-refreshed-canon-field");
+    let applied = call(&author, "work_changes.apply", change);
+    assert_eq!(applied["status"], "succeeded", "{applied}");
+    assert_eq!(call(&author, "documents.get", json!({"document_id":document_id}))["data"]["content"], "🌿白桦码头正在退潮。");
+    client.close().await;
+}
+
+#[tokio::test]
 async fn stable_passage_search_fixes_only_selected_current_sources_for_trial() {
     let (root, author) = setup();
     let directory = root.path().join("passage-grant");
@@ -729,6 +844,71 @@ async fn stable_work_change_discovery_reads_the_bundled_method_without_a_work() 
     assert_eq!(stale["error"]["code"], "hetu.stale_evidence");
     client.close().await;
     assert!(!directory.exists());
+}
+
+#[tokio::test]
+async fn stable_trial_schema_rejection_identifies_missing_fields_and_resolves_the_action() {
+    let root = tempfile::tempdir().unwrap();
+    let collaboration = root.path().join("未连接");
+    let mut client = Client::start_stable(&collaboration);
+    let action = "hetu.work_changes.transform";
+    let rejected = client.tool("hetu_call_action", json!({
+        "action":action, "input":{"changes":[{"replacement":"调用方仅有的创作样稿"}]}
+    })).await;
+    assert_eq!(rejected["error"]["code"], "invalid_input", "{rejected}");
+    assert!(!rejected.to_string().contains("调用方仅有的创作样稿"));
+    let issues = rejected["error"]["input_diagnostics"].as_array().unwrap();
+    for name in ["work_ref", "baseline", "method", "parameters"] {
+        assert!(issues.contains(&json!({
+            "schema_path":"/required","instance_path":"","missing_property":name
+        })), "{rejected}");
+    }
+    let resolution = &rejected["error"]["resolution"];
+    let schema = client.tool("hetu_call_action", json!({
+        "action":resolution["action"],"input":resolution["input"]
+    })).await;
+    assert_eq!(schema["data"]["actions"][0]["name"], action, "{schema}");
+    assert!(schema["data"]["actions"][0]["input_schema"]["properties"]["method"].is_object());
+    client.close().await;
+}
+
+#[tokio::test]
+async fn stable_exact_discovery_retains_method_and_schema_path_over_transport_budget() {
+    let root = tempfile::tempdir().unwrap();
+    let mut client = Client::start_stable(&root.path().join("未连接"));
+    let action = "hetu.work_changes.preview";
+    let input = json!({"action":action,"include_schema":true,"limit":1});
+    let response = client
+        .tool("hetu_inspect_collaboration", input.clone())
+        .await;
+    assert_eq!(response["status"], "succeeded", "{response}");
+    let summary = &response["data"]["action_summary"];
+    assert_eq!(summary["name"], action);
+    assert_eq!(summary["contract_revision"], "1");
+    let method = &summary["method_resource"];
+    let page = client
+        .tool("hetu_call_action", method.clone())
+        .await;
+    assert_eq!(page["status"], "succeeded", "{page}");
+    assert_eq!(page["data"]["sha256"], method["input"]["expected_sha256"]);
+
+    let mut read = response["data"]["response"]["read"]["input"].clone();
+    assert_eq!(read["input"], input);
+    read["view"]["result_path"] = json!(format!(
+        "{}/required",
+        summary["input_schema_result_path"].as_str().unwrap()
+    ));
+    let projected = client.tool("hetu_call_action", read.clone()).await;
+    assert_eq!(projected["status"], "succeeded", "{projected}");
+    assert!(projected["data"]["view"]["items"]
+        .as_array()
+        .unwrap()
+        .contains(&json!("work_ref")));
+
+    read["view"]["expected_result_sha256"] = json!("0".repeat(64));
+    let stale = client.tool("hetu_call_action", read).await;
+    assert_eq!(stale["error"]["code"], "hetu.stale_evidence");
+    client.close().await;
 }
 
 #[tokio::test]
@@ -1772,7 +1952,26 @@ async fn stable_links_trace_passages_scenes_and_media_across_three_workspaces() 
     impact_input["selection"]["impact"][0]["scene_candidates"] = json!([candidate]);
     let mut production_input = impact_input.clone();
     production_input["related_management_refs"] = json!([target_grant, video_grant]);
-    production_input["selection"]["impact"][0]["production"] = json!({"link_id":production["link"]["link_id"]});
+    let adaptations = client.tool("hetu_read_work_links", json!({
+        "management_ref":source_grant,"related_management_refs":[video_grant,target_grant],
+        "work_ref":source["work_ref"]
+    })).await;
+    assert_eq!(adaptations["status"], "succeeded", "{adaptations}");
+    assert_eq!(adaptations["data"]["links"].as_array().unwrap().len(), 1);
+    assert_eq!(adaptations["data"]["links"][0]["link"]["relation"], "adaptation");
+    assert_eq!(adaptations["data"]["links"][0]["link"]["target_ref"]["work_ref"], work);
+    let productions = client.tool("hetu_read_work_links", json!({
+        "management_ref":target_grant,"related_management_refs":[video_grant],
+        "work_ref":work
+    })).await;
+    assert_eq!(productions["status"], "succeeded", "{productions}");
+    assert_eq!(productions["data"]["links"].as_array().unwrap().len(), 1);
+    assert_eq!(productions["data"]["links"][0]["link"]["relation"], "production");
+    assert_eq!(productions["data"]["links"][0]["link"]["target_ref"]["work_ref"], video_work.clone());
+    production_input["selection"]["impact"][0]["adaptation_link_id"] =
+        adaptations["data"]["links"][0]["link"]["link_id"].clone();
+    production_input["selection"]["impact"][0]["production"] =
+        json!({"link_id":productions["data"]["links"][0]["link"]["link_id"]});
     let forward = client.tool("hetu_call_action", action("hetu.work_changes.baseline", production_input.clone())).await;
     assert_eq!(forward["data"]["impact"][0]["media"][0]["media_ref"], media["media_ref"], "{forward}");
     assert_eq!(forward["data"]["impact"][0]["media"][0]["status"], "registered");
@@ -1786,6 +1985,30 @@ async fn stable_links_trace_passages_scenes_and_media_across_three_workspaces() 
     }
     assert_eq!(path["registered_targets"]["adaptation_status"], "found");
     assert_eq!(path["registered_targets"]["production_status"], "found");
+    assert!(path.get("passage_coverage").is_none());
+    let mut coverage_request = discovery.clone();
+    let coverage_path = &mut coverage_request["input"]["selection"]["impact"][0];
+    coverage_path["include_passage_coverage"] = json!(true);
+    coverage_path["scene_candidates"] = json!([candidate]);
+    let complete = client.tool("hetu_call_action", coverage_request.clone()).await;
+    assert_eq!(complete["data"]["impact"][0]["passage_coverage"], json!({"status":"complete","gaps":[]}));
+    let mut partial_request = coverage_request.clone();
+    let end = "灯塔亮了🌿。".len();
+    partial_request["input"]["selection"]["impact"][0]["byte_end"] = json!(end);
+    let partial = client.tool("hetu_call_action", partial_request.clone()).await;
+    let expected_coverage = json!({"status":"partial","gaps":[
+        {"byte_start":span["byte_end"],"byte_end":end,"quote":"。"}
+    ]});
+    assert_eq!(partial["data"]["impact"][0]["passage_coverage"], expected_coverage, "{partial}");
+    let partial_state = client.tool("hetu_call_action", read_discovered_state(&partial)).await;
+    assert_eq!(partial_state["data"]["state"]["impact"][0]["passage_coverage"], expected_coverage);
+    partial_request["input"]["selection"]["impact"][0]["byte_start"] = span["byte_end"].clone();
+    let unmapped = client.tool("hetu_call_action", partial_request.clone()).await;
+    assert_eq!(unmapped["data"]["impact"][0]["passage_coverage"]["status"], "unmapped");
+    assert_eq!(unmapped["data"]["impact"][0]["passage_coverage"]["gaps"], expected_coverage["gaps"]);
+    partial_request["input"]["selection"]["impact"][0]["script_document_ids"] = json!([]);
+    let skipped = client.tool("hetu_call_action", partial_request).await;
+    assert_eq!(skipped["data"]["impact"][0]["passage_coverage"], json!({"status":"not_checked","gaps":[]}));
     assert!(path["plugin_objects"].as_array().unwrap().iter().any(|row|
         row["object_id"] == project["data"]["object"]["object_id"] && row["status"] == "registered"));
     let automatic_state = client.tool("hetu_call_action", read_discovered_state(&discovered)).await;
@@ -1811,6 +2034,7 @@ async fn stable_links_trace_passages_scenes_and_media_across_three_workspaces() 
     assert_eq!(from_recut["status"], "succeeded", "{from_recut}");
     let row = &from_recut["data"]["impact"][0];
     assert_eq!(row["media"].as_array().unwrap().len(), 1);
+    assert!(row["media"][0].get("untraced_ranges").is_none());
     assert_eq!(row["media"][0]["media_ref"], recut["media_ref"]);
     assert_ne!(row["media"][0]["asset_ref"], media_input["asset_ref"]);
     let edit = row["plugin_objects"].as_array().unwrap().iter().find(|row|
@@ -1921,6 +2145,19 @@ async fn stable_links_trace_passages_scenes_and_media_across_three_workspaces() 
     let replay = client.tool("hetu_call_action", action("hetu.work_changes.methods.replay", replay_input.clone())).await;
     assert_eq!(replay["data"]["execution"], original_execution, "{replay}");
     assert_eq!(replay["data"]["reproduced"], true);
+    let mut compare_replacement = replay_input.clone();
+    compare_replacement["replacement_method"] = transform["method"].clone();
+    compare_replacement["replacement_method"]["source"] =
+        json!(format!("// 同一历史投影\n{}", transform["method"]["source"].as_str().unwrap()));
+    let comparison = client.tool("hetu_call_action", action(
+        "hetu.work_changes.methods.replay", compare_replacement.clone()
+    )).await;
+    assert_eq!(comparison["status"], "succeeded", "{comparison}");
+    assert_eq!(comparison["data"]["matches_retained_result"], true);
+    assert_eq!(comparison["data"]["original_execution"], original_execution);
+    assert_ne!(comparison["data"]["replacement_execution"]["method_sha256"], original_execution["method_sha256"]);
+    compare_replacement["related_management_refs"] = json!([target_grant]);
+    assert_eq!(client.tool("hetu_call_action", action("hetu.work_changes.methods.replay", compare_replacement)).await["error"]["code"], "forbidden");
     replay_input["related_management_refs"] = json!([target_grant]);
     assert_eq!(client.tool("hetu_call_action", action("hetu.work_changes.methods.replay", replay_input)).await["error"]["code"], "forbidden");
     assert_eq!(client.tool("hetu_call_action", action("hetu.work_changes.state", request)).await["error"]["code"], "revision_conflict");
@@ -2360,6 +2597,45 @@ async fn stable_links_trace_passages_scenes_and_media_across_three_workspaces() 
     assert_eq!(path["scripts"][0]["registered_canon_ref"]["revision"], canon["revision"]);
     assert_eq!(path["scripts"][0]["scenes"][0]["document_ref"], scene["document_ref"]);
     assert_eq!(path["scripts"][0]["script_changed"], true);
+
+    let nested = author(&video_kernel, "video.media.save", json!({
+        "work_ref":video_work,"video_episode_id":video_episode["episode"]["video_episode_id"],
+        "title":"复用部分源片的试剪","asset_ref":recut["media"]["asset_ref"],"purpose":"clip",
+        "stream_index":0,"time_base":{"numerator":1,"denominator":1000},"duration_ticks":4000,
+        "clip_mappings":[{"source_media_ref":recut["media_ref"],
+            "source_range":{"start_tick":100,"end_tick":500},"output_range":{"start_tick":200,"end_tick":400}}],
+        "operation_key":"forward-nested-recut"
+    }));
+    let mut forward_coverage = impact_input.clone();
+    forward_coverage["related_management_refs"] = json!([target_grant, video_grant]);
+    forward_coverage["selection"]["impact"][0]["include_media_coverage"] = json!(true);
+    forward_coverage["selection"]["impact"][0]["production"] = json!({
+        "link_id":production["link"]["link_id"],
+        "media_ids":[media["media_ref"]["media_id"],recut["media_ref"]["media_id"],nested["media_ref"]["media_id"]]
+    });
+    let coverage = client.tool("hetu_call_action", action("hetu.work_changes.baseline", forward_coverage.clone())).await;
+    assert_eq!(coverage["status"], "succeeded", "{coverage}");
+    let rows = coverage["data"]["impact"][0]["media"].as_array().unwrap();
+    assert_eq!(rows[0]["status"], "registered");
+    assert_eq!(rows[0]["untraced_ranges"], json!([]));
+    assert_eq!(rows[1]["untraced_ranges"], json!([
+        {"start_tick":0,"end_tick":200},{"start_tick":600,"end_tick":4000}
+    ]));
+    assert_eq!(rows[1]["clips"][0]["source_untraced_ranges"], json!([]));
+    assert_eq!(rows[2]["status"], "partially_registered");
+    assert_eq!(rows[2]["untraced_ranges"], json!([{"start_tick":0,"end_tick":4000}]));
+    assert_eq!(rows[2]["clips"][0]["source_untraced_ranges"], json!([{"start_tick":100,"end_tick":200}]));
+    let state = client.tool("hetu_call_action", read_discovered_state(&coverage)).await;
+    assert_eq!(state["data"]["state"]["impact"], coverage["data"]["impact"], "{state}");
+    let mut unrelated = forward_coverage.clone();
+    unrelated["selection"]["impact"][0]["byte_start"] = span["byte_end"].clone();
+    unrelated["selection"]["impact"][0]["byte_end"] = json!("灯塔亮了🌿。".len());
+    let unmapped = client.tool("hetu_call_action", action("hetu.work_changes.baseline", unrelated)).await;
+    assert_eq!(unmapped["data"]["impact"][0]["media"][0]["untraced_ranges"],
+        json!([{"start_tick":0,"end_tick":4000}]), "{unmapped}");
+    forward_coverage["related_management_refs"] = json!([target_grant]);
+    let forbidden = client.tool("hetu_call_action", action("hetu.work_changes.baseline", forward_coverage)).await;
+    assert_eq!(forbidden["error"]["code"], "forbidden", "{forbidden}");
     let reverse_list = json!({"management_ref":source_grant,"related_management_ref":target_grant,
         "work_ref":source["work_ref"]});
     let reverse = client.tool("hetu_read_work_links", reverse_list.clone()).await;
@@ -2376,12 +2652,65 @@ async fn stable_links_trace_passages_scenes_and_media_across_three_workspaces() 
     outside_source["work_ref"] = work.clone();
     assert_eq!(client.tool("hetu_read_work_links", outside_source).await["error"]["code"], "forbidden");
 
+    let local = author(&source_kernel, "drama.projects.create", json!({
+        "title":"同工作区改编","operation_key":"listed-local-drama"
+    }));
+    let works = author(&source_kernel, "works.list", json!({"kind":"drama"}));
+    let local = works["works"].as_array().unwrap().iter()
+        .find(|row| row["work_ref"]["object_id"] == local["project"]["project_id"]).unwrap();
+    let local_grant = grant(&source_kernel, &local["work_ref"], "list-local");
+    let local_link = author(&source_kernel, "work_links.create", json!({
+        "source_ref":source,"target_ref":local["fixed_ref"],"relation":"adaptation","operation_key":"list-local-link"
+    }));
+    let batch = json!({"management_ref":source_grant,"related_management_refs":[local_grant,video_grant,target_grant],
+        "work_ref":source["work_ref"],"limit":1});
+    let first = client.tool("hetu_read_work_links", batch.clone()).await;
+    assert_eq!(first["status"], "succeeded", "{first}");
+    let checked = first["data"]["checked_target_work_refs"].as_array().unwrap();
+    assert_eq!(checked.len(), 3);
+    assert!(checked.contains(&local["work_ref"]) && checked.contains(&work) && checked.contains(video_work));
+    for reference in [&local_grant, &video_grant, &target_grant] {
+        assert!(!first.to_string().contains(reference["grant_id"].as_str().unwrap()));
+    }
+    let mut next = batch.clone();
+    next["cursor"] = first["data"]["next_cursor"].clone();
+    assert!(next["cursor"].is_string(), "{first}");
+    next["related_management_refs"].as_array_mut().unwrap().reverse();
+    let second = client.tool("hetu_read_work_links", next.clone()).await;
+    assert_eq!(second["status"], "succeeded", "{second}");
+    assert!(second["data"]["next_cursor"].is_null());
+    let links: BTreeSet<_> = [&first, &second].into_iter().map(|page|
+        page["data"]["links"][0]["link"]["link_id"].as_str().unwrap()
+    ).collect();
+    assert_eq!(links, BTreeSet::from([
+        local_link["link"]["link_id"].as_str().unwrap(), link["link"]["link_id"].as_str().unwrap()
+    ]));
+    let mut narrowed = next.clone();
+    narrowed["related_management_refs"] = json!([local_grant,target_grant]);
+    assert_eq!(client.tool("hetu_read_work_links", narrowed).await["error"]["code"], "cursor_invalid");
+    author(&source_kernel, "work_links.set_archived", json!({
+        "work_ref":local["work_ref"],"link_ref":link_ref(&local_link),"archived":true,"operation_key":"list-local-archive"
+    }));
+    assert_eq!(client.tool("hetu_read_work_links", next).await["error"]["code"], "cursor_invalid");
+    let mut archived = batch.clone();
+    archived["include_archived"] = json!(true);
+    archived["limit"] = json!(10);
+    let archive = client.tool("hetu_read_work_links", archived).await;
+    assert!(archive["data"]["links"].as_array().unwrap().iter().any(|row|
+        row["link"]["link_id"] == local_link["link"]["link_id"] && row["link"]["archived"] == true));
+    author(&source_kernel, "collaboration.revoke_management", json!({
+        "client_adapter":"codex","grant_id":local_grant["grant_id"],"collaboration_path":directory,
+        "operation_key":"list-local-revoke"
+    }));
+    grant(&source_kernel, &local["work_ref"], "list-local-regrant");
+    assert_eq!(client.tool("hetu_read_work_links", batch).await["error"]["code"], "forbidden");
+
     let original = author(&source_kernel, "novels.get", json!({}));
     let mut metadata = original["novel"]["metadata"].clone();
     metadata["title"] = json!("原著新版");
     author(&source_kernel, "novels.update", json!({"expected":{"revision":original["revision"],"sha256":original["sha256"]},
         "metadata":metadata,"operation_key":"rename"}));
-    let newer = author(&source_kernel, "works.list", json!({}))["works"][0]["fixed_ref"].clone();
+    let newer = author(&source_kernel, "works.get", json!({"work_ref":source["work_ref"]}))["summary"]["fixed_ref"].clone();
     let old = client.tool("hetu_read_work_link", read.clone()).await;
     assert_eq!(old["data"]["related_has_newer_revision"], true);
     assert_eq!(old["data"]["related_work"]["summary"]["fixed_ref"], source);
@@ -2448,7 +2777,7 @@ async fn stable_links_trace_passages_scenes_and_media_across_three_workspaces() 
         video_execute(&pending_media, "execute-pending-media")).await;
     assert_eq!(denied_media["error"]["code"], "forbidden", "{denied_media}");
     assert_eq!(author(&video_kernel, "video.media.list", json!({"work_ref":video_work}))["items"]
-        .as_array().unwrap().len(), 2);
+        .as_array().unwrap().len(), 3);
     std::fs::rename(&source_path, root.path().join("移走的原著")).unwrap();
     client.close().await;
     let mut resumed = Client::start_stable(&directory);

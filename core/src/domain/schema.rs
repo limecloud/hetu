@@ -1,5 +1,70 @@
+use super::Error;
+use jsonschema::error::ValidationErrorKind;
+use serde::Serialize;
 use serde_json::{Map, Value};
 use std::collections::BTreeSet;
+
+#[derive(Debug, Serialize)]
+pub(super) struct InputDiagnostic {
+    schema_path: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    instance_path: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    missing_property: Option<String>,
+}
+
+fn public_instance_path(input: &Value, instance_path: &str, schema_path: &str) -> bool {
+    let mut current = input;
+    for segment in instance_path.split('/').skip(1) {
+        let next = if current.is_array() {
+            segment.parse::<usize>().ok().and_then(|index| current.get(index))
+        } else if schema_path
+            .split("/properties/")
+            .skip(1)
+            .any(|property_path| property_path.split('/').next() == Some(segment))
+        {
+            current.get(segment.replace("~1", "/").replace("~0", "~"))
+        } else {
+            None
+        };
+        let Some(next) = next else { return false; };
+        current = next;
+    }
+    true
+}
+
+pub(crate) fn input_error(validator: &jsonschema::Validator, input: &Value) -> Option<Error> {
+    let mut diagnostics = Vec::new();
+    for error in validator.iter_errors(input).take(8) {
+        let schema_path = error.schema_path.as_str();
+        let instance_path = error.instance_path.as_str();
+        // 实例路径中的动态对象键由调用方提供，只回显可从合同路径确认的名称及数组位置。
+        let public_path = instance_path.len() <= 512
+            && public_instance_path(input, instance_path, schema_path);
+        let missing_property = match &error.kind {
+            ValidationErrorKind::Required { property } => property
+                .as_str().filter(|name| name.len() <= 128).map(str::to_owned),
+            _ => None,
+        };
+        diagnostics.push(InputDiagnostic {
+            schema_path: if schema_path.len() <= 512 { schema_path.to_owned() } else { String::new() },
+            instance_path: public_path.then(|| instance_path.to_owned()),
+            missing_property,
+        });
+    }
+    if diagnostics.is_empty() {
+        return None;
+    }
+    let first_path = diagnostics[0].instance_path.as_deref().unwrap_or("");
+    let message = if first_path.is_empty() {
+        "输入不符合当前合同。".to_owned()
+    } else {
+        format!("输入位置 {first_path} 不符合当前合同。")
+    };
+    let mut refusal = Error::new("invalid_input", message);
+    refusal.input_diagnostics = Some(diagnostics.into_boxed_slice());
+    Some(refusal)
+}
 
 /// 为独立入口保留完整的引用闭包，避免每个动作重复携带整份合同的无关定义。
 pub(crate) fn definition(source: &Value, name: &str) -> Value {
@@ -58,6 +123,35 @@ fn referenced_definitions(value: &Value, result: &mut BTreeSet<String>) {
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn input_diagnostics_bound_output_and_hide_dynamic_keys_and_values() {
+        let validator = jsonschema::validator_for(&json!({
+            "type":"object",
+            "properties":{
+                "rows":{"type":"array","items":{"type":"object","required":["revision"]}},
+                "parameters":{"type":"object","additionalProperties":{"type":"number"}},
+                "title":{"type":"string"}
+            }
+        })).unwrap();
+        let bad = json!({
+            "rows":[{}], "parameters":{"123456789":"private draft","private field":false}, "title":false
+        });
+        let input_error = input_error(&validator, &bad).unwrap();
+        let result = super::super::failure("hetu.request.invalid", "collaboration", &input_error);
+        let diagnostics = &result["error"]["input_diagnostics"];
+        assert!(diagnostics.as_array().unwrap().contains(&json!({
+            "schema_path":"/properties/rows/items/required", "instance_path":"/rows/0", "missing_property":"revision"
+        })));
+        let serialized = result.to_string();
+        for private in ["123456789", "private draft", "private field"] {
+            assert!(!serialized.contains(private));
+        }
+
+        let bad = json!({"rows":vec![json!({}); 32]});
+        assert_eq!(super::input_error(&validator, &bad).unwrap()
+            .input_diagnostics.unwrap().len(), 8);
+    }
 
     #[test]
     fn independent_definition_keeps_transitive_and_recursive_constraints() {

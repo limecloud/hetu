@@ -723,6 +723,149 @@ fn impact_follows_fixed_sources_and_stops_when_review_basis_changes() {
 }
 
 #[test]
+fn impact_combines_registered_passages_and_skeleton_for_the_same_script() {
+    let (_root, k, plot, docs) = setup();
+    let skeleton = build(&k, &confirmed(&k, &plot, &docs), "combined-skeleton");
+    let source = &skeleton["skeleton"]["episodes"][0]["scenes"][0]["source_refs"][0];
+    let original = docs.iter().map(document_ref)
+        .find(|reference| reference["document_id"] == source["document_id"]).unwrap();
+    let start = source["byte_start"].as_u64().unwrap();
+    let end = source["byte_end"].as_u64().unwrap();
+    let split = start + source["quote"].as_str().unwrap().chars().next().unwrap().len_utf8() as u64;
+    assert!(split < end);
+    let script = data(call(&k, "drama.create_script", script_input(&skeleton, "zh-CN", "combined-script")));
+    let script_ref = document_ref(&script);
+    let drama = data(call(&k, "drama.projects.create", json!({
+        "title":"雾港改编","operation_key":"combined-drama"
+    })));
+    data(call(&k, "drama.projects.attach", json!({
+        "project_ref":drama_project_ref(&drama),"document_id":script_ref["document_id"],
+        "title":"固定改编","operation_key":"combined-attach"
+    })));
+    let work = |kind| data(call(&k, "works.list", json!({"kind":kind})))["works"][0]["fixed_ref"].clone();
+    let novel = work("novel");
+    let drama = work("drama");
+    let scenes = data(call(&k, "documents.scene_index", json!({
+        "work_ref":drama["work_ref"],"document_id":script_ref["document_id"],
+        "revision_id":script_ref["revision_id"],"sha256":script_ref["sha256"]
+    })));
+    let first_scene = &scenes["scenes"][0]["range"];
+    let second_scene = &scenes["scenes"][1]["range"];
+    let whole = json!({"byte_start":start,"byte_end":end});
+    let narrow = json!({"byte_start":start,"byte_end":split});
+    let registration = |source_range: &Value, scene_range: &Value| json!({
+        "source":{"document_ref":original,"range":source_range},
+        "scene":{"document_ref":script_ref,"range":scene_range}
+    });
+    let mappings = vec![registration(&narrow, first_scene), registration(&narrow, second_scene)];
+    let adaptation = data(call(&k, "work_links.create", json!({
+        "source_ref":novel,"target_ref":drama,"relation":"adaptation",
+        "operation_key":"combined-adaptation","passage_mappings":mappings
+    })));
+    let forward = |start| data(call(&k, "work_changes.baseline", json!({
+        "work_ref":novel["work_ref"],"selection":{"document_ids":[original["document_id"]],"impact":[{
+            "document_ref":original,"byte_start":start,"byte_end":end,"include_passage_coverage":true,
+            "adaptation_link_id":adaptation["link"]["link_id"]
+        }]}
+    })));
+    let fixed = forward(start);
+    let impact = &fixed["impact"][0];
+    assert_eq!(impact["passage_coverage"]["status"], "complete", "{impact}");
+    let rows = impact["scripts"][0]["scenes"].as_array().unwrap();
+    assert_eq!(rows.len(), 2);
+    assert_eq!(rows[0]["range"], *first_scene);
+    assert!(rows[0]["scene_id"].is_string());
+    assert_eq!(rows[0]["source_ranges"], json!([narrow,whole]));
+    assert_eq!(rows[1]["range"], *second_scene);
+    assert_eq!(rows[1]["source_ranges"], json!([narrow]));
+    let remaining = forward(split);
+    let rows = remaining["impact"][0]["scripts"][0]["scenes"].as_array().unwrap();
+    assert_eq!(rows.len(), 1);
+    assert_eq!(rows[0]["range"], *first_scene);
+    assert_eq!(remaining["impact"][0]["passage_coverage"]["status"], "complete");
+
+    let video = data(call(&k, "video.projects.create", json!({
+        "title":"雾港试剪","brief":"","language_tag":"zh-CN","operation_key":"combined-video"
+    })));
+    let video_work = &video["work_ref"];
+    let episode = data(call(&k, "video.episodes.create", json!({
+        "project_ref":{"video_project_id":video_work["object_id"],"revision":video["project"]["revision"],"sha256":video["sha256"]},
+        "title":"雾港","brief":"","operation_key":"combined-episode"
+    })));
+    let production = data(call(&k, "work_links.create", json!({
+        "source_ref":drama,"target_ref":work("video"),"relation":"production","operation_key":"combined-production"
+    })));
+    let mp4 = include_bytes!("../../apps/desktop/tests/fixtures/preview.mp4");
+    let sha256 = format!("{:x}", Sha256::digest(mp4));
+    let asset = data(call(&k, "assets.import", json!({
+        "work_ref":video_work,"inline_source":{"filename":"雾港.mp4","sha256":sha256,"base64":STANDARD.encode(mp4)},
+        "expected_file":{"sha256":sha256,"size_bytes":mp4.len()},"title":"固定场次片段",
+        "source":{"source_type":"author_supplied","creator_statement":"隔离验证样本"},
+        "rights_status":"author_owned","redistribution_allowed":true,"rights_statement":"允许验证样本交付",
+        "operation_key":"combined-asset"
+    })));
+    let media = data(call(&k, "video.media.save", json!({
+        "work_ref":video_work,"video_episode_id":episode["episode"]["video_episode_id"],
+        "asset_ref":{"asset_id":asset["asset"]["asset_id"],"revision":asset["asset"]["revision"],"sha256":asset["sha256"]},
+        "title":"原场次片段","purpose":"clip","stream_index":0,"time_base":{"numerator":1,"denominator":1000},
+        "duration_ticks":2000,"operation_key":"combined-media",
+        "script_scene":{"work_ref":drama["work_ref"],"document_ref":script_ref,"range":first_scene}
+    })));
+    let reverse_input = json!({
+        "work_ref":video_work,"selection":{"impact":[{
+            "media_origin":{"media_ref":media["media_ref"],"production_link_id":production["link"]["link_id"]},
+            "adaptation_link_id":adaptation["link"]["link_id"]
+        }]}
+    });
+    let reverse = || data(call(&k, "work_changes.baseline", reverse_input.clone()));
+    let fixed = reverse();
+    let scene = &fixed["impact"][0]["scripts"][0]["scenes"][0];
+    let sources = scene["novel_sources"].as_array().unwrap();
+    assert_eq!(sources[0]["byte_end"], split, "{sources:?}");
+    assert!(sources.iter().any(|item| item["document_ref"] == original
+        && item["byte_start"] == start && item["byte_end"] == end));
+
+    let mut mappings = mappings;
+    mappings.push(registration(&whole, first_scene));
+    data(call(&k, "work_links.update_source", json!({
+        "work_ref":drama["work_ref"],
+        "link_ref":{"link_id":adaptation["link"]["link_id"],"revision":adaptation["link"]["revision"],"sha256":adaptation["sha256"]},
+        "source_ref":novel,"target_ref":drama,"operation_key":"combined-duplicate","passage_mappings":mappings
+    })));
+    data(call(&k, "documents.save", json!({
+        "document_id":script_ref["document_id"],"base_revision_id":script_ref["revision_id"],
+        "source_format":"fountain","content":"EXT. 灯塔 - 黎明\n\n新的场次。","operation_key":"combined-later-script"
+    })));
+    let fixed = reverse();
+    let script = &fixed["impact"][0]["scripts"][0];
+    assert_eq!(script["script_changed"], true);
+    assert_eq!(script["scenes"][0]["document_ref"], script_ref);
+    let sources = script["scenes"][0]["novel_sources"].as_array().unwrap();
+    assert_eq!(sources.iter().filter(|item| item["document_ref"] == original
+        && item["byte_start"] == start && item["byte_end"] == end).count(), 1);
+    let collaboration = tempfile::tempdir().unwrap();
+    let grant = |work: &Value, key| data(call(&k, "collaboration.authorize_workspace", json!({
+        "work_ref":work,"client_adapter":"codex","collaboration_path":collaboration.path(),
+        "operation_key":key
+    })))["management_ref"].clone();
+    let hub = CollaborationHub::open(collaboration.path(), "codex").unwrap();
+    let mut scoped = reverse_input;
+    scoped["management_ref"] = grant(video_work, "combined-video-grant");
+    let drama_grant = grant(&drama["work_ref"], "combined-drama-grant");
+    scoped["related_management_refs"] = json!([drama_grant]);
+    let request = |input| hub.request(json!({
+        "action":"hetu.work_changes.baseline","contract_revision":"1","input":input
+    }));
+    assert_eq!(request(scoped.clone())["error"]["code"], "forbidden");
+    scoped["related_management_refs"] = json!([drama_grant, grant(&novel["work_ref"], "combined-novel-grant")]);
+    assert_eq!(data(request(scoped))["impact"], fixed["impact"]);
+    let fixed = forward(start);
+    let script = &fixed["impact"][0]["scripts"][0];
+    assert_eq!(script["script_changed"], true);
+    assert_eq!(script["scenes"][0]["source_ranges"], json!([narrow,whole]));
+}
+
+#[test]
 fn fountain_structure_is_independent_and_mapping_uses_fixed_utf8_ranges() {
     let (_root, k, p, docs) = setup();
     let p = confirmed(&k, &p, &docs);

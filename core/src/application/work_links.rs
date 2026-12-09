@@ -600,10 +600,10 @@ impl Kernel {
 
     pub(super) fn list_work_links(&self, input: &Value) -> Result<Value> {
         self.work_record(&input["work_ref"], None)?;
-        self.work_link_page(input, None)
+        self.page_work_link_views(input, self.work_link_views(input, None)?)
     }
 
-    fn work_link_page(&self, input: &Value, outgoing_to: Option<&Value>) -> Result<Value> {
+    fn work_link_views(&self, input: &Value, outgoing_to: Option<&Value>) -> Result<Vec<Value>> {
         let mut results = Vec::new();
         for link_id in self.record_ids(LINKS, "worklink")? {
             let (link, sha) = self.read_work_link(&link_id, None)?;
@@ -613,7 +613,11 @@ impl Kernel {
                 results.push(self.work_link_view(link, sha, &input["work_ref"], false)?);
             }
         }
-        self.record_page(input, results, "links")
+        Ok(results)
+    }
+
+    pub(crate) fn page_work_link_views(&self, input: &Value, views: Vec<Value>) -> Result<Value> {
+        self.record_page(input, views, "links")
     }
 
     fn matches_link_endpoints(link: &Value, work: &Value, outgoing_to: Option<&Value>) -> bool {
@@ -625,20 +629,25 @@ impl Kernel {
         }
     }
 
-    pub(crate) fn outgoing_links_in_target(
-        &self, target: &Value, input: &Value, detail: bool,
-    ) -> Result<Value> {
-        let _lock = self.store.read_lock()?;
+    fn check_outgoing_link_target(&self, target: &Value) -> Result<()> {
         ensure(
             self.granted_work()?.as_ref() == Some(target),
             "forbidden",
             "反查关联需要实际使用依据的目标作品授权。",
         )?;
         self.work_record(target, None)?;
-        if detail {
-            self.work_link_detail(input, Some(target))
-        } else {
-            self.work_link_page(input, Some(target))
-        }
+        Ok(())
+    }
+
+    pub(crate) fn outgoing_link_in_target(&self, target: &Value, input: &Value) -> Result<Value> {
+        let _lock = self.store.read_lock()?;
+        self.check_outgoing_link_target(target)?;
+        self.work_link_detail(input, Some(target))
+    }
+
+    pub(crate) fn outgoing_link_views_in_target(&self, target: &Value, input: &Value) -> Result<Vec<Value>> {
+        let _lock = self.store.read_lock()?;
+        self.check_outgoing_link_target(target)?;
+        self.work_link_views(input, Some(target))
     }
 }

@@ -19,10 +19,12 @@ type Replay = {
   original_preview_sha256: string;
   execution: {method_sha256: string};
 };
+type CheckedReplay = {result: Replay; included: boolean};
 
 const labels = {trial: "试算", failed: "失败", declined: "未采用", applied: "应用"};
 const workKinds = {novel: "小说", drama: "剧本", video: "视频"};
 const maxMethods = 8;
+const maxReplaySamples = 8;
 const key = (work: WorkRef) => JSON.stringify([work.workspace_id, work.kind, work.object_id]);
 const countLabel = (record: Counts) => (Object.keys(labels) as (keyof Counts)[])
   .map(kind => labels[kind] + " " + record[kind] + " 次").join("，");
@@ -41,7 +43,7 @@ export function MethodUseComparison({work}: {work: WorkRef}) {
   const [chosenMethods, setChosenMethods] = useState<string[]>([]);
   const [selected, setSelected] = useState<string>();
   const [uses, setUses] = useState<Page<Use>>();
-  const [replays, setReplays] = useState<Record<string, Replay>>({});
+  const [replays, setReplays] = useState<Record<string, CheckedReplay>>({});
   const [error, setError] = useState("");
   const [delivered, setDelivered] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -50,6 +52,9 @@ export function MethodUseComparison({work}: {work: WorkRef}) {
   const query = {comparison_work_refs: works};
   const filtered = {...query, goals: chosen};
   const chosenEvidence = methods?.items.filter(row => chosenMethods.includes(row.method_sha256)) ?? [];
+  const includedReplays = Object.values(replays).filter(sample => sample.included);
+  const selectedSamples = includedReplays.map(sample => sample.result)
+    .filter(sample => chosenMethods.includes(sample.execution.method_sha256));
   const methodTitle = (row: Method) => row.applied_examples.find(example => example.retained_method)
     ?.retained_method?.title ?? `方法 ${row.method_sha256.slice(0, 12)}`;
   function workLabel(reference: WorkRef) {
@@ -113,10 +118,17 @@ export function MethodUseComparison({work}: {work: WorkRef}) {
     await loadGoals();
   }
   async function replay(row: Use) {
-    const result = await desktop.workChanges("replayMethodUse", {
+    const result: Replay = await desktop.workChanges("replayMethodUse", {
       ...query, source_work_ref: row.work_ref, use_ref: row.use_ref,
     });
-    if (active.current) setReplays(previous => ({...previous, [result.execution.method_sha256]: result}));
+    if (!active.current) return;
+    setReplays(previous => {
+      const sampleId = result.use_ref.sha256;
+      const remaining = Object.values(previous).filter(sample => sample.included).length < maxReplaySamples;
+      const included = result.reproduced && (previous[sampleId]?.included ?? remaining);
+      return {...previous, [sampleId]: {result, included}};
+    });
+    setDelivered(false);
   }
   useEffect(() => {
     active.current = true;
@@ -182,14 +194,13 @@ export function MethodUseComparison({work}: {work: WorkRef}) {
         })}</ul>
         {methods.next && <button type="button" onClick={() => void run(() => loadMethods(methods.next))}>更多方法</button>}
         {chosenMethods.length === maxMethods && <p>一次最多比较 {maxMethods} 种方法。</p>}
+        {!!selectedSamples.length && <p>将带入 {selectedSamples.length} 条复验样例。</p>}
         <button type="button" disabled={!chosenEvidence.length} onClick={() => void run(async () => {
           setDelivered(false);
           await requestAgent("work.changes", {method_comparison: {
             ...filtered, methods: chosenEvidence.map(({method_sha256, evidence_sha256}) => ({method_sha256, evidence_sha256})),
-            replay_refs: chosenEvidence.flatMap(({method_sha256}) => {
-              const replay = replays[method_sha256];
-              return replay ? [{method_sha256, source_work_ref: replay.work_ref, use_ref: replay.use_ref}] : [];
-            }),
+            replay_refs: selectedSamples.map(({execution, work_ref, use_ref}) =>
+              ({method_sha256: execution.method_sha256, source_work_ref: work_ref, use_ref})),
           }});
           if (active.current) setDelivered(true);
         })}>让 AI 准备固化方案</button>
@@ -197,22 +208,34 @@ export function MethodUseComparison({work}: {work: WorkRef}) {
       </fieldset>}
     </section>}
     {uses && selected && <section aria-label="方法使用记录">
-      <ul>{uses.items.map(row => <li key={row.use_ref.sha256}>
-        <p>{[workLabel(row.work_ref), row.goal, labels[row.outcome]].filter(Boolean).join("，")}</p>
-        {row.evidence.retained_method && <p>留存方法 {row.evidence.retained_method.title}</p>}
-        {row.note && <p>{row.note}</p>}
-        <details><summary>固定凭据</summary><code>{row.use_ref.sha256}</code>
-          {row.evidence.change_ref && <p>正式变更 <code>{row.evidence.change_ref.change_id}</code></p>}
-          {row.evidence.retained_method && <p>留存引用 <code>{row.evidence.retained_method.method_ref.sha256}</code></p>}
-          {row.evidence.error_code && <p>失败原因 <code>{row.evidence.error_code}</code></p>}
-        </details>
-        {row.evidence.retained_method && <button type="button" disabled={busy}
-          onClick={() => void run(() => replay(row))}>复验原试算</button>}
-        {replays[selected]?.reproduced && replays[selected].use_ref.sha256 === row.use_ref.sha256 && <>
-          <p role="status">已重现原试算。</p>
-          <details><summary>复验凭据</summary><code>{replays[selected].original_preview_sha256}</code></details>
-        </>}
-      </li>)}</ul>
+      {includedReplays.length === maxReplaySamples && <p>一次可带入 {maxReplaySamples} 条复验样例。</p>}
+      <ul>{uses.items.map(row => {
+        const sampleId = row.use_ref.sha256;
+        const sample = replays[sampleId];
+        return <li key={sampleId}>
+          <p>{[workLabel(row.work_ref), row.goal, labels[row.outcome]].filter(Boolean).join("，")}</p>
+          {row.evidence.retained_method && <p>留存方法 {row.evidence.retained_method.title}</p>}
+          {row.note && <p>{row.note}</p>}
+          <details><summary>固定凭据</summary><code>{row.use_ref.sha256}</code>
+            {row.evidence.change_ref && <p>正式变更 <code>{row.evidence.change_ref.change_id}</code></p>}
+            {row.evidence.retained_method && <p>留存引用 <code>{row.evidence.retained_method.method_ref.sha256}</code></p>}
+            {row.evidence.error_code && <p>失败原因 <code>{row.evidence.error_code}</code></p>}
+          </details>
+          {row.evidence.retained_method && <button type="button" disabled={busy}
+            onClick={() => void run(() => replay(row))}>复验原试算</button>}
+          {sample?.result.reproduced && <>
+            <p role="status">已重现原试算。</p>
+            <details><summary>复验凭据</summary><code>{sample.result.original_preview_sha256}</code></details>
+            <label><input type="checkbox" checked={sample.included}
+              disabled={busy || (!sample.included && includedReplays.length >= maxReplaySamples)}
+              onChange={event => {
+                const included = event.currentTarget.checked;
+                setReplays(previous => ({...previous, [sampleId]: {...previous[sampleId], included}}));
+                setDelivered(false);
+              }}/>作为固化样例</label>
+          </>}
+        </li>;
+      })}</ul>
       {uses.next && <button type="button" disabled={busy} onClick={() => void run(() => loadUses(selected, uses.next))}>更多记录</button>}
     </section>}
   </section>;

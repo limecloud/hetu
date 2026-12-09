@@ -7104,7 +7104,7 @@
     },
     {
       "name": "hetu.work_links.list",
-      "purpose": "读取创作对象的双向固定关联",
+      "purpose": "读取创作对象的双向固定关联，按已选目标授权反查下游关系",
       "contract_revision": "1",
       "effect": "read",
       "author_only": false,
@@ -10491,11 +10491,11 @@
     },
     {
       "name": "hetu.work_changes.methods.replay",
-      "purpose": "用原基线投影、参数及运行时复验已保存方法的固定输出摘要",
+      "purpose": "用原投影和参数复验留存方法，或比较替代方法的结果摘要",
       "contract_revision": "1",
       "effect": "read",
       "author_only": false,
-      "input_schema_ref": "schemas/work-changes.schema.json#/$defs/method_get_input",
+      "input_schema_ref": "schemas/work-changes.schema.json#/$defs/method_replay_input",
       "result_provenance": {
         "contract_revision": "1",
         "data_roles": ["core_receipt"],
@@ -10505,7 +10505,7 @@
     },
     {
       "name": "hetu.work_changes.methods.skill_package",
-      "purpose": "从已保存方法生成可审阅并由现有Bot安装的技能文件",
+      "purpose": "从已保存方法生成可审阅的技能文件，支持用固定历史样例验证替代源码",
       "contract_revision": "1",
       "effect": "read",
       "author_only": false,
@@ -10519,7 +10519,7 @@
     },
     {
       "name": "hetu.work_changes.methods.plugin_package",
-      "purpose": "校验所选方法的使用证据，将已保存的方法和参数合同封装为河图插件的只读试算动作",
+      "purpose": "校验历史使用和替代方法，生成带参数合同的河图插件试算动作",
       "contract_revision": "1",
       "effect": "read",
       "author_only": false,

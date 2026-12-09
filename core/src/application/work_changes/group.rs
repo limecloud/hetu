@@ -47,6 +47,9 @@ pub(crate) fn review_group(
             for field in ["action", "summary", "state", "state_revision", "is_current", "is_expired"] {
                 row[field] = view[field].clone();
             }
+            if let Some(blocker) = view.get("plugin_blocker") {
+                row["plugin_blocker"] = blocker.clone();
+            }
             if view["state"] == "executed" {
                 ensure(
                     view["result"]["change_ref"].is_object(),

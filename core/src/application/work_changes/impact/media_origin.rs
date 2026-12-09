@@ -73,22 +73,6 @@ struct MediaOriginSearch<'a> {
     scripts: &'a mut BTreeMap<String, Value>,
 }
 
-fn uncovered(mut intervals: Vec<(u64, u64)>, start: u64, end: u64) -> Vec<Value> {
-    let mut gaps = Vec::new();
-    let mut covered_until = start;
-    intervals.sort_unstable();
-    for (left, right) in intervals {
-        if covered_until < left {
-            gaps.push(json!({"start_tick":covered_until,"end_tick":left}));
-        }
-        covered_until = covered_until.max(right);
-    }
-    if covered_until < end {
-        gaps.push(json!({"start_tick":covered_until,"end_tick":end}));
-    }
-    gaps
-}
-
 impl MediaOriginSearch<'_> {
     fn trace(&mut self, reference: &Value, media: &Value, range: &Value, depth: usize) -> Result<Value> {
         *self.visits += 1;
@@ -127,7 +111,11 @@ impl MediaOriginSearch<'_> {
             (Some(_), None) if self.production_archived => (None, Some("archived")),
             _ => (None, None),
         };
-        let gaps = if scene.is_some() { Vec::new() } else { uncovered(intervals, start, end) };
+        let gaps = if scene.is_some() {
+            Vec::new()
+        } else {
+            media_gaps(intervals, start, end)
+        };
         let status = if gaps.is_empty() {
             "registered"
         } else if clips.iter().any(|clip| clip["coverage"] == "registered" || clip["coverage"] == "partially_registered") {
@@ -205,18 +193,22 @@ impl MediaOriginSearch<'_> {
                 "current_revision_id":chapter["document"]["current_revision_id"],
                 "stale":chapter["document"]["current_revision_id"] != reference["revision_id"]}));
         }
-        if !sources.is_empty() {
-            scene["novel_sources"] = json!(sources);
-            return Ok("registered");
-        }
-        if scene_moved {
-            return Ok("script_revision_changed");
-        }
-        if drama_owner.scope() != novel_owner.scope() {
-            return Ok("no_matching_novel_source");
-        }
-        if current["document"]["structure_origin"].is_null() {
-            return Ok("no_mapping");
+        let origin = &current["document"]["structure_origin"];
+        let same_workspace = drama_owner.scope() == novel_owner.scope();
+        if !same_workspace || origin.is_null()
+            || (!sources.is_empty() && origin["revision_id"] != scene["document_ref"]["revision_id"])
+        {
+            if !sources.is_empty() {
+                scene["novel_sources"] = json!(sources);
+                return Ok("registered");
+            }
+            return Ok(if scene_moved {
+                "script_revision_changed"
+            } else if !same_workspace {
+                "no_matching_novel_source"
+            } else {
+                "no_mapping"
+            });
         }
         let script = text(&current["document"], "document_id")?;
         let (mapping, skeleton, _) = drama_owner.fixed_script_mapping(script, current)?;
@@ -232,7 +224,6 @@ impl MediaOriginSearch<'_> {
             .ok_or_else(|| Error::new("hetu.integrity_failure", "固定骨架缺少已映射场次。"))?;
         scene["scene_id"] = entry["scene_id"].clone();
         scene["skeleton_ref"] = mapping["skeleton_ref"].clone();
-        let mut sources = Vec::new();
         let mut outside = 0;
         for source in &original.source_refs {
             let record = novel_owner.document(&source.document_id)?;
@@ -247,6 +238,11 @@ impl MediaOriginSearch<'_> {
             let fixed = novel_owner.historical_change_document(novel, &reference)?;
             ensure(text(&fixed, "content")?.get(source.byte_start..source.byte_end) == Some(source.quote.as_str()),
                 "hetu.integrity_failure", "骨架登记的原句与固定修订不符。")?;
+            if sources.iter().any(|known| known["document_ref"] == reference
+                && known["byte_start"] == source.byte_start && known["byte_end"] == source.byte_end)
+            {
+                continue;
+            }
             ensure(sources.len() < MAX_DIRECTORY_CHECKS,
                 "hetu.budget_exceeded", "同场次关联的原文过多，请缩小核对范围。")?;
             let mut end = source.quote.len().min(1024);
@@ -258,7 +254,8 @@ impl MediaOriginSearch<'_> {
         }
         scene["novel_sources"] = json!(sources);
         scene["outside_novel_source_count"] = json!(outside);
-        Ok(if sources.is_empty() { "no_matching_novel_source" }
+        Ok(if sources.is_empty() && scene_moved { "script_revision_changed" }
+            else if sources.is_empty() { "no_matching_novel_source" }
             else if outside > 0 { "partially_registered" } else { "registered" })
     }
 }

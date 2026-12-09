@@ -135,18 +135,19 @@ export function createWorkSession(ref: WorkRef, selectedServer: AppServer, ports
       throw new Error("请先取得所选目标和方法的固定依据。");
     const expected = new Map<string, string>(methods.map(item => [item.method_sha256, item.evidence_sha256]));
     if (expected.size !== methods.length) throw new Error("请选择不同的方法进行对照。");
-    if (!Array.isArray(replay_refs) || replay_refs.length > expected.size)
-      throw new Error("请为每种方法选择一条复验记录。");
+    if (!Array.isArray(replay_refs) || replay_refs.length > 8)
+      throw new Error("一次最多可带入八条复验样例。");
     const replays = [];
-    const replayedMethods = new Set<string>();
+    const replayedUses = new Set<string>();
     for (const reference of replay_refs) {
-      if (!reference || !expected.has(reference.method_sha256) || replayedMethods.has(reference.method_sha256))
+      if (!reference || !expected.has(reference.method_sha256))
         throw new Error("复验记录须对应所选方法。");
       const {source_work_ref, use_ref, method_sha256} = reference;
+      if (replayedUses.has(use_ref?.sha256)) throw new Error("请选择不同的复验记录。");
       const replay = await replayMethodUse({comparison_work_refs, source_work_ref, use_ref});
       if (replay.execution.method_sha256 !== method_sha256 || !goals.includes(replay.goal))
         throw new Error("复验记录须对应所选方法和创作目标。");
-      replayedMethods.add(method_sha256);
+      replayedUses.add(replay.use_ref.sha256);
       replays.push(replay);
     }
     const result = await methodUses({comparison_work_refs, goals, method_sha256s: [...expected.keys()], view: "methods"});

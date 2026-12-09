@@ -1,0 +1,161 @@
+#!/usr/bin/env python3
+"""用本地 MLX LM 和对照记录器执行单轮模型验收。"""
+import argparse
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+from time import monotonic
+from uuid import uuid4
+
+os.environ["HF_HUB_OFFLINE"] = "1"
+os.environ["TRANSFORMERS_OFFLINE"] = "1"
+
+
+def emit(value):
+    print(json.dumps(value, ensure_ascii=False), flush=True)
+
+
+def parse_answer(text, tokenizer, tools):
+    if tokenizer.think_end:
+        text = text.rsplit(tokenizer.think_end, 1)[-1]
+    text = text.strip()
+    if tools and tokenizer.tool_call_start in text:
+        call = text.split(tokenizer.tool_call_start, 1)[1]
+        body, end, remaining = call.partition(tokenizer.tool_call_end)
+        if not end or tokenizer.tool_call_start in remaining:
+            return None
+        try:
+            request = tokenizer.tool_parser(body, tools)
+        except (ValueError, KeyError, TypeError):
+            return None
+        if not isinstance(request, dict) or request.get("name") != tools[0]["function"]["name"]:
+            return None
+        return validate_answer(request.get("arguments"))
+    if text.startswith("```json\n") and text.endswith("```"):
+        text = text[8:-3]
+    try:
+        return validate_answer(json.loads(text))
+    except ValueError:
+        return None
+
+
+def validate_answer(answer):
+    if not isinstance(answer, dict):
+        return None
+    if set(answer) == {"done"} and isinstance(answer["done"], str):
+        return answer
+    if set(answer) <= {"action", "input", "view"} and isinstance(answer.get("input"), dict) and isinstance(answer.get("action"), str):
+        # 未公布的动作同样交给记录器，保留模型选路失败的证据。
+        if "view" not in answer or isinstance(answer["view"], dict):
+            return answer
+    return None
+
+
+def run(args):
+    import mlx_lm
+    from mlx_lm.sample_utils import make_sampler
+
+    task = json.load(sys.stdin)
+    mcp_args = json.loads(args.recorder)
+    model, tokenizer = mlx_lm.load(str(args.directory))
+    session_id = uuid4().hex
+    called = 0
+    input_tokens = output_tokens = invalid = turns = 0
+    end_reason = "tool_budget"
+    started = monotonic()
+    with subprocess.Popen(mcp_args, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                          text=True, encoding="utf-8") as recorder:
+        next_id = 0
+
+        def rpc(method, params):
+            nonlocal next_id
+            next_id += 1
+            request = {"jsonrpc": "2.0", "id": next_id, "method": method, "params": params}
+            recorder.stdin.write(json.dumps(request, ensure_ascii=False) + "\n")
+            recorder.stdin.flush()
+            reply = json.loads(recorder.stdout.readline())
+            if reply.get("id") != next_id or "result" not in reply:
+                raise ValueError("记录器回包不符")
+            return reply["result"]
+
+        rpc("initialize", {"protocolVersion": "2025-06-18", "capabilities": {},
+                           "clientInfo": {"name": "hetu-mlx-comparison", "version": "1"}})
+        catalog = rpc("tools/list", {})["tools"]
+        if len(catalog) != 1 or catalog[0]["name"] != "hetu_call_action":
+            raise ValueError("对照记录器工具目录不符")
+        server = "hetu_comparison"
+        tool = "mcp__hetu_comparison__hetu_call_action"
+        emit({"type": "system", "subtype": "init", "session_id": session_id, "tools": [tool],
+              "mcp_servers": [{"name": server, "status": "connected", "source": "local-stdio"}]})
+        schema = catalog[0]
+        native_tools = []
+        if tokenizer.has_tool_calling and tokenizer.tool_call_end and tokenizer.tool_parser:
+            native_tools = [{"type": "function", "function": {"name": schema["name"],
+                             "description": schema["description"], "parameters": schema["inputSchema"]}}]
+        system = args.system_prompt + (
+            '\n每次只发出一个工具调用，完成或无法继续时输出 {"done":"说明"}。'
+            "将任务中的 read_request 作为首次工具参数。首次请求省略 view。"
+        )
+        if not native_tools:
+            system += "\n用 JSON 对象直接提供工具参数。工具合同如下。\n" + json.dumps(schema, ensure_ascii=False)
+        messages = [{"role": "system", "content": system},
+                    {"role": "user", "content": json.dumps(task, ensure_ascii=False)}]
+        for turn in range(task["call_limit"] + 3):
+            prompt = tokenizer.apply_chat_template(messages, tools=native_tools or None, tokenize=True,
+                                                   add_generation_prompt=True, enable_thinking=False)
+            if len(prompt) > 28_000:
+                end_reason = "context_budget"
+                break
+            chunks = list(mlx_lm.stream_generate(model, tokenizer, prompt=prompt, max_tokens=2048,
+                                                 sampler=make_sampler(temp=0.0)))
+            turns += 1
+            response = "".join(chunk.text for chunk in chunks)
+            input_tokens += chunks[-1].prompt_tokens
+            output_tokens += chunks[-1].generation_tokens
+            answer = parse_answer(response, tokenizer, native_tools)
+            if answer is None:
+                invalid += 1
+                if invalid == 3:
+                    end_reason = "invalid_output"
+                    break
+                messages.append({"role": "user", "content": '上一条输出无法解析。请发出一次工具调用或以 {"done":"说明"} 完成。'})
+                continue
+            if "done" in answer:
+                end_reason = "done"
+                break
+            if called == task["call_limit"]:
+                break
+            called += 1
+            emit({"type": "assistant", "message": {"model": args.model,
+                  "content": [{"type": "tool_use", "id": str(called), "name": tool}]}})
+            reply = rpc("tools/call", {"name": catalog[0]["name"], "arguments": answer})
+            result = reply.get("structuredContent", reply.get("content"))
+            if native_tools:
+                messages.extend([
+                    {"role": "assistant", "content": "", "tool_calls": [
+                        {"type": "function", "function": {"name": schema["name"], "arguments": answer}}]},
+                    {"role": "tool", "content": json.dumps(result, ensure_ascii=False)},
+                ])
+            else:
+                messages.extend([{"role": "assistant", "content": json.dumps(answer, ensure_ascii=False)},
+                                 {"role": "user", "content": "工具回包：\n" + json.dumps(result, ensure_ascii=False)}])
+        recorder.stdin.close()
+        if recorder.wait(timeout=30) != 0:
+            raise ValueError("对照记录器异常退出")
+    if not called:
+        emit({"type": "assistant", "message": {"model": args.model, "content": []}})
+    emit({"type": "result", "subtype": "success", "is_error": False, "session_id": session_id,
+          "num_turns": turns, "duration_api_ms": round((monotonic() - started) * 1000), "total_cost_usd": 0,
+          "usage": {"input_tokens": input_tokens, "output_tokens": output_tokens},
+          "generation_end": end_reason, "invalid_model_outputs": invalid})
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--model", required=True)
+    parser.add_argument("--directory", type=Path, required=True)
+    parser.add_argument("--system-prompt", required=True)
+    parser.add_argument("--recorder", required=True)
+    run(parser.parse_args())

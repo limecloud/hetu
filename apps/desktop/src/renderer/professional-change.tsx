@@ -1,7 +1,7 @@
 import React, {useRef, useState} from "react";
 import type {PluginChangeSelection} from "../main/management.ts";
 
-type ValuePreview = {text: string; shortened: boolean} | null;
+export type ValuePreview = {text: string; shortened: boolean} | null;
 type ChangeRow = {index: number; path: string[]; before: ValuePreview; after: ValuePreview};
 type FieldPage = {
   content: string;
@@ -11,24 +11,22 @@ type FieldPage = {
 };
 type Read = (selection: PluginChangeSelection) => Promise<any>;
 
-function FieldValue({value, side, index, read, sha256}: {
-  value: ValuePreview; side: "before" | "after"; index: number; read: Read; sha256: string;
+export function PagedProfessionalText({value, readPage}: {
+  value: ValuePreview; readPage: (offset: number) => Promise<FieldPage | undefined>;
 }) {
   const [detail, setDetail] = useState<{content: string; sha256: string; next?: number}>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const label = side === "before" ? "变更前" : "变更后";
-
   async function load() {
     if (busy) return;
     setBusy(true);
     setError("");
     const offset = detail?.next ?? 0;
     try {
-      const {field, page} = await read({candidate_sha256: sha256, field: {index, side, offset}});
-      const value: FieldPage | undefined = page;
-      if (!value || field.index !== index || field.side !== side || value.range.byte_start !== offset ||
-          (detail && detail.sha256 !== value.sha256))
+      const value = await readPage(offset);
+      if (!value || value.range.byte_start !== offset ||
+          (detail && detail.sha256 !== value.sha256) ||
+          (value.next_range && value.next_range.byte_start <= offset))
         throw new Error("字段内容与原记录不一致。");
       setDetail({content: (detail?.content ?? "") + value.content, sha256: value.sha256,
         next: value.next_range?.byte_start});
@@ -39,14 +37,26 @@ function FieldValue({value, side, index, read, sha256}: {
     }
   }
 
-  return <dd aria-label={label}>
-    <span className="muted">{label}</span>
+  return <>
     <p>{detail ? detail.content : value ? value.text || "空文本" : "无此字段"}
       {(!detail && value?.shortened || detail?.next !== undefined) ? "…" : ""}</p>
     {error && <p role="alert">{error}</p>}
     {(value?.shortened && !detail || detail?.next !== undefined) && <button type="button"
       disabled={busy} onClick={() => void load()}>{error ? "重试" : detail ? "继续读取字段" : "查看完整字段"}</button>}
     {busy && <p role="status">正在读取字段…</p>}
+  </>;
+}
+
+function FieldValue({value, side, index, read, sha256}: {
+  value: ValuePreview; side: "before" | "after"; index: number; read: Read; sha256: string;
+}) {
+  const label = side === "before" ? "变更前" : "变更后";
+  return <dd aria-label={label}>
+    <span className="muted">{label}</span>
+    <PagedProfessionalText value={value} readPage={async offset => {
+      const {field, page} = await read({candidate_sha256: sha256, field: {index, side, offset}});
+      return field.index === index && field.side === side ? page : undefined;
+    }}/>
   </dd>;
 }
 

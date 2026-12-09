@@ -53,43 +53,43 @@ export async function measureEditorInput(page: Page, view: Page | FrameLocator, 
   });
   await documentAction(view, "编辑");
   await editor.press(process.platform === "darwin" ? "Meta+ArrowDown" : "Control+End");
-  await editor.evaluate(node => {
-    const root = node.ownerDocument.documentElement;
-    root.dataset.editorPaintSamples = "[]";
+  const samplesPerGroup = 35;
+  // 等待浏览器内完成的样本，避免在两帧之间轮询 DOM。
+  const timings = await editor.evaluateHandle((node, count) => {
+    const resolveSamples: ((elapsed: number) => void)[] = [];
+    const samples = Array.from({length: count}, () => new Promise<number>(resolve => {
+      resolveSamples.push(resolve);
+    }));
+    let next = 0;
     node.addEventListener("beforeinput", () => {
+      const resolve = resolveSamples[next++];
       const started = performance.now();
-      requestAnimationFrame(() => requestAnimationFrame(() => {
-        const samples = JSON.parse(root.dataset.editorPaintSamples!);
-        samples.push(performance.now() - started);
-        root.dataset.editorPaintSamples = JSON.stringify(samples);
-      }));
+      requestAnimationFrame(() => requestAnimationFrame(() => resolve(performance.now() - started)));
     });
-  });
-  const browserRoot = view.locator("html");
-  const readSamples = async (): Promise<number[]> =>
-    JSON.parse((await browserRoot.getAttribute("data-editor-paint-samples"))!);
+    return samples;
+  }, 3 * samplesPerGroup);
   const warmup = 5;
-  const sampleInput = async () => {
-    await browserRoot.evaluate(node => {node.dataset.editorPaintSamples = "[]";});
-    for (let index = 1; index <= 35; index++) {
+  const sampleInput = async (group: number) => {
+    const samples: number[] = [];
+    for (let index = 0; index < samplesPerGroup; index++) {
       await page.keyboard.insertText("续");
-      await expect.poll(async () => (await readSamples()).length).toBe(index);
+      samples.push(await timings.evaluate((items, sample) => items[sample], group * samplesPerGroup + index));
     }
-    const samples = await readSamples();
     const sorted = samples.slice(warmup).sort((left, right) => left - right);
     const percentile = (fraction: number) => sorted[Math.ceil(sorted.length * fraction) - 1];
     return {samples_ms: samples, p50_ms: percentile(0.5), p95_ms: percentile(0.95)};
   };
-  const plain = await sampleInput();
+  const plain = await sampleInput(0);
   await editor.press("ControlOrMeta+b");
-  const bold = await sampleInput();
+  const bold = await sampleInput(1);
   await view.locator('summary[aria-label="文字操作"]').click();
   const panel = view.locator(".editor-command-menu");
   await panel.getByRole("button", {name: "红色", exact: true}).click();
   await panel.getByRole("button", {name: "等宽字体", exact: true}).click();
   await editor.press("Escape");
   await editor.focus();
-  const styled = await sampleInput();
+  const styled = await sampleInput(2);
+  await timings.dispose();
   return {
     platform: process.platform, os_release: release(), arch: process.arch, cpu: cpus()[0]?.model,
     logical_cpus: cpus().length, memory_bytes: totalmem(), viewport, han_characters: 100000,

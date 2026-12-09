@@ -10,10 +10,10 @@ name = "hetu"
 path = "src/main.rs"
 
 [dependencies]
+base64.workspace = true
 hetu-core = { path = "../../core" }
 serde_json.workspace = true
-
-[dev-dependencies]
+sha2.workspace = true
 tempfile = "3.25"
 
 [lints]

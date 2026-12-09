@@ -459,6 +459,7 @@ impl Kernel {
             && !self.can_read_fixed_impact(&fixed["work_change_review"]["impact"])?;
         let usage_requires_authorization = !self.can_read_impact_works(Self::method_use_related_works(fixed)?)?;
         let mut current = !impact_requires_authorization && !usage_requires_authorization;
+        let mut plugin_blocker = None;
         for (path, expected) in fixed["before_files"].as_object().unwrap() {
             current &= *expected == stamp(&self.store, path)?;
         }
@@ -480,8 +481,12 @@ impl Kernel {
             })();
             match checked {
                 Ok(unchanged) => current = unchanged,
+                Err(error) if error.code == "hetu.plugin_operation_failed" => {
+                    current = false;
+                    plugin_blocker = Some(json!({"code":error.code,"message":error.message}));
+                }
                 Err(error) if matches!(error.code, "not_found" | "revision_conflict"
-                    | "hetu.stale_evidence" | "hetu.capability_unavailable" | "hetu.plugin_operation_failed") => current = false,
+                    | "hetu.stale_evidence" | "hetu.capability_unavailable") => current = false,
                 Err(error) => return Err(error),
             }
         }
@@ -493,6 +498,9 @@ impl Kernel {
             "is_current":current,"result":state.get("result").cloned().unwrap_or(Value::Null),
             "import_authorization_ref":state.get("import_authorization_ref").cloned().unwrap_or(Value::Null),
             "conversation_decision":state.get("conversation_decision").cloned().unwrap_or(Value::Null)});
+        if let Some(blocker) = plugin_blocker {
+            view["plugin_blocker"] = blocker;
+        }
         if let Some(decision) = state.get("review_decision") {
             view["review_decision"] = decision.clone();
         }
@@ -824,6 +832,9 @@ impl Kernel {
                             "forbidden",
                             "方案已过期，请重新准备。",
                         )?;
+                        if let Some(message) = view["plugin_blocker"]["message"].as_str() {
+                            return Err(Error::new("hetu.plugin_operation_failed", message));
+                        }
                         ensure(
                             view["is_current"] == true,
                             "revision_conflict",
@@ -872,6 +883,9 @@ impl Kernel {
                         "hetu.author_confirmation_required",
                         "方案尚未由作者批准或已撤销。",
                     )?;
+                    if let Some(message) = view["plugin_blocker"]["message"].as_str() {
+                        return Err(Error::new("hetu.plugin_operation_failed", message));
+                    }
                     ensure(
                         view["is_current"] == true,
                         "revision_conflict",

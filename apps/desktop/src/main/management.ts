@@ -29,10 +29,15 @@ type ProposalSource = {
 export type VideoClipSelection = {candidate_sha256: string; clip: {
   side: "before" | "after"; edit_id: string; clip_id: string;
 }};
+export type TimelineSelection = {side: "before" | "after"; offset: number} &
+  ({edit_id: string; changed_only: boolean} | {edit_id?: never; changed_only?: never});
 export type PluginChangeSelection = {candidate_sha256: string} & (
   {offset?: number} |
   {field: {index: number; side: "before" | "after"; offset?: number}} |
-  {snapshot: {side: "before" | "after"; offset?: number}} | VideoClipSelection
+  {snapshot: {side: "before" | "after"; offset?: number}} |
+  {timeline: TimelineSelection} |
+  {rework_review: {offset: number; text?: {id: string; side: "before" | "after"; field: "text" | "response" | "notes"}}} |
+  VideoClipSelection
 );
 type Decision = {
   work_ref: WorkRef;
@@ -182,7 +187,7 @@ export class ManagementReview {
     if (["executed", "executing"].includes(view.state))
       throw new Error("已执行方案保留历史，不能修改决定。");
     if (decision === "approve" && (view.is_expired || !view.is_current))
-      throw new Error("方案已过期或作品已有变化，请让 Agent 重新准备。");
+      throw new Error(view.plugin_blocker?.message ?? "方案已过期或作品已有变化，请让 Agent 重新准备。");
     const token = randomUUID();
     if (this.#previews.size >= 20)
       this.#previews.delete(this.#previews.keys().next().value!);

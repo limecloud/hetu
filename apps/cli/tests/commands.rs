@@ -693,6 +693,12 @@ fn cli_commits_a_cross_workspace_link_and_recovers_its_fixed_source() {
     let current = ok(invoke("hetu.work_links.get", json!({"management_ref":target_grant,"related_management_ref":source_grant,
         "work_ref":target_ref["work_ref"],"link_id":link_id})));
     assert_eq!(current["related_work"]["summary"]["fixed_ref"], source_ref);
+    let listed = ok(invoke("hetu.work_links.list", json!({
+        "management_ref":source_grant,"related_management_refs":[target_grant],"work_ref":source_ref["work_ref"]
+    })));
+    assert_eq!(listed["checked_target_work_refs"], json!([target_ref["work_ref"]]));
+    assert_eq!(listed["links"][0]["link"]["link_id"], *link_id);
+    assert_eq!(listed["links"][0]["direction"], "outgoing");
     std::fs::rename(&source_path, root.path().join("offline")).unwrap();
     assert_eq!(invoke("hetu.agent_operations.execute", execute), receipt);
     let saved = author_call(&target, "hetu.work_links.get", json!({"work_ref":target_ref["work_ref"],"link_id":link_id}));
@@ -774,15 +780,20 @@ fn work_change_cli_uses_the_same_preview_and_receipt_across_processes() {
     assert_eq!(passages["passages"][0]["quote"], "旧🌿");
     let mut range = passages["passages"][0]["range"].clone();
     range["byte_end"] = json!("旧".len());
+    let canon = ok(run("hetu.blueprints.get", json!({"work_ref":work})));
     let scoped = ok(run("hetu.work_changes.baseline", json!({
-        "work_ref":work,"selection":{"document_ids":ids,"document_ranges":[range]}
+        "work_ref":work,"selection":{"document_ids":ids,"document_ranges":[range],
+            "canon_fields":{"expected":canon["binding"]["blueprint_ref"],"paths":["/revision"]}}
     })));
     let scoped_state = ok(run("hetu.work_changes.state", json!({"work_ref":work,"baseline":scoped["baseline"]})));
+    assert_eq!(scoped_state["state"]["canon"], json!({
+        "expected":canon["binding"]["blueprint_ref"],
+        "fields":[{"path":"/revision","value":canon["revision"]}]
+    }));
     assert_eq!(scoped_state["state"]["documents"][0]["ranges"],
         json!([{"byte_start":0,"byte_end":"旧".len(),"content":"旧"}]));
     assert_eq!(scoped_state["state"]["documents"][1]["content"], "旧🌿");
     let order = ok(run("hetu.novels.get", json!({})));
-    let canon = ok(run("hetu.blueprints.get", json!({"work_ref":work})));
     let chapter_ids = order["novel"]["chapters"].as_array().unwrap().iter().rev()
         .map(|chapter| &chapter["chapter_id"]).collect::<Vec<_>>();
     let source = rules.split_once("```rhai\n").unwrap().1.split_once("\n```").unwrap().0;
@@ -792,6 +803,15 @@ fn work_change_cli_uses_the_same_preview_and_receipt_across_processes() {
         "expected_state_sha256":inspected["state_sha256"],
         "parameters":{"quote":"旧","replacement":"新"}
     });
+    let mut malformed = transform.clone();
+    malformed["method"] = json!({"runtime":inspected["runtime"],"unexpected":"调用方私有草稿"});
+    let error = run_expected("hetu.work_changes.transform", malformed, 2);
+    assert_eq!(error["error"]["code"], "invalid_input");
+    assert!(!error.to_string().contains("调用方私有草稿"));
+    let issues = error["error"]["input_diagnostics"].as_array().unwrap();
+    assert!(issues.iter().any(|issue| {
+        issue["instance_path"] == "/method" && issue["missing_property"] == "source"
+    }), "{error}");
     let mut stale = transform.clone();
     stale["expected_state_sha256"] = json!("0".repeat(64));
     let denied = run_expected("hetu.work_changes.transform", stale, 4);

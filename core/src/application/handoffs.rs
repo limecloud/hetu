@@ -3,6 +3,18 @@ use super::*;
 use std::collections::BTreeSet;
 
 impl Kernel {
+    fn work_change_handoff_baseline(&self, work: &Value, selection: Value) -> Result<Value> {
+        let request = json!({"work_ref":work,"selection":selection});
+        validate_action_input("hetu.work_changes.baseline", &request)?;
+        let fixed = self.manuscript_baseline(work, &request["selection"])?;
+        let baseline = &fixed["baseline"];
+        let action = "hetu.work_changes.state";
+        Ok(json!({
+            "kind":"work_change_baseline","work_ref":work,"baseline":baseline,"read_action":action,
+            "read_request":{"action":action,"input":{"work_ref":work,"baseline":baseline}}
+        }))
+    }
+
     fn handoff_blueprint(&self, object: &Value) -> Result<Option<(Value, String)>> {
         if object["work_ref"].is_object() {
             self.work_blueprint_revision(&object["work_ref"], object["blueprint_revision"].as_u64())
@@ -60,13 +72,7 @@ impl Kernel {
             if let Some(draft) = object.get("draft_ref") {
                 selection["draft_refs"] = json!([draft]);
             }
-            let request = json!({"work_ref":work,"selection":selection});
-            validate_action_input("hetu.work_changes.baseline", &request)?;
-            let fixed_state = self.manuscript_baseline(work, &request["selection"])?;
-            fixed.push(json!({
-                "kind":"work_change_baseline","work_ref":work,"baseline":fixed_state["baseline"],
-                "read_action":"hetu.work_changes.state"
-            }));
+            fixed.push(self.work_change_handoff_baseline(work, selection)?);
         }
         if let Some(reference) = object.get("draft_ref") {
             ensure(
@@ -82,6 +88,11 @@ impl Kernel {
                 "草稿与所选文稿修订不符。",
             )?;
             ensure(draft["base_current"] == true, "revision_conflict", "草稿的已保存基线已变化，请先处理当前文稿。")?;
+            if !trial_range {
+                fixed.push(self.work_change_handoff_baseline(&object["work_ref"], json!({
+                    "document_ids":[object["document_id"]],"draft_refs":[reference]
+                }))?);
+            }
             fixed.push(json!({
                 "kind":"work_change_draft","draft_ref":reference,
                 "document_ref":draft["document_ref"],"read_action":"hetu.work_changes.drafts.read"
@@ -96,12 +107,14 @@ impl Kernel {
                 "多稿试算须定位当前作品并使用同一组草稿引用。",
             )?;
             let mut documents = BTreeSet::new();
+            let mut document_ids = Vec::with_capacity(references.len());
             for reference in references {
                 let draft = self.read_work_change_draft(&json!({
                     "work_ref":object["work_ref"],"draft_ref":reference
                 }))?;
+                let document_id = text(&draft["document_ref"], "document_id")?;
                 ensure(
-                    documents.insert(text(&draft["document_ref"], "document_id")?.to_owned()),
+                    documents.insert(document_id.to_owned()),
                     "invalid_input",
                     "每篇文稿只能选入一份未保存稿。",
                 )?;
@@ -110,11 +123,15 @@ impl Kernel {
                     "revision_conflict",
                     &format!("「{}」的正式基线已更新，请先处理草稿。", draft["title"].as_str().unwrap_or("文稿")),
                 )?;
+                document_ids.push(document_id.to_owned());
                 fixed.push(json!({
                     "kind":"work_change_draft","draft_ref":reference,
                     "document_ref":draft["document_ref"],"read_action":"hetu.work_changes.drafts.read"
                 }));
             }
+            fixed.push(self.work_change_handoff_baseline(&object["work_ref"], json!({
+                "document_ids":document_ids,"draft_refs":references
+            }))?);
         }
         if let Some(revises) = object.get("revises") {
             ensure(

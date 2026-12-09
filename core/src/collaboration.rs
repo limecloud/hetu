@@ -331,8 +331,7 @@ impl CollaborationHub {
         let selected_schema=matches!(action,"hetu.bots.request"|"hetu.sessions.request").then(||crate::external_execution::validation_schema(&metadata["input_schema"],&request["input"])).flatten();
         let validator = jsonschema::validator_for(selected_schema.as_ref().unwrap_or(&metadata["input_schema"]))
             .map_err(|_| Error::new("hetu.integrity_failure", "接入合同无效。"))?;
-        if let Some(error) = validator.iter_errors(&request["input"]).next() {
-            let refusal=Error::new("invalid_input",format!("接入参数不符合当前合同：{}", error.instance_path));
+        if let Some(refusal) = domain::schema::input_error(&validator, &request["input"]) {
             let result=domain::failure(action,"collaboration",&refusal);
             let _=self.record_rejected_task_request(request,&result);
             return Err(refusal);

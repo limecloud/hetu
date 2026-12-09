@@ -13,7 +13,7 @@ const runComparison = path.resolve(import.meta.dirname, "../../../tools/run-mach
 function reviewCommands(directory: string, fixed: {management_ref: object}) {
   const cli = machineBinary("hetu");
   const collaboration = path.join(directory, "connection");
-  const env = {...process.env, HETU_PLUGIN_NODE: process.execPath,
+  const env = {...process.env, HETU_PLUGIN_NODE: process.env.HETU_PACKAGED_APP ? machineBinary("node") : process.execPath,
     HETU_PLUGIN_STATE_DIR: path.join(directory, "profile"), HETU_LOCAL_SETTINGS_DIR: path.join(directory, "settings")};
   function run(command: string, evaluation: string, event: number, reference?: any, calculationEvent?: number) {
     const extra = reference ? ["--proposal-id", reference.proposal_id, "--proposal-sha256", reference.proposal_sha256] : [];
@@ -245,7 +245,7 @@ test("真实视听插件区分两条路径的合法候选和目标命中", async
   const collaboration = path.join(directory, "connection");
   const casePath = path.join(directory, "case.json");
   const entry = (name: string) => path.resolve(import.meta.dirname, "../../../tools", name);
-  const pluginNode = process.env.HETU_PLUGIN_NODE ?? process.execPath;
+  const pluginNode = process.env.HETU_PACKAGED_APP ? machineBinary("node") : process.env.HETU_PLUGIN_NODE ?? process.execPath;
   const fixture = spawnSync("python3", [
     entry("prepare-video-comparison.py"), "--fixture", fixtureBinary("baseline_fixture"),
     "--cli", cli, "--plugin-directory", pluginDirectory!, "--root", directory,
@@ -397,6 +397,7 @@ test("真实视听插件区分两条路径的合法候选和目标命中", async
       const matched = await putEdit(next);
       expect(matched.data.result.data.candidate_ref.sha256).toMatch(/^[a-f0-9]{64}$/);
       const unchanged = await call("hetu.work_changes.state", stateInput);
+      expect(unchanged.status, JSON.stringify(unchanged.error)).toBe("succeeded");
       expect(unchanged.data.state_sha256).toBe(state.data.state_sha256);
       while (attemptedCalls < fixed.call_limit) {
         expect((await call("hetu.work_changes.state", stateInput)).status).toBe("succeeded");
@@ -478,6 +479,16 @@ test("真实视听插件区分两条路径的合法候选和目标命中", async
   expect(reviews.call("hetu.work_changes.methods.replay", {work_ref: fixed.work_ref, method_ref})).toMatchObject({
     reproduced: true, execution: original, original_preview_sha256: adopted.preview_sha256,
   });
+  const method = reviews.call("hetu.work_changes.methods.get", {work_ref: fixed.work_ref, method_ref}).record.method;
+  const replacementMethod = {...method, source: `// 保留原剪法\n${method.source}`};
+  const replacement = reviews.call("hetu.work_changes.methods.replay", {work_ref: fixed.work_ref, method_ref,
+    replacement_method: replacementMethod,
+  });
+  expect(replacement).toMatchObject({matches_retained_result: true, original_execution: original,
+    original_preview_sha256: adopted.preview_sha256,
+    replacement_execution: {result_sha256: original.result_sha256, state_sha256: original.state_sha256},
+  });
+  expect(replacement.replacement_execution.method_sha256).not.toBe(original.method_sha256);
 
   const secondFixture = spawnSync(fixtureBinary("baseline_fixture"), [path.join(directory, "reuse-work"), collaboration],
     {encoding: "utf8", timeout: 30_000});
@@ -507,8 +518,14 @@ test("真实视听插件区分两条路径的合法候选和目标命中", async
   expect(reuse.execution.method_sha256).toBe(original.method_sha256);
   expect(reuse.output.object_id).toBe(newProject.object.object_id);
   expect(reuse.output.edit.clips.map((clip: {source_end: number}) => clip.source_end)).toEqual([2300, 300, 2000, 2500, 800]);
-  const {candidate_ref} = invokeTarget(reuse.professional.action, {...reuse.output, operation_key: "comparison-reuse-candidate"}, true);
-  const finalInput = {work_ref: target.video, baseline, documents: [], plugin_candidates: [candidate_ref]};
+  const newTransform = {work_ref: target.video, baseline, method: replacementMethod,
+    parameters: {a_cut_ms: 300, c_cut_ms: 300}};
+  const migrated = targetReviews.call("hetu.work_changes.calculate", newTransform);
+  expect(migrated.execution.method_sha256).toBe(replacement.replacement_execution.method_sha256);
+  expect(migrated.output).toEqual(reuse.output);
+  const {candidate_ref} = invokeTarget(reuse.professional.action, {...migrated.output, operation_key: "comparison-reuse-candidate"}, true);
+  const finalInput = {work_ref: target.video, baseline, documents: [], plugin_candidates: [candidate_ref],
+    professional_calculation: {candidate_ref, transform: newTransform, result_sha256: migrated.execution.result_sha256}};
   const {preview} = targetReviews.call("hetu.work_changes.preview", finalInput);
   const targetProposal = targetReviews.call("hetu.agent_operations.prepare", {action: "hetu.work_changes.apply",
     summary: "在第二个工程采用新切点", operation_key: "comparison-reuse-review",
@@ -517,5 +534,17 @@ test("真实视听插件区分两条路径的合法候选和目标命中", async
     ...targetReviews.decide(targetProposal, "approve"), operation_key: "comparison-reuse-execute",
   });
   expect(committed.result.change.plugin_changes[0].candidate_ref).toEqual(candidate_ref);
-  expect(invokeTarget("get_project", {object_id: newProject.object.object_id}).object.content.edits.at(-1)).toEqual(reuse.output.edit);
+  expect(committed.result.change.method_calculation.execution).toEqual(migrated.execution);
+  expect(invokeTarget("get_project", {object_id: newProject.object.object_id}).object.content.edits.at(-1)).toEqual(migrated.output.edit);
+  const retainReplacement = targetReviews.call("hetu.agent_operations.prepare", {
+    action: "hetu.work_changes.methods.record_use", summary: "留存采用的替代剪法", operation_key: "comparison-replacement-review",
+    input: {work_ref: target.video, outcome: "applied", change_ref: committed.result.change_ref, goal: "三段素材交错成五段",
+      retain_method_title: "复验后的交错剪法", operation_key: "comparison-replacement-method"},
+  });
+  const migrationRecord = targetReviews.call("hetu.agent_operations.execute", {
+    ...targetReviews.decide(retainReplacement, "approve"), operation_key: "comparison-replacement-execute",
+  });
+  const newMethodRef = migrationRecord.result.record.evidence.retained_method.method_ref;
+  expect(targetReviews.call("hetu.work_changes.methods.replay", {work_ref: target.video, method_ref: newMethodRef}))
+    .toMatchObject({reproduced: true, execution: migrated.execution});
 });

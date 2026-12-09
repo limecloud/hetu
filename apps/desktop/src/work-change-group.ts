@@ -16,6 +16,7 @@ export type GroupReview = {
     state: string;
     is_current?: boolean;
     is_expired?: boolean;
+    plugin_blocker?: {code: string; message: string};
     change_ref?: {change_id: string; sha256: string};
     restores?: {change_id: string; sha256: string};
   })[];

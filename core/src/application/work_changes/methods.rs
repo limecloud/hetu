@@ -51,6 +51,13 @@ fn professional_destination(professional: &Value) -> Value {
     })
 }
 
+fn packaged_method<'a>(input: &'a Value, record: &'a Value) -> Result<(&'a Value, Value)> {
+    match input.get("replacement_method") {
+        Some(method) => Ok((method, json!(super::transform::canonical_sha(method)?))),
+        None => Ok((&record["method"], record["execution"]["method_sha256"].clone())),
+    }
+}
+
 type UseWork<'a> = (&'a str, &'a str, &'a str);
 
 #[derive(Default)]
@@ -380,22 +387,68 @@ impl Kernel {
     }
 
     pub(in crate::application) fn replay_work_change_method(&self, input: &Value) -> Result<Value> {
-        self.replay_method_from(self, input)
+        self.replay_method_from(self, input, None)
     }
 
-    fn replay_method_from(&self, owner: &Self, input: &Value) -> Result<Value> {
+    fn replay_method_from(
+        &self,
+        owner: &Self,
+        input: &Value,
+        action_sample: Option<(&jsonschema::Validator, &Value)>,
+    ) -> Result<Value> {
         let method = owner.get_work_change_method(input)?;
         let record = &method["record"];
         let original = self.read_method_snapshot_from(owner, record)?;
-        let transform = json!({
-            "work_ref":input["work_ref"],"baseline":original["baseline"],"parameters":original["parameters"],
-            "method":record["method"],"expected_method_sha256":record["execution"]["method_sha256"]
+        let mut transform = json!({
+            "work_ref":input["work_ref"],"baseline":original["baseline"],"parameters":original["parameters"]
         });
-        let execution = if record.get("professional").is_some() {
-            Self::evaluate_calculation(&transform, &original["state"])?["execution"].take()
-        } else {
-            Self::evaluate_work_transform(&transform, &original["state"])?.1
+        if let Some((validator, use_ref)) = action_sample {
+            let arguments = json!({"baseline":original["baseline"],"parameters":original["parameters"]});
+            if let Some(error) = validator.iter_errors(&arguments).next() {
+                return Err(Error::new("invalid_input", format!(
+                    "复验记录 {} 不符合插件动作的参数合同。字段路径 {}。",
+                    text(use_ref, "sha256")?, error.instance_path
+                )));
+            }
+        }
+        let evaluate = |transform: &Value| -> Result<Value> {
+            if record.get("professional").is_some() {
+                Ok(Self::evaluate_calculation(transform, &original["state"])?["execution"].take())
+            } else {
+                Ok(Self::evaluate_work_transform(transform, &original["state"])?.1)
+            }
         };
+        if let Some(replacement) = input.get("replacement_method") {
+            use super::transform::canonical_sha;
+
+            let previous = &record["execution"];
+            ensure(
+                previous["runtime"] == record["method"]["runtime"]
+                    && previous["method_sha256"] == canonical_sha(&record["method"])?
+                    && previous["parameters_sha256"] == canonical_sha(&original["parameters"])?
+                    && previous["baseline_sha256"] == original["baseline"]["sha256"],
+                "hetu.integrity_failure",
+                "留存方法、原投影及运行摘要不一致。",
+            )?;
+            if let Some(expected_state) = previous.get("state_sha256") {
+                ensure(
+                    *expected_state == canonical_sha(&original["state"])?,
+                    "hetu.integrity_failure",
+                    "原投影与留存运行摘要不一致。",
+                )?;
+            }
+            let retained_result = text(previous, "result_sha256")?;
+            transform["method"] = replacement.clone();
+            let execution = evaluate(&transform)?;
+            return Ok(json!({
+                "method_ref":input["method_ref"],"original_preview_sha256":record["preview_sha256"],
+                "original_execution":previous,"replacement_execution":execution,
+                "matches_retained_result":execution["result_sha256"] == retained_result
+            }));
+        }
+        transform["method"] = record["method"].clone();
+        transform["expected_method_sha256"] = record["execution"]["method_sha256"].clone();
+        let execution = evaluate(&transform)?;
         ensure(
             execution == record["execution"],
             "hetu.integrity_failure",
@@ -438,6 +491,8 @@ impl Kernel {
     ) -> Result<Value> {
         let saved = self.get_work_change_method(input)?;
         let record = &saved["record"];
+        let usage_evidence = self.method_package_evidence(input, record, None)?;
+        let (method, method_sha256) = packaged_method(input, record)?;
         let name = text(input, "name")?;
         let guide = text(input, "parameter_guide")?.trim();
         ensure(
@@ -446,14 +501,19 @@ impl Kernel {
             "请填写技能所需参数及用法。",
         )?;
         let mut reference = json!({
-            "method":record["method"],
-            "expected_method_sha256":record["execution"]["method_sha256"],
+            "method":method,
+            "expected_method_sha256":method_sha256,
             "parameter_guide":guide
         });
         let skill = if let Some(professional) = record.get("professional") {
             reference["professional"] = professional_destination(professional);
             format!(
-                "---\nname: {name}\ndescription: 作者需要在河图专业工程中复用 {name} 时，在固定工程上计算动作参数。\n---\n\n+                # {name}\n\n+                读取同目录 `references/method.md` 的固定方法和适用插件动作。\n\n+                1. 发现本次获权作品和适用的插件能力，在基线选中当前工程。\n+                2. 凭方法、摘要、本次参数和基线调用 `hetu.work_changes.calculate`。\n+                3. 沿插件实际 Schema 使用输出及本次操作键准备候选，再通过整组预览呈现变化。\n"
+                "---\nname: {name}\ndescription: 作者需要在河图专业工程中复用 {name} 时，在固定工程上计算动作参数。\n---\n\n\
+                # {name}\n\n\
+                读取同目录 `references/method.md` 的固定方法和适用插件动作。\n\n\
+                1. 发现本次获权作品和适用的插件能力，在基线选中当前工程。\n\
+                2. 凭方法、摘要、本次参数和基线调用 `hetu.work_changes.calculate`。\n\
+                3. 沿插件实际 Schema 使用输出及本次操作键准备候选，再通过整组预览呈现变化。\n"
             )
         } else { format!(
             "---\nname: {name}\ndescription: 作者明确要求在河图作品中使用 {name} 方法时，按固定方法试算并提供改动预览。\n---\n\n\
@@ -482,22 +542,39 @@ impl Kernel {
         let files: Vec<_> = contents.iter()
             .map(|(path, content)| json!({"path":path,"sha256":hashes[path],"base64":STANDARD.encode(content)}))
             .collect();
-        Ok(json!({
+        let mut package = json!({
             "name":name,"method_sha256":reference["expected_method_sha256"],
             "skill_markdown":std::str::from_utf8(&contents[0].1).unwrap(),
             "method_file":reference,
             "package_sha256":crate::external_execution::record_digest(&hashes)?,"files":files
-        }))
+        });
+        if let Some(evidence) = usage_evidence {
+            package["usage_evidence"] = evidence;
+        }
+        if input.get("replacement_method").is_some() {
+            package["source_method_sha256"] = record["execution"]["method_sha256"].clone();
+        }
+        Ok(package)
     }
 
-    fn verify_plugin_usage_evidence(
+    fn method_package_evidence(
         &self,
         input: &Value,
-        method_sha256: &Value,
-        evidence: &Value,
-    ) -> Result<Value> {
+        record: &Value,
+        action_validator: Option<&jsonschema::Validator>,
+    ) -> Result<Option<Value>> {
+        let replacement = input.get("replacement_method");
+        ensure(
+            replacement.is_none() || input["usage_evidence"]["replay_refs"].as_array().is_some_and(|rows| !rows.is_empty()),
+            "invalid_input", "替代方法需要至少一条选定的原复验记录。",
+        )?;
+        let Some(evidence) = input.get("usage_evidence") else {
+            return Ok(None);
+        };
+        let work = &input["work_ref"];
+        let method_sha256 = &record["execution"]["method_sha256"];
         let mut query = json!({
-            "work_ref": input["work_ref"], "goals": evidence["goals"],
+            "work_ref": work, "goals": evidence["goals"],
             "method_sha256": method_sha256, "group_by_method": true, "include_evidence": true
         });
         if let Some(works) = evidence.get("comparison_work_refs") {
@@ -508,12 +585,14 @@ impl Kernel {
             summary["methods"][0]["evidence_sha256"] == evidence["evidence_sha256"],
             "hetu.stale_evidence", "方法使用记录与所选证据不一致，请重新对照。",
         )?;
-        let usage = self.read_work_change_method_use(&input["work_ref"], &evidence["use_ref"])?;
-        let in_selected_goals = evidence["goals"].as_array().unwrap().iter().any(|goal| {
-            goal.as_str().is_some_and(|goal| usage["goal"] == goal.trim())
-        });
+        let usage = self.read_work_change_method_use(work, &evidence["use_ref"])?;
+        let in_selected_goals = |usage: &Value| {
+            evidence["goals"].as_array().unwrap().iter().any(|goal| {
+                goal.as_str().is_some_and(|goal| usage["goal"] == goal.trim())
+            })
+        };
         ensure(
-            usage["outcome"] == "applied" && in_selected_goals
+            usage["outcome"] == "applied" && in_selected_goals(&usage)
                 && usage["evidence"]["execution"]["method_sha256"] == *method_sha256
                 && usage["evidence"]["retained_method"]["method_ref"] == input["method_ref"],
             "invalid_input", "请选择原范围内引用该留存方法的正式应用记录。",
@@ -521,7 +600,36 @@ impl Kernel {
         self.require_method_use_access(Self::method_use_related_works(&usage)?)?;
         let mut verified = evidence.clone();
         verified["change_ref"] = usage["evidence"]["change_ref"].clone();
-        Ok(verified)
+        if let Some(replay_refs) = evidence["replay_refs"].as_array() {
+            let in_scope = |reference: &Value| {
+                reference == work || summary["work_refs"].as_array().is_some_and(|works| works.contains(reference))
+            };
+            let mut replays = Vec::new();
+            for reference in replay_refs {
+                let source = &reference["work_ref"];
+                let use_ref = &reference["use_ref"];
+                ensure(in_scope(source), "forbidden", "复验记录所属作品须在本次对照范围内。")?;
+                let owner = self.impact_owner(source)?;
+                let usage = owner.read_work_change_method_use(source, use_ref)?;
+                ensure(
+                    usage["evidence"]["execution"]["method_sha256"] == *method_sha256 && in_selected_goals(&usage),
+                    "invalid_input", "复验记录须对应所选方法和创作目标。",
+                )?;
+                ensure(
+                    Self::method_use_related_works(&usage)?.iter().all(&in_scope),
+                    "forbidden", "请将原试算需要的关联作品加入本次对照。",
+                )?;
+                let replay = self.replay_method_use_from(owner, source, use_ref, &usage, action_validator, replacement)?;
+                if replacement.is_some() && replay["matches_retained_result"] != true {
+                    return Err(Error::new("revision_conflict", format!(
+                        "替代方法未复现使用记录 {} 的原结果。", text(use_ref, "sha256")?
+                    )));
+                }
+                replays.push(replay);
+            }
+            verified["replays"] = json!(replays);
+        }
+        Ok(Some(verified))
     }
 
     pub(in crate::application) fn package_work_change_plugin(&self, input: &Value) -> Result<Value> {
@@ -529,10 +637,6 @@ impl Kernel {
         let record = &retained["record"];
         let title = text(record, "title")?;
         let action_id = text(input, "action_id")?;
-        let method_sha256 = &record["execution"]["method_sha256"];
-        let usage_evidence = input.get("usage_evidence")
-            .map(|evidence| self.verify_plugin_usage_evidence(input, method_sha256, evidence))
-            .transpose()?;
         let parameters = &input["parameters_schema"];
         ensure(bytes(parameters)?.len() <= 8 * 1024,
             "hetu.budget_exceeded", "动作参数合同超过 8 KiB。")?;
@@ -545,8 +649,10 @@ impl Kernel {
                 "parameters":parameters
             }
         });
-        jsonschema::draft7::new(&action_schema)
+        let validator = jsonschema::draft7::new(&action_schema)
             .map_err(|_| Error::new("invalid_input", "请提供可独立解析的 Draft 7 参数合同。"))?;
+        let usage_evidence = self.method_package_evidence(input, record, Some(&validator))?;
+        let (method, method_sha256) = packaged_method(input, record)?;
         let manifest = json!({
             "manifest_version":1,"host_api":"1","id":input["plugin_id"],"version":input["version"],
             "display":{"zh-CN":title,"en":title},"description":input["description"],"license":input["license"],
@@ -557,7 +663,7 @@ impl Kernel {
             "runtime":{"entry":"backend.mjs"}
         });
         let fixed = serde_json::to_string_pretty(&json!({
-            "method":record["method"],"expected_method_sha256":method_sha256
+            "method":method,"expected_method_sha256":method_sha256
         }))?;
         let destination = record.get("professional").map(professional_destination);
         let calculation = match &destination {
@@ -603,7 +709,13 @@ export async function invoke(action, input) {{
             package["professional"] = destination;
         }
         if let Some(evidence) = usage_evidence {
+            if let Some(examples) = evidence["replays"].as_array() {
+                package["verified_parameter_examples"] = json!(examples.len());
+            }
             package["usage_evidence"] = evidence;
+        }
+        if input.get("replacement_method").is_some() {
+            package["source_method_sha256"] = record["execution"]["method_sha256"].clone();
         }
         Ok(package)
     }
@@ -931,22 +1043,39 @@ export async function invoke(action, input) {{
             let related = Self::method_use_related_works(&usage)?;
             ensure(related.iter().all(|reference| reference == work || comparison.contains(reference)),
                 "forbidden", "请将原试算需要的关联作品加入本次对照。")?;
-            self.require_method_use_access(related)?;
-            let evidence = &usage["evidence"];
-            let method_ref = evidence.pointer("/retained_method/method_ref").ok_or_else(||
-                Error::new("hetu.replay_unavailable", "这条记录没有留存原试算方法。"))?;
-            let mut replay = self.replay_method_from(owner, &json!({"work_ref":source,"method_ref":method_ref}))?;
-            ensure(
-                replay["execution"] == evidence["execution"] && replay["original_preview_sha256"] == evidence["preview_sha256"],
-                "hetu.integrity_failure", "原方法与使用记录的试算依据不一致。",
-            )?;
-            replay["work_ref"] = source.clone();
-            replay["use_ref"] = use_ref;
-            replay["goal"] = usage["goal"].clone();
-            Ok(replay)
+            self.replay_method_use_from(owner, source, &use_ref, &usage, None, None)
         })();
         self.external_impact_owners.clear();
         result
+    }
+
+    fn replay_method_use_from(
+        &self,
+        owner: &Self,
+        work: &Value,
+        use_ref: &Value,
+        usage: &Value,
+        action_validator: Option<&jsonschema::Validator>,
+        replacement: Option<&Value>,
+    ) -> Result<Value> {
+        self.require_method_use_access(Self::method_use_related_works(usage)?)?;
+        let evidence = &usage["evidence"];
+        let method_ref = evidence.pointer("/retained_method/method_ref").ok_or_else(||
+            Error::new("hetu.replay_unavailable", "这条记录没有留存原试算方法。"))?;
+        let mut request = json!({"work_ref":work,"method_ref":method_ref});
+        if let Some(method) = replacement {
+            request["replacement_method"] = method.clone();
+        }
+        let mut replay = self.replay_method_from(owner, &request, action_validator.map(|validator| (validator, use_ref)))?;
+        let original_execution = replay.get("original_execution").unwrap_or(&replay["execution"]);
+        ensure(
+            *original_execution == evidence["execution"] && replay["original_preview_sha256"] == evidence["preview_sha256"],
+            "hetu.integrity_failure", "原方法与使用记录的试算依据不一致。",
+        )?;
+        replay["work_ref"] = work.clone();
+        replay["use_ref"] = use_ref.clone();
+        replay["goal"] = usage["goal"].clone();
+        Ok(replay)
     }
 
     fn collect_work_change_method_uses(

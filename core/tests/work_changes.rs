@@ -690,10 +690,56 @@ fn retained_method_replays_after_the_source_changes_and_checks_snapshot_integrit
     );
     assert_eq!(read(&kernel, &first, false), latest);
 
+    let replacement = json!({"runtime":"rhai-1.27.0/1","source":format!("// 将动机调整为所选值\n{source}")});
+    let mut replacement_request = query.clone();
+    replacement_request["replacement_method"] = replacement.clone();
+    let compared = ok(call(&kernel, "work_changes.methods.replay", replacement_request.clone()));
+    assert_eq!(compared["original_execution"], trial["execution"]);
+    assert_eq!(compared["matches_retained_result"], true);
+    assert_ne!(compared["replacement_execution"]["method_sha256"], trial["execution"]["method_sha256"]);
+    assert!(compared.get("reproduced").is_none() && compared.get("change_input").is_none());
+    let mut changed = replacement_request.clone();
+    changed["replacement_method"]["source"] = json!(source.replace("parameters.replacement", "\"改动内容\""));
+    let unmatched = ok(call(&kernel, "work_changes.methods.replay", changed));
+    assert_eq!(unmatched["matches_retained_result"], false);
+    let mut bad_runtime = replacement_request.clone();
+    bad_runtime["replacement_method"]["runtime"] = json!("rhai-0.0.0/fixture");
+    assert_eq!(call(&kernel, "work_changes.methods.replay", bad_runtime)["error"]["code"], "unsupported_version");
+    assert_eq!(read(&kernel, &first, false), latest);
+    assert_eq!(
+        ok(call(&kernel, "work_changes.methods.get", query.clone()))["record"],
+        method["record"]
+    );
+
     let owner = format!(
         "{:x}",
         Sha256::digest(serde_json_canonicalizer::to_vec(&work).unwrap())
     );
+    let store_fixture = |record: &Value| {
+        let encoded = serde_json::to_vec_pretty(record).unwrap();
+        let sha = format!("{:x}", Sha256::digest(&encoded));
+        std::fs::write(
+            root.path().join(".hetu/work-change-methods").join(&owner).join(format!("{sha}.json")),
+            encoded,
+        ).unwrap();
+        json!({"work_ref":work,"method_ref":{"sha256":sha}})
+    };
+    // 模拟从当前构建无法加载的运行时保存过的结果。
+    let mut previous_runtime = method["record"].clone();
+    previous_runtime["method"]["runtime"] = json!("rhai-0.0.0/fixture");
+    previous_runtime["execution"]["runtime"] = json!("rhai-0.0.0/fixture");
+    previous_runtime["execution"]["method_sha256"] = json!(format!(
+        "{:x}",
+        Sha256::digest(serde_json_canonicalizer::to_vec(&previous_runtime["method"]).unwrap())
+    ));
+    let mut previous_request = store_fixture(&previous_runtime);
+    assert_eq!(call(&kernel, "work_changes.methods.replay", previous_request.clone())["error"]["code"], "unsupported_version");
+    previous_request["replacement_method"] = replacement;
+    let compared = ok(call(&kernel, "work_changes.methods.replay", previous_request));
+    assert_eq!(compared["matches_retained_result"], true);
+    assert_eq!(compared["original_execution"]["runtime"], "rhai-0.0.0/fixture");
+    assert_eq!(compared["replacement_execution"]["runtime"], "rhai-1.27.0/1");
+
     let sibling = ok(call(
         &kernel,
         "video.projects.create",
@@ -710,17 +756,7 @@ fn retained_method_replays_after_the_source_changes_and_checks_snapshot_integrit
 
     let mut legacy = method["record"].clone();
     legacy.as_object_mut().unwrap().remove("replay_sha256");
-    let legacy_bytes = serde_json::to_vec_pretty(&legacy).unwrap();
-    let legacy_sha = format!("{:x}", Sha256::digest(&legacy_bytes));
-    std::fs::write(
-        root.path()
-            .join(".hetu/work-change-methods")
-            .join(&owner)
-            .join(format!("{legacy_sha}.json")),
-        legacy_bytes,
-    )
-    .unwrap();
-    let legacy_key = json!({"work_ref":work,"method_ref":{"sha256":legacy_sha}});
+    let legacy_key = store_fixture(&legacy);
     assert_eq!(
         ok(call(
             &kernel,
@@ -745,6 +781,10 @@ fn retained_method_replays_after_the_source_changes_and_checks_snapshot_integrit
     .unwrap();
     assert_eq!(
         call(&kernel, "work_changes.methods.replay", query)["error"]["code"],
+        "hetu.integrity_failure"
+    );
+    assert_eq!(
+        call(&kernel, "work_changes.methods.replay", replacement_request)["error"]["code"],
         "hetu.integrity_failure"
     );
 }
@@ -865,6 +905,9 @@ fn selected_editing_draft_is_fixed_and_only_used_for_trial() {
     let baseline_request = json!({"work_ref":work,"selection":selection});
     let baseline = ok(call(&agent, "work_changes.baseline", baseline_request.clone()));
     assert_eq!(baseline["coverage"]["draft_count"], 1);
+    let read_request = &handoff["fixed_refs"][0]["read_request"];
+    assert_eq!(read_request["action"], "hetu.work_changes.state");
+    assert_eq!(read_request["input"], json!({"work_ref":work,"baseline":baseline["baseline"]}));
     let mut transform = json!({
         "work_ref":work,"baseline":baseline["baseline"],"parameters":{},
         "method":{"runtime":"rhai-1.27.0/1","source":r#"
@@ -953,12 +996,13 @@ fn selected_drafts_are_captured_atomically_and_handed_off_in_order() {
     assert_eq!(rows[0]["document_ref"], second);
     assert_eq!(rows[1]["document_ref"], first);
     assert!(!fixed.to_string().contains("🌿"));
-    let baseline = ok(call(&agent, "work_changes.baseline", json!({
-        "work_ref":work,"selection":{"document_ids":[second["document_id"],first["document_id"]],"draft_refs":references}
-    })));
-    assert_eq!(baseline["coverage"]["draft_count"], 2);
+    let read_request = &fixed["fixed_refs"][2]["read_request"];
+    assert_eq!(read_request["action"], "hetu.work_changes.state");
+    let state = ok(call(&agent, "work_changes.state", read_request["input"].clone()));
+    assert_eq!(state["state"]["documents"][0]["content"], "乙🌿草稿");
+    assert_eq!(state["state"]["documents"][1]["content"], "甲🌿草稿");
     let result = ok(call(&agent, "work_changes.transform", json!({
-        "work_ref":work,"baseline":baseline["baseline"],"parameters":{},
+        "work_ref":work,"baseline":read_request["input"]["baseline"],"expected_state_sha256":state["state_sha256"],"parameters":{},
         "method":{"runtime":"rhai-1.27.0/1","source":r#"
             let documents = [];
             for item in state.documents {
@@ -981,6 +1025,7 @@ fn selected_drafts_are_captured_atomically_and_handed_off_in_order() {
     assert_eq!(call(&author, "work_changes.drafts.capture", stale)["error"]["code"], "revision_conflict");
     assert_eq!(snapshots(root.path()), 2);
     assert_eq!(call(&agent, "handoffs.get", handoff)["error"]["code"], "revision_conflict");
+    assert_eq!(call(&agent, "work_changes.state", read_request["input"].clone())["error"]["code"], "revision_conflict");
     assert_eq!(ok(call(&author, "work_changes.drafts.capture", input)), captured);
 }
 

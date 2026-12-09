@@ -21,6 +21,14 @@ enum SceneSource<'a> {
     Canon(&'a Value),
 }
 
+struct ForwardMediaScope<'a> {
+    video: &'a Value,
+    drama: &'a Value,
+    drama_owner: &'a Kernel,
+    scenes: &'a [&'a Value],
+    include_coverage: bool,
+}
+
 fn overlaps(left: &Value, right: &Value) -> bool {
     left["start_tick"].as_u64().unwrap_or(0) < right["end_tick"].as_u64().unwrap_or(0)
         && right["start_tick"].as_u64().unwrap_or(0) < left["end_tick"].as_u64().unwrap_or(0)
@@ -47,6 +55,81 @@ fn covers(mut intervals: Vec<(u64, u64)>, start: u64, end: u64) -> bool {
         }
     }
     false
+}
+
+fn uncovered_ranges(mut intervals: Vec<(u64, u64)>, start: u64, end: u64) -> Vec<(u64, u64)> {
+    let mut gaps = Vec::new();
+    let mut covered_until = start;
+    intervals.sort_unstable();
+    for (left, right) in intervals {
+        if covered_until < left {
+            gaps.push((covered_until, left));
+        }
+        covered_until = covered_until.max(right);
+    }
+    if covered_until < end {
+        gaps.push((covered_until, end));
+    }
+    gaps
+}
+
+fn media_gaps(intervals: Vec<(u64, u64)>, start: u64, end: u64) -> Vec<Value> {
+    uncovered_ranges(intervals, start, end).into_iter()
+        .map(|(left, right)| json!({"start_tick":left,"end_tick":right}))
+        .collect()
+}
+
+fn passage_coverage(scripts: &[Value], source: &Value, scenes: &[&Value]) -> Result<Value> {
+    if scripts.iter().all(|script| script["status"] == "archived") {
+        return Ok(json!({"status":"not_checked","gaps":[]}));
+    }
+    let start = integer(source, "byte_start")?;
+    let end = integer(source, "byte_end")?;
+    let quote = text(source, "quote")?;
+    let mut intervals = Vec::new();
+    for range in scenes.iter().flat_map(|scene| scene["source_ranges"].as_array().into_iter().flatten()) {
+        let left = start.max(integer(range, "byte_start")?);
+        let right = end.min(integer(range, "byte_end")?);
+        if left < right {
+            intervals.push((left, right));
+        }
+    }
+    let missing = uncovered_ranges(intervals, start, end);
+    let status = if missing.is_empty() {
+        "complete"
+    } else if missing.as_slice() == [(start, end)] {
+        "unmapped"
+    } else {
+        "partial"
+    };
+    let gaps = missing.into_iter().map(|(left, right)| {
+        let excerpt = quote.get((left - start) as usize..(right - start) as usize)
+            .ok_or_else(|| Error::new("hetu.integrity_failure", "登记范围没有落在原文 UTF-8 边界。"))?;
+        Ok(json!({"byte_start":left,"byte_end":right,"quote":excerpt}))
+    }).collect::<Result<Vec<_>>>()?;
+    Ok(json!({"status":status,"gaps":gaps}))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn passage_coverage_keeps_only_gaps_inside_the_fixed_quote() {
+        let source = json!({"byte_start":10,"byte_end":32,"quote":"灯塔亮🌿渡船来"});
+        let scene = json!({
+            "source_ranges":[
+                {"byte_start":23,"byte_end":40},
+                {"byte_start":13,"byte_end":19},
+                {"byte_start":7,"byte_end":16}
+            ]
+        });
+        let scripts = [json!({"status":"registered"})];
+        let coverage = passage_coverage(&scripts, &source, &[&scene]).unwrap();
+        assert_eq!(coverage, json!({"status":"partial","gaps":[
+            {"byte_start":19,"byte_end":23,"quote":"🌿"}
+        ]}));
+    }
 }
 
 impl Kernel {
@@ -551,6 +634,9 @@ impl Kernel {
             .iter()
             .flat_map(|script| script["scenes"].as_array().into_iter().flatten())
             .collect();
+        if path["include_passage_coverage"] == true {
+            row["passage_coverage"] = passage_coverage(&scripts, &row["source"], &scenes)?;
+        }
         let discover_plugins = path["discover_plugin_objects"] == true;
         let (mut plugins, script_scope) = owner.impact_script_plugins(drama, path, &scenes)?;
         if discover_plugins {
@@ -567,13 +653,13 @@ impl Kernel {
                 } else {
                     "active_episode_media"
                 });
-                let drama_owner = self.impact_owner(drama)?;
+                let scope = ForwardMediaScope {video, drama, drama_owner: self.impact_owner(drama)?,
+                    scenes: &scenes, include_coverage: path["include_media_coverage"] == true};
                 let mut matched_assets = Vec::new();
                 let media = references
                     .iter()
                     .map(|reference| owner.impact_media(
-                        video, reference, (drama, drama_owner, &scenes), None, 0,
-                        visits, &mut matched_assets,
+                        reference, &scope, None, 0, visits, &mut matched_assets,
                     ))
                     .collect::<Result<Vec<_>>>()?;
                 let (video_plugins, video_scope) = owner.impact_plugins(
@@ -682,11 +768,12 @@ impl Kernel {
             result["status"] = json!("archived");
             return Ok(result);
         }
-        if let SceneSource::Passage { document, start, end } = source
-            && self.impact_registered_passages(work, id, document, (start, end), &adaptation["passage_mappings"], &mut result)?
-        {
-            return Ok(result);
-        }
+        let registered_passages = if let SceneSource::Passage { document, start, end } = source {
+            self.impact_registered_passages(work, id, document, (start, end),
+                &adaptation["passage_mappings"], &mut result)?
+        } else {
+            false
+        };
         if let SceneSource::Canon(entity) = source
             && self.impact_registered_canon(work, id, entity, &adaptation["canon_mappings"], &mut result)?
         {
@@ -698,10 +785,6 @@ impl Kernel {
         let (mapping, skeleton, blueprint) = self.fixed_script_mapping(id, &current)?;
         let mapped = self.document_content(id, Some(text(&mapping, "revision_id")?))?;
         let mapped_ref = document_moves::reference(&mapped);
-        result["mapping_sha256"] = document["structure_origin"]["mapping_sha256"].clone();
-        result["skeleton_ref"] = mapping["skeleton_ref"].clone();
-        result["mapped_ref"] = mapped_ref.clone();
-        result["script_changed"] = json!(result["current_ref"] != mapped_ref);
         let content = text(&mapped, "content")?;
         let scenes = domain::fountain::scenes(content);
         let uses_old_revision = match source {
@@ -781,6 +864,35 @@ impl Kernel {
                 "匹配场次过多，请缩小核对范围。",
             )?;
         }
+        if registered_passages {
+            if matches.is_empty() {
+                return Ok(result);
+            }
+            let registered = result["scenes"].as_array_mut().unwrap();
+            for mut mapped in matches {
+                if let Some(previous) = registered.iter_mut().find(|row| {
+                    row["document_ref"] == mapped["document_ref"] && row["range"] == mapped["range"]
+                }) {
+                    let mut ranges = std::mem::take(previous["source_ranges"].as_array_mut().unwrap());
+                    for range in mapped["source_ranges"].as_array().unwrap() {
+                        if !ranges.contains(range) {
+                            ranges.push(range.clone());
+                        }
+                    }
+                    mapped["source_ranges"] = json!(ranges);
+                    *previous = mapped;
+                } else {
+                    registered.push(mapped);
+                }
+            }
+            ensure(registered.len() <= 32, "hetu.budget_exceeded", "匹配场次过多，请缩小核对范围。")?;
+            matches = std::mem::take(registered);
+        }
+        result["mapping_sha256"] = document["structure_origin"]["mapping_sha256"].clone();
+        result["skeleton_ref"] = mapping["skeleton_ref"].clone();
+        result["script_changed"] = json!(result["current_ref"] != mapped_ref
+            || matches.iter().any(|scene| scene["document_ref"] != result["current_ref"]));
+        result["mapped_ref"] = mapped_ref;
         result["status"] = json!(if uses_old_revision && matches!(source, SceneSource::Canon(_)) {
             "canon_revision_changed"
         } else if !matches.is_empty() {
@@ -874,9 +986,8 @@ impl Kernel {
 
     fn impact_media(
         &self,
-        work: &Value,
         reference: &Value,
-        script: (&Value, &Self, &[&Value]),
+        scope: &ForwardMediaScope<'_>,
         requested: Option<&Value>,
         depth: usize,
         visits: &mut usize,
@@ -888,25 +999,26 @@ impl Kernel {
             "hetu.budget_exceeded",
             "媒体复用链超过核验预算。",
         )?;
-        let (media, _) = self.fixed_video_media(work, reference)?;
-        let episode = self.video_review_episode(work, text(&media, "video_episode_id")?)?;
-        self.fixed_asset(work, &media["asset_ref"])?;
+        let (media, _) = self.fixed_video_media(scope.video, reference)?;
+        let episode = self.video_review_episode(scope.video, text(&media, "video_episode_id")?)?;
+        self.fixed_asset(scope.video, &media["asset_ref"])?;
         let duration = integer(&media, "duration_ticks")?;
         let whole = json!({"start_tick":0,"end_tick":duration});
         let required = requested.unwrap_or(&whole);
+        let start = integer(required, "start_tick")?;
+        let end = integer(required, "end_tick")?;
         let mut direct = None;
         let mut different_revision = false;
-        let (drama, drama_owner, scenes) = script;
-        if let Some(scene) = media.get("script_scene").filter(|scene| scene["work_ref"] == *drama) {
+        if let Some(scene) = media.get("script_scene").filter(|scene| scene["work_ref"] == *scope.drama) {
             let registered = &scene["document_ref"];
-            let matching = scenes.iter().find(|candidate| {
+            let matching = scope.scenes.iter().find(|candidate| {
                 &candidate["document_ref"] == registered && candidate["range"] == scene["range"]
             });
             if let Some(candidate) = matching {
-                drama_owner.fixed_media_script_scene(scene)?;
+                scope.drama_owner.fixed_media_script_scene(scene)?;
                 direct = Some(candidate["scene_id"].clone());
             } else {
-                different_revision = scenes.iter().any(|candidate| {
+                different_revision = scope.scenes.iter().any(|candidate| {
                     candidate["document_ref"]["document_id"] == registered["document_id"]
                         && candidate["document_ref"]["revision_id"] != registered["revision_id"]
                 });
@@ -920,9 +1032,8 @@ impl Kernel {
                 continue;
             }
             let source = self.impact_media(
-                work,
                 &mapping["source_media_ref"],
-                script,
+                scope,
                 Some(&mapping["source_range"]),
                 depth + 1,
                 visits,
@@ -935,20 +1046,22 @@ impl Kernel {
             let full = source["status"] == "registered";
             if full {
                 complete_intervals.push((
-                    integer(&mapping["output_range"], "start_tick")?,
-                    integer(&mapping["output_range"], "end_tick")?,
+                    start.max(integer(&mapping["output_range"], "start_tick")?),
+                    end.min(integer(&mapping["output_range"], "end_tick")?),
                 ));
             }
             mapping["source_scene_id"] = source["scene_id"].clone();
             mapping["source_clips"] = source["clips"].clone();
             mapping["coverage"] = json!(if full { "registered" } else { "partial" });
+            if let Some(gaps) = source.get("untraced_ranges") {
+                mapping["source_untraced_ranges"] = gaps.clone();
+            }
             clips.push(mapping);
         }
-        let complete = covers(
-            complete_intervals,
-            integer(required, "start_tick")?,
-            integer(required, "end_tick")?,
-        );
+        let gaps = scope.include_coverage.then(|| {
+            if direct.is_some() { Vec::new() } else { media_gaps(complete_intervals.clone(), start, end) }
+        });
+        let complete = covers(complete_intervals, start, end);
         let status = if requested.is_none() && episode["episode"]["archived"] == true {
             "archived"
         } else if direct.is_some() || complete {
@@ -974,14 +1087,16 @@ impl Kernel {
             }
             _ => matched_assets.truncate(paths_start),
         }
-        Ok(
-            json!({"media_ref":reference,"title":media["title"],"asset_ref":media["asset_ref"],
+        let mut result = json!({"media_ref":reference,"title":media["title"],"asset_ref":media["asset_ref"],
             "episode_ref":{"video_episode_id":episode["episode"]["video_episode_id"],
                 "revision":episode["episode"]["revision"],"sha256":episode["sha256"],
                 "archived":episode["episode"]["archived"]},
             "time_base":media["time_base"],"duration_ticks":media["duration_ticks"],"status":status,
-            "scene_id":direct,"clips":clips}),
-        )
+            "scene_id":direct,"clips":clips});
+        if let Some(gaps) = gaps.filter(|_| status != "archived") {
+            result["untraced_ranges"] = json!(gaps);
+        }
+        Ok(result)
     }
 
     fn impact_script_plugins(

@@ -143,7 +143,7 @@ export function WorkChangeGroup({group, navigate, close}: {
             {row?.summary && <p>{row.summary}</p>}
             {row && <p>{states[row.state] ?? "状态待核对"}
               {row.state !== "executed" && (row.is_expired ? "，方案已过期"
-                : row.is_current === false ? "，作品已有更新" : "")}
+                : row.is_current === false ? "，" + (row.plugin_blocker?.message ?? "作品已有更新") : "")}
             </p>}
             {original?.summary && <p>撤销「{original.summary}」</p>}
           </div>

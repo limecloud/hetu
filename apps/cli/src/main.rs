@@ -1,4 +1,6 @@
 //! 独立机器入口：身份和业务规则仍由 Core 核验，不经过桌面作者通道。
+mod method_package;
+
 use hetu_core::{
     Error, Kernel, Result, collaboration, failure_result, model_service::ModelService,
 };
@@ -26,6 +28,7 @@ hetu --workspace <absolute path> [--task <task_id>] capabilities\n\
 hetu --workspace <absolute path> [--task <task_id>] call <hetu.action> --input <JSON file|-> [--json]\n\
 hetu --creation-project <absolute path> --task <task_id> call <hetu.action> --input <JSON file|->\n\
 hetu --workspace <absolute path> bundle verify <bundle_id>\n\
+For hetu.work_changes.methods.plugin_package, add --package-output <absolute path> after --input.\n\
 hetu model-service <status|login|poll>\n\n\
 Calls return one AXI JSON result. Input is a UTF-8 JSON object, up to 16 MiB.\n\
 Start without a workspace: inspect, then use the discovered creation action.\n\
@@ -43,6 +46,7 @@ hetu --workspace <绝对目录> [--task <任务ID>] capabilities\n\
 hetu --workspace <绝对目录> [--task <任务ID>] call <hetu.action> --input <JSON文件|-> [--json]\n\
 hetu --creation-project <绝对目录> --task <任务ID> call <hetu.action> --input <JSON文件|->\n\
 hetu --workspace <绝对目录> bundle verify <bundle_id>\n\
+调用 hetu.work_changes.methods.plugin_package 时可在 --input 后加 --package-output <绝对目录>。\n\
 hetu model-service <status|login|poll>\n\n\
 调用返回单个AXI JSON结果，输入须为完整UTF-8 JSON对象，最多16MiB。\n\
 从零开始无需工作区：先inspect，再使用已发现的新建动作。\n\
@@ -152,10 +156,6 @@ fn call_args(command: &[String], stable: bool) -> Result<(String, Option<String>
 }
 
 fn parse(args: &[String]) -> Result<Call> {
-    let mut args = args;
-    if args.last().is_some_and(|arg| arg == "--json") {
-        args = &args[..args.len() - 1];
-    }
     if args.first().is_some_and(|s| s == "--local") {
         if args.len() != 7 || args[1] != "--client" || args[3] != "call" {
             return Err(input_error());
@@ -389,9 +389,32 @@ fn main() -> ExitCode {
         }
         return emit(model_service(&args[1]));
     }
-    emit(match parse(&args) {
-        Ok(call) => execute(call),
-        Err(_) => invalid(),
+    let command = if args.last().is_some_and(|arg| arg == "--json") {
+        &args[..args.len() - 1]
+    } else {
+        &args
+    };
+    let (command, destination) = match command {
+        [command @ .., flag, path] if flag == "--package-output" => match absolute(path) {
+            Ok(destination) => (command, Some(destination)),
+            Err(_) => return emit(invalid()),
+        },
+        _ => (command, None),
+    };
+    emit(match parse(command) {
+        Ok(call) if destination.is_none() || call.action == method_package::ACTION => {
+            let mut result = execute(call);
+            if let Some(path) = destination
+                && result["status"] == "succeeded"
+            {
+                if let Err(error) = method_package::export(&result["data"], &path) {
+                    return emit(failure_result(method_package::ACTION, "local", &error));
+                }
+                result["data"]["package_directory"] = json!(path);
+            }
+            result
+        }
+        _ => invalid(),
     })
 }
 

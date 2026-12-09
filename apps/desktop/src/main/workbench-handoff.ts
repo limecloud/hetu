@@ -48,13 +48,13 @@ export async function workHandoff(page: string, object: Record<string,unknown>, 
   if(result.status!=="succeeded")throw new Error(result.error?.message??"无法准备固定页面交接。");
   const handoff=result.data;
   const goal = methodComparison
-    ? "请为我选中的方法准备固化方案。以附带的作品、目标和 methods 为范围，用 hetu.work_changes.methods.list_uses 传入 method_sha256s，并设置 group_by_method 和 include_evidence。逐一核对每种方法的 evidence_sha256。跨作品读取使用各自当前的精确授权。replays 是工作台刚核对的原试算结果；需要复验其他记录时使用代表应用的 work_ref 和 retained_method.method_ref。较早的记录可按方法摘要查 methods.list。比较适用条件、参数、复验结果及缺少的证据，由我选择是否保留某种方法、生成或安装技能或插件。"
+    ? "请为我选中的方法准备固化方案。按附带的作品、目标和 methods，用 hetu.work_changes.methods.list_uses 传入 method_sha256s，并设置 group_by_method 和 include_evidence。核对每种方法的 evidence_sha256 和各作品的当前精确授权。replays 是我选定的原试算样例。比较适用条件、参数、复验结果和证据缺项，由我选择方法和包类型。准备 Skill 或插件包时按实际 Schema 使用 usage_evidence，将所选方法的复验记录以 work_ref 和 use_ref 放入 replay_refs。需要整理或升级源码时，按实际 Schema 传入 replacement_method，用这些样例复验后再交回包及摘要供我核对。"
     : object.video_feedback_ref
     ? "请按附带的固定视频意见返工。先按前版和意见引用读回原始区间，再使用有权的制作工具。交回时以原视频为 previous_media_ref，带 revision_source.feedback_ref，有可验证落点时附本版 output_range。保留原版与意见，交回视频供我看片确认。"
     : pageKind === "work_change_trial"
       ? handoff.fixed_refs.some((reference: {kind: string}) => reference.kind === "work_change_baseline")
-        ? "请围绕所选正文和我接下来提供的目标试算。先发现实际动作与同版工作法，用 fixed_refs 中 work_change_baseline 的 work_ref 和 baseline 调用 hetu.work_changes.state。读取 state.documents 的 ranges，用本次 state_sha256 和绝对字节坐标试算并交回差异。基线过期时请我重新选择正文。"
-        : "请围绕所选文稿和我接下来提供的目标准备作品转换试算。先读取下面的固定引用并核对文稿当前性。发现 hetu.work_changes.baseline、hetu.work_changes.state 和 hetu.work_changes.transform。有草稿时，将对应文稿身份放入 selection.document_ids，并在 selection.draft_refs 选入同一批固定草稿。用 state 核对脚本实际读取的内容，按所读状态试算并交回差异。仅附正式修订时，以保存后的修订固定基线并交回差异。"
+        ? "请围绕所选文稿和我接下来提供的目标试算。用 fixed_refs 中 work_change_baseline 的 read_request 原样读取状态。按同版工作法，用原基线及返回的 state_sha256 试算并交回差异。涉及选区时使用原稿绝对字节坐标。基线过期时请我重新选择文稿。"
+        : "请围绕所选文稿和我接下来提供的目标试算。先核对附带的正式修订，用 hetu.work_changes.baseline 固定所选文稿，再读取状态并交回试算差异。"
     : pageKind === "work_change_review"
       ? "请按附带意见调整这份整组改动。先用 hetu.agent_operations.get 和原方案摘要读取确切内容。有 revises.video_clip 时，将它传给 source.plugin_change，核对剪辑版本、固定素材和输出区间。以当前作品基线重新试算，用 hetu.agent_operations.prepare 准备新版，原样传入 revises。保留原方案及决定，交回新版供我审阅。"
     : restore
