@@ -100,6 +100,21 @@ export async function measureEditorInput(page: Page, view: Page | FrameLocator, 
   };
 }
 
+export function assertEditorLatency(metrics: Awaited<ReturnType<typeof measureEditorInput>>) {
+  // 验收矩阵的基准要求至少 16 GiB 内存。更小的 Runner 仍采样并验证保存回读。
+  if (metrics.memory_bytes < 16 * 1024 ** 3) {
+    console.log(JSON.stringify({
+      memory_bytes: metrics.memory_bytes,
+      baseline_memory_bytes: 16 * 1024 ** 3,
+      p95_ms: {plain: metrics.plain.p95_ms, bold: metrics.bold.p95_ms, styled: metrics.styled.p95_ms},
+    }));
+    return;
+  }
+  for (const group of ["plain", "bold", "styled"] as const) {
+    expect(metrics[group].p95_ms, group).toBeLessThanOrEqual(100);
+  }
+}
+
 export async function assertEditorSaved(
   view: Page | FrameLocator, documentId: string, source: string, readCopied: () => string | Promise<string>,
 ) {

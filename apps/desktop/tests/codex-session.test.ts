@@ -1205,6 +1205,8 @@ test("认证通知等待初始化，原生登录并发合并，核对中的身�
   await atomicJson(state,{...identity,account:{...identity.account,userId:"other-account"},late_completion:true});await send;
   await until(()=>events.some(event=>event.type==="notification"&&event.method==="turn/completed"));assert.equal(value.snapshot().state,"failed");
   assert.equal(value.snapshot().authentication?.state,"changed");assert.equal(value.snapshot().thread_id,first.thread_id);assert(value.snapshot().generation!>first.generation!);assert.equal(await count("turn/start"),0);
+  const changed=events.find(event=>event.type==="snapshot"&&event.snapshot.authentication?.state==="changed");
+  assert(changed?.type==="snapshot"&&changed.snapshot.generation!>first.generation!);
   await atomicJson(state,identity);await value.start();assert.equal(value.snapshot().state,"ready");
   await atomicJson(state,{...identity,thread_hold:true});
   const threadReads=await count("thread/read");const recovery=assert.rejects(value.recover(),changedIdentity);await until(async()=>await count("thread/read")>threadReads);

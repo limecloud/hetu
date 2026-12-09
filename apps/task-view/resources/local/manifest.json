@@ -12,7 +12,7 @@
     "../../packages/workbench-ui/src/manuscript-lines.ts": "d088f398597b325cc3815b6b2f53798ec96b73cd5dd763620589eb5eec62c850",
     "../../contracts/manuscript-styles.json": "3f0d6c3a4990aaf28062cc26b8ea87046fd5fe9845dcd063d6a70ad0d4e5379e",
     "../../packages/workbench-ui/src/manuscript-styles.ts": "d1f3e3e3b96041c2e2a3ced7be4b958fbd1a3bbf295cf20b50e886bf83803e1c",
-    "../../packages/workbench-ui/src/manuscript-format.ts": "79671be7e5711e93db8215ad372dd36e545e9131c4ccf4f072f717c96040ae80",
+    "../../packages/workbench-ui/src/manuscript-format.ts": "4ea967d90fdcb8177e481d390ba3eaab5462b47d9bd5a12d7cc1ad88866bc088",
     "../../packages/workbench-ui/src/manuscript-groups.ts": "d3debe65efcd57429528085676e4bdd8e7bdbf789e51cf0d2617123b0632e9e3",
     "../../packages/workbench-ui/src/annotation-anchors.ts": "5cf11de993bade669fc8777afe5f2e351885635a0a578c8c774496530244e440",
     "../../assets/localization/editing.json": "372c644a03bb13fc19eef3f5dad0ac938775b58ceb2800328d9ce6a387b93026",
@@ -88,7 +88,7 @@
     "host.js": "2172d6a93a1c54e5247e5e0909487ea463b325cecf3b2d5a61ae7946ca0078b1",
     "server.mjs": "cde8ccbf7a8d9e09f8bcaa2ff53331144e8cd8c1b9cc44e03faf7347ba38cd29",
     "index.html": "452c2e34aa9b55ddf13a57fc1f6c5970198b90b7ecb3a88ab0c3d12844069fdc",
-    "task-view.html": "a03235204f3a6dde97c162bb5124fa9559dc73340510e82e1f0b1db8b337fa70",
+    "task-view.html": "7d2929edd885bf152fddce0fcf1b018ac8bea657ba0d634c5b43086d0a08384b",
     "THIRD-PARTY-NOTICES.txt": "882b27620fdeb473bb4c886ad3ae958b6ecde7334a041ec9bb0dade7a4c55c40"
   }
 }

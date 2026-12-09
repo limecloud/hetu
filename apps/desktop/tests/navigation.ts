@@ -173,7 +173,14 @@ export async function openSettings(application: ElectronApplication, page: Page)
   await expect.poll(() => application.windows().some(window => window.url().endsWith("?view=settings"))).toBe(true);
   const settings = application.windows().find(window => window.url().endsWith("?view=settings"))!;
   // loadURL完成前DOM已可见，但原生窗口仍为show:false，此时点击不会送达。
-  await expect.poll(() => application.evaluate(({BrowserWindow}) => BrowserWindow.getAllWindows().some(window => !window.isDestroyed() && window.webContents.getURL().endsWith("?view=settings") && window.isVisible()))).toBe(true);
+  await expect.poll(async () => {
+    try {
+      return await application.evaluate(({BrowserWindow}) => BrowserWindow.getAllWindows().some(window => !window.isDestroyed() && window.webContents.getURL().endsWith("?view=settings") && window.isVisible()));
+    } catch (error) {
+      if (!(error instanceof Error) || !error.message.includes("Resulting promise was garbage collected")) throw error;
+      return false;
+    }
+  }).toBe(true);
   await expect(settings.getByRole("region", { name: "本机设置", exact: true })).toBeVisible();
   try {
     await expect(settings.getByRole("tabpanel")).toBeVisible();

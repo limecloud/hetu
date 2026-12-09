@@ -3,6 +3,7 @@ import { invertedEffects } from "@codemirror/commands";
 import {manuscriptFormat} from "@hetu/workbench-ui/manuscript-format";
 
 function positions(source: string, document: Text) {
+  if (!source.includes("\r")) return (offset: number) => offset;
   const starts = [0];
   for (const match of source.matchAll(/\r\n?|\n/g)) starts.push(match.index! + match[0].length);
   return (offset: number) => {
@@ -39,8 +40,12 @@ export const editorSource = StateField.define<string>({
   },
 });
 // 历史只记录换行格式，不为每次键入保留一份完整长文。
-export const editorSourceHistory = invertedEffects.of(transaction => transaction.docChanged
-  ? [restoreEditorBreaks.of(transaction.startState.field(editorSource).match(/\r\n?|\n/g) ?? [])] : []);
+export const editorSourceHistory = invertedEffects.of(transaction => {
+  if (!transaction.docChanged) return [];
+  const source = transaction.startState.field(editorSource);
+  if (!source.includes("\r") && !transaction.state.field(editorSource).includes("\r")) return [];
+  return [restoreEditorBreaks.of(source.match(/\r\n?|\n/g) ?? [])];
+});
 
 export function editorSourceSelection(state: EditorState, from: number, to: number) {
   const source = state.field(editorSource), {from: start, to: end} = editorSourceRange(state, from, to), encoder = new TextEncoder();

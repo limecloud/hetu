@@ -105,7 +105,7 @@ jobs:
         run: npx playwright test --shard=${{ matrix.shard }}/4
       - name: Test headless workbench
         if: "!cancelled() && steps.fixtures.outcome == 'success'"
-        run: npm run test:e2e:headless --workspace @hetu/desktop -- --shard=${{ matrix.shard }}/4
+        run: npm run test:e2e:headless --workspace @hetu/desktop -- --shard=${{ matrix.shard }}/4 --output="$GITHUB_WORKSPACE/build/headless-test-results"
       - name: Test native Electron workbench
         if: "!cancelled() && steps.fixtures.outcome == 'success'"
         run: npm run test:e2e --workspace @hetu/desktop -- --grep-invert '独立开发应用' --shard=${{ matrix.shard }}/4
@@ -116,6 +116,7 @@ jobs:
           name: electron-validation-test-results-${{ matrix.shard }}
           path: |
             apps/desktop/test-results/
+            build/headless-test-results/
             build/task-view/test-results/
           if-no-files-found: ignore
           retention-days: 7

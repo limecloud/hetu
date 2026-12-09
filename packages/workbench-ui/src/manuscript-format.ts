@@ -6,6 +6,10 @@ import {markdownStyleMarkup, presentationAt, type ManuscriptPresentation, type S
 export interface TextSpan { from: number; to: number }
 export const manuscriptMarkdownExtensions = [Strikethrough, TaskList];
 const manuscriptParser = parser.configure(manuscriptMarkdownExtensions);
+export function parseManuscriptMarkdown(source: string) {
+  // 保持UTF-16位置不变，让解析器正确识别CRLF和单独CR的段落边界。
+  return manuscriptParser.parse(source.replace(/\r(?=\n)/g, " ").replace(/\r/g, "\n"));
+}
 export interface ManuscriptRun extends TextSpan { styles: ("strong" | "emphasis" | "code" | "strike")[]; attributes?: ManuscriptPresentation }
 export interface FormattedLine extends ManuscriptLine {
   kind: "prose" | "heading" | "quote" | "code" | "rule" | "raw";
@@ -19,8 +23,7 @@ export interface ManuscriptFormat { lines: FormattedLine[]; hidden: TextSpan[]; 
 
 /** 仅隐藏语法树确认的结构；片段始终直接对应原稿，不解码后再猜位置。 */
 export function manuscriptFormat(source: string, title = ""): ManuscriptFormat {
-  // 保持UTF-16位置不变，让解析器正确识别CRLF和单独CR的段落边界。
-  const tree = manuscriptParser.parse(source.replace(/\r(?=\n)/g, " ").replace(/\r/g, "\n")), physical = manuscriptLines(source);
+  const tree = parseManuscriptMarkdown(source), physical = manuscriptLines(source);
   const hidden: TextSpan[] = [], styles: ManuscriptFormat["styles"] = [];
   const blocks: {from: number; to: number; kind: FormattedLine["kind"]; level?: number}[] = [];
   const hiddenLines = new Set<number>();

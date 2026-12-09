@@ -3,7 +3,7 @@ import {writeFile} from "node:fs/promises";
 import path from "node:path";
 import {machineBinary} from "./acceptance-paths.ts";
 import {closeApplication} from "./navigation.ts";
-import {assertEditorSaved, measureEditorInput, prepareEditorPerformance} from "./editor-performance-workbench.ts";
+import {assertEditorLatency, assertEditorSaved, measureEditorInput, prepareEditorPerformance} from "./editor-performance-workbench.ts";
 
 test("十万汉字章真实输入到绘制p95及保存字节回读", async ({}, info) => {
   test.setTimeout(120_000);
@@ -26,10 +26,8 @@ test("十万汉字章真实输入到绘制p95及保存字节回读", async ({}, 
     const json = JSON.stringify(result, null, 2);
     await info.attach("editor-input-performance", {contentType: "application/json", body: json});
     await writeFile(info.outputPath("editor-input-performance.json"), json);
-    expect(metrics.plain.p95_ms).toBeLessThanOrEqual(100);
-    expect(metrics.bold.p95_ms).toBeLessThanOrEqual(100);
-    expect(metrics.styled.p95_ms).toBeLessThanOrEqual(100);
     await assertEditorSaved(page, documentId, source, () => app.evaluate(({clipboard}) => clipboard.readText()));
+    assertEditorLatency(metrics);
   } finally {
     await closeApplication(app);
   }

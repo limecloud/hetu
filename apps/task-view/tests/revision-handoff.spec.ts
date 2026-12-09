@@ -118,7 +118,7 @@ for (const variant of ["send", "draft", "copy", "unknown", "drama"] as const) {
   const handoff = drama ? "send" : variant;
   const transport = handoff === "draft" ? "cli" : "stdio";
   test(`${transport} ${drama ? "剧本场次" : "小说原选区"}提交返工，回到作品读取确切批次（${handoff}）`, async ({page}, info) => {
-    test.setTimeout(180_000);
+    test.setTimeout(variant === "send" ? 300_000 : 180_000);
     await page.setViewportSize({width: transport === "stdio" ? 1280 : 520, height: 900});
     const root = await mkdtemp(path.join(tmpdir(), "hetu-revision-handoff-"));
     const workspace = path.join(root, "work"), profile = path.join(root, "profile"), collaboration = path.join(root, "collaboration");

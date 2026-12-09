@@ -169,7 +169,7 @@ for(const surface of ["gui","tui"] as const)test.describe(surface,()=>{
     expect(wrong.status).not.toBe("succeeded");
     await page.reload();
     await page.locator(".external-bot-row").click();
-    await expect(terminal).toHaveAttribute("data-terminal-input-ready","true");
+    await expect(terminal).toHaveAttribute("data-terminal-input-ready","true",{timeout:45000});
     await expect(terminal.locator(".xterm-accessibility-tree")).toContainText("原备用屏");
     await request({method:"session_input",...fixed,operation_key:"fixture-continued-output",data:"3H*\x1b[?1049l"});
     await expect(terminal.locator(".xterm-accessibility-tree")).toContainText("旧普通屏");

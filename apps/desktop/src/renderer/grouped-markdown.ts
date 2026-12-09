@@ -74,7 +74,9 @@ function projection(state: EditorState, value: Omit<GroupView, "decorations" | "
   return {...value, decorations: Decoration.set(ranges, true), atomic: Decoration.set(atomic, true)};
 }
 function groups(state: EditorState) {
-  const format = state.field(styledDocument).format;
+  const styled = state.field(styledDocument);
+  if (!styled.markup.spans.some(span => span.tag === "div" && (span.attributes.block === "page" || span.attributes.block === "card"))) return [];
+  const format = styled.format;
   return format ? manuscriptGroups(state.doc.toString(), format) : [];
 }
 

@@ -1,15 +1,16 @@
 import {StateField, type EditorState, type Range} from "@codemirror/state";
 import {Decoration, EditorView, type DecorationSet} from "@codemirror/view";
-import {manuscriptFormat, type ManuscriptFormat} from "@hetu/workbench-ui/manuscript-format";
-import {presentationAt, presentationStyle, type StyleMarkup, type ManuscriptPresentation} from "@hetu/workbench-ui/manuscript-styles";
+import {manuscriptFormat, parseManuscriptMarkdown, type ManuscriptFormat} from "@hetu/workbench-ui/manuscript-format";
+import {markdownStyleMarkup, presentationAt, presentationStyle, type StyleMarkup, type ManuscriptPresentation} from "@hetu/workbench-ui/manuscript-styles";
 
 interface StyledDocument {markup: StyleMarkup; format?: ManuscriptFormat; decorations: DecorationSet; hidden: DecorationSet}
 const css = (value: Record<string, string>) => Object.entries(value).map(([key, value]) => key.replace(/[A-Z]/g, character => "-" + character.toLowerCase()) + ":" + value).join(";");
 
 function decorate(state: EditorState): StyledDocument {
   const source = state.doc.toString();
-  const format = source.includes("data-hetu-") ? manuscriptFormat(source) : undefined;
-  const markup = format?.markup ?? {spans: [], markers: []};
+  const hasMarkup = source.includes("data-hetu-");
+  const markup = hasMarkup ? markdownStyleMarkup(source, parseManuscriptMarkdown(source)) : {spans: [], markers: []};
+  let format: ManuscriptFormat | undefined;
   const ranges: Range<Decoration>[] = [], hidden: Range<Decoration>[] = [];
   const lines = new Map<number, {classes: Set<string>; attributes: ManuscriptPresentation}>();
   const line = (position: number) => {
@@ -35,7 +36,9 @@ function decorate(state: EditorState): StyledDocument {
     class: [...value.classes].join(" "), style: css(presentationStyle(value.attributes)),
     ...(value.attributes.block ? {"data-manuscript-block": value.attributes.block} : {}),
   }}).range(position));
-  return {markup, format, decorations: Decoration.set(ranges, true), hidden: Decoration.set(hidden, true)};
+  // 输入时仅计算样式标记和装饰。块操作或选区需要逐行格式时再投影。
+  return {markup, get format() {return hasMarkup ? format ??= manuscriptFormat(source) : undefined;},
+    decorations: Decoration.set(ranges, true), hidden: Decoration.set(hidden, true)};
 }
 
 /** 同一源标记同时驱动字形、段落与原子范围，原稿模式不安装本层。 */

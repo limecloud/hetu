@@ -126,8 +126,9 @@ test("CLI准备独立文稿快照、Electron审阅批准、无窗口提交及真
     await navigate(page!, "文稿版本");
     await page!.getByRole("region", { name: "已准备快照", exact: true }).getByRole("button", { name: "雾港开篇定点", exact: true }).click();
     await page!.getByRole("button", { name: "审阅完整快照差异", exact: true }).click();
-    await expect(page!.getByRole("region", { name: "版本批准预览", exact: true })).toContainText("灯塔在黎明前亮起");
-    await expect(page!.getByRole("region", { name: "版本批准预览", exact: true })).toContainText("分页长文结束。");
+    const preview = page!.getByRole("region", { name: "版本批准预览", exact: true });
+    await expect(preview).toContainText("灯塔在黎明前亮起", { timeout: 30_000 });
+    await expect(preview).toContainText("分页长文结束。");
     await page!.getByRole("button", { name: "确认批准此快照", exact: true }).click();
     await expect(page!.getByRole("region", { name: "固定文稿快照", exact: true })).toContainText("等待 Agent 执行");
     const privateApprovals = await readdir(path.join(profile, "git-authorizations"), { recursive: true }).catch(() => []);

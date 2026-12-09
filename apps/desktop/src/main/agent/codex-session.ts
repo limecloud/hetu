@@ -2035,8 +2035,9 @@ export class CodexSession implements AgentSessionAdapter {
       }catch(error){
         if(error instanceof CodexIdentityError&&!this.#closed&&this.#rpc===rpc){
           const invalidate=this.#snapshot.authentication?.state==="ready";
+          const persisted=invalidate?this.#advanceGeneration():undefined;
           this.#set({state:"failed",authentication:error.authentication,error:error.message});
-          if(invalidate)await this.#advanceGeneration();
+          await persisted;
         }
         throw error;
       }

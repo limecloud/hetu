@@ -3,7 +3,7 @@ import {readFile, writeFile} from "node:fs/promises";
 import path from "node:path";
 import {expect, test} from "@playwright/test";
 import {machineBinary} from "../../desktop/tests/acceptance-paths.ts";
-import {assertEditorSaved, measureEditorInput, prepareEditorPerformance} from "../../desktop/tests/editor-performance-workbench.ts";
+import {assertEditorLatency, assertEditorSaved, measureEditorInput, prepareEditorPerformance} from "../../desktop/tests/editor-performance-workbench.ts";
 import {openWorkbenchHost} from "./workbench-host.ts";
 
 // 失败时保留操作轨迹及原始延迟样本，测量期间关闭自动快照。
@@ -31,13 +31,11 @@ test("MCP 工作台十万汉字输入与保存回读", async ({page}, info) => {
     const json = JSON.stringify(result, null, 2);
     await info.attach("editor-input-performance", {contentType: "application/json", body: json});
     await writeFile(info.outputPath("editor-input-performance.json"), json);
-    expect(metrics.plain.p95_ms).toBeLessThanOrEqual(100);
-    expect(metrics.bold.p95_ms).toBeLessThanOrEqual(100);
-    expect(metrics.styled.p95_ms).toBeLessThanOrEqual(100);
     await assertEditorSaved(host.view, documentId, source, () => {
       expect(copied).toHaveLength(1);
       return copied[0];
     });
+    assertEditorLatency(metrics);
   } finally {
     await host.close();
   }

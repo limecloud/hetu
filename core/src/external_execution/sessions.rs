@@ -74,6 +74,21 @@ impl SessionBroker {
             Duration::from_millis(300),
         )
     }
+    fn lease(&self) -> Result<Option<HostLease>> {
+        match read_checked(&self.root.join("lease.json"), 4096) {
+            Ok(bytes) => {
+                let lease: HostLease = serde_json::from_slice(&bytes)?;
+                ensure(
+                    lease.pid >= 2 && Uuid::parse_str(&lease.instance).is_ok(),
+                    "hetu.integrity_failure",
+                    "原宿主租约无效。",
+                )?;
+                Ok(Some(lease))
+            }
+            Err(error) if error.code == "not_found" => Ok(None),
+            Err(error) => Err(error),
+        }
+    }
     fn wait_for_host(&self, lease: &HostLease) -> Result<Option<Value>> {
         for _ in 0..100 {
             if session_runtime::process_exited(lease.pid) {
@@ -94,25 +109,14 @@ impl SessionBroker {
     }
 
     fn ensure(&self) -> Result<Value> {
-        private_dir(&self.root)?;
         let store = crate::infrastructure::store::Store::open(&self.root)?;
         store.directory(".hetu/transactions")?;
         let _lock = store.lock()?;
         session_runtime::remove_abandoned_staging(&self.root);
-        match read_checked(&self.root.join("lease.json"), 4096) {
-            Ok(bytes) => {
-                let lease: HostLease = serde_json::from_slice(&bytes)?;
-                ensure(
-                    lease.pid >= 2 && Uuid::parse_str(&lease.instance).is_ok(),
-                    "hetu.integrity_failure",
-                    "原宿主租约无效。",
-                )?;
-                if let Some(record) = self.wait_for_host(&lease)? {
-                    return Ok(record);
-                }
-            }
-            Err(error) if error.code == "not_found" => {}
-            Err(error) => return Err(error),
+        if let Some(lease) = self.lease()?
+            && let Some(record) = self.wait_for_host(&lease)?
+        {
+            return Ok(record);
         }
         let executable = std::env::current_exe()?;
         let bin = executable
@@ -234,12 +238,24 @@ impl SessionBroker {
         ))
     }
     pub(crate) fn exchange(&self, input: Value) -> Result<Value> {
+        private_dir(&self.root)?;
+        // 正在服务的宿主允许同时读取和投递。启动锁仅保护创建或恢复租约。
+        if let Some(lease) = self.lease()?
+            && let Some(record) = self.record()?
+            && lease.matches(&record)
+            && let Ok(stream) = Self::connect(&record)
+        {
+            return Self::request_on(stream, &record, &input);
+        }
         let record = self.ensure()?;
-        let mut stream = Self::connect(&record)
+        let stream = Self::connect(&record)
             .map_err(|_| Error::new("hetu.runtime_unavailable", "原外部会话宿主未连接。"))?;
+        Self::request_on(stream, &record, &input)
+    }
+    fn request_on(mut stream: TcpStream, record: &Value, input: &Value) -> Result<Value> {
         stream.set_read_timeout(Some(Duration::from_secs(45)))?;
         stream.set_write_timeout(Some(Duration::from_secs(10)))?;
-        Self::exchange_stream(&mut stream, &record["secret"], &input)
+        Self::exchange_stream(&mut stream, &record["secret"], input)
     }
     /// 设置目录仅读取现有宿主；没有连接时不创建私有运行时。
     pub(crate) fn read_existing(&self, input: Value) -> Result<Option<Value>> {
@@ -481,7 +497,40 @@ pub(crate) fn request(client: &str, directory: &Path, input: Value) -> Result<Va
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::io::{Cursor, ErrorKind};
+    use std::io::{BufRead, BufReader, Cursor, ErrorKind};
+
+    #[test]
+    fn existing_host_accepts_requests_while_the_startup_lock_is_held() {
+        let directory = tempfile::tempdir().unwrap();
+        let broker = SessionBroker::new(directory.path(), "generic").unwrap();
+        private_dir(&broker.root).unwrap();
+        let store = crate::infrastructure::store::Store::open(&broker.root).unwrap();
+        store.directory(".hetu/transactions").unwrap();
+        let listener = std::net::TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).unwrap();
+        let lease = HostLease {
+            pid: std::process::id(),
+            instance: Uuid::new_v4().to_string(),
+        };
+        let secret = "a".repeat(64);
+        store.install("lease.json", &serde_json::to_vec(&lease).unwrap(), false).unwrap();
+        let record = json!({
+            "version":1, "pid":lease.pid, "instance":lease.instance,
+            "port":listener.local_addr().unwrap().port(), "secret":secret,
+        });
+        store.install("instance.json", &serde_json::to_vec(&record).unwrap(), false).unwrap();
+        let _startup_lock = store.lock().unwrap();
+        let host = std::thread::spawn(move || {
+            let (mut stream, _) = listener.accept().unwrap();
+            let mut line = String::new();
+            BufReader::new(&mut stream).read_line(&mut line).unwrap();
+            let request: Value = serde_json::from_str(&line).unwrap();
+            assert_eq!(request["secret"], secret);
+            assert_eq!(request["input"]["method"], "mcp");
+            stream.write_all(b"{\"ok\":true,\"result\":{\"servers\":[]}}\n").unwrap();
+        });
+        assert_eq!(broker.exchange(json!({"method":"mcp"})).unwrap(), json!({"servers":[]}));
+        host.join().unwrap();
+    }
 
     struct Reply {
         received: Vec<u8>,
