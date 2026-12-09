@@ -9,11 +9,12 @@ import { Client } from "@modelcontextprotocol/client";
 import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
 
 const runComparison = path.resolve(import.meta.dirname, "../../../tools/run-machine-comparison.py");
+const pluginNode = process.env.HETU_PACKAGED_APP ? machineBinary("node") : process.env.HETU_PLUGIN_NODE ?? process.execPath;
 
 function reviewCommands(directory: string, fixed: {management_ref: object}) {
   const cli = machineBinary("hetu");
   const collaboration = path.join(directory, "connection");
-  const env = {...process.env, HETU_PLUGIN_NODE: process.env.HETU_PACKAGED_APP ? machineBinary("node") : process.execPath,
+  const env = {...process.env, HETU_PLUGIN_NODE: pluginNode,
     HETU_PLUGIN_STATE_DIR: path.join(directory, "profile"), HETU_LOCAL_SETTINGS_DIR: path.join(directory, "settings")};
   function run(command: string, evaluation: string, event: number, reference?: any, calculationEvent?: number) {
     const extra = reference ? ["--proposal-id", reference.proposal_id, "--proposal-sha256", reference.proposal_sha256] : [];
@@ -242,13 +243,12 @@ test("独立 Codex 客户端共用固定输入并记录两种预览", async () =
 test("真实视听插件区分两条路径的合法候选和目标命中", async () => {
   const pluginDirectory = process.env.HETU_TEST_VIDEO_STUDIO;
   test.skip(!pluginDirectory, "需指定视听制作开发包");
-  test.setTimeout(180_000);
+  test.setTimeout(240_000);
   const directory = await mkdtemp(path.join(tmpdir(), "hetu-video-comparison-"));
   const cli = machineBinary("hetu");
   const collaboration = path.join(directory, "connection");
   const casePath = path.join(directory, "case.json");
   const entry = (name: string) => path.resolve(import.meta.dirname, "../../../tools", name);
-  const pluginNode = process.env.HETU_PACKAGED_APP ? machineBinary("node") : process.env.HETU_PLUGIN_NODE ?? process.execPath;
   const pluginManager = process.env.HETU_PLUGIN_MANAGER;
   const fixture = spawnSync("python3", [
     entry("prepare-video-comparison.py"), "--fixture", fixtureBinary("baseline_fixture"),
@@ -324,6 +324,8 @@ test("真实视听插件区分两条路径的合法候选和目标命中", async
           brightness_percent: {type: "integer"}, saturation_percent: {type: "integer"},
         },
       }}}});
+      let candidateTemplate = {action: "hetu.plugins.invoke",
+        input: {...binding, action: "put_edit", prepare_work_change: true, arguments: {}}};
       if (arm === "actions") {
         const exactInput = {...fixed.plugin, action_id: "put_edit"};
         const exact = await call("hetu.plugins.capabilities", exactInput);
@@ -331,8 +333,29 @@ test("真实视听插件区分两条路径的合法候选和目标命中", async
         const exactData = {...binding, action: putEditContract};
         expect(exact.data).toMatchObject(exactData);
         expect(exact.data.actions).toBeUndefined();
-        expect(reviews.call("hetu.plugins.capabilities", exactInput)).toEqual({...exactData,
-          management_ref: fixed.management_ref});
+        expect(exact.data.candidate_request).toEqual(capabilities.data.candidate_request);
+        const discovered = reviews.call("hetu.plugins.capabilities", exactInput);
+        expect(discovered).toEqual({...exactData, candidate_request: candidateTemplate, management_ref: fixed.management_ref});
+        candidateTemplate = discovered.candidate_request;
+        const directClient = new Client({name: "direct-video-capability-test", version: "1"});
+        try {
+          await directClient.connect(new StdioClientTransport({
+            command: machineBinary("hetu-mcp"), args: ["--client", "codex", "--collaboration-dir", collaboration],
+            env: {HETU_PLUGIN_NODE: pluginNode, HETU_PLUGIN_STATE_DIR: path.join(directory, "profile"),
+              HETU_LOCAL_SETTINGS_DIR: path.join(directory, "settings"),
+              ...(pluginManager ? {HETU_PLUGIN_MANAGER: pluginManager} : {})},
+          }));
+          const direct = await directClient.callTool({name: "hetu_call_action", arguments: {
+            action: "hetu.plugins.capabilities", input: {...exactInput, management_ref: fixed.management_ref},
+          }});
+          expect(direct.isError).toBeFalsy();
+          expect(direct.structuredContent).toMatchObject({data: {...exactData, candidate_request: candidateTemplate}});
+        } finally {
+          await directClient.close();
+        }
+        const readAction = reviews.call("hetu.plugins.capabilities", {...exactInput, action_id: "get_project"});
+        expect(readAction.action.effect).toBe("read");
+        expect(readAction.candidate_request).toBeUndefined();
         const missing = await call("hetu.plugins.capabilities", {...exactInput, action_id: "nonexistent_action"});
         expect(missing.error.code).toBe("hetu.capability_unavailable");
         const stalePackage = reviews.rawCall("hetu.plugins.capabilities", {...exactInput, package_sha256: "0".repeat(64)});
@@ -347,14 +370,11 @@ test("真实视听插件区分两条路径的合法候选和目标命中", async
       expect(project.object_ref.sha256).toBe(fixed.object.expected_sha256);
       const original = project.content.edits[0];
       expect(original.clips.map((clip: {id: string}) => clip.id)).toEqual(["A", "B", "C"]);
-      const putEdit = (edit: object, parameters: object = fixed.object) =>
-        call("hetu.plugins.invoke", {
-          ...binding, action: "put_edit", prepare_work_change: true,
-          arguments: {...parameters, edit},
-        });
+      const putEdit = (edit: object, parameters: object = fixed.object) => call(candidateTemplate.action, {
+        ...candidateTemplate.input, arguments: {...parameters, edit},
+      });
       if (arm === "actions") {
-        const request = capabilities.data.candidate_request;
-        const invalidType = await call(request.action, {...request.input, arguments: {...request.input.arguments, edit: [original]}});
+        const invalidType = await putEdit([original]);
         expect(invalidType.error).toMatchObject({code: "hetu.plugin_operation_failed",
           message: expect.stringContaining("输入位置 /edit 应为 object")});
       }

@@ -64,13 +64,28 @@ impl Kernel {
                 .as_array()
                 .and_then(|actions| actions.iter().find(|item| item["id"] == id))
                 .ok_or_else(|| Error::new("hetu.capability_unavailable", "插件未声明该专业后端动作。"))?;
-            return Ok(json!({
+            let mut selected = json!({
                 "plugin_id": result["plugin_id"],
                 "package_sha256": result["package_sha256"],
                 "work_ref": result["work_ref"],
                 "capabilities_sha256": result["capabilities_sha256"],
                 "action": descriptor,
-            }));
+            });
+            if result["work_change_candidate_version"] == 1 && descriptor["effect"] == "managed_write" {
+                selected["candidate_request"] = json!({
+                    "action": "hetu.plugins.invoke",
+                    "input": {
+                        "plugin_id": result["plugin_id"],
+                        "package_sha256": result["package_sha256"],
+                        "work_ref": result["work_ref"],
+                        "capabilities_sha256": result["capabilities_sha256"],
+                        "action": id,
+                        "prepare_work_change": true,
+                        "arguments": {},
+                    },
+                });
+            }
+            return Ok(selected);
         }
         Ok(result)
     }

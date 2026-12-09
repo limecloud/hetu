@@ -1282,7 +1282,7 @@
       "name": "hetu_plugins_capabilities",
       "action": "hetu.plugins.capabilities",
       "title": "发现河图插件能力",
-      "description": "读取当前作品可用的已启用插件能力，携带当前management_ref及固定包摘要。可传入action_id直接读取确切专业后端动作的Schema。",
+      "description": "读取当前作品可用的已启用插件能力，携带当前management_ref及固定包摘要。传入action_id直接读取确切专业后端动作的Schema和可用的成组候选请求模板。",
       "profiles": [
         "stable"
       ]

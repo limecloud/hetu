@@ -458,6 +458,31 @@ mod tests {
     }
 
     #[test]
+    fn plugin_action_summary_keeps_candidate_request_with_large_schema() {
+        let action = "hetu.plugins.capabilities";
+        let binding = json!({"plugin_id":"org.test.video","package_sha256":"a".repeat(64),
+            "work_ref":{"kind":"video","workspace_id":"workspace_test","object_id":"video_test"}});
+        let mut input = binding.clone();
+        input["action_id"] = json!("put_edit");
+        let mut candidate_input = binding;
+        candidate_input["capabilities_sha256"] = json!("b".repeat(64));
+        candidate_input["action"] = json!("put_edit");
+        candidate_input["prepare_work_change"] = json!(true);
+        candidate_input["arguments"] = json!({});
+        let request = json!({"action":"hetu.plugins.invoke","input":candidate_input});
+        let schema = json!({"description":"剪辑".repeat(20000),"required":["edit"]});
+        let result = json!({"status":"succeeded","action":action,"data":{
+            "action":{"id":"put_edit","effect":"managed_write","input_schema":schema},"candidate_request":request}});
+        let summary = summary_read(result.clone(), action, &input);
+        assert!(size(&summary) <= MAX_RESULT_BYTES);
+        assert_eq!(summary["data"]["candidate_request"], request);
+        let mut view = summary["data"]["response"]["read"]["input"]["view"].clone();
+        view["result_path"] = json!("/action/input_schema/required");
+        let selected = hetu_core::machine::read_projection(result, &view).unwrap();
+        assert_eq!(selected["data"]["view"]["items"], json!(["edit"]));
+    }
+
+    #[test]
     fn work_change_read_pagination_keeps_secondary_grants_in_the_callers_request() {
         for (action, grants) in [
             ("hetu.agent_operations.get", json!({

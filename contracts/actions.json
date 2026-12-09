@@ -9219,7 +9219,7 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 200,
-            "description": "仅返回此确切ID的专业后端动作声明，保留完整能力目录的摘要"
+            "description": "按确切ID返回专业后端动作声明，保留完整能力目录摘要。支持成组候选的写入动作附候选请求模板"
           },
           "plugin_id": {
             "type": "string",

@@ -453,11 +453,13 @@ def main():
                         if action == STATE_ACTION and (not video or args.comparison_path == "transform"):
                             attach_trial_request(data, VIDEO_CALCULATE if video else COMPARISON_PREVIEW[args.comparison_path])
                         if video and action == VIDEO_CAPABILITIES and "view" not in command:
+                            template = data.pop("candidate_request", None)
                             attach_video_schema_request(result, fixed)
                             if value.get("action_id", "put_edit") == "put_edit":
                                 verified_video_capabilities = data.get("capabilities_sha256") == fixed["capabilities_sha256"]
                                 candidate_request = None
-                                if args.comparison_path == "actions" and verified_video_capabilities:
+                                if (args.comparison_path == "actions" and verified_video_capabilities
+                                        and (template is None or template == video_candidate_request(fixed, {}))):
                                     candidate_request = video_candidate_request(fixed, fixed["object"])
                                     data["candidate_request"] = candidate_request
                         if video and action == VIDEO_CALCULATE and verified_video_capabilities:
