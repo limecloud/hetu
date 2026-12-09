@@ -346,9 +346,9 @@ test("真实视听插件区分两条路径的合法候选和目标命中", async
       expect(project.object_ref.sha256).toBe(fixed.object.expected_sha256);
       const original = project.content.edits[0];
       expect(original.clips.map((clip: {id: string}) => clip.id)).toEqual(["A", "B", "C"]);
-      const putEdit = (edit: object, parameters: object = fixed.object, prepare = true) =>
+      const putEdit = (edit: object, parameters: object = fixed.object) =>
         call("hetu.plugins.invoke", {
-          ...binding, action: "put_edit", ...(prepare && {prepare_work_change: true}),
+          ...binding, action: "put_edit", prepare_work_change: true,
           arguments: {...parameters, edit},
         });
       if (arm === "actions") {
@@ -357,7 +357,9 @@ test("真实视听插件区分两条路径的合法候选和目标命中", async
         expect(missing.error).toMatchObject({code: "hetu.plugin_operation_failed",
           message: expect.stringContaining("缺少必填字段 edit")});
       }
-      expect((await putEdit(original, fixed.object, false)).error.code).toBe("comparison_tool_unavailable");
+      const confused = await call("hetu.plugins.invoke", {...fixed.plugin, action_id: "put_edit", arguments: {edit: original}});
+      expect(confused.error.code).toBe("comparison_tool_unavailable");
+      expect(confused.error.candidate_request).toEqual(arm === "actions" ? capabilities.data.candidate_request : undefined);
       expect((await putEdit(original, {...fixed.object, expected_revision: 0})).error.code)
         .toBe("comparison_baseline_mismatch");
       const invalid = await putEdit({...original, id: "bad-duration", duration: 2499});
@@ -467,6 +469,8 @@ test("真实视听插件区分两条路径的合法候选和目标命中", async
         ]),
       });
       expect(report.events[changedLook.event].result.data.result.status).toBe("succeeded");
+      expect(report.events[confused.event]).toMatchObject({forwarded: false});
+      expect(report.events[confused.event].operation_key).toBeUndefined();
       expect(report.events[matched.event].operation_key).not.toBe(report.events[legal.event].operation_key);
       expect(report.pending_operation).toBeUndefined();
       expect(JSON.stringify(report)).not.toContain(fixed.management_ref.grant_id);

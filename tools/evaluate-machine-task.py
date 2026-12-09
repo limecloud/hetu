@@ -379,6 +379,13 @@ def main():
                 if args.comparison_stdio and refused == "comparison_baseline_mismatch":
                     result["error"]["message"] = "输入与本任务的固定引用不符。请使用给出的只读请求核对。"
                     result["error"]["resolution"] = comparison_read_request(fixed, action)
+                if (video and args.comparison_path == "actions" and action == VIDEO_CANDIDATE
+                        and refused == "comparison_tool_unavailable" and not report.get("pending_operation")
+                        and value.get("action", value.get("action_id")) == "put_edit"):
+                    result["error"].update({
+                        "message": "请使用 candidate_request 的完整结构，在 input.arguments.edit 填写剪辑。",
+                        "candidate_request": video_candidate_request(fixed, fixed["object"]),
+                    })
                 if refused == "hetu.outcome_unknown":
                     result["error"]["message"] = "本轮候选结果未知，请由验收方沿原键查询插件回执。"
                     result["error"]["operation_key"] = report["pending_operation"]["operation_key"]
