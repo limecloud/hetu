@@ -109,7 +109,7 @@ else {
     [{ capabilities_sha256: "0".repeat(64) }, /能力已变化/],
     [{ action: "undeclared" }, /未声明/],
     [{ arguments: { operation_key: "invalid", mode: "ok", author_approved: true } }, /Schema/],
-    [{ arguments: { mode: "ok" } }, /Schema/],
+    [{ arguments: { mode: "ok" } }, /缺少必填字段 operation_key/],
   ] as const) {
     const result = invoke("ok", extra);
     assert.equal(result.exit, 0, JSON.stringify(result));

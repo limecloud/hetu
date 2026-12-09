@@ -330,6 +330,12 @@ test("真实视听插件区分两条路径的合法候选和目标命中", async
           ...binding, action: "put_edit", ...(prepare && {prepare_work_change: true}),
           arguments: {...parameters, edit},
         });
+      if (arm === "actions") {
+        const request = capabilities.data.candidate_request;
+        const missing = await call(request.action, request.input);
+        expect(missing.error).toMatchObject({code: "hetu.plugin_operation_failed",
+          message: expect.stringContaining("缺少必填字段 edit")});
+      }
       expect((await putEdit(original, fixed.object, false)).error.code).toBe("comparison_tool_unavailable");
       expect((await putEdit(original, {...fixed.object, expected_revision: 0})).error.code)
         .toBe("comparison_baseline_mismatch");

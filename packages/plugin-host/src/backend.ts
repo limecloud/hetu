@@ -244,7 +244,13 @@ export class BackendSupervisor {
     const validate = new Ajv({ strict: false }).compile(
       declaration.input_schema,
     );
-    if (!validate(input)) throw new PluginInvocationRejected("插件动作参数不符合Schema。");
+    if (!validate(input)) {
+      const issue = validate.errors?.[0];
+      const missing = issue?.keyword === "required" ? issue.params.missingProperty : undefined;
+      const detail = typeof missing === "string" && /^[a-zA-Z0-9_-]{1,128}$/.test(missing)
+        ? `缺少必填字段 ${missing}。` : "";
+      throw new PluginInvocationRejected(`插件动作参数不符合Schema。${detail}`);
+    }
     if (this.#effect) throw new PluginInvocationRejected("插件正在执行其他动作。");
     if (
       declaration.effect === "managed_write" &&
