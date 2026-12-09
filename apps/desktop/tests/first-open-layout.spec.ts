@@ -60,10 +60,18 @@ test("离开首页后停止旧目录分页，正文完整读取并保留原稿",
   }}finally{await core.close();}
   await app.evaluate(({ipcMain})=>{
    const handlers=(ipcMain as any)._invokeHandlers,original=handlers.get("desktop:read"),state=globalThis as any;state.directoryRequests=[];
+   const oldCursor="held-directory-cursor";
    handlers.set("desktop:read",async(...args:any[])=>{
     if(args[1]!=="hetu.documents.list")return original(...args);
-    state.directoryRequests.push(args[2].cursor??null);const value=await original(...args);
-    if(state.directoryRequests.length===1){await new Promise<void>(resolve=>{state.releaseOldDirectory=resolve;});state.oldDirectoryReturned=true;}
+    const hold=state.directoryRequests.length===0;
+    state.directoryRequests.push(args[2].cursor??null);
+    if(args[2].cursor===oldCursor)throw Error("退出的目录继续读取了旧游标。");
+    const value=await original(...args);
+    if(hold){
+     await new Promise<void>(resolve=>{state.releaseOldDirectory=resolve;});
+     state.oldDirectoryReturned=!!value.data?.next_cursor;
+     return {...value,data:{...value.data,next_cursor:oldCursor}};
+    }
     return value;
    });
   });
@@ -74,12 +82,11 @@ test("离开首页后停止旧目录分页，正文完整读取并保留原稿",
   await openDirectory(page);const directory=page.getByRole("complementary",{name:"作品目录",exact:true});await expect(directory.locator("nav")).toHaveAttribute("aria-busy","false");
   await expect(directory.locator(".agent-content-entry")).toHaveCount(105);
   await expect(page.getByRole("textbox",{name:"文稿编辑",exact:true})).toContainText("灯塔在黎明前亮起");
-  const beforeRelease=await app.evaluate(()=>(globalThis as any).directoryRequests.length);
   await app.evaluate(()=>(globalThis as any).releaseOldDirectory());await expect.poll(()=>app.evaluate(()=>(globalThis as any).oldDirectoryReturned)).toBe(true);
   await page.evaluate(()=>new Promise<void>(resolve=>{let frames=0;const step=()=>++frames===20?resolve():requestAnimationFrame(step);requestAnimationFrame(step);}));
   const cursors=await app.evaluate(()=>(globalThis as any).directoryRequests as (string|null)[]);
   await info.attach("directory-page-counts",{body:JSON.stringify({requests:cursors.length,first_pages:cursors.filter(cursor=>cursor===null).length,continued_pages:cursors.filter(cursor=>cursor!==null).length}),contentType:"application/json"});
-  expect(cursors).toHaveLength(beforeRelease);expect(cursors.some(cursor=>cursor!==null)).toBe(true);
+  expect(cursors).not.toContain("held-directory-cursor");expect(cursors.some(cursor=>cursor!==null)).toBe(true);
   await page.screenshot({path:info.outputPath("cancelled-old-directory.png")});
  }finally{await app.evaluate(()=>(globalThis as any).releaseOldDirectory?.()).catch(()=>{});await closeApplication(app);}
 });

@@ -61,6 +61,26 @@ def validate_answer(answer):
     raise ValueError("工具参数须包含字符串 action 和对象 input，可选对象 view")
 
 
+def chat_messages(system, task, schema, history, native_tools, retry):
+    if not native_tools:
+        system += "\n用 JSON 对象直接提供工具参数。工具合同如下。\n" + json.dumps(schema, ensure_ascii=False)
+    messages = [{"role": "system", "content": system},
+                {"role": "user", "content": json.dumps(task, ensure_ascii=False)}]
+    for answer, result in history:
+        if native_tools:
+            messages.extend([
+                {"role": "assistant", "content": "", "tool_calls": [
+                    {"type": "function", "function": {"name": schema["name"], "arguments": answer}}]},
+                {"role": "tool", "content": result},
+            ])
+        else:
+            messages.extend([{"role": "assistant", "content": json.dumps(answer, ensure_ascii=False)},
+                             {"role": "user", "content": "工具回包：\n" + result}])
+    if retry:
+        messages[-1]["content"] += "\n\n" + retry
+    return messages
+
+
 def run(args):
     import mlx_lm
     from mlx_lm.sample_utils import make_sampler
@@ -106,11 +126,10 @@ def run(args):
             '\n每次只发出一个工具调用，完成或无法继续时输出 {"done":"说明"}。'
             "将任务中的 read_request 作为首次工具参数。首次请求省略 view。"
         )
-        if not native_tools:
-            system += "\n用 JSON 对象直接提供工具参数。工具合同如下。\n" + json.dumps(schema, ensure_ascii=False)
-        messages = [{"role": "system", "content": system},
-                    {"role": "user", "content": json.dumps(task, ensure_ascii=False)}]
-        for turn in range(task["call_limit"] + 3):
+        history = []
+        retry = None
+        for _ in range(task["call_limit"] + 3):
+            messages = chat_messages(system, task, schema, history, native_tools, retry)
             prompt = tokenizer.apply_chat_template(messages, tools=native_tools or None, tokenize=True,
                                                    add_generation_prompt=True, enable_thinking=False)
             if len(prompt) > 28_000:
@@ -129,12 +148,12 @@ def run(args):
                 if invalid == 3:
                     end_reason = "invalid_output"
                     break
+                native_tools = []
                 retry = (f"上一条输出无法执行。{error}。"
-                         "下一条直接输出一个普通 JSON 对象，顶层写 action 和 input，按需写 view。"
-                         "省略原生工具调用标记和外层的 name、arguments。")
+                         "下一条直接输出一个普通 JSON 对象，顶层写 action 和 input，按需写 view。")
                 if not called:
                     retry += "首次读取固定状态时，直接输出任务中 read_request 的值。"
-                messages.append({"role": "user", "content": retry + '结束时输出 {"done":"说明"}。'})
+                retry += '结束时输出 {"done":"说明"}。'
                 continue
             if "done" in answer:
                 end_reason = "done"
@@ -146,15 +165,8 @@ def run(args):
                   "content": [{"type": "tool_use", "id": str(called), "name": tool}]}})
             reply = rpc("tools/call", {"name": catalog[0]["name"], "arguments": answer})
             result = reply.get("structuredContent", reply.get("content"))
-            if native_tools:
-                messages.extend([
-                    {"role": "assistant", "content": "", "tool_calls": [
-                        {"type": "function", "function": {"name": schema["name"], "arguments": answer}}]},
-                    {"role": "tool", "content": json.dumps(result, ensure_ascii=False)},
-                ])
-            else:
-                messages.extend([{"role": "assistant", "content": json.dumps(answer, ensure_ascii=False)},
-                                 {"role": "user", "content": "工具回包：\n" + json.dumps(result, ensure_ascii=False)}])
+            history.append((answer, json.dumps(result, ensure_ascii=False)))
+            retry = None
         recorder.stdin.close()
         if recorder.wait(timeout=30) != 0:
             raise ValueError("对照记录器异常退出")

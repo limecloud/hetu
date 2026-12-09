@@ -294,7 +294,9 @@ setInterval(()=>{
  if(state.action==="goal-cleared"){publishGoal(null);return;}
  if(state.action==="compact-start"){beginCompact();return;}
  if(state.action==="compact-complete"||state.action==="compact-fail"){finishCompact(state.action==="compact-fail");return;}
- const turn=turns.at(-1);if(!turn)return;
+ const turn=turns.at(-1);
+ if(!turn||state.expected_turn_id&&state.expected_turn_id!==turn.id)return;
+ if(state.control_id)appendFileSync(wire,JSON.stringify({kind:"control",id:state.control_id,action:state.action,turn_id:turn.id})+"\n");
  if(state.action==="look-read"){
   const item={id:"look-read-"+turn.id,type:"mcpToolCall",server:"hetu_background_read",tool:"hetu_call_action",arguments:{action:"hetu.documents.list",input:{}},status:"completed",result:{content:[{type:"text",text:"Protocol fixture read receipt; no model or network."}]},error:null};
   turn.items.push(item);notify("item/started",{turnId:turn.id,item:{...item,status:"inProgress"}});notify("item/completed",{turnId:turn.id,item});return;

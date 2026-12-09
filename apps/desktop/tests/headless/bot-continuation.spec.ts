@@ -134,6 +134,7 @@ for(const surface of ["gui","tui"] as const)test.describe(surface,()=>{
       if(payload.value?.status!=="succeeded")return route.fulfill({response,json:payload});
       return route.fulfill({response,json:{value:{...payload.value,data:{...payload.value.data,
         state:activity==="ready"?"ready":"running",terminal_waiting:activity==="waiting",
+        terminal_sequence:payload.value.data.terminal_sequence+1,
         terminal_tail_offset:1,next_offset:2}}}});
     });
     await expect.poll(()=>invalidated).toBeGreaterThan(0);
