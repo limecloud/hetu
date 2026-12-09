@@ -18,16 +18,19 @@ def emit(value):
 
 
 def parse_answer(text, tokenizer, tools):
+    tool_start = tokenizer.tool_call_start if tools else None
+    json_prefixes = ("{", "```json")
+    answer_prefixes = (*json_prefixes, tool_start) if tool_start else json_prefixes
     text = text.strip()
-    if tokenizer.think_end and not text.startswith(("{", "```json", tokenizer.tool_call_start or "<tool_call>")):
+    if tokenizer.think_end and not text.startswith(answer_prefixes):
         # 思考结束标记也可能是原文或脚本的一部分。
         text = text.split(tokenizer.think_end, 1)[-1].strip()
-    if tools and tokenizer.tool_call_start in text:
-        call = text.split(tokenizer.tool_call_start, 1)[1]
+    if tool_start and tool_start in text and not text.startswith(json_prefixes):
+        call = text.split(tool_start, 1)[1]
         body, end, remaining = call.partition(tokenizer.tool_call_end)
         if not end:
             raise ValueError("工具调用缺少结束标记")
-        if tokenizer.tool_call_start in remaining:
+        if tool_start in remaining:
             raise ValueError("一次只能发出一个工具调用")
         try:
             request = tokenizer.tool_parser(body, tools)
@@ -96,7 +99,7 @@ def run(args):
               "mcp_servers": [{"name": server, "status": "connected", "source": "local-stdio"}]})
         schema = catalog[0]
         native_tools = []
-        if tokenizer.has_tool_calling and tokenizer.tool_call_end and tokenizer.tool_parser:
+        if tokenizer.has_tool_calling and tokenizer.tool_call_start and tokenizer.tool_call_end and tokenizer.tool_parser:
             native_tools = [{"type": "function", "function": {"name": schema["name"],
                              "description": schema["description"], "parameters": schema["inputSchema"]}}]
         system = args.system_prompt + (

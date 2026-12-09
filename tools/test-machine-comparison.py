@@ -136,6 +136,8 @@ class ComparisonTests(unittest.TestCase):
         self.assertEqual(client.parse_answer(json.dumps(literal), tokenizer, []), literal)
         call = "<tool_call>" + json.dumps({"name": "hetu_call_action", "arguments": literal}) + "</tool_call>"
         self.assertEqual(client.parse_answer("先检查原引用</think> " + call, tokenizer, tools), literal)
+        literal["input"]["source"] = "<tool_call>是稿件原文。"
+        self.assertEqual(client.parse_answer(json.dumps(literal), tokenizer, tools), literal)
 
     def test_discovery_records_the_requested_result_view(self):
         with tempfile.TemporaryDirectory(prefix="hetu-discovery-test-") as temporary:
