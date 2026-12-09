@@ -272,6 +272,61 @@ class ComparisonTests(unittest.TestCase):
             self.assertFalse(failed["forwarded"])
             self.assertTrue(retried["forwarded"])
 
+    def test_unknown_plugin_candidate_keeps_original_key_and_blocks_further_writes(self):
+        with tempfile.TemporaryDirectory(prefix="hetu-unknown-candidate-") as temporary:
+            directory = Path(temporary)
+            case = directory / "case.json"
+            work = {"kind": "video", "workspace_id": "fixture-workspace", "object_id": "fixture-video"}
+            plugin = {"work_ref": work, "plugin_id": "org.hetu.fixture", "package_sha256": "a" * 64}
+            object_ref = {"object_id": "fixture-edit", "expected_revision": 1, "expected_sha256": "b" * 64}
+            baseline = {"sha256": "c" * 64}
+            fixed = {"goal": "隔离未知结果验收", "surface": "mcp", "comparison_kind": "video_cut",
+                     "call_limit": 4, "work_ref": work, "baseline": baseline, "plugin": plugin,
+                     "management_ref": {"grant_id": "fixture-grant"}, "object": object_ref,
+                     "capabilities_sha256": "d" * 64, "original_edit_id": "original",
+                     "expected_timeline": {"clips": []}}
+            case.write_text(json.dumps(fixed, ensure_ascii=False))
+            mcp = directory / "fixture-mcp"
+            mcp.write_text(
+                f"#!{sys.executable}\n"
+                "import json, sys\n"
+                "for line in sys.stdin:\n"
+                "    request = json.loads(line)\n"
+                "    if 'id' not in request:\n"
+                "        continue\n"
+                "    action = request.get('params', {}).get('arguments', {}).get('action')\n"
+                "    if action == 'hetu.plugins.invoke':\n"
+                "        result = {'status': 'unknown', 'error': {'code': 'hetu.outcome_unknown'}}\n"
+                "    else:\n"
+                "        result = {'status': 'succeeded', 'data': {}}\n"
+                "    print(json.dumps({'id': request['id'], 'result': {'structuredContent': result}}), flush=True)\n"
+            )
+            mcp.chmod(0o700)
+            candidate = {"action": "hetu.plugins.invoke", "input": {
+                **plugin, "capabilities_sha256": fixed["capabilities_sha256"], "action": "put_edit",
+                "prepare_work_change": True, "arguments": {**object_ref, "edit": {"id": "new"}},
+            }}
+            state = {"action": "hetu.work_changes.state", "input": {"work_ref": work, "baseline": baseline}}
+            requests = "".join(json.dumps({"jsonrpc": "2.0", "id": index, "method": "tools/call",
+                                           "params": {"name": "hetu_call_action", "arguments": request}}) + "\n"
+                               for index, request in enumerate((candidate, candidate, state), start=1))
+            root = directory / "record"
+            process = subprocess.run(
+                [sys.executable, ROOT / "tools/evaluate-machine-task.py", "--cli", mcp, "--mcp", mcp,
+                 "--root", root, "--case", "video", "--goal", fixed["goal"], "--comparison-input", case,
+                 "--comparison-path", "actions", "--comparison-stdio"],
+                input=requests, text=True, capture_output=True, check=True, timeout=15,
+            )
+            first, second, last = (json.loads(line)["result"]["structuredContent"] for line in process.stdout.splitlines())
+            report = json.loads((root / "evaluation.json").read_bytes())
+            original_key = report["events"][0]["operation_key"]
+            self.assertEqual(first["error"]["code"], "hetu.outcome_unknown")
+            self.assertEqual(second["error"]["operation_key"], original_key)
+            self.assertEqual(last["status"], "succeeded")
+            self.assertEqual(report["pending_operation"], {"operation_key": original_key, "input": candidate["input"]})
+            self.assertEqual([event["forwarded"] for event in report["events"]], [True, False, True])
+            self.assertIsNone(report["comparison"]["first_legal_candidate"])
+
     def test_series_resumes_unstarted_slots_after_launcher_is_killed(self):
         with tempfile.TemporaryDirectory(prefix="hetu-resume-test-") as temporary:
             directory = Path(temporary)

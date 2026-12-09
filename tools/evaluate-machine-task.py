@@ -372,11 +372,16 @@ def main():
             operation_key = None
             refused = comparison_refusal(action, value, surface, fixed, actions, len(report["events"]),
                                           command.get("view")) if fixed is not None else None
+            if not refused and video and action == VIDEO_CANDIDATE and report.get("pending_operation"):
+                refused = "hetu.outcome_unknown"
             if refused:
                 result = {"status": "blocked", "error": {"code": refused}}
                 if args.comparison_stdio and refused == "comparison_baseline_mismatch":
                     result["error"]["message"] = "输入与本任务的固定引用不符。请使用给出的只读请求核对。"
                     result["error"]["resolution"] = comparison_read_request(fixed, action)
+                if refused == "hetu.outcome_unknown":
+                    result["error"]["message"] = "本轮候选结果未知，请由验收方沿原键查询插件回执。"
+                    result["error"]["operation_key"] = report["pending_operation"]["operation_key"]
                 binary_sha256, metrics, temperature = None, {}, None
             elif surface == "cli":
                 binary_sha256=hashlib.sha256(args.cli.read_bytes()).hexdigest()
@@ -428,7 +433,8 @@ def main():
                             attach_trial_request(data, VIDEO_CALCULATE if video else COMPARISON_PREVIEW[args.comparison_path])
                         if video and action == VIDEO_CAPABILITIES and "view" not in command:
                             attach_video_schema_request(result, fixed)
-                            if args.comparison_path == "actions" and data.get("capabilities_sha256") == fixed["capabilities_sha256"]:
+                            if (args.comparison_path == "actions" and value.get("action_id", "put_edit") == "put_edit"
+                                    and data.get("capabilities_sha256") == fixed["capabilities_sha256"]):
                                 data["candidate_request"] = video_candidate_request(fixed, fixed["object"])
                         if video and action == VIDEO_CALCULATE:
                             output = child_object(data, "output")
@@ -436,8 +442,13 @@ def main():
                                     for key, expected in fixed["object"].items()):
                                 data["candidate_request"] = video_candidate_request(fixed, output)
                 provenance = raw.get("result", {}).get("_meta", {}).get("provenance")
-                if operation_key and "result" in raw:
-                    report.pop("pending_operation")
+                if operation_key:
+                    receipt = child_object(child_object(result, "data"), "result") if result.get("status") == "succeeded" else result
+                    error = child_object(receipt, "error")
+                    if (receipt.get("status") in {"succeeded", "blocked"}
+                            and error.get("code") != "hetu.outcome_unknown"
+                            and child_object(error, "resolution").get("kind") != "recover"):
+                        report.pop("pending_operation")
                 metrics = monitor.metrics(at)
                 metrics["transport_bytes"] = len(encoded(raw))
                 temperature = "fresh_mcp_including_initialize" if fresh else "warm_mcp_process"
