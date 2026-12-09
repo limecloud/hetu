@@ -36,25 +36,24 @@ export function BotTerminal({session,request,preferences,notify,enabled,register
       return project(first,await readPages(first,start));
     };
     const readCheckpoint=async()=>{
-      const snapshot=await read(await fetchPage(0));
-      if(!snapshot.terminal_checkpoint_available)return snapshot;
-      const fixed={method:"session_read",session_id:session.session_id,format:"terminal_checkpoint",expected_generation:snapshot.generation,expected_sequence:snapshot.terminal_sequence};
+      const first=await fetchPage(0);
+      if(!first.terminal_checkpoint_available)return read(first);
+      const fixed={method:"session_read",session_id:session.session_id,format:"terminal_checkpoint",expected_generation:first.generation,expected_sequence:first.terminal_sequence};
       let checkpoint="",offset=0,cursor:string|undefined;
       for(let page=0;page<256;page++){
         const result=await latest.current({...fixed,offset,...(cursor?{cursor}:{})});
-        if(!result.output&&offset===0&&result.next_offset===null)return snapshot;
+        if(!result.output&&offset===0&&result.next_offset===null)return read(first);
         if(typeof result.output!=="string"||result.offset!==offset||typeof result.cursor!=="string"||cursor&&result.cursor!==cursor)
           throw Error("原终端检查点不完整。");
         checkpoint+=result.output;
         if(result.next_offset===null){
           const parsed=JSON.parse(checkpoint);
-          const end=snapshot.terminal_output_end!;
-          const retainedStart=end-snapshot.total_units;
+          const end=first.terminal_output_end;
+          const retainedStart=end-first.total_units;
           if(!Number.isSafeInteger(parsed?.offset)||parsed.offset<retainedStart||parsed.offset>end)
             throw Error("终端检查点与原输出不连续。");
-          const tail=snapshot.terminal_replay!;
-          const text=parsed.offset<end-tail.length?await readPages(snapshot,parsed.offset-retainedStart):tail;
-          return {...snapshot,terminal_replay:text,terminal_checkpoint:parsed};
+          const start=Math.min(first.terminal_tail_offset??0,parsed.offset-retainedStart);
+          return {...project(first,await readPages(first,start)),terminal_checkpoint:parsed};
         }
         if(result.next_offset!==checkpoint.length||result.next_offset<=offset)throw Error("原终端检查点游标没有推进。");
         offset=result.next_offset;
@@ -94,10 +93,12 @@ export function BotTerminal({session,request,preferences,notify,enabled,register
               terminal_waiting: first.terminal_waiting === true,
               terminal_observation: first.terminal_connected ? first.terminal_observation : undefined,
             });
-          const current=await read(first);if(!active)return;setSnapshot(current);
-          if(!previous||current.generation!==previous.generation||current.terminal_sequence!==previous.terminal_sequence){
-            listener({type:"terminal_snapshot",snapshot:current});
-          }
+          const sameOutput=previous?.generation===generation&&previous?.terminal_sequence===first.terminal_sequence&&
+            previous?.terminal_clear_sequence===first.terminal_clear_sequence&&previous?.terminal_output_end===first.terminal_output_end;
+          const current=previous&&sameOutput?project(first,previous.terminal_replay):await read(first);
+          if(!active)return;
+          setSnapshot(current);
+          if(!sameOutput)listener({type:"terminal_snapshot",snapshot:current});
           previous=current;
         }catch(error){
           if(!outputChanged(error)){

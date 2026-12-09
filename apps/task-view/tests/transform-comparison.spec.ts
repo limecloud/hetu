@@ -285,26 +285,27 @@ test("真实视听插件区分两条路径的合法候选和目标命中", async
       };
       const capabilities = await call("hetu.plugins.capabilities", fixed.plugin);
       expect(capabilities.status, JSON.stringify(capabilities.error)).toBe("succeeded");
-      const schema = capabilities.data.response?.read.input.view;
       const discovered: {id: string; input_schema: {properties: Record<string, unknown>}}[] =
         capabilities.data.actions ?? [];
-      if (schema) {
-        let offset: number | null = 0;
-        while (offset !== null && !discovered.some(action => action.id === "put_edit")) {
-          const page = await call("hetu.plugins.capabilities", fixed.plugin, {...schema, result_path: "/actions", offset});
-          expect(page.status, JSON.stringify(page.error)).toBe("succeeded");
-          discovered.push(...page.data.view.items);
-          offset = page.data.view.next_offset;
-        }
+      let putEditContract = discovered.find(action => action.id === "put_edit");
+      if (capabilities.data.response) {
+        const index = capabilities.data.action_index?.put_edit;
+        expect(index).toEqual(expect.any(Number));
+        const view = capabilities.data.response.read.input.view;
+        const page = await call("hetu.plugins.capabilities", fixed.plugin, {...view, result_path: `/actions/${index}`});
+        expect(page.status, JSON.stringify(page.error)).toBe("succeeded");
+        putEditContract = page.data.view.value;
       }
-      expect(discovered).toContainEqual(expect.objectContaining({
+      expect(putEditContract).toMatchObject({
         id: "put_edit", effect: "managed_write", input_schema: expect.objectContaining({
           required: expect.arrayContaining(["object_id", "expected_revision", "expected_sha256", "edit"]),
         }),
-      }));
-      const editSchema = discovered.find(action => action.id === "put_edit")?.input_schema.properties.edit;
+      });
+      const editSchema = putEditContract?.input_schema.properties.edit;
       expect(editSchema).toMatchObject({properties: {clips: {items: {
-        additionalProperties: false, properties: {brightness_percent: {type: "integer"}},
+        additionalProperties: false, properties: {
+          brightness_percent: {type: "integer"}, saturation_percent: {type: "integer"},
+        },
       }}}});
       const state = await call("hetu.work_changes.state", stateInput);
       expect(state.status, JSON.stringify(state.error)).toBe("succeeded");
@@ -323,10 +324,6 @@ test("真实视听插件区分两条路径的合法候选和目标命中", async
       const invalid = await putEdit({...original, id: "bad-duration", duration: 2499});
       expect(invalid.isError).toBe(true);
       expect(invalid.data.result.error.code).toBe("invalid_input");
-      const unsupportedColor = await putEdit({...original, id: "unsupported-color",
-        clips: [{...original.clips[0], saturation_percent: 0}, ...original.clips.slice(1)]});
-      expect(unsupportedColor.isError).toBe(true);
-      expect(unsupportedColor.data?.result?.data?.candidate_ref).toBeUndefined();
       const legal = await putEdit({...original, id: "original-order"});
       expect(legal.data.result.data.candidate_ref.sha256).toMatch(/^[a-f0-9]{64}$/);
 
@@ -394,6 +391,9 @@ test("真实视听插件区分两条路径的合法候选和目标命中", async
       const changedLook = await putEdit({...next, id: "wrong-brightness",
         clips: [{...next.clips[0], brightness_percent: 124}, ...next.clips.slice(1)]});
       if (arm === "transform") revisedCandidateEvent = changedLook.event;
+      const changedSaturation = await putEdit({...next, id: "wrong-saturation",
+        clips: [{...next.clips[0], saturation_percent: 0}, ...next.clips.slice(1)]});
+      expect(changedSaturation.data.result.data.candidate_ref.sha256).toMatch(/^[a-f0-9]{64}$/);
       const matched = await putEdit(next);
       expect(matched.data.result.data.candidate_ref.sha256).toMatch(/^[a-f0-9]{64}$/);
       const unchanged = await call("hetu.work_changes.state", stateInput);
