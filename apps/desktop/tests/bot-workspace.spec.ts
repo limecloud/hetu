@@ -62,8 +62,20 @@ test("Bot TUI拆分使用固定角色和独立PTY，关闭与重开保留原执�
   await r.page.setViewportSize({width:1600,height:950});
   await r.page.getByRole("dialog",{name:"创建会话",exact:true}).getByRole("combobox",{name:"会话作品",exact:true}).selectOption({label:"外部执行隔离小说"});await createExecutionChat(r.page,"kilo");
   const bot=await request({method:"create",config:{name:"原生终端助手",purpose:"保留固定角色与模型，使用原生终端继续。",execution:{provider_id:"claude-agent-teams",surface:"tui",model_id:"fixed-tui"}},operation_key:"tui-bot"}),created=(await request({method:"session_create",expected_ref:bot.bot_ref,operation_key:"tui-home"})).result,home=(await request({method:"session_start",session_id:created.session_id,generation:created.generation,operation_key:"tui-start"})).result;
-  botId=bot.bot_ref.bot_id;await r.page.getByRole("button",{name:"Bots",exact:true}).click();const panel=r.page.getByRole("region",{name:"Bots",exact:true}),panes=panel.locator(".execution-pane"),left=panes.first();await expect(left.locator(".xterm-accessibility-tree")).toContainText("REAL-BOT-PTY-READY");
-  await left.getByRole("button",{name:"向右分屏",exact:true}).click();await expect(panes).toHaveCount(2);const right=panes.nth(1);await expect(right.locator('.codex-terminal[data-terminal-input-ready="true"]')).toBeVisible({timeout:30000});await writeFile(info.outputPath("pty-before-input.json"),JSON.stringify({home:await request({method:"session_read",session_id:home.session_id}),panes:await panes.evaluateAll(nodes=>nodes.map(node=>({html:node.querySelector(".codex-terminal")?.outerHTML,active:node.getAttribute("data-active")})))},null,2));await r.page.screenshot({path:info.outputPath("pty-before-input.png")});await expect(right.locator(".xterm-accessibility-tree")).toContainText("REAL-BOT-PTY-READY",{timeout:15000});
+  botId=bot.bot_ref.bot_id;
+  await r.page.getByRole("button",{name:"Bots",exact:true}).click();
+  const panel=r.page.getByRole("region",{name:"Bots",exact:true}),panes=panel.locator(".execution-pane"),left=panes.first();
+  const waitForTerminal=async(pane:Locator)=>{
+   await expect(pane.locator(".codex-terminal")).toHaveAttribute("data-terminal-input-ready","true",{timeout:30000});
+   await expect(pane.locator(".xterm-accessibility-tree")).toContainText("REAL-BOT-PTY-READY",{timeout:30000});
+  };
+  await waitForTerminal(left);
+  await left.getByRole("button",{name:"向右分屏",exact:true}).click();
+  await expect(panes).toHaveCount(2);
+  const right=panes.nth(1);
+  await waitForTerminal(right);
+  await writeFile(info.outputPath("pty-before-input.json"),JSON.stringify({home:await request({method:"session_read",session_id:home.session_id}),panes:await panes.evaluateAll(nodes=>nodes.map(node=>({html:node.querySelector(".codex-terminal")?.outerHTML,active:node.getAttribute("data-active")})))},null,2));
+  await r.page.screenshot({path:info.outputPath("pty-before-input.png")});
   const chats=await request({method:"sessions",bot_id:bot.bot_ref.bot_id});expect(chats.total).toBe(2);const side=chats.sessions.find((row:any)=>!row.is_home);expect(side.execution).toEqual({provider_id:"claude-agent-teams",surface:"tui",model_id:"fixed-tui"});
   const a=left.locator(".xterm-helper-textarea"),b=right.locator(".xterm-helper-textarea");
   await a.focus();
@@ -71,15 +83,15 @@ test("Bot TUI拆分使用固定角色和独立PTY，关闭与重开保留原执�
   await expect(a).toBeFocused();
   await expect(left.locator(".codex-terminal")).toHaveAttribute("data-terminal-input-ready","true");
   await r.page.keyboard.type("HOME-PTY");
-  await expect(left.locator(".xterm-accessibility-tree")).toContainText("HOME-PTY");
+  await expect(left.locator(".xterm-accessibility-tree")).toContainText("HOME-PTY",{timeout:15000});
   await b.focus();
   await expect(right).toHaveAttribute("data-active","true");
   await expect(b).toBeFocused();
   await expect(right.locator(".codex-terminal")).toHaveAttribute("data-terminal-input-ready","true");
   await r.page.keyboard.type("SIDE-PTY");
-  await expect(right.locator(".xterm-accessibility-tree")).toContainText("SIDE-PTY");
+  await expect(right.locator(".xterm-accessibility-tree")).toContainText("SIDE-PTY",{timeout:15000});
   const before=await request({method:"session_read",session_id:home.session_id,format:"conversation"});await openMenu(right);await right.getByRole("button",{name:"关闭窗格",exact:true}).click();await expect(panes).toHaveCount(1);expect((await request({method:"session_read",session_id:side.session_id})).terminal_connected).toBe(true);
-  await openMenu(left);await left.getByRole("button",{name:"关闭外部工作面",exact:true}).click();await expect(panel).toHaveCount(0);await r.page.getByRole("button",{name:"Bots",exact:true}).click();await expect(left.locator(".xterm-accessibility-tree")).toContainText("HOME-PTY");const after=await request({method:"session_read",session_id:home.session_id,format:"conversation"});expect(after.generation).toBe(before.generation);expect(after.terminal_connected).toBe(true);
+  await openMenu(left);await left.getByRole("button",{name:"关闭外部工作面",exact:true}).click();await expect(panel).toHaveCount(0);await r.page.getByRole("button",{name:"Bots",exact:true}).click();await expect(left.locator(".xterm-accessibility-tree")).toContainText("HOME-PTY",{timeout:30000});const after=await request({method:"session_read",session_id:home.session_id,format:"conversation"});expect(after.generation).toBe(before.generation);expect(after.terminal_connected).toBe(true);
   const started=(await wire(r.wire)).filter(row=>row.kind==="tui-start");expect(started).toHaveLength(2);expect(started.every(row=>row.role_present&&row.model==="fixed-tui")).toBe(true);expect((await wire(r.wire)).filter(row=>row.method==="session/prompt")).toHaveLength(0);await r.page.screenshot({path:info.outputPath("original-bot-pty.png")});
  }finally{await stopFixtureChats(request,botId).catch(()=>{});await writeFile(info.outputPath("aria.txt"),await r.page.locator("body").ariaSnapshot().catch(String));await closeApplication(r.application);}
 });

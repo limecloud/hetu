@@ -129,9 +129,12 @@ def run(args):
                 if invalid == 3:
                     end_reason = "invalid_output"
                     break
-                messages.append({"role": "user", "content":
-                    f"上一条输出无法执行。{error}。"
-                    '请发出一次完整工具调用，或以 {"done":"说明"} 完成。'})
+                retry = (f"上一条输出无法执行。{error}。"
+                         "下一条直接输出一个普通 JSON 对象，顶层写 action 和 input，按需写 view。"
+                         "省略原生工具调用标记和外层的 name、arguments。")
+                if not called:
+                    retry += "首次读取固定状态时，直接输出任务中 read_request 的值。"
+                messages.append({"role": "user", "content": retry + '结束时输出 {"done":"说明"}。'})
                 continue
             if "done" in answer:
                 end_reason = "done"

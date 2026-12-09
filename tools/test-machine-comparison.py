@@ -4,6 +4,7 @@ import argparse
 import fcntl
 import hashlib
 import importlib.util
+import io
 import json
 import os
 from pathlib import Path
@@ -15,6 +16,7 @@ import time
 import unittest
 from copy import deepcopy
 from types import SimpleNamespace
+from unittest.mock import patch
 from uuid import uuid4
 
 
@@ -138,6 +140,62 @@ class ComparisonTests(unittest.TestCase):
         self.assertEqual(client.parse_answer("先检查原引用</think> " + call, tokenizer, tools), literal)
         literal["input"]["source"] = "<tool_call>是稿件原文。"
         self.assertEqual(client.parse_answer(json.dumps(literal), tokenizer, tools), literal)
+
+    def test_local_client_recovers_malformed_native_call_through_stdio(self):
+        spec = importlib.util.spec_from_file_location("mlx_comparison", ROOT / "tools/mlx-comparison-client.py")
+        client = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(client)
+        prompts = []
+
+        def apply_chat_template(messages, **options):
+            self.assertTrue(options["tools"])
+            prompts.append(deepcopy(messages))
+            return [1]
+
+        tokenizer = SimpleNamespace(has_tool_calling=True, think_end="</think>", tool_call_start="<tool_call>",
+                                    tool_call_end="</tool_call>", tool_parser=lambda body, _: json.loads(body),
+                                    apply_chat_template=apply_chat_template)
+        with tempfile.TemporaryDirectory(prefix="hetu-model-retry-") as temporary:
+            directory = Path(temporary)
+            connection = directory / "connection"
+            case = directory / "case.json"
+            with case.open("wb") as stream:
+                subprocess.run([ROOT / "target/debug/examples/baseline_fixture", directory / "work",
+                                connection, "--transform-comparison"], stdout=stream, check=True, timeout=30)
+            fixed = json.loads(case.read_bytes())
+            request = {"action": "hetu.work_changes.state",
+                       "input": {key: fixed[key] for key in ("work_ref", "baseline")}}
+            native = json.dumps({"name": "hetu_call_action", "arguments": request})
+            responses = iter([f"<tool_call>{native[:-1]}</tool_call>", json.dumps(request), '{"done":"已读回"}'])
+            mlx = SimpleNamespace(load=lambda _: (object(), tokenizer), stream_generate=lambda *args, **kwargs: [
+                SimpleNamespace(text=next(responses), prompt_tokens=10, generation_tokens=5)])
+            record = directory / "record"
+            recorder = [sys.executable, str(ROOT / "tools/evaluate-machine-task.py"),
+                        "--cli", str(ROOT / "target/debug/hetu"), "--mcp", str(ROOT / "target/debug/hetu-mcp"),
+                        "--collaboration-dir", str(connection), "--root", str(record), "--case", "novel",
+                        "--goal", fixed["goal"], "--comparison-input", str(case), "--comparison-path", "actions",
+                        "--comparison-stdio"]
+            modules = {"mlx_lm": mlx, "mlx_lm.sample_utils": SimpleNamespace(make_sampler=lambda **kwargs: None)}
+            output = io.StringIO()
+            task = {"call_limit": fixed["call_limit"], "read_request": request}
+            with (patch.dict(sys.modules, modules), patch.object(sys, "stdin", io.StringIO(json.dumps(task))),
+                  patch.object(sys, "stdout", output)):
+                client.run(SimpleNamespace(model="fixture", directory=directory, recorder=json.dumps(recorder),
+                                           system_prompt="读取作品固定状态。"))
+            retry = prompts[1][-1]["content"]
+            self.assertRegex(retry, r"工具参数 JSON 第 1 行第 \d+ 列")
+            self.assertIn("直接输出一个普通 JSON 对象", retry)
+            self.assertIn("read_request", retry)
+            returned = json.loads(prompts[2][-1]["content"])
+            self.assertEqual((prompts[2][-1]["role"], returned["status"]), ("tool", "succeeded"))
+            report = json.loads((record / "evaluation.json").read_bytes())
+            self.assertTrue(report["comparison"]["complete"])
+            event, = report["events"]
+            self.assertEqual((event["action"], event["input"], event["forwarded"]),
+                             (request["action"], request["input"], True))
+            receipt = json.loads(output.getvalue().splitlines()[-1])
+            self.assertEqual((receipt["generation_end"], receipt["invalid_model_outputs"]), ("done", 1))
+            self.assertEqual(receipt["usage"], {"input_tokens": 30, "output_tokens": 15})
 
     def test_discovery_records_the_requested_result_view(self):
         with tempfile.TemporaryDirectory(prefix="hetu-discovery-test-") as temporary:
