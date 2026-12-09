@@ -279,10 +279,12 @@ impl Store {
     // 调用方持有作品写锁。若进程在回执提交前中断，按原偏移核对已经写入的字节。
     pub(crate) fn append_media_upload(&self, path: &str, offset: u64, content: &[u8]) -> Result<()> {
         let (parent, leaf) = self.parent(path, false)?;
-        let mut flags = OFlags::RDWR | OFlags::CLOEXEC | OFlags::NOFOLLOW | OFlags::NONBLOCK;
-        if offset == 0 {
-            flags |= OFlags::CREATE;
-        }
+        let flags = OFlags::RDWR | OFlags::CLOEXEC | OFlags::NOFOLLOW | OFlags::NONBLOCK;
+        let flags = if offset == 0 {
+            flags | OFlags::CREATE
+        } else {
+            flags
+        };
         let mut file = File::from(fs::openat(&parent, leaf, flags, Mode::from_raw_mode(0o600))?);
         let metadata = platform::metadata(&file)?;
         ensure(
