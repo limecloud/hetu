@@ -283,6 +283,8 @@ def main():
         temporary.replace(args.root / "evaluation.json")
 
     recording = False
+    candidate_request = None
+    verified_video_capabilities = False
 
     def reserve_comparison():
         nonlocal recording
@@ -388,10 +390,14 @@ def main():
                 if (video and args.comparison_path == "actions" and action == VIDEO_CANDIDATE
                         and refused == "comparison_tool_unavailable" and not report.get("pending_operation")
                         and value.get("action", value.get("action_id")) == "put_edit"):
-                    result["error"].update({
-                        "message": "请使用 candidate_request 的完整结构，在 input.arguments.edit 填写剪辑。",
-                        "candidate_request": video_candidate_request(fixed, fixed["object"]),
-                    })
+                    if candidate_request is None:
+                        result["error"]["message"] = "请先核对任务中固定的插件能力。"
+                        result["error"]["resolution"] = comparison_read_request(fixed, VIDEO_CAPABILITIES)
+                    else:
+                        result["error"].update({
+                            "message": "请使用 candidate_request 的完整结构，在 input.arguments.edit 填写剪辑。",
+                            "candidate_request": candidate_request,
+                        })
                 if refused == "hetu.outcome_unknown":
                     result["error"]["message"] = "本轮候选结果未知，请由验收方沿原键查询插件回执。"
                     result["error"]["operation_key"] = report["pending_operation"]["operation_key"]
@@ -448,10 +454,13 @@ def main():
                             attach_trial_request(data, VIDEO_CALCULATE if video else COMPARISON_PREVIEW[args.comparison_path])
                         if video and action == VIDEO_CAPABILITIES and "view" not in command:
                             attach_video_schema_request(result, fixed)
-                            if (args.comparison_path == "actions" and value.get("action_id", "put_edit") == "put_edit"
-                                    and data.get("capabilities_sha256") == fixed["capabilities_sha256"]):
-                                data["candidate_request"] = video_candidate_request(fixed, fixed["object"])
-                        if video and action == VIDEO_CALCULATE:
+                            if value.get("action_id", "put_edit") == "put_edit":
+                                verified_video_capabilities = data.get("capabilities_sha256") == fixed["capabilities_sha256"]
+                                candidate_request = None
+                                if args.comparison_path == "actions" and verified_video_capabilities:
+                                    candidate_request = video_candidate_request(fixed, fixed["object"])
+                                    data["candidate_request"] = candidate_request
+                        if video and action == VIDEO_CALCULATE and verified_video_capabilities:
                             output = child_object(data, "output")
                             if isinstance(output.get("edit"), dict) and all(output.get(key) == expected
                                     for key, expected in fixed["object"].items()):

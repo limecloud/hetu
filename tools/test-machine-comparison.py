@@ -354,10 +354,11 @@ class ComparisonTests(unittest.TestCase):
                 **plugin, "capabilities_sha256": fixed["capabilities_sha256"], "action": "put_edit",
                 "prepare_work_change": True, "arguments": {**object_ref, "edit": {"id": "new"}},
             }}
+            confused = {"action": candidate["action"], "input": {**plugin, "action_id": "put_edit"}}
             state = {"action": "hetu.work_changes.state", "input": {"work_ref": work, "baseline": baseline}}
             requests = "".join(json.dumps({"jsonrpc": "2.0", "id": index, "method": "tools/call",
                                            "params": {"name": "hetu_call_action", "arguments": request}}) + "\n"
-                               for index, request in enumerate((candidate, candidate, state), start=1))
+                               for index, request in enumerate((confused, candidate, candidate, state), start=1))
             root = directory / "record"
             process = subprocess.run(
                 [sys.executable, ROOT / "tools/evaluate-machine-task.py", "--cli", mcp, "--mcp", mcp,
@@ -365,15 +366,46 @@ class ComparisonTests(unittest.TestCase):
                  "--comparison-path", "actions", "--comparison-stdio"],
                 input=requests, text=True, capture_output=True, check=True, timeout=15,
             )
-            first, second, last = (json.loads(line)["result"]["structuredContent"] for line in process.stdout.splitlines())
+            undiscovered, first, second, last = (json.loads(line)["result"]["structuredContent"] for line in process.stdout.splitlines())
             report = json.loads((root / "evaluation.json").read_bytes())
-            original_key = report["events"][0]["operation_key"]
+            original_key = report["events"][1]["operation_key"]
+            self.assertEqual(undiscovered["error"]["code"], "comparison_tool_unavailable")
+            self.assertEqual(undiscovered["error"]["resolution"], {"action": "hetu.plugins.capabilities", "input": plugin})
+            self.assertNotIn("candidate_request", undiscovered["error"])
             self.assertEqual(first["error"]["code"], "hetu.outcome_unknown")
             self.assertEqual(second["error"]["operation_key"], original_key)
             self.assertEqual(last["status"], "succeeded")
             self.assertEqual(report["pending_operation"], {"operation_key": original_key, "input": candidate["input"]})
-            self.assertEqual([event["forwarded"] for event in report["events"]], [True, False, True])
+            self.assertEqual([event["forwarded"] for event in report["events"]], [False, True, False, True])
             self.assertIsNone(report["comparison"]["first_legal_candidate"])
+
+    def test_video_series_stops_before_model_when_plugin_capabilities_changed(self):
+        with tempfile.TemporaryDirectory(prefix="hetu-stale-capabilities-") as temporary:
+            directory = Path(temporary)
+            work = {"kind": "video", "workspace_id": "fixed", "object_id": "fixed"}
+            fixed = {"work_ref": work, "goal": "固定剪辑", "surface": "mcp", "baseline": {},
+                     "comparison_kind": "video_cut", "capabilities_sha256": "a" * 64,
+                     "management_ref": {}, "plugin": {"work_ref": work}}
+            case = directory / "case.json"
+            case.write_text(json.dumps(fixed))
+            cli = directory / "fixture-cli"
+            cli.write_text(f"#!{sys.executable}\nimport json, sys\n"
+                           "if sys.argv[sys.argv.index('call')+1] == 'hetu.collaboration.inspect':\n"
+                           "    data = {'actions':[{'name':'hetu.plugins.capabilities','input_schema':{'properties':{'action_id':{}}}}]}\n"
+                           "else:\n"
+                           "    assert json.load(sys.stdin)['action_id'] == 'put_edit'\n"
+                           "    data = {'capabilities_sha256':'b'*64}\n"
+                           "print(json.dumps({'status':'succeeded','data':data}))\n")
+            cli.chmod(0o700)
+            client = directory / "unused-model-client"
+            root = directory / "series"
+            process = subprocess.run([sys.executable, RUNNER, "--cli", cli, "--mcp", cli,
+                "--claude", client, "--case-file", case, "--collaboration-dir", directory,
+                "--root", root, "--model", "fixture", "--budget-usd", "0.1"],
+                text=True, capture_output=True, timeout=15)
+            self.assertEqual(process.returncode, 2)
+            self.assertIn("视听插件能力摘要与固定样本不符", process.stderr)
+            self.assertFalse(root.exists())
 
     def test_series_resumes_unstarted_slots_after_launcher_is_killed(self):
         with tempfile.TemporaryDirectory(prefix="hetu-resume-test-") as temporary:

@@ -974,6 +974,12 @@ def main():
         request = comparison_read_request(task, VIDEO_CAPABILITIES)
         if "action_id" in properties:
             request = {**request, "input": {**request["input"], "action_id": "put_edit"}}
+        try:
+            active = comparison_core(args, fixed, VIDEO_CAPABILITIES, request["input"])
+        except (KeyError, OSError, ValueError, subprocess.SubprocessError):
+            parser.exit(2, "无法校验固定样本的视听插件能力。\n")
+        if active.get("capabilities_sha256") != task.get("capabilities_sha256"):
+            parser.exit(2, "视听插件能力摘要与固定样本不符，请使用当前制品重新准备隔离样本。\n")
         task["plugin_read_request"] = request
     prompt = json.dumps(task, ensure_ascii=False, sort_keys=True).encode()
     variants = PATH_VARIANTS
