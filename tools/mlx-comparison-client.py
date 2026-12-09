@@ -25,6 +25,47 @@ class OutputError(ValueError):
         self.category = category
 
 
+def native_tool_catalog(schema):
+    properties = schema["inputSchema"]["properties"]
+    actions = properties["action"].get("enum", [])
+    if "comparison.read_state" not in actions:
+        return [{"type": "function", "function": {"name": schema["name"],
+                 "description": schema["description"], "parameters": schema["inputSchema"]}}]
+
+    # 这些签名只缩短已公布的请求。记录器仍持有工程绑定和试算结果。
+    def tool(name, action, description, parameters=None, required=()):
+        return {"type": "function", "action": action, "function": {"name": name, "description": description,
+                "parameters": {"type": "object", "properties": parameters or {},
+                               "required": list(required), "additionalProperties": False}}}
+
+    tools = [tool("read_video_state", "comparison.read_state", "读取当前固定剪辑工程、原片段和时基。"),
+             tool("read_edit_schema", "comparison.read_put_edit", "读取 put_edit 的当前 Schema。")]
+    if "comparison.calculate" in actions and "source" in properties:
+        tools.append(tool("calculate_video_edit", "comparison.calculate",
+            "根据已读取的工程写一段简短的 Rhai 源码，从 state.plugin_objects 计算完整的 put_edit arguments。"
+            "沿用原素材及已有字段，只修改用户要求的值。直接在 source 传源码字符串。",
+            {"source": properties["source"], "parameters": {"type": "object"}}, ("source",)))
+        tools.append(tool("prepare_video_candidate", "comparison.prepare_candidate",
+                          "校验并提交本次成功试算的完整结果为候选。"))
+    else:
+        tools.append(tool("prepare_video_candidate", "comparison.prepare_candidate",
+            "用当前 put_edit Schema 准备新候选。edit 是完整剪辑对象，包含新剪辑 id、time_base 和 clips。"
+            "片段从原工程保留素材归属和原时基。", {"edit": {"type": "object"}}, ("edit",)))
+    return [tool for tool in tools if tool["action"] in actions]
+
+
+def native_request(tool, arguments):
+    parameters = tool["function"]["parameters"]
+    fields = parameters["properties"]
+    if (not isinstance(arguments, dict) or not set(parameters["required"]) <= arguments.keys() <= fields.keys()
+            or any(not isinstance(value, str if fields[key]["type"] == "string" else dict)
+                   for key, value in arguments.items())):
+        raise OutputError("invalid_request_shape", "工具参数与当前签名不符，请按声明提供必填字段和类型")
+    inputs = {key: value for key, value in arguments.items() if key != "source"}
+    return {"action": tool["action"], "input": inputs,
+            **({"source": arguments["source"]} if "source" in arguments else {})}
+
+
 def parse_answer(text, tokenizer, tools, supports_source=False):
     tool_start = tokenizer.tool_call_start if tools else None
     json_prefixes = ("{", "```json")
@@ -46,9 +87,14 @@ def parse_answer(text, tokenizer, tools, supports_source=False):
             raise OutputError("invalid_tool_json", f"工具参数 JSON 第 {error.lineno} 行第 {error.colno} 列无法解析，请检查该处括号和分隔符") from None
         except (ValueError, KeyError, TypeError):
             raise OutputError("invalid_tool_call", "工具调用无法解析，请按照当前工具模板核对函数和参数") from None
-        if not isinstance(request, dict) or request.get("name") != tools[0]["function"]["name"]:
+        selected = next((tool for tool in tools if isinstance(request, dict)
+                         and request.get("name") == tool["function"]["name"]), None)
+        if selected is None:
             raise OutputError("unexpected_tool", "工具名与目录不符")
-        return validate_answer(request.get("arguments"), supports_source)
+        arguments = request.get("arguments")
+        if "action" in selected:
+            return native_request(selected, arguments)
+        return validate_answer(arguments, supports_source)
     if text.startswith("```json\n") and text.endswith("```"):
         text = text[8:-3]
     try:
@@ -102,10 +148,23 @@ def chat_messages(system, task, schema, history, native_tools, retry):
     messages = [{"role": "system", "content": system},
                 {"role": "user", "content": json.dumps(task, ensure_ascii=False)}]
     for answer, result in history:
-        if native_tools:
+        selected = next((tool for tool in native_tools if tool.get("action") == answer["action"]), None)
+        if selected is not None and "view" not in answer:
+            arguments = dict(answer["input"])
+            if "source" in answer:
+                arguments["source"] = answer["source"]
+            try:
+                native_request(selected, arguments)
+            except OutputError:
+                selected = None
+        elif native_tools and "action" not in native_tools[0]:
+            selected, arguments = native_tools[0], answer
+        else:
+            selected = None
+        if selected is not None:
             messages.extend([
                 {"role": "assistant", "content": "", "tool_calls": [
-                    {"type": "function", "function": {"name": schema["name"], "arguments": answer}}]},
+                    {"type": "function", "function": {"name": selected["function"]["name"], "arguments": arguments}}]},
                 {"role": "tool", "content": result},
             ])
         else:
@@ -163,8 +222,7 @@ def run(args):
         schema = catalog[0]
         native_tools = []
         if tokenizer.has_tool_calling and tokenizer.tool_call_start and tokenizer.tool_call_end and tokenizer.tool_parser:
-            native_tools = [{"type": "function", "function": {"name": schema["name"],
-                             "description": schema["description"], "parameters": schema["inputSchema"]}}]
+            native_tools = native_tool_catalog(schema)
         supported_tools = native_tools
         properties = schema["inputSchema"]["properties"]
         actions = properties["action"].get("enum", [])
@@ -173,16 +231,22 @@ def run(args):
             first_read = '首次调用使用 {"action":"comparison.read_state","input":{}}。'
         else:
             first_read = "将任务中的 read_request 作为首次工具参数。"
-        system = args.system_prompt + (
+        base_system = args.system_prompt + (
             '\n每次只发出一个工具调用，完成或无法继续时输出 {"done":"说明"}。'
-            + first_read + "首次请求省略 view。"
         )
         history = []
         retry = None
         retried_native_shape = False
         for _ in range(task["call_limit"] + 3):
+            named_tools = native_tools and "action" in native_tools[0]
+            system = base_system + first_read + "首次请求省略 view。"
+            if named_tools:
+                system = ('按固定任务准备候选。先调用 read_video_state，再调用 read_edit_schema。'
+                          '按本组提供的工具处理并验证结果，每次调用一个工具。'
+                          '完成或无法继续时输出 {"done":"说明"}。')
             messages = chat_messages(system, task, schema, history, native_tools, retry)
-            prompt = tokenizer.apply_chat_template(messages, tools=native_tools or None, tokenize=True,
+            signatures = [{"type": tool["type"], "function": tool["function"]} for tool in native_tools]
+            prompt = tokenizer.apply_chat_template(messages, tools=signatures or None, tokenize=True,
                                                    add_generation_prompt=True, enable_thinking=False)
             if len(prompt) > 28_000:
                 end_reason = "context_budget"
@@ -202,7 +266,8 @@ def run(args):
             try:
                 answer = parse_answer(response, tokenizer, supported_tools, supports_source)
             except OutputError as error:
-                answer = None if called else recover_read_request(response, tokenizer, native_tools, task.get("read_request"))
+                recovery_tools = [] if named_tools else native_tools
+                answer = None if called else recover_read_request(response, tokenizer, recovery_tools, task.get("read_request"))
                 if answer is None:
                     invalid += 1
                     emit({"type": "output_diagnostic", "turn": turns, "category": error.category,
@@ -215,7 +280,7 @@ def run(args):
                              f"失败输出摘录（JSON 字符串）\n{rejected_output_excerpt(response)}\n")
                     if native_tools and error.category == "invalid_request_shape" and not retried_native_shape:
                         retried_native_shape = True
-                        retry += "继续使用当前原生工具格式，每次只调用一次，input 须为对象。"
+                        retry += "继续使用当前原生工具格式，每次只调用一次，参数按当前签名填写。"
                     else:
                         native_tools = []
                         retry += "下一条直接输出一个普通 JSON 对象，顶层写 action 和 input，按需写 view。"

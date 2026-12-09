@@ -189,6 +189,50 @@ class ComparisonTests(unittest.TestCase):
         with self.assertRaises(client.OutputError):
             client.parse_answer(raw, tokenizer, tools)
 
+    def test_local_video_native_tools_keep_route_and_replay_source(self):
+        spec = importlib.util.spec_from_file_location("mlx_comparison", ROOT / "tools/mlx-comparison-client.py")
+        client = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(client)
+        tokenizer = SimpleNamespace(think_end="</think>", tool_call_start="<tool_call>",
+                                    tool_call_end="</tool_call>", tool_parser=lambda body, _: json.loads(body))
+        read_actions = ["comparison.read_state", "comparison.read_put_edit", "comparison.prepare_candidate"]
+        source = 'let clip = "原镜头";\n#{clip: clip}'
+
+        def parse(catalog, name, arguments):
+            body = json.dumps({"name": name, "arguments": arguments})
+            return client.parse_answer(f"<tool_call>{body}</tool_call>", tokenizer, catalog, supports_source=True)
+
+        for transform in (False, True):
+            properties = {"action": {"enum": read_actions.copy()}, "input": {"type": "object"}}
+            if transform:
+                properties["action"]["enum"].append("comparison.calculate")
+                properties["source"] = {"type": "string"}
+            schema = {"name": "hetu_call_action", "inputSchema": {"properties": properties}}
+            catalog = client.native_tool_catalog(schema)
+            names = [item["function"]["name"] for item in catalog]
+            self.assertEqual(names, ["read_video_state", "read_edit_schema"]
+                             + (["calculate_video_edit"] if transform else []) + ["prepare_video_candidate"])
+            self.assertEqual(parse(catalog, "read_video_state", {}), {"action": "comparison.read_state", "input": {}})
+            for name, bad in (("read_edit_schema", {"action_id": "other"}), ("undeclared_tool", {}),
+                              ("prepare_video_candidate", {"edit": {}} if transform else {})):
+                with self.assertRaises(client.OutputError):
+                    parse(catalog, name, bad)
+            if transform:
+                arguments = {"source": source, "parameters": {"cut": 400}}
+                answer = parse(catalog, "calculate_video_edit", arguments)
+                self.assertEqual(answer, {"action": "comparison.calculate", "input": {"parameters": {"cut": 400}},
+                                          "source": source})
+                with self.assertRaises(client.OutputError):
+                    parse(catalog, "calculate_video_edit", {"source": {}})
+            else:
+                arguments = {"edit": {"id": "new"}}
+                answer = parse(catalog, "prepare_video_candidate", arguments)
+                self.assertEqual(answer, {"action": "comparison.prepare_candidate", "input": arguments})
+            messages = client.chat_messages("按状态试算。", {}, schema, [(answer, '{"status":"succeeded"}')], catalog, None)
+            expected_name = "calculate_video_edit" if transform else "prepare_video_candidate"
+            self.assertEqual(messages[-2]["tool_calls"][0]["function"], {"name": expected_name, "arguments": arguments})
+            self.assertEqual(messages[-1]["content"], '{"status":"succeeded"}')
+
     def test_local_client_recovers_malformed_native_call_through_stdio(self):
         spec = importlib.util.spec_from_file_location("mlx_comparison", ROOT / "tools/mlx-comparison-client.py")
         client = importlib.util.module_from_spec(spec)
