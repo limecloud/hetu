@@ -365,7 +365,13 @@ test(
       node: "undefined",
       author: "undefined",
     });
-    await panel.getByRole("checkbox", { name: /从旧日记开始/ }).check();
+    // 宿主核对批次后在 iframe 上方挂载采纳区，等它出现再操作候选。
+    await expect(page.getByText("采纳到作者正文", { exact: true })).toBeVisible();
+    const candidate = panel.getByRole("checkbox", { name: /从旧日记开始/ });
+    await candidate.focus();
+    await expect(candidate).toBeFocused();
+    await candidate.press("Space");
+    await expect(candidate).toBeChecked();
     const feedbackInput=panel.getByRole("textbox", { name: "补充要求或意见", exact: true });
     await feedbackInput.evaluate(element=>{
       const events:unknown[]=[];(window as any).__fixtureFeedbackInputEvents=events;
