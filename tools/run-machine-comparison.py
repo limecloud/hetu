@@ -34,8 +34,9 @@ PUBLIC_FIELDS = (
     "comparison_kind", "plugin", "object", "capabilities_sha256",
 )
 SYSTEM_PROMPT = (
-    "按用户给出的固定任务准备候选。先将任务的 read_request 原样交给 hetu_call_action 读取状态。"
-    "若任务带 plugin_read_request，按原样读取插件能力。后续只使用工具目录允许的动作。"
+    "按用户给出的固定任务准备候选。若目录提供 comparison.read_state 和 comparison.read_put_edit，"
+    "依次用空 input 执行这两个固定请求。其他任务将 read_request 原样交给 hetu_call_action 读取状态，"
+    "有 plugin_read_request 时按原样读取插件能力。后续只使用工具目录允许的动作。"
     "再发现本次允许的动作与参数，按实际状态准备并验证候选。"
     "可以根据真实工具结果修正。完成后概括结果，让使用者能够审阅。"
 )

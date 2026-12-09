@@ -23,9 +23,21 @@ def encoded(value):
 
 
 COMPARISON_TOOL = "hetu_call_action"
+VIDEO_READ_STATE = "comparison.read_state"
+VIDEO_READ_EDIT_SCHEMA = "comparison.read_put_edit"
+VIDEO_TRIAL = "comparison.calculate"
+VIDEO_PREPARE = "comparison.prepare_candidate"
+
+
+def video_template_actions(actions):
+    aliases = {VIDEO_READ_STATE, VIDEO_READ_EDIT_SCHEMA, VIDEO_PREPARE}
+    if VIDEO_CALCULATE in actions:
+        aliases.add(VIDEO_TRIAL)
+    return aliases
 
 
 def comparison_requests(actions, video):
+    supports_source = VIDEO_CALCULATE in actions
     def reply(message):
         print(encoded(message).decode(), flush=True)
 
@@ -53,21 +65,33 @@ def comparison_requests(actions, video):
                 guidance = ""
                 scope_guidance = "读取状态时，从任务原样复制 work_ref 和 baseline，服务会附上当前作品授权。"
                 video_guidance = (
-                    "原样调用任务中的 plugin_read_request，读取 put_edit 的实际 Schema。"
+                    '先调用 {"action":"comparison.read_state","input":{}}。'
+                    '再调用 {"action":"comparison.read_put_edit","input":{}} 读取实际 Schema。'
+                    "也可原样调用任务中的 read_request、plugin_read_request。"
                     "目录回包带 put_edit_read_request 时，原样调用以取得完整动作 Schema。"
                 )
-                if VIDEO_CALCULATE in actions:
+                if supports_source:
                     video_guidance += (
-                        "先调用状态回包中的 trial_request。把自行编写的 Rhai 源码填入 input.method.source，"
-                        "从 state.plugin_objects 计算完整的插件 arguments。"
+                        '用 {"action":"comparison.calculate","input":{},"source":"自行编写的 Rhai 源码"} 试算。'
+                        'source 是单独的工具参数，input 可另含 parameters 对象。从 state.plugin_objects 计算完整的插件 arguments。'
+                        '成功后调用 {"action":"comparison.prepare_candidate","input":{}}。'
+                        "使用完整请求时，把自行编写的 Rhai 源码填入 input.method.source，调用 trial_request。"
                         "试算成功后，原样调用计算回包中的 candidate_request 准备候选。"
                     )
                 else:
                     video_guidance += (
+                        "用 comparison.prepare_candidate 提交自己编写的 input.edit 对象。"
                         "调用插件能力回包中的 candidate_request，保留固定字段，"
                         "按当前 Schema 填写 input.arguments.edit 对象。"
                     )
                 video_guidance += "操作键由服务提供。"
+            properties = {"action": {"type": "string", "enum": sorted(
+                              actions | video_template_actions(actions) if video else actions)},
+                          "input": {"type": "object"},
+                          "view": {"type": "object", "description":
+                                   "原结果投影，使用 result_path、offset、limit、max_bytes 或 expected_result_sha256。"}}
+            if supports_source:
+                properties["source"] = {"type": "string", "description": "comparison.calculate 的完整 Rhai 源码。"}
             response["result"] = {"tools": [{
                 "name": COMPARISON_TOOL,
                 "description": (
@@ -81,10 +105,7 @@ def comparison_requests(actions, video):
                     + video_guidance
                 ),
                 "inputSchema": {"type": "object", "additionalProperties": False,
-                                "properties": {"action": {"enum": sorted(actions)},
-                                               "input": {"type": "object"},
-                                               "view": {"type": "object", "description":
-                                                        "原结果投影，使用 result_path、offset、limit、max_bytes 或 expected_result_sha256。"}},
+                                "properties": properties,
                                 "required": ["action", "input"]},
                 "annotations": {"readOnlyHint": not video},
             }]}
@@ -92,8 +113,10 @@ def comparison_requests(actions, video):
             arguments = params.get("arguments") if isinstance(params, dict) else None
             if (isinstance(arguments, dict) and params.get("name") == COMPARISON_TOOL
                     and isinstance(arguments.get("action"), str) and isinstance(arguments.get("input"), dict)
-                    and ("view" not in arguments or isinstance(arguments["view"], dict))):
-                yield request["id"], {key: arguments[key] for key in ("action", "input", "view") if key in arguments}
+                    and ("view" not in arguments or isinstance(arguments["view"], dict))
+                    and ("source" not in arguments or (supports_source and arguments["action"] == VIDEO_TRIAL
+                                                       and isinstance(arguments["source"], str)))):
+                yield request["id"], {key: arguments[key] for key in ("action", "input", "view", "source") if key in arguments}
                 continue
             response["error"] = {"code": -32602, "message": "Invalid tool call"}
         else:
@@ -137,6 +160,38 @@ def video_candidate_request(fixed, arguments):
         **fixed["plugin"], "capabilities_sha256": fixed["capabilities_sha256"],
         "action": "put_edit", "prepare_work_change": True, "arguments": arguments,
     }}
+
+
+def expand_video_template(command, fixed, path, trial_request, candidate_request):
+    action, value = command["action"], command["input"]
+    if "view" in command:
+        return None, "comparison_template_input_invalid"
+    if "source" in command:
+        if "source" in value:
+            return None, "comparison_template_input_invalid"
+        value = {**value, "source": command["source"]}
+    if action in {VIDEO_READ_STATE, VIDEO_READ_EDIT_SCHEMA} and not value:
+        request = comparison_read_request(fixed, STATE_ACTION if action == VIDEO_READ_STATE else VIDEO_CAPABILITIES)
+        if action == VIDEO_READ_EDIT_SCHEMA:
+            request = {**request, "input": {**request["input"], "action_id": "put_edit"}}
+        return request, None
+    if action == VIDEO_TRIAL and set(value) <= {"source", "parameters"} and isinstance(value.get("source"), str):
+        parameters = value.get("parameters", {})
+        if value["source"].strip() and isinstance(parameters, dict):
+            if trial_request is None:
+                return None, "comparison_template_unavailable"
+            trial_input = trial_request["input"]
+            return {**trial_request, "input": {**trial_input, "parameters": parameters,
+                    "method": {**trial_input["method"], "source": value["source"]}}}, None
+    if action == VIDEO_PREPARE:
+        if (path == "transform" and not value) or (path == "actions" and set(value) == {"edit"}
+                                                   and isinstance(value["edit"], dict)):
+            if candidate_request is None:
+                return None, "comparison_template_unavailable"
+            if path == "transform":
+                return candidate_request, None
+            return video_candidate_request(fixed, {**candidate_request["input"]["arguments"], "edit": value["edit"]}), None
+    return None, "comparison_template_input_invalid"
 
 
 class Process(subprocess.Popen):
@@ -272,6 +327,7 @@ def main():
             report["comparison"]["client_transport"] = "stdio"
             report["comparison"]["complete"] = False
     actions = comparison_actions(args.comparison_path, video)
+    template_actions = video_template_actions(actions) if video and args.comparison_stdio else set()
     evaluation_env = os.environ.copy()
     if video:
         fixture_root = args.comparison_input.resolve().parent
@@ -391,6 +447,14 @@ def main():
                     break
                 print('{"restarted":true}', flush=True)
                 continue
+            template_request = None
+            template_error = None
+            if command["action"] in template_actions:
+                template_request = command
+                expanded, template_error = expand_video_template(command, fixed, args.comparison_path,
+                    trial_request if verified_video_capabilities else None, candidate_request)
+                if expanded is not None:
+                    command = expanded
             action, value = command["action"], command.get("input", {})
             surface = command.get("surface", "mcp")
             at = time.monotonic()
@@ -398,10 +462,22 @@ def main():
             operation_key = None
             refused = comparison_refusal(action, value, surface, fixed, actions, len(report["events"]),
                                           command.get("view")) if fixed is not None else None
+            if template_error and refused == "comparison_tool_unavailable":
+                refused = template_error
             if not refused and video and action == VIDEO_CANDIDATE and report.get("pending_operation"):
                 refused = "hetu.outcome_unknown"
             if refused:
                 result = {"status": "blocked", "error": {"code": refused}}
+                if refused == "comparison_template_input_invalid":
+                    result["error"]["message"] = "请按工具说明提供 input。固定参数由记录器绑定。"
+                if refused == "comparison_template_unavailable":
+                    if action == VIDEO_TRIAL and trial_request is None:
+                        prerequisite = VIDEO_READ_STATE
+                    elif not verified_video_capabilities:
+                        prerequisite = VIDEO_READ_EDIT_SCHEMA
+                    else:
+                        prerequisite = VIDEO_TRIAL if args.comparison_path == "transform" else VIDEO_READ_EDIT_SCHEMA
+                    result["error"]["message"] = f"请先成功执行 {prerequisite}，取得本轮固定请求。"
                 if args.comparison_stdio and refused == "comparison_baseline_mismatch":
                     result["error"]["message"] = "输入与本任务的固定引用不符。请使用给出的只读请求核对。"
                     result["error"]["resolution"] = comparison_read_request(fixed, action)
@@ -465,6 +541,8 @@ def main():
                     sent["arguments"] = {**value["arguments"], "operation_key": operation_key}
                     report["pending_operation"] = {"operation_key": operation_key, "input": value}
                     save()
+                if video and action == VIDEO_CALCULATE:
+                    candidate_request = None
                 arguments = {"action": action, "input": sent}
                 if "view" in command:
                     arguments["view"] = command["view"]
@@ -483,7 +561,8 @@ def main():
                             attach_video_schema_request(result, fixed)
                             if value.get("action_id", "put_edit") == "put_edit":
                                 verified_video_capabilities = data.get("capabilities_sha256") == fixed["capabilities_sha256"]
-                                candidate_request = None
+                                if args.comparison_path == "actions" or not verified_video_capabilities:
+                                    candidate_request = None
                                 if (args.comparison_path == "actions" and verified_video_capabilities
                                         and (template is None or template == video_candidate_request(fixed, {}))):
                                     candidate_request = video_candidate_request(fixed, fixed["object"])
@@ -492,7 +571,8 @@ def main():
                             output = child_object(data, "output")
                             if isinstance(output.get("edit"), dict) and all(output.get(key) == expected
                                     for key, expected in fixed["object"].items()):
-                                data["candidate_request"] = video_candidate_request(fixed, output)
+                                candidate_request = video_candidate_request(fixed, output)
+                                data["candidate_request"] = candidate_request
                 provenance = raw.get("result", {}).get("_meta", {}).get("provenance")
                 if operation_key:
                     plugin_reply = result.get("status") == "succeeded"
@@ -515,6 +595,8 @@ def main():
                      "result_sha256":hashlib.sha256(encoded(result)).hexdigest()}
             if "view" in command:
                 event["view"] = command["view"]
+            if template_request is not None:
+                event["template_request"] = template_request
             if fixed is not None:
                 event.update(forwarded=refused is None, elapsed_since_start_ms=round((time.monotonic()-started)*1000))
             if operation_key:

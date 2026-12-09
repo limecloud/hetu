@@ -25,7 +25,7 @@ class OutputError(ValueError):
         self.category = category
 
 
-def parse_answer(text, tokenizer, tools):
+def parse_answer(text, tokenizer, tools, supports_source=False):
     tool_start = tokenizer.tool_call_start if tools else None
     json_prefixes = ("{", "```json")
     answer_prefixes = (*json_prefixes, tool_start) if tool_start else json_prefixes
@@ -48,25 +48,30 @@ def parse_answer(text, tokenizer, tools):
             raise OutputError("invalid_tool_call", "工具调用无法解析，请按照当前工具模板核对函数和参数") from None
         if not isinstance(request, dict) or request.get("name") != tools[0]["function"]["name"]:
             raise OutputError("unexpected_tool", "工具名与目录不符")
-        return validate_answer(request.get("arguments"))
+        return validate_answer(request.get("arguments"), supports_source)
     if text.startswith("```json\n") and text.endswith("```"):
         text = text[8:-3]
     try:
         answer = json.loads(text)
     except json.JSONDecodeError as error:
         raise OutputError("invalid_response_json", f"响应 JSON 第 {error.lineno} 行第 {error.colno} 列无法解析，请检查该处括号和分隔符") from None
-    return validate_answer(answer)
+    return validate_answer(answer, supports_source)
 
 
-def validate_answer(answer):
+def validate_answer(answer, supports_source):
     if isinstance(answer, dict):
         if set(answer) == {"done"} and isinstance(answer["done"], str):
             return answer
-        if (set(answer) <= {"action", "input", "view"} and isinstance(answer.get("action"), str)
-                and isinstance(answer.get("input"), dict) and isinstance(answer.get("view", {}), dict)):
+        if (set(answer) <= {"action", "input", "view", "source"} and isinstance(answer.get("action"), str)
+                and isinstance(answer.get("input"), dict) and isinstance(answer.get("view", {}), dict)
+                and ("source" not in answer or (supports_source and answer["action"] == "comparison.calculate"
+                                               and isinstance(answer["source"], str)))):
             # 未公布的动作同样交给记录器，保留模型选路失败的证据。
             return answer
-    raise OutputError("invalid_request_shape", "工具参数须包含字符串 action 和对象 input，可选对象 view")
+    description = "工具参数须包含字符串 action 和对象 input，可选对象 view"
+    if supports_source:
+        description += "。comparison.calculate 可在工具顶层提供字符串 source"
+    raise OutputError("invalid_request_shape", description)
 
 
 def recover_read_request(response, tokenizer, tools, expected):
@@ -161,9 +166,16 @@ def run(args):
             native_tools = [{"type": "function", "function": {"name": schema["name"],
                              "description": schema["description"], "parameters": schema["inputSchema"]}}]
         supported_tools = native_tools
+        properties = schema["inputSchema"]["properties"]
+        actions = properties["action"].get("enum", [])
+        supports_source = "source" in properties
+        if "comparison.read_state" in actions:
+            first_read = '首次调用使用 {"action":"comparison.read_state","input":{}}。'
+        else:
+            first_read = "将任务中的 read_request 作为首次工具参数。"
         system = args.system_prompt + (
             '\n每次只发出一个工具调用，完成或无法继续时输出 {"done":"说明"}。'
-            "将任务中的 read_request 作为首次工具参数。首次请求省略 view。"
+            + first_read + "首次请求省略 view。"
         )
         history = []
         retry = None
@@ -175,21 +187,27 @@ def run(args):
             if len(prompt) > 28_000:
                 end_reason = "context_budget"
                 break
-            chunks = list(mlx_lm.stream_generate(model, tokenizer, prompt=prompt, max_tokens=MAX_GENERATION_TOKENS,
-                                                 sampler=make_sampler(temp=0.0)))
+            response_parts = []
+            final_chunk = None
+            for chunk in mlx_lm.stream_generate(model, tokenizer, prompt=prompt, max_tokens=MAX_GENERATION_TOKENS,
+                                                sampler=make_sampler(temp=0.0)):
+                response_parts.append(chunk.text)
+                final_chunk = chunk
+            if final_chunk is None:
+                raise ValueError("本地模型没有返回生成结果。")
             turns += 1
-            response = "".join(chunk.text for chunk in chunks)
-            input_tokens += chunks[-1].prompt_tokens
-            output_tokens += chunks[-1].generation_tokens
+            response = "".join(response_parts)
+            input_tokens += final_chunk.prompt_tokens
+            output_tokens += final_chunk.generation_tokens
             try:
-                answer = parse_answer(response, tokenizer, supported_tools)
+                answer = parse_answer(response, tokenizer, supported_tools, supports_source)
             except OutputError as error:
                 answer = None if called else recover_read_request(response, tokenizer, native_tools, task.get("read_request"))
                 if answer is None:
                     invalid += 1
                     emit({"type": "output_diagnostic", "turn": turns, "category": error.category,
-                          "length_limited": getattr(chunks[-1], "finish_reason", None) == "length"
-                          or chunks[-1].generation_tokens >= MAX_GENERATION_TOKENS})
+                          "length_limited": getattr(final_chunk, "finish_reason", None) == "length"
+                          or final_chunk.generation_tokens >= MAX_GENERATION_TOKENS})
                     if invalid == 3:
                         end_reason = "invalid_output"
                         break
@@ -202,7 +220,7 @@ def run(args):
                         native_tools = []
                         retry += "下一条直接输出一个普通 JSON 对象，顶层写 action 和 input，按需写 view。"
                         if not called:
-                            retry += "首次读取固定状态时，直接输出任务中 read_request 的值。"
+                            retry += first_read
                     retry += '结束时输出 {"done":"说明"}。'
                     continue
                 recovered += 1

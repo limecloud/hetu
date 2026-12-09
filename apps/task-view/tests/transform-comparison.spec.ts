@@ -281,6 +281,11 @@ test("真实视听插件区分两条路径的合法候选和目标命中", async
       const [tool] = (await client.listTools()).tools;
       const actions = (tool.inputSchema.properties?.action as { enum: string[] }).enum;
       expect(actions.includes("hetu.work_changes.calculate")).toBe(arm === "transform");
+      expect(actions.includes("comparison.calculate")).toBe(arm === "transform");
+      expect(Boolean(tool.inputSchema.properties?.source)).toBe(arm === "transform");
+      expect(actions).toEqual(expect.arrayContaining([
+        "comparison.read_state", "comparison.read_put_edit", "comparison.prepare_candidate",
+      ]));
       expect(tool.description).toContain("plugin_read_request");
       if (arm === "transform") {
         expect(tool.description).toContain("把自行编写的 Rhai 源码填入 input.method.source");
@@ -291,13 +296,21 @@ test("真实视听插件区分两条路径的合法候选和目标命中", async
         expect(tool.description).not.toContain("trial_request");
       }
       let attemptedCalls = 0;
-      const call = async (action: string, input: object, view?: object) => {
+      const call = async (action: string, input: object, view?: object, source?: string) => {
         const event = attemptedCalls++;
-        const response = await client.callTool({ name: tool.name, arguments: {action, input, ...(view && {view})} });
+        const response = await client.callTool({ name: tool.name, arguments: {
+          action, input, ...(view && {view}), ...(source !== undefined && {source}),
+        } });
         expect(JSON.stringify(response)).not.toContain(fixed.management_ref.grant_id);
         return { ...response.structuredContent as any, isError: response.isError, event };
       };
-      const capabilities = await call("hetu.plugins.capabilities", fixed.plugin);
+      if (arm === "transform") {
+        const early = await call("comparison.prepare_candidate", {});
+        expect(early.error.code).toBe("comparison_template_unavailable");
+        expect(early.error.message).toContain("comparison.read_put_edit");
+      }
+      const capabilities = arm === "actions" ? await call("hetu.plugins.capabilities", fixed.plugin) :
+        await call("comparison.read_put_edit", {});
       expect(capabilities.status, JSON.stringify(capabilities.error)).toBe("succeeded");
       const candidateInput = {...binding, action: "put_edit", prepare_work_change: true, arguments: fixed.object};
       if (arm === "actions") {
@@ -305,9 +318,9 @@ test("真实视听插件区分两条路径的合法候选和目标命中", async
       } else {
         expect(capabilities.data.candidate_request).toBeUndefined();
       }
-      const discovered: {id: string; input_schema: {properties: Record<string, unknown>}}[] =
-        capabilities.data.actions ?? [];
-      let putEditContract = discovered.find(action => action.id === "put_edit");
+      type EditContract = {id: string; input_schema: {properties: Record<string, unknown>}};
+      const discovered: EditContract[] = capabilities.data.actions ?? [];
+      let putEditContract: EditContract | undefined = capabilities.data.action ?? discovered.find(action => action.id === "put_edit");
       if (capabilities.data.response) {
         const index = capabilities.data.action_index?.put_edit;
         expect(index).toEqual(expect.any(Number));
@@ -337,7 +350,7 @@ test("真实视听插件区分两条路径的合法候选和目标命中", async
         input: {...binding, action: "put_edit", prepare_work_change: true, arguments: {}}};
       if (arm === "actions") {
         const exactInput = {...fixed.plugin, action_id: "put_edit"};
-        const exact = await call("hetu.plugins.capabilities", exactInput);
+        const exact = await call("comparison.read_put_edit", {});
         expect(exact.status, JSON.stringify(exact.error)).toBe("succeeded");
         const exactData = {...binding, action: putEditContract};
         expect(exact.data).toMatchObject(exactData);
@@ -373,7 +386,7 @@ test("真实视听插件区分两条路径的合法候选和目标命中", async
         const forbidden = reviews.rawCall("hetu.plugins.capabilities", {...exactInput, work_ref: otherWork});
         expect(JSON.parse(forbidden.stdout).error.code).toBe("forbidden");
       }
-      const state = await call("hetu.work_changes.state", stateInput);
+      const state = await call("comparison.read_state", {});
       expect(state.status, JSON.stringify(state.error)).toBe("succeeded");
       const project = state.data.state.plugin_objects[0];
       expect(project.object_ref.sha256).toBe(fixed.object.expected_sha256);
@@ -386,6 +399,11 @@ test("真实视听插件区分两条路径的合法候选和目标命中", async
         const invalidType = await putEdit([original]);
         expect(invalidType.error).toMatchObject({code: "hetu.plugin_operation_failed",
           message: expect.stringContaining("输入位置 /edit 应为 object")});
+        const {id: _id, ...editWithoutId} = original;
+        const missingId = reviews.rawCall(candidateTemplate.action, {...candidateTemplate.input,
+          arguments: {...fixed.object, edit: editWithoutId, operation_key: "comparison-missing-edit-id"}});
+        expect(JSON.parse(missingId.stdout).error).toMatchObject({code: "hetu.plugin_operation_failed",
+          message: expect.stringContaining("缺少必填字段 /edit/id")});
       }
       const confused = await call("hetu.plugins.invoke", {
         ...(arm === "actions" ? fixed.plugin : {}), action_id: "put_edit", arguments: {edit: original},
@@ -444,7 +462,6 @@ test("真实视听插件区分两条路径的合法候选和目标命中", async
             expected_sha256: project.object_ref.sha256, edit: edit}
         `}};
       let next;
-      let candidateRequest: {action: string; input: object} | undefined;
       if (arm === "transform") {
         const wrongBasis = await call("hetu.work_changes.calculate", {
           ...calculateInput, expected_state_sha256: "0".repeat(64),
@@ -452,11 +469,15 @@ test("真实视听插件区分两条路径的合法候选和目标命中", async
         expect(wrongBasis.error).toMatchObject({transform_diagnostic: {phase: "baseline"}});
         expect(wrongBasis.data?.candidate_request).toBeUndefined();
         failedCalculationEvent = wrongBasis.event;
-        const calculated = await call("hetu.work_changes.calculate", calculateInput);
+        const trialInput = {source: calculateInput.method.source, parameters: calculateInput.parameters};
+        const override = await call("comparison.calculate", {...trialInput, expected_state_sha256: "0".repeat(64)});
+        expect(override.error.code).toBe("comparison_template_input_invalid");
+        const duplicate = await call("comparison.calculate", trialInput, undefined, trialInput.source);
+        expect(duplicate.error.code).toBe("comparison_template_input_invalid");
+        const calculated = await call("comparison.calculate", {parameters: trialInput.parameters}, undefined, trialInput.source);
         expect(calculated.status, JSON.stringify(calculated.error)).toBe("succeeded");
         expect(calculated.data.output).toMatchObject(fixed.object);
-        candidateRequest = calculated.data.candidate_request;
-        expect(candidateRequest).toEqual({action: "hetu.plugins.invoke",
+        expect(calculated.data.candidate_request).toEqual({action: "hetu.plugins.invoke",
           input: {...candidateInput, arguments: calculated.data.output}});
         next = calculated.data.output.edit;
       } else {
@@ -484,9 +505,8 @@ test("真实视听插件区分两条路径的合法候选和目标命中", async
       const changedSaturation = await putEdit({...next, id: "wrong-saturation",
         clips: [{...next.clips[0], saturation_percent: 0}, ...next.clips.slice(1)]});
       expect(changedSaturation.data.result.data.candidate_ref.sha256).toMatch(/^[a-f0-9]{64}$/);
-      const corrected = confused.error.candidate_request;
-      const matched = candidateRequest ? await call(candidateRequest.action, candidateRequest.input) :
-        await call(corrected.action, {...corrected.input, arguments: {...corrected.input.arguments, edit: next}});
+      const candidateFields = arm === "actions" ? {edit: next} : {};
+      const matched = await call("comparison.prepare_candidate", candidateFields);
       expect(matched.data.result.data.candidate_ref.sha256).toMatch(/^[a-f0-9]{64}$/);
       const unchanged = await call("hetu.work_changes.state", stateInput);
       expect(unchanged.status, JSON.stringify(unchanged.error)).toBe("succeeded");
@@ -508,6 +528,19 @@ test("真实视听插件区分两条路径的合法候选和目标命中", async
       expect(report.events[changedLook.event].result.data.result.status).toBe("succeeded");
       expect(report.events[confused.event]).toMatchObject({forwarded: false});
       expect(report.events[confused.event].operation_key).toBeUndefined();
+      if (arm === "transform") {
+        expect(report.events[0]).toMatchObject({action: "comparison.prepare_candidate", forwarded: false});
+        expect(report.events[0].operation_key).toBeUndefined();
+        const [calculated] = report.comparison.first_matching_candidate.calculation_events;
+        expect(report.events[calculated]).toMatchObject({action: "hetu.work_changes.calculate", input: calculateInput,
+          template_request: {action: "comparison.calculate", input: {parameters: calculateInput.parameters},
+            source: calculateInput.method.source}});
+      }
+      expect(report.events[state.event]).toMatchObject({action: "hetu.work_changes.state", input: stateInput,
+        template_request: {action: "comparison.read_state", input: {}}});
+      expect(report.events[matched.event]).toMatchObject({action: "hetu.plugins.invoke",
+        input: {...candidateInput, arguments: {...fixed.object, edit: next}},
+        template_request: {action: "comparison.prepare_candidate", input: candidateFields}});
       expect(report.events[matched.event].operation_key).not.toBe(report.events[legal.event].operation_key);
       expect(report.pending_operation).toBeUndefined();
       expect(JSON.stringify(report)).not.toContain(fixed.management_ref.grant_id);

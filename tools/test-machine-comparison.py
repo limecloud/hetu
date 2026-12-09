@@ -174,6 +174,20 @@ class ComparisonTests(unittest.TestCase):
         self.assertEqual(client.parse_answer(f"<tool_call>\n{xml}\n \n</tool_call>", tokenizer, tools), arguments)
         with self.assertRaisesRegex(client.OutputError, "工具调用缺少结束标记"):
             client.parse_answer(f"<tool_call>\n{xml}", tokenizer, tools)
+        source = 'let clip = "原画面";\n#{clip: clip}'
+        trial = {"action": "comparison.calculate", "input": {}, "source": source}
+        xml_trial = ("<function=hetu_call_action>\n<parameter=action>\ncomparison.calculate\n</parameter>\n"
+                     "<parameter=input>\n{}\n</parameter>\n"
+                     f"<parameter=source>\n{source}\n</parameter>\n</function>")
+        def parse_xml_trial(body, _):
+            self.assertEqual(body, xml_trial)
+            return {"name": "hetu_call_action", "arguments": trial}
+        tokenizer.tool_parser = parse_xml_trial
+        raw = f"<tool_call>\n{xml_trial}\n</tool_call>"
+        self.assertEqual(client.parse_answer(raw, tokenizer, tools, supports_source=True), trial)
+        self.assertEqual(client.parse_answer(json.dumps(trial), tokenizer, [], supports_source=True), trial)
+        with self.assertRaises(client.OutputError):
+            client.parse_answer(raw, tokenizer, tools)
 
     def test_local_client_recovers_malformed_native_call_through_stdio(self):
         spec = importlib.util.spec_from_file_location("mlx_comparison", ROOT / "tools/mlx-comparison-client.py")

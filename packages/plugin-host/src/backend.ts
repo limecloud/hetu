@@ -249,8 +249,12 @@ export class BackendSupervisor {
       let detail = "";
       if (issue?.keyword === "required") {
         const missing = issue.params.missingProperty;
-        if (typeof missing === "string" && /^[a-zA-Z0-9_-]{1,128}$/.test(missing))
-          detail = `缺少必填字段 ${missing}。`;
+        if (typeof missing === "string" && /^[a-zA-Z0-9_-]{1,128}$/.test(missing)) {
+          const location = `${issue.instancePath}/${missing}`;
+          const field = issue.instancePath && location.length <= 160 && /^\/[a-zA-Z0-9_/-]*$/.test(location)
+            ? location : missing;
+          detail = `缺少必填字段 ${field}。`;
+        }
       } else if (issue?.keyword === "type") {
         const expected = issue.params.type;
         const location = issue.instancePath || "/";
