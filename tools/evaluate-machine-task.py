@@ -189,13 +189,19 @@ def main():
     parser.add_argument("--case", choices=["novel", "drama", "video"], required=True)
     parser.add_argument("--goal", required=True)
     parser.add_argument("--comparison-input", type=Path)
+    parser.add_argument("--comparison-input-sha256")
     parser.add_argument("--comparison-path", choices=COMPARISON_PREVIEW)
     parser.add_argument("--comparison-stdio", action="store_true", help="以 MCP 服务供独立会话执行本次对照")
     parser.add_argument("--model-label", help="调用方提供的模型标签，与供应商回执分别取证")
+    parser.add_argument("--mcp-sha256")
     args = parser.parse_args()
     if bool(args.comparison_input) != bool(args.comparison_path):
         parser.error("对照需要同时指定 --comparison-input 与 --comparison-path")
-    fixed = json.loads(args.comparison_input.read_bytes()) if args.comparison_input else None
+    fixed_bytes = args.comparison_input.read_bytes() if args.comparison_input else None
+    if args.comparison_input_sha256 is not None and (fixed_bytes is None
+            or hashlib.sha256(fixed_bytes).hexdigest() != args.comparison_input_sha256):
+        parser.error("样本字节与原对照计划不符。")
+    fixed = json.loads(fixed_bytes) if fixed_bytes is not None else None
     video = isinstance(fixed, dict) and fixed.get("comparison_kind") == "video_cut"
     if args.comparison_input and (
         not isinstance(fixed, dict) or not isinstance(fixed.get("work_ref"), dict)
@@ -411,7 +417,9 @@ def main():
             else:
                 fresh = mcp is None
                 if fresh:
-                    binary_sha256=hashlib.sha256(args.mcp.read_bytes()).hexdigest()
+                    binary_sha256 = hashlib.sha256(args.mcp.read_bytes()).hexdigest()
+                    if args.mcp_sha256 is not None and binary_sha256 != args.mcp_sha256:
+                        parser.error("MCP 二进制与原对照计划不符。")
                     mcp = Process([str(args.mcp), "--client", "codex", "--collaboration-dir", str(connection)],
                                   stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, bufsize=0,
                                   env=evaluation_env)

@@ -699,15 +699,22 @@ test("Claude 引用只粘贴到原 PTY 的完整空输入框，重接后仍核�
       border + "\r\n❯ " + text + "\r\n" + border + "\r\n" + footer +
       "\x1b[7;" + (text.length + 3) + "H");
     process.stdin.setRawMode(true);
+    process.stdin.setEncoding("utf8");
     let pasteCount = 0;
-    process.stdin.on("data", data => {
-      const text = data.toString();
+    let pending = "";
+    const inputToken = /^(?:\x1b\[200~[\s\S]*?\x1b\[201~|[tdeb])/;
+    process.stdin.on("data", text => {
       appendFileSync(wire, JSON.stringify(text) + "\n");
-      if (text === "t") draw("", "? for shortcuts", "READY");
-      if (text === "d") draw("draft", "? for shortcuts", "DRAFT");
-      if (text === "e") draw("", "? for shortcuts", "EMPTY");
-      if (text === "b") draw("", "esc to interrupt", "BUSY");
-      if (text.endsWith("\x1b[201~")) process.stdout.write("PASTE-COUNT-" + (++pasteCount));
+      pending += text;
+      for (let match; (match = inputToken.exec(pending));) {
+        const [token] = match;
+        pending = pending.slice(token.length);
+        if (token === "t") draw("", "? for shortcuts", "READY");
+        else if (token === "d") draw("draft", "? for shortcuts", "DRAFT");
+        else if (token === "e") draw("", "? for shortcuts", "EMPTY");
+        else if (token === "b") draw("", "esc to interrupt", "BUSY");
+        else process.stdout.write("PASTE-COUNT-" + (++pasteCount));
+      }
     });
     draw("", "Enter to confirm · Esc to cancel", "TRUST");
 `;

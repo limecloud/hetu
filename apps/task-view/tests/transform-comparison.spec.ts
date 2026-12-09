@@ -447,9 +447,9 @@ test("真实视听插件区分两条路径的合法候选和目标命中", async
       const changedSaturation = await putEdit({...next, id: "wrong-saturation",
         clips: [{...next.clips[0], saturation_percent: 0}, ...next.clips.slice(1)]});
       expect(changedSaturation.data.result.data.candidate_ref.sha256).toMatch(/^[a-f0-9]{64}$/);
+      const corrected = confused.error.candidate_request;
       const matched = candidateRequest ? await call(candidateRequest.action, candidateRequest.input) :
-        await call(capabilities.data.candidate_request.action, {...capabilities.data.candidate_request.input,
-          arguments: {...capabilities.data.candidate_request.input.arguments, edit: next}});
+        await call(corrected.action, {...corrected.input, arguments: {...corrected.input.arguments, edit: next}});
       expect(matched.data.result.data.candidate_ref.sha256).toMatch(/^[a-f0-9]{64}$/);
       const unchanged = await call("hetu.work_changes.state", stateInput);
       expect(unchanged.status, JSON.stringify(unchanged.error)).toBe("succeeded");

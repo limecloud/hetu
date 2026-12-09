@@ -235,14 +235,17 @@ def read_evaluation(path, process_group, wait_for_recorder):
             time.sleep(0.05)
 
 
-def compare_session(args, model, variant, folder, prompt, fixed, expected, lock_fd):
+def compare_session(args, model, variant, folder, prompt, fixed, expected, lock_fd, tool_directory):
     path, domain_method = variant
+    if inspected_sha256(args.case_file) != expected["case_file_sha256"]:
+        raise ValueError("样本字节与原对照计划不符。")
     folder.mkdir(mode=0o700)
-    evaluator = Path(__file__).with_name("evaluate-machine-task.py").resolve()
+    evaluator = tool_directory / "evaluate-machine-task.py"
     evaluator_args = [str(evaluator), "--cli", str(args.cli), "--mcp", str(args.mcp),
                       "--case", fixed["work_ref"]["kind"], "--goal", fixed["goal"],
                       "--collaboration-dir", str(args.collaboration_dir), "--root", str(folder / "mcp"),
                       "--comparison-input", str(args.case_file), "--comparison-path", path,
+                      "--comparison-input-sha256", expected["case_file_sha256"], "--mcp-sha256", expected["mcp_sha256"],
                       "--comparison-stdio", "--model-label", model]
     config = json.dumps({"mcpServers": {SERVER: {"command": sys.executable, "args": evaluator_args}}})
     command = [
@@ -253,7 +256,7 @@ def compare_session(args, model, variant, folder, prompt, fixed, expected, lock_
         "--max-budget-usd", str(args.budget_usd),
     ]
     if args.mlx_python is not None:
-        command = [args.mlx_python, Path(__file__).with_name("mlx-comparison-client.py").resolve(),
+        command = [args.mlx_python, tool_directory / "mlx-comparison-client.py",
                    "--model", model, "--directory", args.local_models / model,
                    "--system-prompt", SYSTEM_PROMPT, "--recorder", json.dumps([sys.executable, *evaluator_args])]
     with tempfile.TemporaryDirectory(prefix="hetu-comparison-client-") as cwd, tempfile.TemporaryFile() as stdout:
@@ -481,7 +484,7 @@ def load_run(folder, identity, fixed, series, *, recover):
     return result, hashlib.sha256(raw).hexdigest()
 
 
-def run_series(args, series, prompts, fixed, lock_fd):
+def run_series(args, series, prompts, fixed, lock_fd, tool_sources):
     series_path = args.root / "series.json"
     variants = tuple(prompts)
     previous = []
@@ -513,11 +516,15 @@ def run_series(args, series, prompts, fixed, lock_fd):
     summarize_series(series, args.model, args.repetitions, variants)
     save(series_path, series)
 
-    for repetition, model, variant, folder in pending:
-        result = compare_session(args, model, variant, folder, prompts[variant], fixed, series, lock_fd)
-        series["runs"].append(series_run(args.root, folder, repetition, result, inspected_sha256(folder / "run.json")))
-        summarize_series(series, args.model, args.repetitions, variants)
-        save(series_path, series)
+    with tempfile.TemporaryDirectory(prefix="hetu-comparison-tools-") as frozen:
+        tool_directory = Path(frozen)
+        for name, contents in tool_sources.items():
+            (tool_directory / name).write_bytes(contents)
+        for repetition, model, variant, folder in pending:
+            result = compare_session(args, model, variant, folder, prompts[variant], fixed, series, lock_fd, tool_directory)
+            series["runs"].append(series_run(args.root, folder, repetition, result, inspected_sha256(folder / "run.json")))
+            summarize_series(series, args.model, args.repetitions, variants)
+            save(series_path, series)
     verified = series["model_comparison_verified"] and series["independent_sessions_verified"]
     return 0 if verified and all(run["eligible"] for run in series["runs"]) else 2
 
@@ -987,6 +994,10 @@ def main():
         }
         method_evidence = {"domain_method_sha256": hashlib.sha256(method_bytes).hexdigest(),
                            "fixed_path": args.fixed_path}
+    tool_sources = {name: Path(__file__).with_name(name).read_bytes()
+                    for name in ("evaluate-machine-task.py", "machine_comparison_results.py")}
+    tool_digests = {name: hashlib.sha256(contents).hexdigest() for name, contents in tool_sources.items()}
+    tool_digests["run-machine-comparison.py"] = inspected_sha256(Path(__file__))
     if args.mlx_python:
         try:
             models_evidence = inspect_local_models(args.local_models, args.model)
@@ -995,10 +1006,12 @@ def main():
                 timeout=15).decode().strip()
         except (OSError, subprocess.SubprocessError, ValueError) as error:
             parser.exit(2, f"无法核对本地模型环境。{error}\n")
+        local_client_name = "mlx-comparison-client.py"
+        tool_sources[local_client_name] = Path(__file__).with_name(local_client_name).read_bytes()
         client = {"model_client": "mlx_local", "client_version": version, "client_effort": "greedy",
                   "client_sha256": inspected_sha256(args.mlx_python), "client_budget_usd_per_run": "0",
                   "local_model_files": models_evidence,
-                  "local_client_sha256": inspected_sha256(Path(__file__).with_name("mlx-comparison-client.py"))}
+                  "local_client_sha256": hashlib.sha256(tool_sources[local_client_name]).hexdigest()}
     else:
         client = {"client_sha256": inspected_sha256(args.claude),
                   "client_version": subprocess.check_output([args.claude, "--version"], timeout=15).decode().strip(),
@@ -1015,8 +1028,7 @@ def main():
                            "variants": [{"path": path, "domain_method": method,
                                          "prompt_sha256": hashlib.sha256(prompts[path, method]).hexdigest()}
                                         for path, method in variants],
-                           "comparison_tools": {name: inspected_sha256(Path(__file__).with_name(name)) for name in
-                                                ("run-machine-comparison.py", "evaluate-machine-task.py", "machine_comparison_results.py")}},
+                           "comparison_tools": tool_digests},
               **method_evidence}
     import fcntl
 
@@ -1029,7 +1041,7 @@ def main():
                 fcntl.flock(lock_fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
             except BlockingIOError:
                 raise ValueError("原系列仍在执行。") from None
-            return run_series(args, series, prompts, fixed, lock_fd)
+            return run_series(args, series, prompts, fixed, lock_fd, tool_sources)
         finally:
             # 客户端继承同一锁。父进程中断后由仍持有它的客户端释放。
             os.close(lock_fd)

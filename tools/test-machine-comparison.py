@@ -48,6 +48,9 @@ def fixture_client(argv):
         assert path == "actions"
         assert "expected_preview_sha256" not in task and "management_ref" not in task
         assert task.get("domain_method", DOMAIN_METHOD) == DOMAIN_METHOD
+    if mode == "change-tools" and path == "actions":
+        source = Path(os.environ["HETU_TEST_COMPARISON_MARKERS"]) / "evaluate-machine-task.py"
+        source.write_text("raise RuntimeError('changed after launch')\n")
     session = uuid4().hex
 
     def emit(value):
@@ -253,11 +256,30 @@ class ComparisonTests(unittest.TestCase):
             requests = "".join(json.dumps({"jsonrpc": "2.0", "id": index, **request}) + "\n"
                                for index, request in enumerate(messages, start=1))
             root = directory / "record"
-            process = subprocess.run(
-                [sys.executable, ROOT / "tools/evaluate-machine-task.py",
-                 "--cli", ROOT / "target/debug/hetu", "--mcp", ROOT / "target/debug/hetu-mcp",
-                 "--collaboration-dir", connection, "--root", root, "--case", "novel", "--goal", fixed["goal"],
-                 "--comparison-input", case, "--comparison-path", "actions", "--comparison-stdio"],
+            mcp = ROOT / "target/debug/hetu-mcp"
+            command = [sys.executable, ROOT / "tools/evaluate-machine-task.py",
+                       "--cli", ROOT / "target/debug/hetu", "--mcp", mcp,
+                       "--collaboration-dir", connection, "--root", root, "--case", "novel", "--goal", fixed["goal"],
+                       "--comparison-input", case, "--comparison-path", "actions", "--comparison-stdio"]
+            case_digest = hashlib.sha256(case.read_bytes()).hexdigest()
+            with mcp.open("rb") as binary:
+                mcp_digest = hashlib.file_digest(binary, "sha256").hexdigest()
+            wrong_binary = subprocess.run([*command, "--mcp-sha256", "0" * 64], input=requests,
+                                          text=True, capture_output=True, timeout=15)
+            self.assertEqual(wrong_binary.returncode, 2)
+            self.assertIn("MCP 二进制与原对照计划不符", wrong_binary.stderr)
+            self.assertEqual(json.loads((root / "evaluation.json").read_bytes())["events"], [])
+            root = directory / "verified"
+            command[command.index("--root") + 1] = root
+            with case.open("ab") as source:
+                source.write(b"\n")
+            changed_input = subprocess.run([*command, "--comparison-input-sha256", case_digest], input=requests,
+                                           text=True, capture_output=True, timeout=15)
+            self.assertEqual(changed_input.returncode, 2)
+            self.assertIn("样本字节与原对照计划不符", changed_input.stderr)
+            self.assertFalse(root.exists())
+            process = subprocess.run([*command, "--mcp-sha256", mcp_digest,
+                                      "--comparison-input-sha256", hashlib.sha256(case.read_bytes()).hexdigest()],
                 input=requests, text=True, capture_output=True, check=True, timeout=30,
             )
             catalog, exact, projected, refused, recovered = (json.loads(line)["result"] for line in process.stdout.splitlines())
@@ -271,6 +293,32 @@ class ComparisonTests(unittest.TestCase):
             self.assertEqual(second["view"], view)
             self.assertFalse(failed["forwarded"])
             self.assertTrue(retried["forwarded"])
+
+    def test_running_series_keeps_the_planned_recorder_when_source_changes(self):
+        with tempfile.TemporaryDirectory(prefix="hetu-fixed-comparison-tools-") as temporary:
+            directory = Path(temporary)
+            for name in ("evaluate-machine-task.py", "run-machine-comparison.py", "machine_comparison_results.py"):
+                (directory / name).write_bytes((RUNNER.parent / name).read_bytes())
+            original = hashlib.sha256((directory / "evaluate-machine-task.py").read_bytes()).hexdigest()
+            connection = directory / "connection"
+            case = directory / "case.json"
+            with case.open("wb") as stream:
+                subprocess.run([ROOT / "target/debug/examples/baseline_fixture", directory / "work", connection,
+                                "--transform-comparison"], stdout=stream, check=True, timeout=30)
+            client = directory / "fixture-client"
+            client.write_text(f"#!/bin/sh\nexec {shlex.quote(sys.executable)} {shlex.quote(str(Path(__file__).resolve()))} fixture-client \"$@\"\n")
+            client.chmod(0o700)
+            root = directory / "series"
+            process = subprocess.run([sys.executable, directory / RUNNER.name, "--claude", client,
+                "--case-file", case, "--collaboration-dir", connection, "--cli", ROOT / "target/debug/hetu",
+                "--mcp", ROOT / "target/debug/hetu-mcp", "--root", root, "--budget-usd", "0.1",
+                "--timeout", "30", "--model", "fixture-new"], capture_output=True, timeout=60,
+                env={**os.environ, "HETU_TEST_COMPARISON_MODE": "change-tools", "HETU_TEST_COMPARISON_MARKERS": temporary})
+            self.assertEqual(process.returncode, 0, process.stderr)
+            result = json.loads((root / "series.json").read_bytes())
+            self.assertEqual(result["run_plan"]["comparison_tools"]["evaluate-machine-task.py"], original)
+            self.assertEqual([row["eligible"] for row in result["runs"]], [True, True])
+            self.assertNotEqual(hashlib.sha256((directory / "evaluate-machine-task.py").read_bytes()).hexdigest(), original)
 
     def test_unknown_plugin_candidate_keeps_original_key_and_blocks_further_writes(self):
         with tempfile.TemporaryDirectory(prefix="hetu-unknown-candidate-") as temporary:
