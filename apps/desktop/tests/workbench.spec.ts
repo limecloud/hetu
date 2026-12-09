@@ -191,7 +191,7 @@ test(
       operation_key: "concurrent-author",
     });
     await page.getByRole("button", { name: "确认此预览", exact: true }).click();
-    await expect(page.locator(".notice[role='status']")).toContainText("写作稿已变化");
+    await expect(page.getByRole("alert").filter({hasText: "写作稿已变化"})).toBeVisible();
     expect(
       (
         await read("hetu.documents.get", {

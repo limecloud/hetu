@@ -188,10 +188,9 @@ test("独立设置分类截图、即时保存、浮层和窗口权限", async ()
         await page.keyboard.press("Escape");
       }
     }
-    await page.getByRole("tab", { name: "通用", exact: true }).click();
-    await page.keyboard.press("ArrowRight");
-    await expect(page.getByRole("tab", { name: "存储空间", exact: true })).toBeFocused();
-    await expect(page.getByRole("tab", { name: "存储空间", exact: true })).toHaveAttribute("aria-selected", "true");
+    await page.getByRole("tab", { name: "通用", exact: true }).press("ArrowRight");
+    await expect(page.getByRole("tab", { name: "通知", exact: true })).toBeFocused();
+    await expect(page.getByRole("tab", { name: "通知", exact: true })).toHaveAttribute("aria-selected", "true");
     await capture("keyboard-focus");
     expect(errors).toEqual([]);
     await page.getByRole("tab", { name: "版本", exact: true }).click();

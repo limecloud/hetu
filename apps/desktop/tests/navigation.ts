@@ -195,9 +195,10 @@ export async function closeSettings(page: Page) {
 export async function openDirectory(page: Page | FrameLocator) {
   const workspace=page.getByRole("main",{name:"AI 工作区",exact:true});
   const navigation=page.getByRole("complementary",{name:"项目导航",exact:true});
+  const navigationToggle=page.getByRole("button",{name:"项目导航",exact:true});
   let toggle=page.getByRole("button",{name:/^(卷章目录|分集目录)$/});
   // 打开作品的回包先于工作面装配，等待所属导航，避免点到创作库的类型筛选。
-  await expect.poll(async()=>await workspace.isVisible()||await navigation.isVisible()||await toggle.isVisible(),{timeout:30000}).toBe(true);
+  await expect.poll(async()=>await workspace.isVisible()||await navigation.isVisible()||await toggle.isVisible()||await navigationToggle.isVisible(),{timeout:30000}).toBe(true);
   const openExecutionDirectory=async()=>{
     if(!await workspace.isVisible())return false;
     const current=page.getByRole("button",{name:"显示当前作品",exact:true}).filter({visible:true});
@@ -209,6 +210,7 @@ export async function openDirectory(page: Page | FrameLocator) {
   await expect(page.locator("main:not([hidden])")).not.toHaveAttribute("aria-busy", "true");
   // 作品入口固定先到资料页；正文目录必须由项目导航明确进入对应工作面。
   if (!(await toggle.isVisible())) {
+    if (!await navigation.isVisible()) await navigationToggle.click();
     const projectLayer = navigation.getByRole("button", { name: "显示项目导航", exact: true });
     if (await projectLayer.isVisible()) await projectLayer.click();
     const reader = navigation.locator('button[data-work-surface="novel.reader"],button[data-work-surface="drama.reader"]').first();

@@ -1,3 +1,9 @@
+.manuscript-workspace:has(> .revision-review-link) {
+  grid-template-rows: auto auto minmax(0, 1fr);
+}
+.manuscript-workspace > .revision-review-link { grid-area: 2 / 1; }
+.manuscript-workspace:has(> .revision-review-link) > .manuscript-stage { grid-area: 3 / 1; }
+
 .revision-review-link:has(> [role="status"]:not(:empty)) {
   display: flex;
   align-items: center;

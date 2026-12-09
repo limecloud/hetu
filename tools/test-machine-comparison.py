@@ -97,9 +97,13 @@ def fixture_client(argv):
             process.wait(timeout=15)
 
     emit({"type": "assistant", "message": {"model": args.model, "content": calls}})
+    generation = {}
+    if mode == "normal" and args.model == "fixture-old":
+        generation = ({"generation_end": "done", "invalid_model_outputs": 0} if calls else
+                      {"generation_end": "invalid_output", "invalid_model_outputs": 3})
     emit({"type": "result", "subtype": "success", "session_id": session, "is_error": False,
           "total_cost_usd": 0.03 if path == "transform" else 0.02,
-          "usage": {"input_tokens": 14 if "domain_method" in task else 10, "output_tokens": 5}})
+          "usage": {"input_tokens": 14 if "domain_method" in task else 10, "output_tokens": 5}, **generation})
     return 0
 
 
@@ -278,6 +282,10 @@ class ComparisonTests(unittest.TestCase):
             self.assertEqual([row["eligible_runs"] for row in summary["cohorts"]], [2, 2, 2, 2])
             self.assertEqual([row["outcomes"] for row in summary["cohorts"]],
                              [{"matching_result": 2}, {"no_tool_call": 2}, {"matching_result": 2}, {"no_matching_result": 2}])
+            self.assertEqual(series["runs"][0]["generation_end"], "done")
+            self.assertEqual(series["runs"][1]["generation_end"], "invalid_output")
+            self.assertEqual(series["runs"][1]["invalid_model_outputs"], 3)
+            self.assertNotIn("generation_end", series["runs"][2])
             within = summary["within_model"][0]
             self.assertEqual(within["left_only_matching"], 2)
             self.assertIsNone(within["median_right_minus_left"]["first_matching_ms"])
@@ -391,6 +399,19 @@ class ComparisonTests(unittest.TestCase):
             outcomes = [row["review_outcome"] for row in json.loads(reviewed.stdout)["runs"]]
             self.assertEqual(outcomes, ["rejected", "no_review_reference", "no_review_reference",
                                        "approved_pending_execution", *["no_review_reference"] * 4])
+            copied_series = normal / "copied-series.json"
+            legacy = deepcopy(original_series)
+            legacy["run_plan"].pop("include_client_generation")
+            for row in legacy["runs"]:
+                for field in runner.CLIENT_GENERATION_FIELDS:
+                    row.pop(field, None)
+            copied_series.write_text(json.dumps(legacy))
+            legacy_reviewed = invoke("review-series", "--series", copied_series, "--review", first_ref)
+            self.assertEqual(legacy_reviewed.returncode, 0, legacy_reviewed.stderr)
+            tampered = deepcopy(original_series)
+            tampered["runs"][1]["invalid_model_outputs"] = 0
+            copied_series.write_text(json.dumps(tampered))
+            self.assertEqual(invoke("review-series", "--series", copied_series, "--review", first_ref).returncode, 2)
             applied = core("hetu.agent_operations.execute", {**executable, "operation_key": "test-execute"})
             reviewed = invoke("review-series", *arguments)
             self.assertEqual(reviewed.returncode, 0, reviewed.stderr)

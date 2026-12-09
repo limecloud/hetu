@@ -127,8 +127,9 @@ test("移动到已有窗格失败恢复原标签，成功后保留双方草稿�
     await tab(second,a.session_id).getByRole("tab").click();await expect(second.locator(".agent-prompt-editor")).toHavePromptText("留在目标窗格的草稿 A");
     expect(identity(await snapshot(r.page,a.session_id))).toEqual(identity(a));
     await dragTab(r.page,tab(second,a.session_id),first);await expect(tab(first,a.session_id)).toHaveCount(1);await expect(first.locator(".agent-prompt-editor")).toHavePromptText("留在目标窗格的草稿 A");
-    await dragTab(r.page,tab(first,a.session_id),tab(second,b.session_id));await expect.poll(()=>second.locator(".execution-tab").evaluateAll(rows=>rows.map(row=>(row as HTMLElement).dataset.sessionId))).toEqual([a.session_id,b.session_id]);
-    await headerMenu(r.page,second,"复制原生会话标识");expect(await r.application.evaluate(({clipboard})=>clipboard.readText())).toBe(a.thread_id);
+    const targetPane=r.page.locator('.execution-pane[data-pane-id="'+target+'"]');
+    await dragTab(r.page,tab(first,a.session_id),tab(targetPane,b.session_id));await expect.poll(()=>targetPane.locator(".execution-tab").evaluateAll(rows=>rows.map(row=>(row as HTMLElement).dataset.sessionId))).toEqual([a.session_id,b.session_id]);
+    await headerMenu(r.page,targetPane,"复制原生会话标识");expect(await r.application.evaluate(({clipboard})=>clipboard.readText())).toBe(a.thread_id);
     const newSessions=(wire:string)=>wire.split("\n").filter(line=>line.includes('"method":"session/new"')).length;
     const after=await readFile(r.wire,"utf8");expect(newSessions(after)).toBe(newSessions(before));expect(after).not.toContain('"method":"session/prompt"');
     await writeFile(info.outputPath("transfer.json"),JSON.stringify({source,target,a:identity(a),b:identity(b),rollback_preserved_both_drafts:true,stale_binding_rejected:true,model_turns:0},null,2));

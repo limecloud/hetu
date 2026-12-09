@@ -39,6 +39,7 @@ SYSTEM_PROMPT = (
 )
 EFFORT = "medium"
 CLIENT_TOKEN_FIELDS = ("input_tokens", "cache_read_input_tokens", "cache_creation_input_tokens", "output_tokens")
+CLIENT_GENERATION_FIELDS = ("generation_end", "invalid_model_outputs")
 
 
 class CoreError(ValueError):
@@ -114,7 +115,7 @@ def read_client_stream(stream):
             "session_id", "subtype", "is_error", "num_turns", "duration_api_ms",
             "total_cost_usd", "usage", "modelUsage",
         )},
-        **({key: result[key] for key in ("generation_end", "invalid_model_outputs") if key in result}),
+        **{key: result[key] for key in CLIENT_GENERATION_FIELDS if key in result},
         "session_verified": isinstance(session_id, str) and bool(session_id) and session_id == result.get("session_id"),
     }
 
@@ -328,7 +329,7 @@ def finish_run(checkpoint, report_bytes, report, fixed, expected):
             "author_decision": None}
 
 
-def series_run(root, folder, repetition, result, report_sha256=None):
+def series_run(root, folder, repetition, result, report_sha256=None, *, include_client_generation=True):
     client = result["client"]
     receipt = client["client_result"]
     comparison = result["comparison"] or {}
@@ -347,6 +348,8 @@ def series_run(root, folder, repetition, result, report_sha256=None):
             "first_matching_ms": timing["elapsed_ms"] if timing else None,
             "tool_call_count": client["tool_call_count"], "client_cost_usd": receipt["total_cost_usd"],
             "client_tokens": tokens}
+    if include_client_generation:
+        row.update({key: client[key] for key in CLIENT_GENERATION_FIELDS if key in client})
     if report_sha256 is not None:
         row["report_sha256"] = report_sha256
     if "domain_method" in result:
@@ -803,6 +806,7 @@ def review_series(args):
     if inspected_sha256(args.case_file) != series["case_file_sha256"]:
         raise ValueError("系列与固定样本文件不符。")
     root = args.series.parent
+    include_client_generation = series.get("run_plan", {}).get("include_client_generation", False)
     by_digest = {}
     rows = []
     for run in series["runs"]:
@@ -812,7 +816,8 @@ def review_series(args):
         report_bytes = report_path.read_bytes()
         result = json.loads(report_bytes)
         digest = hashlib.sha256(report_bytes).hexdigest() if "report_sha256" in run else None
-        if run != series_run(root, report_path.parent, run["repetition"], result, digest):
+        if run != series_run(root, report_path.parent, run["repetition"], result, digest,
+                             include_client_generation=include_client_generation):
             raise ValueError("系列中的运行摘要与原运行报告不符。")
         row = {**run, "review_outcome": "no_review_reference", "latest_review_outcome": "no_review_reference",
                "review": None}
@@ -985,6 +990,7 @@ def main():
               **client,
               "planned_runs": len(args.model) * args.repetitions * len(variants), "runs": [],
               "run_plan": {"models": args.model, "repetitions": args.repetitions, "timeout_seconds": args.timeout,
+                           "include_client_generation": True,
                            "connection_sha256": hashlib.sha256(os.fsencode(args.collaboration_dir)).hexdigest(),
                            "variants": [{"path": path, "domain_method": method,
                                          "prompt_sha256": hashlib.sha256(prompts[path, method]).hexdigest()}
