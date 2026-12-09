@@ -6,6 +6,8 @@ import "./surface-pages.css";
 import {ManuscriptReading, ManuscriptComparison} from "@hetu/workbench-ui";
 import {usePreferences} from "./preferences.tsx";
 
+const longVersionLength = 128 * 1024;
+
 export function Versions({ work, notify, ai }: SurfaceContext) {
   const preferences = usePreferences();
   const kind = work.kind === "drama" ? "screenplay" : "novel";
@@ -65,7 +67,18 @@ export function Versions({ work, notify, ai }: SurfaceContext) {
         {view.is_current && view.approval_state !== "executed" && <button disabled={busy || journal?.status === "pending"} onClick={() => void run(async () => { setPreview(await desktop.versions("prepare", { snapshot_id: view.snapshot.snapshot_id, snapshot_sha256: view.snapshot_sha256 })); })}>审阅完整快照差异</button>}
         <button disabled={busy} onClick={() => void run(async () => { if(desktop.agentSessionHost) await requestAgent("work.versions",{snapshot_id:view.snapshot.snapshot_id});else await desktop.versions("continue", { snapshot_id: view.snapshot.snapshot_id, snapshot_sha256: view.snapshot_sha256 }); notify(desktop.agentSessionHost ? "已放入当前会话草稿，请核对后发送。" : "已复制固定版本的接续提示词。"); })}>让 AI 接续此版本</button>
         {preview && <section aria-label="版本批准预览"><h3>批准前核对</h3>
-          {preview.diffs.map((item: any) => <details key={item.path} open><summary>{item.path}</summary><ManuscriptComparison before={item.before ?? ""} after={item.after ?? ""} beforeLabel="已保存版本" afterLabel="本次文稿" format={format(item.path)} kind={kind} preferences={preferences}/></details>)}
+          {preview.diffs.map((item: any) => {
+            const before = item.before ?? "", after = item.after ?? "";
+            const long = before.length + after.length > longVersionLength;
+            return <details key={item.path} open><summary>{item.path}</summary>
+              {long ? <>
+                <h4>已保存版本</h4>
+                <pre className="version-history-plain" tabIndex={0} aria-label="已保存版本">{before || "此处无内容"}</pre>
+                <h4>本次文稿</h4>
+                <pre className="version-history-plain" tabIndex={0} aria-label="本次文稿">{after || "此处无内容"}</pre>
+              </> : <ManuscriptComparison before={before} after={after} beforeLabel="已保存版本" afterLabel="本次文稿" format={format(item.path)} kind={kind} preferences={preferences}/>}
+            </details>;
+          })}
           <button disabled={busy || journal?.status === "pending"} onClick={() => void run(async () => { await desktop.versions("commit", { token: preview.token }); setPreview(undefined); await open(view.snapshot.snapshot_id); await refresh(); notify("已批准此文稿版本，由 Agent 执行提交。"); })}>确认批准此快照</button>
           <button disabled={busy} onClick={() => setPreview(undefined)}>关闭预览</button>
         </section>}
@@ -76,7 +89,7 @@ export function Versions({ work, notify, ai }: SurfaceContext) {
         {historyCursor && <button disabled={busy} onClick={() => void run(async () => { const page = await desktop.versions("history", { cursor: historyCursor }); setHistory([...history, ...page.commits]); setHistoryCursor(page.next_cursor ?? undefined); })}>更多版本</button>}
         {version && <section aria-label="固定历史文稿"><h3>{version.message}</h3><p>历史只读。需要接续此稿时，让 AI 准备参考稿，再比较采纳。</p><button onClick={() => ai({ git_commit_id: version.commit_id, ...(historical ? { git_path: historical.path } : {}) })}>让 AI 接续此历史稿</button>
           <ul>{version.files?.filter((item: any) => /\.(md|fountain)$/.test(item.path)).map((item: any, i: number) => <li key={item.path}><button disabled={busy} onClick={() => void run(async () => { setHistorical(await desktop.versions("version", { commit_id: version.commit_id, path: item.path })); })}>{item.title} 文稿 {i + 1}</button></li>)}</ul>
-          {historical && <article aria-label="历史正文">{historical.content.length > 128 * 1024
+          {historical && <article aria-label="历史正文">{historical.content.length > longVersionLength
             ? <pre className="version-history-plain">{historical.content}</pre>
             : <ManuscriptReading text={historical.content} label="历史正文" format={format(historical.path)} kind={kind} preferences={preferences}/>}
             {historical.next_offset_bytes != null && <button disabled={busy} onClick={() => void run(async () => {

@@ -1,4 +1,4 @@
-import {readFileSync,appendFileSync,watchFile,unwatchFile,writeFileSync,existsSync} from "node:fs";
+import {readFileSync,appendFileSync,writeFileSync,existsSync} from "node:fs";
 import readline from "node:readline";
 import http from "node:http";
 import path from "node:path";
@@ -268,7 +268,8 @@ function receive(message,send){
  }
  else reply({});
 }
-watchFile(control,{interval:10},()=>{
+// 验收用控制文件以原子替换写入，按内容检测，避免依赖虚拟文件系统的修改时间。
+setInterval(()=>{
  let text;try{text=readFileSync(control,"utf8");}catch{return;}if(text===previous)return;previous=text;
  let state;try{state=JSON.parse(text);}catch{return;}
  if(state.action_thread_id&&state.action_thread_id!==thread)return;
@@ -309,8 +310,7 @@ watchFile(control,{interval:10},()=>{
   saveTurns();
   notify("turn/completed",{turn:{id:turn.id,status:turn.status,...(turn.error?{error:turn.error}:{})}});
  }
-});
-process.on("exit",()=>unwatchFile(control));
+},10).unref();
 if(args.includes("--listen")){
  const server=http.createServer(),sockets=new WebSocketServer({server});server.listen(args[args.indexOf("--listen")+1].slice(7));
  sockets.on("connection",socket=>{const send=value=>socket.send(JSON.stringify(value));peers.add(send);socket.on("message",raw=>receive(JSON.parse(raw),send));socket.on("close",()=>peers.delete(send));});

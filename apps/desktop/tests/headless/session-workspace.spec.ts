@@ -331,9 +331,12 @@ test.describe("新版模型选项",()=>{
     for(const width of [1200,360]){
       await page.setViewportSize({width,height:700});
       await expect(slider).toBeVisible();
-      const track=await slider.boundingBox(),speed=await fast.boundingBox();
-      expect(speed!.x).toBeGreaterThan(track!.x+track!.width-1);
-      expect(Math.abs(speed!.y+speed!.height/2-track!.y-track!.height/2)).toBeLessThan(2);
+      await expect.poll(() => picker.evaluate(element => {
+        const track = element.querySelector('[role="slider"]')?.getBoundingClientRect();
+        const speed = [...element.querySelectorAll("button")].find(button => button.textContent?.trim() === "Fast")?.getBoundingClientRect();
+        return !!track && !!speed && speed.x > track.right - 1 &&
+          Math.abs(speed.y + speed.height / 2 - track.y - track.height / 2) < 2;
+      })).toBe(true);
     }
     const track=(await slider.boundingBox())!;
     await page.mouse.move(track.x+11,track.y+track.height/2);

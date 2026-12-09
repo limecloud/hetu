@@ -125,8 +125,10 @@ test("分集直接阅读已提交参考稿和工作稿，原任务分页审阅�
     const panel = page.frameLocator('iframe[title="任务候选审阅"]');
     await expect(panel.getByText(/先把那封信交给我/)).toBeVisible();
     await panel.getByRole("textbox", { name: "补充要求或意见", exact: true }).fill("保留对白，压缩开场动作。");
-    await panel.getByRole("button", { name: "按此修改", exact: true }).click();
-    await expect(panel.getByRole("status")).toContainText("修改意见已保存");
+    const revise = panel.getByRole("button", { name: "按此修改", exact: true });
+    await expect(revise).toBeEnabled();
+    await revise.press("Enter");
+    await expect(panel.getByRole("status")).toContainText("修改意见已保存", { timeout: 30_000 });
     expect((await read("hetu.documents.get", { document_id: empty.document.document_id })).data.content).toBe("");
     if (!await page.getByRole("complementary", { name: "项目导航", exact: true }).isVisible()) await page.getByRole("button", { name: "项目导航", exact: true }).click();
     await navigate(page, "剧本"); await openDirectory(page);

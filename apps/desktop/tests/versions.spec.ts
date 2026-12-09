@@ -8,7 +8,7 @@ import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
 import { PluginPackage } from "../../../packages/plugin-host/src/package.ts";
 import { VersionReview } from "../src/main/versions.ts";
 import { RecoveryStore } from "../src/main/recovery.ts";
-import { navigate, captureAgentDraft, closeApplication } from "./navigation.ts";
+import { navigate, captureAgentDraft, closeApplication, observeApplicationShutdown } from "./navigation.ts";
 
 const root = path.resolve(import.meta.dirname, "../../..");
 function data(result: any) {
@@ -85,6 +85,7 @@ test("CLI准备独立文稿快照、Electron审阅批准、无窗口提交及真
       ...(!executable ? { HETU_APP_SERVER: binary("hetu-app-server"), HETU_PLUGIN_NODE: process.execPath } : {}),
     } });
     if (executable) machine = path.join(await app.evaluate(() => process.resourcesPath), "bin");
+    await observeApplicationShutdown(app, info.outputPath("version-shutdown-" + app.process().pid + ".jsonl"));
     await app.evaluate(({ dialog }, directory) => {
       dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [directory] });
       dialog.showMessageBox = async () => ({ response: 1, checkboxChecked: false });
@@ -125,8 +126,13 @@ test("CLI准备独立文稿快照、Electron审阅批准、无窗口提交及真
     const id = prepared.snapshot.snapshot_id;
     await navigate(page!, "文稿版本");
     await page!.getByRole("region", { name: "已准备快照", exact: true }).getByRole("button", { name: "雾港开篇定点", exact: true }).click();
-    await page!.getByRole("button", { name: "审阅完整快照差异", exact: true }).click();
-    const preview = page!.getByRole("region", { name: "版本批准预览", exact: true });
+    const versions = page!.getByRole("region", { name: "文稿版本", exact: true });
+    const review = versions.getByRole("button", { name: "审阅完整快照差异", exact: true });
+    const preview = versions.getByRole("region", { name: "版本批准预览", exact: true });
+    await expect(review).toBeEnabled();
+    await review.press("Enter");
+    await expect(preview.or(versions.getByRole("alert")).first()).toBeVisible({ timeout: 30_000 });
+    expect(await versions.getByRole("alert").allTextContents()).toEqual([]);
     await expect(preview).toContainText("灯塔在黎明前亮起", { timeout: 30_000 });
     await expect(preview).toContainText("分页长文结束。");
     await page!.getByRole("button", { name: "确认批准此快照", exact: true }).click();
@@ -171,5 +177,9 @@ test("CLI准备独立文稿快照、Electron审阅批准、无窗口提交及真
     const current = data(await page!.evaluate((doc) => (window as any).hetuDesktop.read("hetu.documents.get", { document_id: doc }), context.document.document_id));
     expect(current.content).toContain("灯塔在黎明前亮起");
     await page!.screenshot({ path: info.outputPath("electron-versions.png") });
+  } catch (error) {
+    await writeFile(info.outputPath("version-error.txt"), String(error));
+    if (page) await page.screenshot({ path: info.outputPath("version-error.png"), timeout: 5000 }).catch(() => {});
+    throw error;
   } finally { await client?.close(); if (app) await closeApplication(app, "app", true); }
 });
