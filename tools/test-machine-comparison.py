@@ -649,13 +649,13 @@ class ComparisonTests(unittest.TestCase):
                 "result": result, "result_sha256": runner.result_sha256(result)})
         comparison = {key: fixed[key] for key in ("comparison_kind", "work_ref", "plugin", "baseline", "surface", "call_limit")}
         comparison.update(complete=True, client_transport="stdio", input_sha256="input", model_label="fixture",
-                          path="transform", latency_origin="client_launch",
+                          path="actions", latency_origin="client_launch",
                           goal_sha256=hashlib.sha256(fixed["goal"].encode()).hexdigest())
-        comparison.update(runner.summarize_fixed_comparison(events, fixed, "transform"))
+        comparison.update(runner.summarize_fixed_comparison(events, fixed, "actions"))
         report = {"comparison": comparison, "events": events, "mcp_processes": [{"binary_sha256": "mcp", "exit_code": 0}]}
 
         def verified(value):
-            return runner.verified_evaluation(value, {"tool_call_count": 3}, "fixture", "transform", fixed, binaries)
+            return runner.verified_evaluation(value, {"tool_call_count": 3}, "fixture", "actions", fixed, binaries)
 
         self.assertTrue(verified(report))
         self.assertEqual(comparison["first_legal_candidate"]["event"], 0)
@@ -664,7 +664,7 @@ class ComparisonTests(unittest.TestCase):
             with self.subTest(unexpected_filter_range=field):
                 ranged = deepcopy(events)
                 ranged[1]["input"]["arguments"]["edit"]["clips"][0][field] = {"start_tick": 2, "end_tick": 9}
-                self.assertIsNone(runner.summarize_fixed_comparison(ranged, fixed, "transform")["first_matching_candidate"])
+                self.assertIsNone(runner.summarize_fixed_comparison(ranged, fixed, "actions")["first_matching_candidate"])
         for index in (0, 2):
             with self.subTest(claimed_match=index):
                 edited = deepcopy(report)
@@ -686,6 +686,19 @@ class ComparisonTests(unittest.TestCase):
         result["data"]["invocation"]["operation_key"] = "other-run"
         wrong_receipt["events"][2]["result_sha256"] = runner.result_sha256(result)
         self.assertFalse(verified(wrong_receipt))
+
+        # 直接调用插件可能得到目标剪法，但需要原计算才能计入临时转换组。
+        transform = runner.summarize_fixed_comparison(events, fixed, "transform")
+        self.assertEqual(transform["first_legal_candidate"]["event"], 0)
+        self.assertIsNone(transform["first_matching_candidate"])
+        calculation = {"action": "hetu.work_changes.calculate", "forwarded": True,
+                       "result": {"status": "succeeded", "data": {
+            "output": events[1]["input"]["arguments"], "execution": {"result_sha256": "calculation"},
+        }}}
+        self.assertIsNone(runner.summarize_fixed_comparison([*events, calculation], fixed, "transform")
+                          ["first_matching_candidate"])
+        matching = runner.summarize_fixed_comparison([calculation, *events], fixed, "transform")["first_matching_candidate"]
+        self.assertEqual((matching["event"], matching["calculation_events"]), (2, [0]))
 
     def test_missing_repetitions_duplicate_sessions_and_model_alias(self):
         runner = load_runner()

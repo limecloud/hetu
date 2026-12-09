@@ -92,7 +92,7 @@ def child_object(parent, key):
     return value if isinstance(value, dict) else {}
 
 
-def summarize_video_comparison(events, fixed):
+def summarize_video_comparison(events, fixed, path):
     expected_timeline = video_timeline(fixed["expected_timeline"])
     valid = []
     diagnostics = []
@@ -107,7 +107,7 @@ def summarize_video_comparison(events, fixed):
                 phase = "dispatch" if not event["forwarded"] else "plugin" if plugin_result else "mcp"
             diagnostics.append({"event": number, "action": event["action"], "code": error.get("code"),
                                 "phase": phase})
-        if event["action"] == VIDEO_CALCULATE and result.get("status") == "succeeded":
+        if event["action"] == VIDEO_CALCULATE and event["forwarded"] and result.get("status") == "succeeded":
             data = child_object(result, "data")
             if isinstance(data.get("output"), dict) and child_object(data, "execution").get("result_sha256"):
                 calculations.append((number, data["output"]))
@@ -124,7 +124,8 @@ def summarize_video_comparison(events, fixed):
                       "calculation_events": [index for index, output in calculations if output == arguments],
                       "elapsed_ms": event["elapsed_since_start_ms"]})
     return {"first_legal_candidate": valid[0] if valid else None,
-            "first_matching_candidate": next((row for row in valid if row["meets_goal"]), None),
+            "first_matching_candidate": next((row for row in valid if row["meets_goal"]
+                                               and (path != "transform" or row["calculation_events"])), None),
             "attempted_calls": len(events),
             "forwarded_calls": sum(event["forwarded"] for event in events),
             "diagnostics": diagnostics, "provider_cost": None, "author_decision": None}
@@ -132,5 +133,5 @@ def summarize_video_comparison(events, fixed):
 
 def summarize_fixed_comparison(events, fixed, path):
     if fixed.get("comparison_kind") == "video_cut":
-        return summarize_video_comparison(events, fixed)
+        return summarize_video_comparison(events, fixed, path)
     return summarize_comparison(events, COMPARISON_PREVIEW[path], fixed["expected_preview_sha256"])
