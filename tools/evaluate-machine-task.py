@@ -284,6 +284,7 @@ def main():
 
     recording = False
     candidate_request = None
+    trial_request = None
     verified_video_capabilities = False
 
     def reserve_comparison():
@@ -387,17 +388,23 @@ def main():
                 if args.comparison_stdio and refused == "comparison_baseline_mismatch":
                     result["error"]["message"] = "输入与本任务的固定引用不符。请使用给出的只读请求核对。"
                     result["error"]["resolution"] = comparison_read_request(fixed, action)
-                if (video and args.comparison_path == "actions" and action == VIDEO_CANDIDATE
-                        and refused == "comparison_tool_unavailable" and not report.get("pending_operation")
+                if (video and action == VIDEO_CANDIDATE
+                        and refused in {"comparison_tool_unavailable", "comparison_baseline_mismatch"}
+                        and not report.get("pending_operation")
                         and value.get("action", value.get("action_id")) == "put_edit"):
-                    if candidate_request is None:
-                        result["error"]["message"] = "请先核对任务中固定的插件能力。"
-                        result["error"]["resolution"] = comparison_read_request(fixed, VIDEO_CAPABILITIES)
-                    else:
+                    if args.comparison_path == "actions" and candidate_request is not None:
                         result["error"].update({
                             "message": "请使用 candidate_request 的完整结构，在 input.arguments.edit 填写剪辑。",
                             "candidate_request": candidate_request,
                         })
+                    elif args.comparison_path == "actions":
+                        result["error"]["message"] = "请先核对任务中固定的插件能力。"
+                        result["error"]["resolution"] = comparison_read_request(fixed, VIDEO_CAPABILITIES)
+                    else:
+                        result["error"]["message"] = "请按固定状态回包的 trial_request 填写 input.method.source 并试算，再按计算回包准备候选。"
+                        result["error"]["resolution"] = comparison_read_request(fixed)
+                        if trial_request is not None:
+                            result["error"]["trial_request"] = trial_request
                 if refused == "hetu.outcome_unknown":
                     result["error"]["message"] = "本轮候选结果未知，请由验收方沿原键查询插件回执。"
                     result["error"]["operation_key"] = report["pending_operation"]["operation_key"]
@@ -452,6 +459,8 @@ def main():
                         data = child_object(result, "data")
                         if action == STATE_ACTION and (not video or args.comparison_path == "transform"):
                             attach_trial_request(data, VIDEO_CALCULATE if video else COMPARISON_PREVIEW[args.comparison_path])
+                            if video and "trial_request" in data:
+                                trial_request = data["trial_request"]
                         if video and action == VIDEO_CAPABILITIES and "view" not in command:
                             template = data.pop("candidate_request", None)
                             attach_video_schema_request(result, fixed)

@@ -378,11 +378,18 @@ test("真实视听插件区分两条路径的合法候选和目标命中", async
         expect(invalidType.error).toMatchObject({code: "hetu.plugin_operation_failed",
           message: expect.stringContaining("输入位置 /edit 应为 object")});
       }
-      const confused = await call("hetu.plugins.invoke", {...fixed.plugin, action_id: "put_edit", arguments: {edit: original}});
-      expect(confused.error.code).toBe("comparison_tool_unavailable");
+      const confused = await call("hetu.plugins.invoke", {
+        ...(arm === "actions" ? fixed.plugin : {}), action_id: "put_edit", arguments: {edit: original},
+      });
+      expect(confused.error.code).toBe(arm === "actions" ? "comparison_tool_unavailable" : "comparison_baseline_mismatch");
       expect(confused.error.candidate_request).toEqual(arm === "actions" ? capabilities.data.candidate_request : undefined);
-      expect((await putEdit(original, {...fixed.object, expected_revision: 0})).error.code)
-        .toBe("comparison_baseline_mismatch");
+      if (arm === "transform") {
+        expect(confused.error.trial_request).toEqual(state.data.trial_request);
+        expect(confused.error.resolution).toEqual({action: "hetu.work_changes.state", input: stateInput});
+      }
+      const staleObject = await putEdit(original, {...fixed.object, expected_revision: 0});
+      expect(staleObject.error.code).toBe("comparison_baseline_mismatch");
+      expect(staleObject.error.candidate_request).toEqual(arm === "actions" ? capabilities.data.candidate_request : undefined);
       const invalid = await putEdit({...original, id: "bad-duration", duration: 2499});
       expect(invalid.isError).toBe(true);
       expect(invalid.data.result.error.code).toBe("invalid_input");
@@ -397,7 +404,7 @@ test("真实视听插件区分两条路径的合法候选和目标命中", async
       } else {
         expect(state.data.trial_request).toBeUndefined();
       }
-      const calculateInput = {...(state.data.trial_request?.input ?? fixedCalculation),
+      const calculateInput = {...(confused.error.trial_request?.input ?? fixedCalculation),
         parameters: {a_cut_ms: 400, c_cut_ms: 200}, method: {runtime: state.data.runtime, source: `
           fn part(clip, id, start, end) {
             clip.id = id;
