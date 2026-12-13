@@ -24,8 +24,8 @@ test("Orca聊天查找匹配可见内容，流式与历史更新、输入法和�
     expect(await chat.evaluate(() => CSS.highlights.get("hetu-search")?.size)).toBe(60);
     const initial = await status.innerText(); await query.press("Enter"); await expect(status).not.toHaveText(initial); await query.press("Shift+Enter"); await expect(status).toHaveText(initial);
     await query.press(shortcut); expect(await query.evaluate(element => ({from: element.selectionStart, to: element.selectionEnd}))).toEqual({from: 0, to: 4});
-    await query.fill("复制消息"); await expect(status).toHaveText("无结果"); await expect(find.getByRole("button", {name: "下一处匹配", exact: true})).toBeDisabled();
-    await query.fill("草稿关键词🌿"); await expect(status).toHaveText("无结果");
+    await query.fill("复制消息"); await expect(status).toHaveText("当前窗口 无结果"); await expect(find.getByRole("button", {name: "下一处匹配", exact: true})).toBeDisabled();
+    await query.fill("草稿关键词🌿"); await expect(status).toHaveText("当前窗口 无结果");
     await query.dispatchEvent("keydown", {key: "Escape", code: "Escape", isComposing: true, bubbles: true, cancelable: true}); await expect(find).toBeVisible();
     await query.press("Escape"); await expect(find).toHaveCount(0); await expect(input).toBeFocused(); await expect(input).toHavePromptText("草稿关键词🌿 保持原样");
     await input.press(shortcut); await expect(query).toHaveValue("草稿关键词🌿");
@@ -40,9 +40,9 @@ test("Orca聊天查找匹配可见内容，流式与历史更新、输入法和�
     const expand = chat.getByText("展开完整请求", {exact: true}), latest = chat.getByRole("button", {name: /回到最新/});
     await expect.poll(async () => await expand.count() || await latest.count()).toBeTruthy();
     if (!await expand.count()) await latest.click();
-    await query.fill("完整细节唯一词"); await expect(status).toHaveText("无结果");
+    await query.fill("完整细节唯一词"); await expect(status).toHaveText(/无结果$/);
     await chat.getByText("展开完整请求", {exact: true}).click(); await expect(status).toHaveText(/\d+\/200$/);
-    await chat.getByText("展开完整请求", {exact: true}).click(); await expect(status).toHaveText("无结果");
+    await chat.getByText("展开完整请求", {exact: true}).click(); await expect(status).toHaveText(/无结果$/);
     for (const appearance of ["light", "dark"] as const) {
       await r.page.evaluate(async appearance => {const state = await window.hetuDesktop.settings("preferences"); await window.hetuDesktop.settings("update", {expected_revision: state.revision, patch: {appearance}});}, appearance);
       await r.page.setViewportSize({width: 320, height: 800}); await expect(query).toBeVisible(); await expect(find.getByRole("button", {name: "关闭会话查找", exact: true})).toBeVisible();

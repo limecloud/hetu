@@ -7,6 +7,7 @@ import type {WorkRef} from "@hetu/plugin-sdk";
 import type {CodexAccountResetInput, CodexAccountResetResult} from "../shared/codex-account-usage.ts";
 import {RecoveryStore} from "./recovery.ts";
 const immediateMethods=new Set(["stop","interrupt","session_stop","session_interrupt","session_worker_interrupt","session_background_command_stop","takeover"]);
+const botReplyMethods=new Set(["session_approve","session_answer","session_respond"]);
 const botDiscoveryMethods=new Set(["capabilities","providers","templates"]);
 export const externalRequestWrites=(input:Record<string,unknown>)=>typeof input.operation_key==="string"&&!["operation","mcp_login","session_mcp_login"].includes(String(input.method));
 
@@ -62,10 +63,17 @@ export class ExternalExecutionJournal {
   async #before(work:WorkRef|undefined,domain:string,input:Record<string,any>){
     const rows=await this.read(work),digest=createHash("sha256").update(JSON.stringify(input)).digest("hex"),prior=rows.find(row=>row.domain===domain&&row.operation_key===input.operation_key);
     if(prior){if(prior.sha256!==digest)throw Error("原操作键不能更换输入。");return;}
-    if(!immediateMethods.has(input.method)&&rows.some(row=>row.domain===domain&&["pending","unknown"].includes(row.state)))throw Error("原操作结果待核对，请先查询原操作。");
+    const canSettleSend = (row: Record<string, unknown>) => domain === "bots" && botReplyMethods.has(input.method) &&
+      row.method === "session_send" && typeof input.session_id === "string" && row.session_id === input.session_id &&
+      Number.isSafeInteger(input.generation) && row.generation === input.generation;
+    if (!immediateMethods.has(input.method) && rows.some(row =>
+      row.domain === domain && ["pending", "unknown"].includes(row.state) && !canSettleSend(row)))
+      throw Error("原操作结果待核对，请先查询原操作。");
     const kept=rows.filter(row=>["pending","unknown"].includes(row.state)).concat(rows.filter(row=>!["pending","unknown"].includes(row.state)).slice(-8));
     if(kept.length>=32)throw Error("外部操作恢复记录达到预算。");
-    kept.push({domain,operation_key:input.operation_key,sha256:digest,session_id:input.session_id,state:"pending"});await this.#store.write(this.#file(work),kept,64000);
+    kept.push({domain,operation_key:input.operation_key,sha256:digest,session_id:input.session_id,
+      ...(domain === "bots" && input.method === "session_send" ? {method:input.method,generation:input.generation} : {}),
+      state:"pending"});await this.#store.write(this.#file(work),kept,64000);
   }
   after(work:WorkRef|undefined,domain:string,key:string,result:any){return this.#serialize(()=>this.#after(work,domain,key,result));}
   async #after(work:WorkRef|undefined,domain:string,key:string,result:any){

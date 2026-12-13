@@ -1,6 +1,6 @@
 {
   "name": "@limecloud/hetu",
-  "version": "0.18.1",
+  "version": "0.19.0",
   "description": "Hetu Luoshu native CLI and MCP server launcher for external AI agents",
   "type": "module",
   "license": "Apache-2.0",

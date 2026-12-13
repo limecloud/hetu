@@ -42,7 +42,7 @@ readline.createInterface({input:process.stdin}).on('line',line=>{const v=JSON.pa
 
 export const acpForm=acp.replace(/ if\(v\.method==='session\/prompt'\).*\n/,
  ` if(v.method==='session/prompt'){prompt=v.id;return send({id:'form-fixed',method:'elicitation/create',params:{sessionId:'session-fixed',message:'请选择这次审阅的重点。',requestedSchema:{type:'object',additionalProperties:false,required:['direction'],properties:{direction:{type:'string',title:'审阅重点',enum:['language','structure'],enumNames:['语言表达','叙事结构']},includeNotes:{type:'boolean',title:'保留作者意见'}}}}});}\n`)
- .replace("v.id==='permission-fixed'&&v.result","v.id==='form-fixed'&&v.result");
+ .replace("if(v.id==='permission-fixed'&&v.result)","if(v.id==='form-fixed'&&v.result)");
 
 export const acpEffort=acp.replace("models:{availableModels:[{modelId:'test-model',name:'测试模型'}]}","models:{availableModels:[{modelId:'test-model',name:'测试模型'}]},configOptions:[{id:'effort',name:'推理强度',category:'thought_level',type:'select',currentValue:'low',options:[{value:'low',name:'Low'},{value:'high',name:'High'}]}]")
  .replace("if(v.method==='session/set_model')", "if(v.method==='session/set_config_option')return send({id:v.id,result:{configOptions:[{id:'effort',name:'推理强度',category:'thought_level',type:'select',currentValue:v.params.value,options:[{value:'low',name:'Low'},{value:'high',name:'High'}]}]}});\n if(v.method==='session/set_model')");

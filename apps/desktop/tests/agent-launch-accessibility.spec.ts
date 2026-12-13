@@ -50,7 +50,10 @@ test("引擎选择朗读当前值，图标标签、候选导航与Escape焦点�
   await trigger.focus();await trigger.press("Enter");
   const picker=dialog.getByRole("dialog",{name:"选择引擎与模型",exact:true}),search=picker.getByRole("searchbox",{name:"搜索模型",exact:true});await expect(search).toBeFocused();
   const engines=picker.getByRole("tablist",{name:"引擎",exact:true});
-  await expect(engines.getByRole("tab",{name:"Codex",exact:true})).toHaveAttribute("aria-selected","true");await expect(engines.getByRole("tab",{name:"Gemini CLI",exact:true})).toHaveAttribute("data-available","false");
+  const missing=engines.getByRole("tab",{name:"Gemini CLI",exact:true});
+  await expect(engines.getByRole("tab",{name:"Codex",exact:true})).toHaveAttribute("aria-selected","true");
+  await search.fill("");await expect(missing).toHaveCount(0);
+  await search.fill("Gemini");await expect(missing).toHaveAttribute("data-available","false");
   await search.fill("测试模型");await search.press("Home");await expect(search).toBeFocused();expect(await search.evaluate(element=>(element as HTMLInputElement).selectionStart)).toBe(0);
   await search.press("End");await expect(search).toBeFocused();await search.press("ArrowDown");
   const first=picker.getByRole("option",{name:"测试模型1",exact:true});await expect(first).toBeFocused();await first.press("Enter");await expect(first).toHaveAttribute("aria-selected","true");
@@ -58,8 +61,10 @@ test("引擎选择朗读当前值，图标标签、候选导航与Escape焦点�
   if(reader){await reader.read(["引擎","测试模型1","High"]);await reader.restore();}
   await page.screenshot({path:info.outputPath("selected-engine-value.png")});
   await trigger.press("Enter");
-  const codex=engines.getByRole("tab",{name:"Codex",exact:true}),shell=engines.getByRole("tab",{name:"终端",exact:true}),missing=engines.getByRole("tab",{name:"Gemini CLI",exact:true});
+  const codex=engines.getByRole("tab",{name:"Codex",exact:true}),shell=engines.getByRole("tab",{name:"终端",exact:true});
+  await search.fill("Gemini");
   await codex.focus();await codex.press("ArrowRight");await expect(missing).toBeFocused();await missing.press("Home");await expect(shell).toBeFocused();await shell.press("End");await expect(missing).toBeFocused();
+  await search.fill("");await expect(missing).toHaveCount(0);await shell.focus();
   await shell.press("Enter");await expect(shell).toHaveAttribute("aria-selected","true");await expect(picker.getByRole("option",{name:"系统默认 Shell",exact:true})).toBeVisible();
   await codex.click();await expect(codex).toHaveAttribute("aria-selected","true");await expect(search).toBeFocused();await expect(picker.getByRole("option",{name:"测试模型1",exact:true})).toHaveAttribute("aria-selected","true");
   await page.setViewportSize({width:760,height:720});await picker.getByRole("button",{name:/^更多模型/}).click();await expect(picker.getByRole("listbox",{name:"可用模型",exact:true}).getByRole("option")).toHaveCount(8);

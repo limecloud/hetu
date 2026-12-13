@@ -49,7 +49,7 @@ export function BotChatPane({pane,scope,selected,sessions,homeId,ensureHome,init
   onShellOpened(sessionId:string):Promise<void>;
   onSettings():void;onInspector():void;inspector:boolean;navigationVisible:boolean;onNavigation(visible:boolean):void;onClose():void;onSave(patch:Record<string,unknown>):Promise<void>;
 }){
-  const [session,setSession]=useState<any>(),[message,setMessage]=useState(""),[paneWorking,setWorking]=useState(false),[interaction,setInteraction]=useState<any>(),[terminalTools,setTerminalTools]=useState<HTMLDivElement|null>(null),[query,setQuery]=useState("");
+  const [session,setSession]=useState<any>(),[message,setMessage]=useState(""),[paneWorking,setWorking]=useState(false),[selectedInteraction,setInteraction]=useState<{sessionId:string;generation:number;request:any}>(),[terminalTools,setTerminalTools]=useState<HTMLDivElement|null>(null),[query,setQuery]=useState("");
   const working=paneWorking||workspaceBusy;
   const homeFiles=useBotHomeTabs(selected.bot_ref.bot_id,selected.bot_ref.sha256??String(selected.bot_ref.revision),notify,()=>focus(),pane,working);
   const [draftSkills,setDraftSkills]=useState<AgentSkillRef[]>([]);
@@ -119,7 +119,9 @@ export function BotChatPane({pane,scope,selected,sessions,homeId,ensureHome,init
     if(draft.current.id===initial.id&&draft.current.id!==id&&draft.current.version!==initial.version)throw Error("切换期间原草稿已变化，请保存后重新打开聊天。");
     if(draft.current.id!==id){draft.current={id,generation:value.generation,text:saved,skills:value.client==="codex"?value.gui_skill_refs??[]:undefined,attachments:value.gui_attachments??[],version:0,dirty:false};setMessage(saved);setDraftSkills(draft.current.skills??[]);setDraftAttachments(draft.current.attachments??[]);}
     else{draft.current.generation=value.generation;if(!draft.current.dirty&&draft.current.version===initial.version){draft.current.text=saved;draft.current.skills=value.client==="codex"?value.gui_skill_refs??[]:undefined;draft.current.attachments=value.gui_attachments??[];setMessage(saved);setDraftSkills(draft.current.skills??[]);setDraftAttachments(draft.current.attachments??[]);}}
-    setSession(value);setInteraction(undefined);return value;
+    setSession(value);
+    setInteraction(current=>current?.sessionId===id&&current.generation===value.generation?current:undefined);
+    return value;
   };
   const open=async(id:string,connect=true,reveal=true)=>{
     if(reveal&&homeFiles.active)await homeFiles.showSession();
@@ -160,9 +162,10 @@ export function BotChatPane({pane,scope,selected,sessions,homeId,ensureHome,init
   const showRequest=(item:any)=>{
     if(!session)return;
     const sequence=++requestSequence.current;
-    void view.request({method:"session_interaction",session_id:session.session_id,request_id:String(item.id)}).then(value=>{
+    void view.request({method:"session_interaction",session_id:session.session_id,generation:session.generation,request_id:String(item.id)}).then(value=>{
       const current=currentSession.current;
-      if(sequence===requestSequence.current&&current?.session_id===session.session_id&&current?.generation===session.generation)setInteraction(value.request);
+      if(sequence===requestSequence.current&&current?.session_id===session.session_id&&current?.generation===session.generation)
+        setInteraction({sessionId:session.session_id,generation:session.generation,request:value.request});
     }).catch(error=>notify(error.message));
   };
   async function sendQuickPrompt(id: string, prompt: string) {
@@ -321,6 +324,8 @@ export function BotChatPane({pane,scope,selected,sessions,homeId,ensureHome,init
   const terminalStatus = session?.terminal_waiting ? "需要你答复" : session?.conversation_cleared ? "新上下文" :
     botSessionStatus[session?.state] ?? session?.state ?? "";
   const requests=[...(session?.external?.approvals??[]),...(session?.external?.questions??[]),...(session?.external?.elicitations??[]),...(session?.requests??[])];
+  const interaction=selectedInteraction?.sessionId===session?.session_id&&selectedInteraction?.generation===session?.generation&&
+    requests.some(item=>String(item.id)===String(selectedInteraction?.request.id))?selectedInteraction?.request:undefined;
   const chat:SessionSnapshot=session?{...session,messages:session.conversation?.messages??[],tools:session.conversation?.tools??[],requests:[],external:undefined}:{state:"idle",messages:[],updated_at:""};
   const readResults=(current:SessionSnapshot)=>desktop.agentSession("runtime_results",{domain:"bots",session_id:current.session_id,generation:current.generation,bot_ref:session.bot_ref,...(work?{work_ref:work}:{scope:"library"})});
   const pending=<>{session?.conversation?.complete===false&&<p className="agent-chat-progress" role="status">这里显示有界会话记录，完整文字可沿原会话读取。</p>}{requests.map((item:any)=><button className="bot-pending-request" key={item.id} onClick={()=>showRequest(item)}>{item.title??"查看待答请求"}<Icon name="chevron" size={12}/></button>)}<fieldset disabled={working||!canExecute} className="external-bot-interaction">

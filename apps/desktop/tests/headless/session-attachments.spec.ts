@@ -4,7 +4,7 @@ import {appendFile,readFile,readdir,realpath,writeFile} from "node:fs/promises";
 import {createHash} from "node:crypto";
 import path from "node:path";
 import {attachmentPdfPage,convertAttachmentImage,saveAttachmentCopy} from "../../src/main/attachment-file-copy.ts";
-import {execFileSync} from "node:child_process";
+import {attachmentImageFixture} from "../fixtures/attachment-images.ts";
 import {SessionAttachments} from "../../src/main/agent/session-attachments.ts";
 import {AgentSessions} from "../../src/main/agent/session-manager.ts";
 import {acp,claude,pi} from "../fixtures/external-protocol-fixture.ts";
@@ -183,7 +183,7 @@ test("PDF 按页预览及图片文件缩放与原文切换",async({page})=>{
    await chat.getByRole("button",{name:`查看附件 ${name}`}).click();
    return page.getByRole("dialog",{name,exact:true});
   }
-  const dialog=await open("分镜.pdf","application/pdf",execFileSync("magick",["-size","32x20","xc:red","xc:blue","pdf:-"]));
+  const dialog=await open("分镜.pdf","application/pdf",attachmentImageFixture("pdf"));
   const color=()=>dialog.locator("img").evaluate(async(img:HTMLImageElement)=>{
    await img.decode();const ctx=document.createElement("canvas").getContext("2d")!;ctx.drawImage(img,0,0,20,20);return [...ctx.getImageData(10,10,1,1).data];
   });
@@ -208,8 +208,8 @@ test("PDF 按页预览及图片文件缩放与原文切换",async({page})=>{
   await svg.locator("img").evaluate((img:HTMLImageElement)=>img.decode());
   await svg.getByRole("button",{name:"查看原文"}).click();await expect(svg.getByRole("region",{name:"附件正文"})).toContainText("<rect");
   await page.keyboard.press("Escape");
-  for(const format of ["bmp","ico","avif"]){
-   const preview=await open("图."+format,"application/octet-stream",execFileSync("magick",["-size","32x32","xc:red",format+":-"]));
+  for(const format of ["bmp","ico","avif"] as const){
+   const preview=await open("图."+format,"application/octet-stream",attachmentImageFixture(format));
    await preview.locator("img").evaluate((img:HTMLImageElement)=>img.decode());await page.keyboard.press("Escape");
   }
  }finally{await page.close();await host.close();}
@@ -327,8 +327,8 @@ test("HEIC 与多页 TIFF 首图转 JPEG 保留原件",async({page})=>{
   await page.exposeFunction("fixtureConvert",async(ref:unknown,data:number[])=>[...await convertAttachmentImage(ref,new Uint8Array(data))]);
   await page.evaluate(()=>{(window as any).hetuDesktop.convertAttachmentImage=async(ref:unknown,data:Uint8Array)=>new Uint8Array(await (window as any).fixtureConvert(ref,[...data]));});
   const chat=page.locator(".agent-chat:visible");
-  for(const format of ["heic","tiff"]){
-   const buffer=execFileSync("magick",["-size","32x20","xc:red",...(format==="tiff"?["xc:blue"]:[]),format+":-"]),name=`${format}.${format}`;
+  for(const format of ["heic","tiff"] as const){
+   const buffer=attachmentImageFixture(format),name=`${format}.${format}`;
    const ref={attachment_id:"attachment_"+"0".repeat(64),name,byte_length:buffer.length,mime_type:`image/${format}`,sha256:"0".repeat(64)};
    await expect(convertAttachmentImage(ref,buffer)).rejects.toThrow(/摘要/);
    await expect(convertAttachmentImage({...ref,byte_length:png.length,sha256:createHash("sha256").update(png).digest("hex")},png)).rejects.toThrow(/格式/);

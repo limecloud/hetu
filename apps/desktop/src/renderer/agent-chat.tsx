@@ -199,6 +199,7 @@ function AgentChatSurface({quickCommandItems,snapshot,initialDraftScope,queueWhi
  const root=useRef<HTMLDivElement>(null);
  const awaiting=providedAwaiting||!!(snapshot.requests?.length||snapshot.pending_request||snapshot.external?.approvals.length||snapshot.external?.questions?.length||snapshot.external?.elicitations?.length);
  const fork=useAgentFork(snapshot,forkClient,()=>{if(input.current?.text()==="/fork")onDraft("");}),forkable=forkableMessages(snapshot),forkReady=!!forkClient&&!busy&&!awaiting&&!fork.busy&&["ready","idle","stopped"].includes(snapshot.state)&&snapshot.thread_goal?.status!=="active";
+ const forkInProgress=useRef(false);forkInProgress.current=fork.busy;
  const hostCommands=[...codexComposerCommands(snapshot),...(canReadUsage?[{name:"usage",description:"查看 Codex 账号用量"}]:[]),...(forkClient&&snapshot.capabilities?.fork?[{name:"fork",description:"从最新回复分叉"}]:[]),...(snapshot.client==="codex"&&history?[{name:"resume",description:"打开会话历史",argument_hint:"[搜索文字]"}]:[])],modelCommands=hostCommands.filter(command=>["model","effort"].includes(command.name));
  const commandCatalog:ComposerCatalog|undefined=hostCommands.length?{host:true,revision:CODEX_COMMAND_REVISION,commands:hostCommands}:commands??snapshot.external?.command_catalog;
  const modelCommand=async(command:ComposerCommand)=>{
@@ -235,6 +236,11 @@ function AgentChatSurface({quickCommandItems,snapshot,initialDraftScope,queueWhi
   views.delete(key);views.set(key,{count,key:anchor?.dataset.entry,end:entries[end-1]?.key,offset:anchor?anchor.getBoundingClientRect().top-top:0,bottom:bottom.current});
   while(views.size>50)views.delete(views.keys().next().value!);
  };
+ const startFork=(messageId:string)=>{
+  bottom.current=false;
+  saveView();
+  return fork.run(messageId);
+ };
  const saveCurrent=useRef(saveView);saveCurrent.current=saveView;
  useLayoutEffect(()=>{
   const id=railTarget.current,element=scroll.current;if(!id||!element)return;
@@ -252,7 +258,7 @@ function AgentChatSurface({quickCommandItems,snapshot,initialDraftScope,queueWhi
   const view=views.get(key);bottom.current=view?.bottom??true;
   if(view&&!view.bottom){const anchor=[...element.querySelectorAll<HTMLElement>("[data-entry]")].find(node=>node.dataset.entry===view.key);if(anchor)element.scrollTop+=anchor.getBoundingClientRect().top-element.getBoundingClientRect().top-view.offset;}
   else element.scrollTop=element.scrollHeight;
-  return()=>saveCurrent.current();
+  return()=>{if(!forkInProgress.current)saveCurrent.current();};
  },[]);
  useLayoutEffect(()=>{
   const element=scroll.current;if(!element||!element.clientHeight||restoring.current)return;
@@ -288,7 +294,7 @@ function AgentChatSurface({quickCommandItems,snapshot,initialDraftScope,queueWhi
   <div className="agent-chat-transcript">
   <div ref={scroll} data-chat-scroll data-empty={!entries.length} className="codex-messages agent-chat-scroll" role="region" aria-label="会话记录" tabIndex={0} onScroll={()=>{
    const element=scroll.current!;
-   if(restoring.current||!element.clientHeight)return;
+   if(restoring.current||forkInProgress.current||!element.clientHeight)return;
    bottom.current=end===entries.length&&element.scrollHeight-element.scrollTop-element.clientHeight<48;
    if(bottom.current)setNewMessages(false);
    saveView();
@@ -313,7 +319,7 @@ function AgentChatSurface({quickCommandItems,snapshot,initialDraftScope,queueWhi
      {entry.message.context_refs&&<AgentContextList references={entry.message.context_refs}/>}
      {entry.message.delivery==="unknown"&&<div className="agent-chat-delivery" role="status">投递结果待核对，请先核对原线程。{snapshot.client==="claude-code"&&snapshot.external?.status==="ready"&&onRecover&&<button type="button" disabled={busy} onClick={onRecover}>核对投递</button>}</div>}
      {entry.message.delivery==="rejected"&&<p className="agent-chat-delivery" role="alert">{entry.message.error||"消息未被受理，草稿已保留。"}</p>}
-     <header><button onClick={()=>void copy(entry.message.text,notify)}>复制消息</button>{forkClient&&forkable.some(message=>message.id===entry.message.id)&&<button type="button" disabled={!forkReady} onClick={()=>void fork.run(entry.message.id!)}>从此回复分叉</button>}
+     <header><button onClick={()=>void copy(entry.message.text,notify)}>复制消息</button>{forkClient&&forkable.some(message=>message.id===entry.message.id)&&<button type="button" disabled={!forkReady} onClick={()=>void startFork(entry.message.id!)}>从此回复分叉</button>}
       {continueReply&&snapshot.external?.history_revision!==undefined&&entry.message.role==="assistant"&&entry.message.turn_completed&&entry.message.phase==="final_answer"&&entry.message.id&&entry.message.turn_id&&
        <button type="button" disabled={busy||snapshot.state!=="ready"||!!snapshot.queued_drafts?.length} onClick={()=>continueReply({id:entry.message.id!,turn_id:entry.message.turn_id!,history_revision:snapshot.external!.history_revision!})}>从此回复接续</button>}
       {rewind&&snapshot.external?.history_revision!==undefined&&!snapshot.external.capabilities?.rewind&&entry.message.role==="user"&&entry.message.delivery==="accepted"&&entry.message.id&&entry.message.turn_id&&!entry.message.attachments?.length&&
