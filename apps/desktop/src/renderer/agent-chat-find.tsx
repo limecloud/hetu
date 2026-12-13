@@ -7,7 +7,7 @@ import type {withCrewMessages} from "../session-transcript.ts";
 
 type FindView = {open: boolean; query: string};
 const views = new Map<string, FindView>();
-const excluded = "button,input,textarea,select,summary,header,[hidden],[aria-hidden=true],.agent-context-list,[data-chat-find-ignore]";
+const excluded = "button,input,textarea,select,summary,header,details:not([open]),[hidden],[aria-hidden=true],.agent-context-list,[data-chat-find-ignore]";
 
 /** 只搜索已加载的可见内容，Range高亮不改动React持有的文字节点。 */
 function transcriptRanges(root: HTMLElement, query: string): Range[] {

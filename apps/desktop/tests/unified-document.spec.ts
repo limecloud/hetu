@@ -48,6 +48,7 @@ test("文稿在原会话标签直接编辑，切换保留撤销与草稿，关�
   expect((await call("hetu.documents.get",{document_id:original.document.document_id})).content).toContain("关闭时保留的恢复稿。");
   await r.page.getByRole("button",{name:"新建会话",exact:true}).click();await createExecutionChat(r.page,"kilo");
   const input=r.page.getByRole("textbox",{name:"发送给 Agent",exact:true});await input.fill("保留的会话草稿");await input.blur();
+  await expect.poll(async()=>(await r.page.evaluate(()=>window.hetuDesktop.agentSession("get"))).gui_draft).toBe("保留的会话草稿");
   const before=await r.page.evaluate(()=>window.hetuDesktop.agentSession("get")),wire=await readFile(r.wire,"utf8");
   await directory.getByRole("button",{name:"第二章 夜航",exact:true}).click();await expect(editor).toContainText("夜航的原稿。");
   const after=await r.page.evaluate(()=>window.hetuDesktop.agentSession("get"));expect([after.session_id,after.thread_id,after.gui_draft,after.generation,after.messages.length]).toEqual([before.session_id,before.thread_id,before.gui_draft,before.generation,before.messages.length]);expect(await readFile(r.wire,"utf8")).toBe(wire);

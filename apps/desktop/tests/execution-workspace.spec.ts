@@ -93,6 +93,8 @@ test("Orca工作面保持导航、标签、逐项设置和原GUI/PTY，浅暗宽
     await r.page.getByRole("searchbox",{name:"搜索 bots、作品和会话",exact:true}).fill("材料审阅");await r.page.locator(".external-bot-row").click();let bots=r.page.getByRole("region",{name:"Bots",exact:true});
     await expect(bots.getByRole("searchbox",{name:"搜索 bots、作品和会话",exact:true})).toHaveValue("材料审阅");await bots.getByRole("searchbox",{name:"搜索 bots、作品和会话",exact:true}).fill("");
     const botInput=bots.getByRole("textbox",{name:"发送给助手",exact:true});await botInput.fill("核对材料中的人物选择，保留已有意见。");await bots.getByRole("button",{name:"发送",exact:true}).click();await bots.getByRole("region",{name:"会话记录",exact:true}).getByRole("button",{name:"固定工具",exact:true}).click();await bots.getByRole("button",{name:"允许一次",exact:true}).click();await expect(bots.getByText("ACP运行完成🌿",{exact:true})).toBeVisible();
+    const pendingSend=bots.locator(".external-runtime-recovery").getByRole("button",{name:"查询原操作",exact:true});
+    if(await pendingSend.count()){await pendingSend.click();await expect(pendingSend).toHaveCount(0);}
     const botDraft="保留原Bot草稿与会话。 ";await botInput.fill(botDraft);await capture("bot-home-light-reference-viewport");
     await botInput.press(process.platform==="darwin"?"Meta+f":"Control+f");
     const botFind=bots.getByRole("search",{name:"会话查找",exact:true}),botQuery=botFind.getByRole("textbox",{name:"查找会话内容",exact:true});

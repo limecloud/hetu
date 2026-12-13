@@ -98,6 +98,8 @@ test("多引擎GUI保留原问题/表单和草稿，Bots固定配置及窄窗浅
     await bots.getByRole("textbox",{name:"发送给助手",exact:true}).fill("核对隔离会话。");await bots.getByRole("button",{name:"发送",exact:true}).click();
     await bots.getByRole("region",{name:"会话记录",exact:true}).getByRole("button",{name:"固定工具",exact:true}).click();await bots.getByRole("button",{name:"允许一次",exact:true}).click();
     await expect(bots.locator(".agent-chat-message")).toContainText(["核对隔离会话。","ACP运行完成🌿"]);
+    const pendingSend=bots.locator(".external-runtime-recovery").getByRole("button",{name:"查询原操作",exact:true});
+    if(await pendingSend.count()){await pendingSend.click();await expect(pendingSend).toHaveCount(0);}
     const savedDraft="保留下一轮的中文草稿。\n继续核对固定来源。 ";
     await bots.getByRole("textbox",{name:"发送给助手",exact:true}).fill(savedDraft);await closeBot(bots);await expect(bots).toHaveCount(0);
     await openBots(r.page);bots=r.page.getByRole("region",{name:"Bots",exact:true});await expect(bots.getByRole("textbox",{name:"发送给助手",exact:true})).toHavePromptText(savedDraft);
@@ -106,7 +108,7 @@ test("多引擎GUI保留原问题/表单和草稿，Bots固定配置及窄窗浅
       await r.page.setViewportSize({width,height:850});await expect(r.page.locator("html")).toHaveAttribute("data-effective-appearance",appearance);await assertPanelFits(r.page);await r.page.screenshot({path:path.join(evidence,`bots-${appearance}-${width}.png`)});
       metrics.push({kind:"workspace",width,appearance,...await bots.locator('.bot-workspace').evaluate(element=>({background:getComputedStyle(element.querySelector('.bot-main')!).backgroundColor,foreground:getComputedStyle(element).color,columns:getComputedStyle(element).gridTemplateColumns,chat_height:element.querySelector('.agent-chat')!.getBoundingClientRect().height}))});
     }
-    await openBotSettings(bots);await bots.getByRole("switch",{name:"已启用",exact:true}).click();await bots.getByRole("button",{name:"关闭 Bot 详情",exact:true}).click();
+    await openBotSettings(bots);const enabled=bots.getByRole("switch",{name:"已启用",exact:true});await enabled.click();await expect(enabled).toHaveAttribute("aria-checked","false");await bots.getByRole("button",{name:"关闭 Bot 详情",exact:true}).click();
     await bots.getByRole("textbox",{name:"发送给助手",exact:true}).fill("停用后保留草稿。");await expect(bots.getByRole("button",{name:"发送",exact:true})).toBeDisabled();
     if(await bots.getByRole("button",{name:"关闭 Bot 详情",exact:true}).isVisible())await bots.getByRole("button",{name:"关闭 Bot 详情",exact:true}).click();await expect(bots.locator(".bot-inspector")).toHaveCount(0);await bots.getByLabel("聊天操作",{exact:true}).click();await bots.getByRole("button",{name:"停止",exact:true}).click();
     await createBot("终端审阅助手","保留固定角色与模型，使用原生终端继续。","claude-agent-teams","tui");

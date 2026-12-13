@@ -253,6 +253,10 @@ html[data-window-chrome] .settings-titlebar :is(button,a,input,select,summary) {
       }
       &:not([open]) > :not(summary) { interactivity: inert; }
     }
+    .agent-chat-user-request > details[open]::details-content {
+      /* 展开时立即让查找读取正文，继续过渡高度和透明度。 */
+      transition: height 200ms ease-out, opacity 180ms ease-out;
+    }
   }
 }
 .local-settings .author-preview {
