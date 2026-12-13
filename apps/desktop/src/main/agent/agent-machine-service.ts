@@ -366,12 +366,17 @@ export class SessionMachine {
       if(!name.endsWith(".json"))continue;
       const prior=await this.#json(path.join(folder,name),65536);
       if(!["dispatching","unknown"].includes(prior.state)||!(prior.target===target||prior.session_id===input.session_id&&input.session_id))continue;
-      // ACP 可能在本轮完成时才确认输入。原引擎仍会核验具体待答身份和代次。
-      if(prior.method==="send"&&prior.session_id===input.session_id&&["approve","answer","respond"].includes(method))continue;
+      // ACP 可能在本轮完成时才确认输入。答复沿原待答核验，下一轮草稿沿当前代次保存。
+      if(prior.method==="send"&&prior.session_id===input.session_id){
+        if(["approve","answer","respond"].includes(method))continue;
+        if(method==="draft"&&input.expected_bot_context&&Number.isSafeInteger(input.generation)&&
+          prior.generation===input.generation)continue;
+      }
       throw Error("原会话操作仍待核对，未换键派发。");
     }
     const file=path.join(folder,hash(input.operation_key)+".json");
-    const record:any={version:1,method,operation_key:input.operation_key,request_sha256:hash(input),session_id:input.session_id,target,state:"dispatching"};
+    const record:any={version:1,method,operation_key:input.operation_key,request_sha256:hash(input),session_id:input.session_id,target,state:"dispatching",
+      ...(method==="send"&&input.expected_bot_context?{generation:input.generation}:{})};
     if (method === "worker_interrupt") {
       if (!(session instanceof CodexSession) || !input.expected_bot_context || !session.snapshot(false).bot_context)
         throw Error("请从原 Bot 聊天操作子代理。");

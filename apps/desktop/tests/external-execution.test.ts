@@ -1286,15 +1286,18 @@ test("宿主跨工作面的同范围写入等待原回执，其他领域独立�
  await assert.rejects(journal.dispatch(undefined,"bots",write("new"),()=>journal.before(undefined,"bots",write("new"))),/待核对/);assert.equal((await journal.read()).find(row=>row.operation_key==="unknown").state,"unknown");
 });
 
-test("待确认的 Bot 发送只允许同代次的原会话答复", async () => {
+test("待确认的 Bot 发送只允许同代次原会话的答复和草稿", async () => {
  const folder = await mkdtemp(path.join(os.tmpdir(), "hetu-bot-reply-journal-"));
  const journal = new ExternalExecutionJournal(folder);
  const send = { method: "session_send", session_id: "original", generation: 7, operation_key: "send" };
  await journal.before(undefined, "bots", send);
  await journal.after(undefined, "bots", send.operation_key, { status: "unknown" });
  const answer = { ...send, method: "session_approve", operation_key: "answer", approval_id: "permission-fixed" };
- for (const input of [{ ...answer, session_id: "other" }, { ...answer, generation: 8 }, { ...answer, method: "session_draft" }])
+ const draft = { ...send, method: "session_draft", operation_key: "draft", data: "下一轮草稿" };
+ for (const input of [{ ...answer, session_id: "other" }, { ...answer, generation: 8 }, { ...draft, generation: 8 }])
   await assert.rejects(journal.before(undefined, "bots", input), /原操作结果待核对/);
+ await journal.before(undefined, "bots", draft);
+ await journal.after(undefined, "bots", draft.operation_key, { status: "succeeded" });
  await journal.before(undefined, "bots", answer);
  await journal.after(undefined, "bots", answer.operation_key, { status: "succeeded" });
  assert.equal((await journal.read()).find(row => row.operation_key === send.operation_key).state, "unknown");

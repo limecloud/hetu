@@ -158,6 +158,19 @@ export function BotChatPane({pane,scope,selected,sessions,homeId,ensureHome,init
       throw error;
     }
   });
+  const sendDraft=async()=>{
+    try{
+      await flush();
+      const sent={...draft.current};
+      await sessionCall("session_send",{data:sent.text,...(sent.skills!==undefined?{skill_refs:sent.skills}:{}),...(sent.attachments?.length?{attachments:sent.attachments}:{})});
+      if(!(sent.attachments?.length&&session.capabilities?.attachment_images_only)&&draft.current.id===sent.id&&draft.current.version===sent.version){
+        draft.current={...draft.current,text:"",skills:session.client==="codex"?[]:undefined,attachments:[],dirty:false,attempt:undefined};
+        setMessage("");setDraftSkills([]);setDraftAttachments([]);
+      }
+    }catch(error){
+      if(!(error as {outcomeUnknown?:boolean}).outcomeUnknown)notify((error as Error).message);
+    }
+  };
   const requestSequence=useRef(0);
   const showRequest=(item:any)=>{
     if(!session)return;
@@ -328,7 +341,10 @@ export function BotChatPane({pane,scope,selected,sessions,homeId,ensureHome,init
     requests.some(item=>String(item.id)===String(selectedInteraction?.request.id))?selectedInteraction?.request:undefined;
   const chat:SessionSnapshot=session?{...session,messages:session.conversation?.messages??[],tools:session.conversation?.tools??[],requests:[],external:undefined}:{state:"idle",messages:[],updated_at:""};
   const readResults=(current:SessionSnapshot)=>desktop.agentSession("runtime_results",{domain:"bots",session_id:current.session_id,generation:current.generation,bot_ref:session.bot_ref,...(work?{work_ref:work}:{scope:"library"})});
-  const pending=<>{session?.conversation?.complete===false&&<p className="agent-chat-progress" role="status">这里显示有界会话记录，完整文字可沿原会话读取。</p>}{requests.map((item:any)=><button className="bot-pending-request" key={item.id} onClick={()=>showRequest(item)}>{item.title??"查看待答请求"}<Icon name="chevron" size={12}/></button>)}<fieldset disabled={working||!canExecute} className="external-bot-interaction">
+  const pending=<>{session?.conversation?.complete===false&&<p className="agent-chat-progress" role="status">这里显示有界会话记录，完整文字可沿原会话读取。</p>}{requests.map((item:any)=><button type="button" className="bot-pending-request" key={item.id}
+    onMouseDown={event=>event.preventDefault()} onClick={event=>{showRequest(item);event.currentTarget.focus({preventScroll:true});}}>
+    {item.title??"查看待答请求"}<Icon name="chevron" size={12}/>
+  </button>)}<fieldset disabled={working||!canExecute} className="external-bot-interaction">
     {interaction?.questions&&<ExternalQuestionForm key={interaction.id} request={interaction} answer={answers=>sessionCall("session_answer",{request_id:interaction.id,answers})} error={notify}/>}
     {interaction?.options&&<ExternalApprovalActions key={JSON.stringify([session.session_id,session.generation,interaction.id])} client={session.client} busy={working} options={interaction.options} answer={input=>void sessionCall("session_approve",{approval_id:interaction.id,...input}).catch(error=>notify(error.message))}/>}
     {interaction?.mode&&<ExternalElicitationForm request={interaction} respond={response=>sessionCall("session_respond",{request_id:interaction.id,request_revision:interaction.revision,response})} open={()=>desktop.agentSession("open_link",{url:interaction.url})} error={notify}/>}
@@ -409,7 +425,7 @@ export function BotChatPane({pane,scope,selected,sessions,homeId,ensureHome,init
           toolbar={<><CodexResults snapshot={chat} compact readResults={readResults} beforeOpen={beforeResult} disabled={working||tabView.closed}/><AgentChatSettings preferences={preferences} notify={notify}/></>}
           location={<><span><Icon name="terminal" size={12}/>本地{navigator.platform.includes("Mac")?" Mac":"电脑"}</span><span><Icon name="folder" size={12}/>{persona.name}</span><span className="bot-connection-state" role="status">{session.terminal_waiting?"需要你答复":session.conversation_cleared?"新上下文":botSessionStatus[session.state]??session.state}</span></>}
           footer={canExecute&&currentConfig&&sessions.find(row=>row.session_id===session.session_id)?.is_home?<BotExecutionPicker key={selected.bot_ref.bot_id} config={selected.bot.config} engines={engines} disabled={working} compact onSave={onSave} notify={notify}/>:<span className="bot-original-model" title="此聊天的原模型；默认配置用于新聊天。"><AgentProviderIcon client={session.client} size={14}/>{engineTitle(session.client)} {session.model??session.execution?.model_id??"原配置模型"}</span>}
-          onDraft={changeDraft} onSave={saveDraft} onSend={async()=>{await flush();const sent={...draft.current};await sessionCall("session_send",{data:sent.text,...(sent.skills!==undefined?{skill_refs:sent.skills}:{}),...(sent.attachments?.length?{attachments:sent.attachments}:{})});if(!(sent.attachments?.length&&session.capabilities?.attachment_images_only)&&draft.current.id===sent.id&&draft.current.version===sent.version){draft.current={...draft.current,text:"",skills:session.client==="codex"?[]:undefined,attachments:[],dirty:false,attempt:undefined};setMessage("");setDraftSkills([]);setDraftAttachments([]);}}} onAttach={()=>{}} onRemove={()=>{}} onAnswer={()=>{}} onInterrupt={()=>void sessionCall("session_interrupt").catch(error=>notify(error.message))} notify={notify}/ >}
+          onDraft={changeDraft} onSave={saveDraft} onSend={sendDraft} onAttach={()=>{}} onRemove={()=>{}} onAnswer={()=>{}} onInterrupt={()=>void sessionCall("session_interrupt").catch(error=>notify(error.message))} notify={notify}/ >}
       </div>{tabView.closed&&<div className="agent-session-closed"><Icon name="comment" size={28}/><h2>打开聊天继续</h2><p>关闭标签后，原会话与后台执行保留。</p><button onClick={()=>void tabView.open(session.session_id,false).catch(error=>notify(error.message))}>重新打开原聊天</button></div>}</>:working?<div className="bot-empty" role="status">正在读取原会话…</div>:<div className="execution-pane-landing"><div className="execution-pane-landing-card"><div className="execution-pane-landing-list"><input aria-label="搜索 Bot 聊天" placeholder="搜索聊天…" value={query} onChange={event=>setQuery(event.target.value)}/><button disabled={!botsEnabled} onClick={()=>onNew("side",selected.bot.config.execution.provider_id)}><Icon name="plus" size={14}/>新建旁支聊天</button>{sessions.filter(row=>!query||row.title.includes(query)).map(row=><button key={row.session_id} onClick={()=>void pane.select(row.session_id).catch(error=>notify(error.message))}><Icon name={row.is_home?"house":row.surface==="tui"?"terminal":"comment"} size={14}/><span>{row.title}</span></button>)}</div></div></div>}
       </div>
     </div>
