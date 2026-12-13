@@ -25,8 +25,10 @@ async function fixture(){
 
 test("原生目录分页、标题搜索和当前账号渠道固定，列目录不恢复线程或发送轮次",async()=>{
  const r=await fixture();try{
-  await r.state({native_threads:[native(0),native(1),native(2)],native_page_size:1});
+  const name="甲".repeat(99),preview="乙".repeat(1199);
+  await r.state({native_threads:[{...native(0),name:name+"\u{20000}",preview:preview+"\u{20000}"},native(1),native(2)],native_page_size:1});
   const before=r.source.snapshot(),first=await r.source.nativeHistory({limit:1});assert.equal(first.entries.length,1);assert.equal(first.next_cursor,"1");
+  assert.equal(first.entries[0].title,name);assert.equal(first.entries[0].preview,preview);
   const second=await r.source.nativeHistory({cursor:first.next_cursor!,limit:1});assert.equal(second.entries[0].title,"原生对话1");
   await assert.rejects(r.source.nativeHistory({cursor:first.next_cursor!,query:"另一个搜索"}),/游标已过期/);
   const searched=await r.source.nativeHistory({query:"对话2"});assert.equal(searched.entries[0].thread_id,"native-history-2");

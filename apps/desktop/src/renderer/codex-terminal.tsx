@@ -15,8 +15,10 @@ import { readTerminalContext, repairTerminalScale, terminalContinuationOptions, 
 import { terminalTheme } from "./terminal-theme.ts";
 import { useEffectiveAppearance } from "./preferences.tsx";
 import {TerminalStream,type TerminalSnapshotEvent} from "./terminal-stream.ts";
+import {cleanPromptPaste} from "./prompt-paste.ts";
 import {replayTerminal} from "../shared/terminal-replay.ts";
 import {resetTerminalColors,restoreTerminalCheckpoint,type TerminalCheckpointCore} from "../shared/terminal-checkpoint.ts";
+import {TerminalWorkSearch} from "./terminal-work-search.tsx";
 import {terminalKeyInput} from "./terminal-keys.ts";
 import {useExecutionRevealFocus} from "./agent-composer-focus.ts";
 import {useAgentFork,type AgentForkClient} from "./agent-fork.tsx";
@@ -26,6 +28,9 @@ import {QuickCommandEditor} from "./terminal-quick-commands.tsx";
 import {quickCommandInput, quickCommandsForWork, sameQuickCommand, terminalQuickCommands, terminalQuickCommandsKey, type AgentQuickPrompt} from "../shared/terminal-quick-commands.ts";
 import "@xterm/xterm/css/xterm.css";
 import {matchesShortcut} from "./workbench-shortcuts.ts";
+import {terminalFileProvider,type TerminalFileLocation} from "./terminal-file-location.ts";
+import {BotFileNavigation,TerminalFilePreview} from "./terminal-file-preview.tsx";
+import {validBotHomePath} from "../shared/bot-home.ts";
 
 type TerminalTarget = {session_id?: string; generation?: number};
 export type TerminalTransport = {
@@ -48,6 +53,7 @@ const searchDecorations = {
   activeMatchColorOverviewRuler: "#ff9900",
 };
 
+const overSearchBudget=(query:string)=>query.length>2048||new TextEncoder().encode(query).length>2048;
 function safeFind(search:(term:string,options?:ISearchOptions)=>boolean,term:string,options:ISearchOptions){
   try{
     return search(term,options);
@@ -99,6 +105,10 @@ function TerminalSurface({ snapshot, preferences, notify,actions,paneActions,cha
   const host = useRef<HTMLDivElement>(null);
   const terminal = useRef<Terminal>();
   const mounted = useRef(false);
+  const [preview,setPreview]=useState<TerminalFileLocation>();
+  const navigate=React.useContext(BotFileNavigation),fileNavigation=useRef(navigate);
+  fileNavigation.current=navigate;
+  useEffect(()=>{setPreview(undefined);},[shown,snapshot.generation]);
   const current = useRef(snapshot); current.current = snapshot;
   const continuationRequest=useRef(0);
   const preference = agentPreferences(preferences);
@@ -131,6 +141,7 @@ function TerminalSurface({ snapshot, preferences, notify,actions,paneActions,cha
   useExecutionRevealFocus(host,()=>{if(!inputBlocked.current)terminal.current?.focus();},visible&&!hidden,paneActive);
   const [streamError,setStreamError]=useState("");
   const [query, setQuery] = useState("");
+  const searchWork=React.useContext(TerminalWorkSearch);
   const [searchOpen, setSearchOpen] = useState(false);
   const queryInput=useRef<HTMLInputElement>(null);
   const [caseSensitive,setCaseSensitive]=useState(false);
@@ -182,7 +193,7 @@ function TerminalSurface({ snapshot, preferences, notify,actions,paneActions,cha
     const addon=search.current;
     if(!addon)return;
     const searchTerm=(term:string,settings?:ISearchOptions)=>previous?addon.findPrevious(term,settings):addon.findNext(term,settings);
-    const found=safeFind(searchTerm,text,{...options,incremental,decorations:searchDecorations});
+    const found=safeFind(searchTerm,overSearchBudget(text)?"":text,{...options,incremental,decorations:searchDecorations});
     if(!found)setSearchResult(text?{resultCount:0,resultIndex:-1}:undefined);
   };
   const focusOnHover=(event:React.PointerEvent)=>{
@@ -210,6 +221,12 @@ function TerminalSurface({ snapshot, preferences, notify,actions,paneActions,cha
     const searchResults=find.onDidChangeResults(setSearchResult);
     instance.loadAddon(new Unicode11Addon()); instance.unicode.activeVersion = "11";
     instance.loadAddon(new WebLinksAddon(activate));
+    instance.registerLinkProvider(terminalFileProvider(instance,target=>{
+      if(terminal.current!==instance||!display.current.visible)return;
+      if(fileNavigation.current&&validBotHomePath(target.path)){
+        void fileNavigation.current(target).catch(error=>notify(error.message));
+      }else setPreview(target);
+    }));
     instance.attachCustomKeyEventHandler(event => {
       if(event.isComposing)return true;
       const mac=/Mac/i.test(navigator.platform);
@@ -250,6 +267,7 @@ function TerminalSurface({ snapshot, preferences, notify,actions,paneActions,cha
       }finally{replaying=false;}
     },write:data=>instance.write(data),flush:()=>new Promise(resolve=>instance.write("",resolve)),error:error=>setStreamError(error.message),inputStatus:ready=>{
       if(terminal.current!==instance)return;
+      if(ready)setStreamError("");
       instance.options.disableStdin=inputBlocked.current||!ready||!current.current.terminal_connected||current.current.state==="switching";
       if(host.current){host.current.dataset.terminalInputReady=String(!instance.options.disableStdin);host.current.setAttribute("aria-busy",String(!ready));}
       if(!instance.options.disableStdin)resize();
@@ -269,6 +287,7 @@ function TerminalSurface({ snapshot, preferences, notify,actions,paneActions,cha
         void desktop.copy(instance.getSelection()).catch(error => notify(error.message));
     });
     const receive=(event:AgentSessionEvent|TerminalSnapshotEvent)=>{
+      if(event.type==="terminal"&&event.session_id!==snapshot.session_id||event.type==="terminal_snapshot"&&event.snapshot.session_id!==snapshot.session_id)return;
       if (event.type === "terminal"||event.type==="terminal_snapshot") output.receive(event);
     };
     let lastSize:string|undefined;
@@ -288,7 +307,7 @@ function TerminalSurface({ snapshot, preferences, notify,actions,paneActions,cha
     };
     fitToContainer.current = resize;
     const unsubscribe=transport?transport.subscribe(receive):desktop.onAgentSession(receive);
-    setStreamError("");void output.sync().catch(error=>setStreamError(error.message));
+    setStreamError("");void output.sync().catch(error=>{if(!disposed)setStreamError(error.message);});
     const observer = new ResizeObserver(resize); observer.observe(host.current);
     window.addEventListener("resize", resize);
     const scaleObserver = new MutationObserver(() => repairTerminalScale(instance));
@@ -378,12 +397,15 @@ function TerminalSurface({ snapshot, preferences, notify,actions,paneActions,cha
       action:()=>{source();setQuickCommandSource({check:source});}});
     const targets = selection.trim() ? chatDraftTargets?.(() => {
       source();
+      const warn=()=>notify("终端引用中的隐藏字符已移除，请核对后发送。");
+      const clean=cleanPromptPaste(selection,warn);
+      if(!clean.trim())throw Error("终端选区没有可引用的文字。");
       let fenceLength = 3;
-      for (const match of selection.matchAll(/`+/g)) fenceLength = Math.max(fenceLength, match[0].length + 1);
-      if (selection.length + fenceLength * 2 > 32_000) throw Error("终端选区过长，请缩小选区。");
+      for (const match of clean.matchAll(/`+/g)) fenceLength = Math.max(fenceLength, match[0].length + 1);
+      if (clean.length + fenceLength * 2 > 32_000) throw Error("终端选区过长，请缩小选区。");
       const fence = "`".repeat(fenceLength);
-      const title = (snapshot.title || "终端").replace(/[\r\n]+/g, " ");
-      const quote = [title, fence, selection.replace(/\r\n/g, "\n").trimEnd(), fence].join("\n");
+      const title = cleanPromptPaste(snapshot.title || "终端",warn).replace(/[\r\n]+/g, " ");
+      const quote = [title, fence, clean.replace(/\r\n/g, "\n").trimEnd(), fence].join("\n");
       if (new TextEncoder().encode(quote).length > 32_000) throw Error("终端选区过长，请缩小选区。");
       return quote;
     }, snapshot.session_id) : undefined;
@@ -392,7 +414,8 @@ function TerminalSurface({ snapshot, preferences, notify,actions,paneActions,cha
       { id: "add-to-chat", label: "添加到聊天", disabled: !targets?.length, children: targets },
       { id: "select-all", label: "全选", action: () => source().selectAll() },
       { id: "paste", label: "粘贴", disabled: !canChangeTerminal(), action: () => { source(); return paste(); } },
-      { id: "find", label: "查找", action: openSearch },
+      { id: "find", label: "查找", action: ()=>{if(selection)setQuery(selection);openSearch();} },
+      ...(selection.trim()&&searchWork?[{id:"work-find",label:"在作品中查找",disabled:overSearchBudget(selection),action:()=>{source();searchWork(selection);}}]:[]),
       { id: "quick-commands", label: "快捷命令", icon:"play", children:quickItems },
       { id: "latest", label: "回到最新", action: () => terminal.current?.scrollToBottom() },
       { id: "copy-context", label: "复制上下文", action: async () => {
@@ -429,7 +452,7 @@ function TerminalSurface({ snapshot, preferences, notify,actions,paneActions,cha
           assertCurrent();
           const options=terminalContinuationOptions(snapshot,output,native);
           if (!options.length) throw Error("当前终端没有可接续的内容。");
-          onContinue({options,source:fixed,assertCurrent});
+          onContinue({options,source:fixed,title:snapshot.title,assertCurrent});
         },
       }] : []),
       ...(forkClient && snapshot.capabilities?.fork ? [{
@@ -443,18 +466,19 @@ function TerminalSurface({ snapshot, preferences, notify,actions,paneActions,cha
     ], { onError: error => notify(error.message), onDismiss: () => currentSource()?.focus() });
   };
   return <div className="codex-terminal-shell" data-theme={preference.terminal_theme} hidden={hidden}>
+    {shown&&preview&&<TerminalFilePreview target={preview} close={()=>{setPreview(undefined);requestAnimationFrame(()=>{if(display.current.visible)terminal.current?.focus();});}}/>}
     {toolbarTarget===undefined?<div className="codex-terminal-toolbar">{tools}</div>:toolbarTarget?createPortal(tools,toolbarTarget):null}
     {searchOpen && <div className="codex-terminal-search" role="search" aria-label="终端查找" onKeyDown={event=>{
-      if(event.nativeEvent.isComposing)return;
-      if(event.key==="Enter"){event.preventDefault();event.stopPropagation();findMatch(query,event.shiftKey);}
+      if(event.nativeEvent.isComposing||event.nativeEvent.keyCode===229)return;
+      if(event.key==="Enter"||((event.metaKey||event.ctrlKey)&&!event.altKey&&event.key.toLowerCase()==="g")){event.preventDefault();event.stopPropagation();findMatch(query,event.shiftKey);}
       if(event.key==="Escape"){event.preventDefault();event.stopPropagation();closeSearch();}
     }}>
       <input ref={queryInput} aria-label="查找终端内容" value={query} onChange={event=>{setQuery(event.target.value);if(!(event.nativeEvent as InputEvent).isComposing)findMatch(event.target.value,false,true);}} onCompositionEnd={event=>findMatch(event.currentTarget.value,false,true)}/>
       <button type="button" aria-label="区分大小写" title="区分大小写" aria-pressed={caseSensitive} onClick={()=>{setCaseSensitive(!caseSensitive);findMatch(query,false,true,{caseSensitive:!caseSensitive,regex});}}>Aa</button>
       <button type="button" aria-label="正则表达式" title="正则表达式" aria-pressed={regex} onClick={()=>{setRegex(!regex);findMatch(query,false,true,{caseSensitive,regex:!regex});}}>.*</button>
-      {query&&searchResult&&<span role="status">{searchResult.resultCount===0?"未找到":searchResult.resultIndex===-1?`${searchResult.resultCount}+`:`${searchResult.resultIndex+1}/${searchResult.resultCount}`}</span>}
-      <IconButton icon="chevron" label="上一个" className="terminal-search-previous" disabled={!query} onClick={()=>findMatch(query,true)}/>
-      <IconButton icon="chevron" label="下一个" disabled={!query} onClick={()=>findMatch(query)}/>
+      {overSearchBudget(query)?<span role="status">超过 2 KiB</span>:query&&searchResult&&<span role="status">{searchResult.resultCount===0?"未找到":searchResult.resultIndex===-1?`${searchResult.resultCount}+`:`${searchResult.resultIndex+1}/${searchResult.resultCount}`}</span>}
+      <IconButton icon="chevron" label="上一个" className="terminal-search-previous" disabled={!query||overSearchBudget(query)} onClick={()=>findMatch(query,true)}/>
+      <IconButton icon="chevron" label="下一个" disabled={!query||overSearchBudget(query)} onClick={()=>findMatch(query)}/>
       <IconButton icon="close" label="关闭查找" onClick={closeSearch}/>
     </div>}
     {rendering && <p className="codex-terminal-rendering" role="status">{rendering}</p>}

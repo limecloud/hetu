@@ -1,8 +1,9 @@
 import { randomUUID } from "node:crypto";
-import { writeFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { test, expect } from "@playwright/test";
 import { CrewService } from "../../src/main/agent/crew-service.ts";
+import { crewDirectory, crewNoteFile } from "../../src/main/agent/crew-mailbox-store.ts";
 import { crewReportInstruction, readCrewReport } from "../../src/main/agent/codex-crew-report.ts";
 import { isDesktopCodex } from "../../src/main/agent/desktop-codex-session.ts";
 import { crewAnswerTool } from "../../src/main/agent/crew-mcp-caller.ts";
@@ -330,14 +331,38 @@ test("Crew 窗格创建 OpenCode 执行聊天、自动关闭并重开原线程",
     const firstRest = worker.snapshot(false).crew_rest!;
     expect(assignment.worker_runtime).toBe(worker.snapshot(false).crew_runtime);
     await panel.getByRole("button", { name: "写消息" }).click();
+    await panel.getByLabel("消息类型").selectOption({label:"提出问题"});
     await panel.getByRole("textbox", { name: "给执行会话的消息" }).fill("请按原任务核对第二段。");
+    await panel.getByRole("button", { name: "发送消息" }).click();
+    await expect(panel.getByRole("status").filter({ hasText: "已加入执行会话收件" })).toBeVisible();
+    await panel.getByRole("button", { name: "写消息" }).click();
+    await panel.getByLabel("消息类型").selectOption({label:"跟进问题 1：请按原任务核对第二段。"});
+    await panel.getByRole("textbox", { name: "给执行会话的消息" }).fill("请补上第二段的引用位置。");
+    const ledgerFile = crewNoteFile(crewDirectory(path.join(host.folder, "profile"), host.work), assignment.dispatch_id);
+    const originalLedger = JSON.parse(await readFile(ledgerFile, "utf8"));
+    await atomicJson(ledgerFile, { ...originalLedger, sha256: "invalid" }, true);
+    try {
+      await panel.getByRole("button", { name: "刷新 Crew" }).click();
+      await expect(panel.getByText("原派发的消息记录待核对")).toBeVisible();
+      await expect(panel.getByLabel("消息类型").locator("option:checked")).toHaveText("原问题待核对");
+      await expect(panel.getByRole("button", { name: "发送消息" })).toBeDisabled();
+    } finally { await atomicJson(ledgerFile, originalLedger, true); }
+    await panel.getByRole("button", { name: "刷新 Crew" }).click();
+    await expect(panel.getByRole("textbox", { name: "给执行会话的消息" })).toHaveValue("请补上第二段的引用位置。");
+    await expect(panel.getByRole("button", { name: "发送消息" })).toBeEnabled();
     await panel.getByRole("button", { name: "发送消息" }).click();
     await expect(panel.getByRole("status").filter({ hasText: "已加入执行会话收件" })).toBeVisible();
     await panel.getByRole("button", { name: "打开执行会话" }).click();
     await expect(page.getByRole("tab", { name: "隔离章节核对" })).toHaveAttribute("aria-selected", "true");
-    const note = page.getByRole("article", { name: "Crew 协调会话消息" });
+    const messages = page.getByRole("article", { name: "Crew 协调会话消息" });
+    const note = messages.filter({ has: page.getByText("协调会话提问", { exact: true }) });
+    const follow = messages.filter({ has: page.getByText("跟进问题", { exact: true }) });
     await expect(note.getByText("请按原任务核对第二段。", { exact: true })).toBeVisible();
+    await expect(note.getByText("协调会话提问",{exact:true})).toBeVisible();
     await expect(note.getByText("已送达会话", { exact: true })).toBeVisible();
+    await expect(follow.getByText("原问题：请按原任务核对第二段。", { exact: true })).toBeVisible();
+    await expect(follow.getByText("请补上第二段的引用位置。", { exact: true })).toBeVisible();
+    await expect(follow.getByText("已送达会话", { exact: true })).toBeVisible();
     await note.getByRole("button", { name: "确认收件" }).click();
     await expect(note.getByText("已确认收件", { exact: true })).toBeVisible();
     const nextRest = worker.snapshot(false).crew_rest!;
@@ -752,8 +777,10 @@ test("Crew 作者审批绑定原派发，同一个原生请求只答复一次", 
     const active = await service.dispatch(host.work, assignment, check);
     expect(active).toMatchObject({ state: "running" });
     const threadId = assignment.worker.thread_id;
-    const params = { threadId, turnId: active.turn_id, itemId: "command-approval", reason: "核对原审批的固定命令",
-      command: "printf approval-fixture", availableDecisions: ["accept", { acceptWithExecpolicyAmendment: {} }, "cancel"] };
+    const reason = "核对原审批的固定命令".padEnd(499, "甲");
+    const command = "printf approval-fixture # ".padEnd(1999, "乙");
+    const params = { threadId, turnId: active.turn_id, itemId: "command-approval", reason: reason + "𠮷尾",
+      command: command + "𠮷尾", availableDecisions: ["accept", { acceptWithExecpolicyAmendment: {} }, "cancel"] };
     await atomicJson(file, { action: "worker-events", record_answers: true, requests: [
       { id: 700, method: "item/commandExecution/requestApproval", params },
       { id: 701, method: "item/commandExecution/requestApproval", params: { ...params, turnId: "other-turn" } },
@@ -761,6 +788,9 @@ test("Crew 作者审批绑定原派发，同一个原生请求只答复一次", 
     ] });
     const read = () => service.approvals(host.work, assignment.coordinator, assignment.operation_key, check);
     await expect.poll(async () => (await read()).approvals.map(approval => approval.request?.id)).toEqual([700]);
+    const summary = await service.pendingForCoordinator(host.work, assignment.coordinator, check);
+    expect(summary.approvals).toMatchObject([{ reason, command }]);
+    expect((await read()).approvals[0].request?.params).toEqual(params);
     const stack = page.getByRole("region", { name: "Crew 待审", exact: true });
     await expect(stack.getByRole("region", { name: "Codex工具确认" })).toContainText("printf approval-fixture");
     await expect(coordinatorDraft).toBeFocused();
@@ -812,6 +842,9 @@ test("Crew 作者审批绑定原派发，同一个原生请求只答复一次", 
     const deny = { token: rows.find(row => row.request?.id === "permissions-703")!.token, decision: "deny" } as const;
     expect((await service.approvals(host.work, assignment.coordinator, assignment.operation_key, check, deny)).approvals)
       .toContainEqual(expect.objectContaining({ token: deny.token, state: "checking" }));
+    const outstanding = await service.pendingForCoordinator(host.work, assignment.coordinator, check);
+    expect(outstanding.approvals).toMatchObject([{ operation_key: assignment.operation_key, approval_token: fileToken }]);
+    expect((await read()).approvals).toContainEqual(expect.objectContaining({ token: fileToken, state: "pending" }));
     await atomicJson(file, { action: "complete", record_answers: true });
     await expect.poll(() => worker.snapshot(false).state).toBe("ready");
     await worker.stop();

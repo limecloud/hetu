@@ -210,6 +210,16 @@
       "qoderclicn",
       "qodercn"
     ],
+    "structured": {
+      "protocol": "acp",
+      "args": ["--acp"]
+    },
+    "context": "instructions"
+  },
+  {
+    "id": "minimax-code",
+    "label": "MiniMax Code",
+    "commands": ["mcode"],
     "context": "instructions"
   },
   {
@@ -637,6 +647,11 @@
     "requiredCommands": [
       "dsh"
     ],
+    "structured": {
+      "protocol": "acp",
+      "command": "dsh",
+      "args": ["--profile", "acp"]
+    },
     "context": "instructions"
   },
   {

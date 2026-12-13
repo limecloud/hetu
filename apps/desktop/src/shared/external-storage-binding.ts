@@ -34,8 +34,8 @@ export function canBindExternalStorage(previous:ExternalStorageBinding,current:E
   if (previous.provider_id === "hermes" && !previous.profile && current.profile) {
     return sameExternalStorageBinding({ ...previous, profile: current.profile }, current);
   }
-  if (previous.provider_id !== "codebuddy") return false;
-  const name = "CODEBUDDY_PROJECT_CONFIG_DIR";
+  const name = new Map([["codebuddy","CODEBUDDY_PROJECT_CONFIG_DIR"],["qoder-cn","QODERCN_CONFIG_DIR"],["dsh","DSH_HOME"]]).get(previous.provider_id);
+  if (!name) return false;
   const project = current.directories.find(row => row.name === name);
   return project?.source === "default" &&
     !previous.directories.some(row => row.name === name) &&

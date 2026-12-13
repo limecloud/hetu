@@ -228,10 +228,13 @@
  .bot-chat-actions { grid-column:1/-1; grid-row:2; justify-self:end; }
 }
 .external-session-controls { margin-bottom:12px; }
+.external-history { max-height:35vh; overflow:auto; }
+.external-history > summary { scroll-margin-top:48px; }
 .external-session-controls pre { white-space:pre-wrap; overflow-wrap:anywhere; max-height:240px; overflow:auto; }
 .external-conversation-question,.external-conversation-elicitation,.external-conversation-approval { margin:12px 0; padding:12px 0; border-top:.5px solid var(--line); }
 .external-conversation-question fieldset,.external-conversation-elicitation fieldset { border:0; padding:8px 0; margin:0; }
 .external-conversation-question label,.external-conversation-elicitation label { display:flex; align-items:center; gap:8px; margin:4px 0; }
 .external-conversation-question input[type=text],.external-conversation-elicitation input { min-width:0; flex:1; }
 .external-elicitation-actions { display:flex; flex-wrap:wrap; gap:8px; }
+.external-elicitation-actions > textarea { flex:1 0 100%; min-width:0; resize:vertical; box-sizing:border-box; }
 .external-elicitation-url { display:block; overflow-wrap:anywhere; }

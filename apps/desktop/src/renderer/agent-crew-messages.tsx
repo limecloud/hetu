@@ -71,7 +71,8 @@ export function CrewMessageCard({ message, openSession, notify, acknowledge, wai
   waitingLabel?: string;
 }) {
   const report = message.kind === "report";
-  const label = report ? outcomes[message.outcome] : message.kind === "note" ? "协调会话消息" :
+  const label = report ? outcomes[message.outcome] : message.kind === "note" ?
+    (message.question?"协调会话提问":message.for_question?"跟进问题":"协调会话消息") :
     message.decision === "allow" ? "协调智能体已允许本次" : "协调智能体已拒绝";
   return <article className="agent-crew-message" aria-label={report ? "Crew 执行回报" :
     message.kind === "note" ? "Crew 协调会话消息" : "Crew 审批理由"}>
@@ -83,6 +84,7 @@ export function CrewMessageCard({ message, openSession, notify, acknowledge, wai
       {acknowledge && !message.acknowledged_at && <button type="button" disabled={message.delivery === "checking"}
         onClick={() => void acknowledge(message.id).catch(error => notify(error.message))}>确认收件</button>}
     </header>
+    {message.kind === "note" && message.question_summary && <p>原问题：{message.question_summary}</p>}
     <p>{message.text}</p>
     {message.acknowledged_at
       ? <span role="status">已确认收件</span>

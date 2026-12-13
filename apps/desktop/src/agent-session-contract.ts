@@ -9,7 +9,7 @@ export type AgentEngineId = string;
 export type AgentBotContext={bot_ref:Record<string,unknown>;name:string;purpose:string;permission_mode?:import("./shared/agent-permissions.ts").AgentPermissionMode;home_snapshot?:import("./shared/bot-home.ts").BotHomeSnapshot;background_run?:import("./shared/bot-background.ts").BotBackgroundRun};
 export type SessionLaunch = { client: AgentEngineId; surface: AgentSurface; title?: string; model?: string; reasoning_effort?: string;service_tier?:string|null;bot_context?:AgentBotContext };
 export type AgentModel = { id: string; name: string; description?:string; efforts: string[]; effort_descriptions?:Record<string,string>; default_effort?: string;service_tiers?:{id:string;name:string;description:string}[];default_service_tier?:string|null };
-export type AgentEngine = { id: AgentEngineId; name: string; available: boolean; chat: boolean; models: boolean; protocol?:string; minimum_versions?:string[] };
+export type AgentEngine = { id: AgentEngineId; name: string; available: boolean; chat: boolean; terminal?:boolean; models: boolean; protocol?:string; minimum_versions?:string[] };
 export type SessionState = "idle" | "starting" | "ready" | "running" | "stopping" | "switching" | "uncertain" | "disconnected" | "stopped" | "failed";
 export type GeminiTerminalActivity = "idle" | "working" | "permission";
 export type DeliveryState = "prepared" | "written" | "accepted" | "rejected" | "unknown";
@@ -17,6 +17,7 @@ export type CodexAuthentication={state:"ready"|"required"|"changed"|"unavailable
 export type SessionMessage = {
   id?: string; role: "user" | "assistant" | "system"; text: string; at: string;
   input_sha256?: string; delivery?: DeliveryState; turn_id?: string; item_id?: string; error?: string;
+  phase?: "final_answer" | "commentary"; turn_completed?: boolean;
   payload_sha256?:string;
   sequence?:number;
   draft_version?:number;
@@ -28,6 +29,7 @@ export type SessionMessage = {
   presentation?:"context_clear"|"compaction";
 };
 export type AgentTool = {
+  diffLengths?: [number,number,number];
   id: string; turn_id: string; kind: string; title: string;
   state: "running" | "completed" | "failed" | "unknown";
   input?: string; output?: string; started_at?: string; completed_at?: string; duration_ms?:number;sequence?:number;server?:string;name?:string;
@@ -46,10 +48,15 @@ export type QueuedChatDraft = {
 };
 export type ChatQueueCommand = {
   id: string;
-  action: "enqueue" | "restore" | "discard";
+  action: "enqueue" | "restore" | "discard" | "edit" | "move";
+  original?:string;
+  text?:string;
+  order?:string[];
+  target?:string;
   draft_version?: number;
 };
 export type SessionSnapshot = {
+  prior_chats?:{boundary:import("./shared/chat-continuation.ts").RewindBoundary;messages:SessionMessage[];tools?:AgentTool[];execution_id:string;delivery_count?:number}[];
   session_id?: string; title?: string; original_title?:string; state: SessionState; client: string; work_ref?: WorkRef;
   placeholder?:boolean;
   surface?: AgentSurface; generation?: number; thread_id?: string; turn_id?: string;
@@ -64,8 +71,8 @@ export type SessionSnapshot = {
   messages: SessionMessage[]; tools?: AgentTool[]; pending_request?: AgentRequest;
   workers?: import("./shared/codex-workers.ts").CodexWorker[];
   requests?: AgentRequest[]; error?: string; updated_at: string;
-  turn_error?:{turn_id?:string;message:string;retrying:boolean;code?:string;http_status?:number;native_failed?:true};
-  service_notice?:{http_status:number;retry_after_seconds?:number;message:string};
+  turn_error?:{turn_id?:string;message:string;retrying:boolean;retry_at?:number;code?:string;http_status?:number;native_failed?:true};
+  service_notice?:{http_status:number;retry_after_seconds?:number;retry_at?:number;message:string};
   draft?: string; context_refs?: AgentContextRef[]; terminal_connected?: boolean;
   terminal_request_ids?: string[];
   terminal_activity?: GeminiTerminalActivity;

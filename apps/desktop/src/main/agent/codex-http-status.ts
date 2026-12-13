@@ -14,5 +14,5 @@ export function codexHttpNotice(status:CodexHttpStatus){
  const code=status.http_status;
  if(code<400)return;
  const message=code===401||code===403?`模型服务认证未通过（HTTP ${code}）。`:code===429?"模型服务请求达到限制（HTTP 429）。":code>=500?`模型服务暂时不可用（HTTP ${code}）。`:`模型服务未接受请求（HTTP ${code}）。`;
- return {...status,message};
+ return {...status,message,...(status.retry_after_seconds===undefined?{}:{retry_at:Date.now()+status.retry_after_seconds*1000})};
 }

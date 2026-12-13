@@ -6,6 +6,7 @@ import type { AgentSessionEvent, AgentSurface, SessionLaunch, SessionSnapshot } 
 import { agentSessionSandbox } from "./context.ts";
 import { CodexSession } from "./codex-session.ts";
 import {DesktopCodexSession, isDesktopCodex} from "./desktop-codex-session.ts";
+import {DesktopExternalSession} from "./desktop-external-session.ts";
 import {ProcessSession} from "./process-session.ts";
 import {ExternalAgentSession} from "./external-agent-session.ts";
 import { atomicJson, recordPath, defaultSessionId, sessionDirectory,allSessionRecords,type CodexRecord } from "./session-storage.ts";
@@ -13,14 +14,16 @@ import type {AgentForkInput} from "../../shared/agent-fork.ts";
 import {nativeHomeMatches,nativeSessionId} from "./codex-native-history.ts";
 import {SessionLease} from "./session-lease.ts";
 import {SessionAttachments} from "./session-attachments.ts";
+import {BotActivityIndex} from "../../shared/bot-activity.ts";
 import {CrewService} from "./crew-service.ts";
 import {isCrewAcpClient} from "../../shared/crew.ts";
 import {connectorKind} from "../../shared/bot-background.ts";
 import {terminalAcceptsQuote,validTerminalQuote} from "../../shared/terminal-replay.ts";
+import {replyDraft,type ReplyBoundary} from "../../shared/chat-continuation.ts";
 import {quickCommandInput, quickCommandsForWork, sameQuickCommand, terminalQuickCommands, type AgentQuickPrompt, type ShellQuickCommand, type TerminalQuickCommand} from "../../shared/terminal-quick-commands.ts";
 
 const scopeKey = (work?: WorkRef) => work ? [work.workspace_id, work.kind, work.object_id].join("/") : "library";
-type AgentSessionsOptions = { profile: string; machineDirectory?: string; machineMcpBinary?: string; machineNodeBinary?:string; machineRelay?:string; engineGuard?:string; ptyHostScript?:string; codexHostScript?:string; packagedTerminalRuntime?:string; crewApprovalEnabled?: () => Promise<boolean>; crewAutoCloseEnabled?: () => Promise<boolean>; runCrewLifecycle?: (operation: () => Promise<void>) => Promise<void>; emit: (event: AgentSessionEvent) => void };
+type AgentSessionsOptions = { profile: string; machineDirectory?: string; machineMcpBinary?: string; machineNodeBinary?:string; machineRelay?:string; engineGuard?:string; ptyHostScript?:string; codexHostScript?:string; structuredHostScript?:string; packagedTerminalRuntime?:string; crewApprovalEnabled?: () => Promise<boolean>; crewAutoCloseEnabled?: () => Promise<boolean>; runCrewLifecycle?: (operation: () => Promise<void>) => Promise<void>; emit: (event: AgentSessionEvent) => void };
 export class AgentSessions {
   get canHostCrewTerminal() {
     return !!(this.options.ptyHostScript && this.options.machineNodeBinary && ["darwin", "linux"].includes(process.platform));
@@ -32,6 +35,7 @@ export class AgentSessions {
   #saving = Promise.resolve();
   #nativeImports=Promise.resolve();
   #crewReady = new Map<string, string>();
+  #activity=new BotActivityIndex();
   readonly crew: CrewService;
   private options: AgentSessionsOptions;
   constructor(options: AgentSessionsOptions) {
@@ -54,6 +58,7 @@ export class AgentSessions {
       if (event.type === "crew_messages_changed" && event.thread_id)
         this.crew.resumeMessages(event.work_ref, event.session_id, event.thread_id);
       if (event.type === "snapshot") {
+        this.#activity.observe(event.snapshot);
         const { session_id, thread_id, work_ref, generation, client, bot_context, crew_delivery_ready, crew_rest } = event.snapshot;
         if (!session_id || !work_ref || bot_context) return;
         if (client === "claude-code" && crew_rest) {
@@ -84,6 +89,11 @@ export class AgentSessions {
     const terminals: string[] = [];
     for (const session of this.#sessions.values()) {
       const snapshot = session.snapshot(false);
+      if(session instanceof DesktopExternalSession){
+        if(session.attached)terminals.push(recordPath(this.options.profile,snapshot.work_ref,snapshot.session_id)+":structured-desktop");
+        else if(!["idle","stopped"].includes(snapshot.state))return;
+        continue;
+      }
       if (!snapshot.terminal_connected && ["idle", "stopped"].includes(snapshot.state)) continue;
       if (!(session instanceof ProcessSession) || !snapshot.terminal_connected ||
           !["ready", "running"].includes(snapshot.state)) return;
@@ -91,6 +101,7 @@ export class AgentSessions {
     }
     return terminals;
   }
+  botActivity(){return this.#activity.rows();}
   botBusy(botId: unknown) {
     if (typeof botId !== "string") return false;
     return [...this.#sessions.values()].some(session => {
@@ -120,6 +131,7 @@ export class AgentSessions {
           const base=work?agentSessionSandbox(this.options.profile,work):path.join(this.options.profile,"agent-sessions","sandbox","library");
           const codexOptions = { ...this.options, client:"codex", id, work, defaultSurface:config.surface, cwd:base, launch:config };
           const { codexHostScript, machineNodeBinary } = this.options;
+          const structuredHostScript=this.options.structuredHostScript??codexHostScript;
           const connector = connectorKind(config.bot_context?.background_run);
           if (connector && choose !== "background") throw Error("此会话由原连接器管理。");
           const created=config.client==="codex"?(connector
@@ -129,10 +141,15 @@ export class AgentSessions {
             ? new DesktopCodexSession(codexOptions, { node: machineNodeBinary, script: codexHostScript },
               (work, coordinator, operation, check) =>
                 this.crew.agentOperation(work, coordinator, operation, check, this.options.crewApprovalEnabled))
-            : new CodexSession(codexOptions)):config.surface==="gui"?new ExternalAgentSession({...this.options,id,work,launch:config,cwd:path.join(base,id)}):new ProcessSession({...this.options,id,work,launch:config,cwd:path.join(base,id),shellLaunchCwd:config.client==="shell"?shellLaunchCwd:undefined});
+            : new CodexSession(codexOptions)):config.surface==="gui"?
+            structuredHostScript&&machineNodeBinary&&!config.bot_context?.background_run
+              ? new DesktopExternalSession({...this.options,id,work,launch:config,cwd:path.join(base,id)},{node:machineNodeBinary,script:structuredHostScript})
+              : new ExternalAgentSession({...this.options,id,work,launch:config,cwd:path.join(base,id)})
+            :new ProcessSession({...this.options,id,work,launch:config,cwd:path.join(base,id),shellLaunchCwd:config.client==="shell"?shellLaunchCwd:undefined});
           await created.load();
           this.#sessions.set(id, created);
           const current = created.snapshot(false);
+          this.#activity.observe(current);
           if (work && current.crew_delivery_ready && current.thread_id)
             this.crew.resumeMessages(work, id, current.thread_id);
           return created;
@@ -232,11 +249,20 @@ export class AgentSessions {
     return created.runShellQuickCommand(quickCommandInput(command, true), verify, checkSource);
   }
   async terminalContinuationDraft(work: WorkRef | undefined, sessionId: string | undefined, launch: SessionLaunch | undefined,
-    continuation: { source?: { session_id: string; generation: number; thread_id?: string }; draft?: unknown }, check:()=>void) {
+    continuation: { source?: { session_id: string; generation: number; thread_id?: string; reply?:ReplyBoundary }; draft?: unknown }, check:()=>void) {
     const {source,draft}=continuation ?? {};
     if (!launch || !source || source.session_id!==sessionId || !Number.isSafeInteger(source.generation) ||
         !validTerminalQuote(draft) || launch.surface==="tui"&&!terminalAcceptsQuote(launch.client) ||
         !await this.contains(work,source.session_id)) throw Error("无法核对接续内容或原终端。");
+    if(source.reply!==undefined){
+      const original=await this.get(work,"gui",source.session_id,false);
+      check();
+      const snapshot=original.snapshot();
+      if(!source.reply||!(original instanceof ExternalAgentSession)||launch.surface!=="gui"||
+        snapshot.thread_id!==source.thread_id||snapshot.generation!==source.generation||replyDraft(snapshot,source.reply)!==draft)
+        throw Error("原回复或会话已变化，请重新选择接续内容。");
+      return draft;
+    }
     const session=await this.get(work,"tui",source.session_id);
     check();
     const current=session.snapshot(false);
@@ -328,7 +354,9 @@ export class AgentSessions {
     const directory = path.join(this.options.profile,"agent-sessions","removed");
     await mkdir(directory,{recursive:true,mode:0o700});
     await new SessionAttachments(this.options.profile).moveSession(recordPath(this.options.profile,work,id),path.join(directory,id+"-"+Date.now()+".json"));
+    this.#activity.remove(id);
     this.#sessions.delete(id);this.#selected.delete(scopeKey(work));
+    if(session instanceof DesktopExternalSession||session instanceof DesktopCodexSession)await session.detach();
     await this.#saveSelection();
     // 移除不是新建；保留独立占位，避免接管其他窗格或落盘空记录。
     return this.get(work,surface,"codex-"+randomUUID(),true);
@@ -350,6 +378,9 @@ export class AgentSessions {
   }
   async stopWork(work?: WorkRef) { await Promise.all([...this.#sessions.values()].filter(session=>scopeKey(session.snapshot().work_ref)===scopeKey(work)).map(session=>session.stop())); }
   async stopAll() { await Promise.all([...this.#sessions.values()].map(session=>session.stop())); }
+  async detachStructured() {
+    await Promise.all([...this.#sessions.values()].filter(session=>session instanceof DesktopExternalSession).map(session=>session.detach()));
+  }
   crewRecipient(work: WorkRef, id: string) {
     const session = this.#sessions.get(id);
     if (!isDesktopCodex(session) && !(session instanceof ExternalAgentSession)) return;
@@ -360,6 +391,6 @@ export class AgentSessions {
   async detachAll() {
     this.crew.pauseMessages();
     await Promise.all([...this.#sessions.values()].map(session =>
-      (session instanceof ProcessSession || session instanceof DesktopCodexSession) ? session.detach() : session.stop()));
+      (session instanceof ProcessSession || session instanceof DesktopCodexSession || session instanceof DesktopExternalSession) ? session.detach() : session.stop()));
   }
 }

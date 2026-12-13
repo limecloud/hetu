@@ -1,3 +1,4 @@
+import {terminalReplayTail} from "../shared/terminal-replay.ts";
 import type {AgentSessionEvent,SessionSnapshot} from "../agent-session-contract.ts";
 type OutputEvent=Extract<AgentSessionEvent,{type:"terminal"}>;
 export type TerminalSnapshotEvent={type:"terminal_snapshot";snapshot:SessionSnapshot};
@@ -34,16 +35,18 @@ export class TerminalStream {
   dispose(){this.#closed=true;this.#pending=[];this.options.inputStatus?.(false);}
   receive(event:StreamEvent){
     if(this.#closed)return;
-    if(this.#sync||!this.#current){this.#pending.push(event);return;}
-    if(!this.#apply(event)){this.#pending.push(event);void this.sync().catch(error=>{if(!this.#closed)this.options.error(error);});}
+    if(this.#sync){this.#pending.push(event);return;}
+    if(!this.#synced||!this.#apply(event)){this.#pending.push(event);void this.sync().catch(error=>{if(!this.#closed)this.options.error(error);});}
   }
-  #apply(event:StreamEvent){
+  #apply(event:StreamEvent,queuedBeforeRead=false){
     const current=this.#current!;
     if(event.type==="terminal_snapshot"){
       const next=event.snapshot;
       if(!Number.isSafeInteger(next.terminal_sequence)||!Number.isSafeInteger(next.generation)||typeof next.terminal_replay!=="string"||!validPosition(next))return false;
       if(next.session_id!==current.session_id||next.generation! < current.generation!||next.generation===current.generation&&next.terminal_sequence! < this.#sequence)return true;
       if(next.generation!==current.generation)return false;
+      // 同序号可能经历多次断开与接回，宿主重读覆盖已排队的连接状态。
+      if(next.terminal_connected!==current.terminal_connected&&!(queuedBeforeRead&&next.terminal_sequence===this.#sequence))return false;
       if(next.terminal_clear_sequence!==current.terminal_clear_sequence)return false;
       if(next.terminal_sequence===this.#sequence){
         if(next.terminal_output_end!==current.terminal_output_end)return false;
@@ -62,7 +65,7 @@ export class TerminalStream {
     if(event.cleared)return false;
     const end=current.terminal_output_end;
     this.#sequence=event.sequence;
-    this.#current={...current,terminal_sequence:event.sequence,terminal_replay:(current.terminal_replay!+event.data).slice(-1_000_000),terminal_output_end:end===undefined?undefined:end+event.data.length};
+    this.#current={...current,terminal_sequence:event.sequence,terminal_replay:terminalReplayTail(current.terminal_replay!+event.data),terminal_output_end:end===undefined?undefined:end+event.data.length};
     this.options.write(event.data);return true;
   }
   sync():Promise<void>{
@@ -72,15 +75,23 @@ export class TerminalStream {
     this.options.inputStatus?.(false);
     this.#sync=Promise.resolve().then(async()=>{
       for(let attempt=0;attempt<3;attempt++){
+        let beforeRead=this.#pending.length;
         const snapshot=await this.options.read();
         if(this.#closed)return;
         if(!Number.isSafeInteger(snapshot.terminal_sequence)||!Number.isSafeInteger(snapshot.generation)||typeof snapshot.terminal_replay!=="string"||!validPosition(snapshot))throw Error("终端回放信息不完整，请核对当前会话。");
+        // 重连期间原连接的迟到快照不能覆盖已显示的输出。新代次可以重置序号。
+        const current=this.#current;
+        if(current){
+          if(snapshot.session_id!==current.session_id)throw Error("终端回放不属于原会话。");
+          if(snapshot.generation!<current.generation!||snapshot.generation===current.generation&&snapshot.terminal_sequence!<this.#sequence)continue;
+        }
         await this.options.reset(snapshot.terminal_replay,snapshot);
         if(this.#closed)return;
         this.#current=snapshot;this.#sequence=snapshot.terminal_sequence!;
         while(this.#pending.length){
           const queued=this.#pending;this.#pending=[];
-          for(const event of queued)if(!this.#apply(event))this.#pending.push(event);
+          for(const [index,event] of queued.entries())if(!this.#apply(event,index<beforeRead))this.#pending.push(event);
+          beforeRead=0;
           if(this.#pending.length)break;
           if(this.options.flush)await this.options.flush();
           if(this.#closed)return;

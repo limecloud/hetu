@@ -4,8 +4,21 @@ import xterm from "@xterm/headless";
 import {readTerminalContext} from "../src/renderer/terminal-renderer.ts";
 import {TerminalStream} from "../src/renderer/terminal-stream.ts";
 import type {SessionSnapshot} from "../src/agent-session-contract.ts";
-import {replayTerminal} from "../src/shared/terminal-replay.ts";
+import {replayTerminal,terminalReplayTail,ptyReplayLimit} from "../src/shared/terminal-replay.ts";
 const initial:SessionSnapshot={session_id:"session-one",generation:1,state:"ready",client:"codex",messages:[],updated_at:"",terminal_connected:true,terminal_sequence:1,terminal_replay:"A"};
+test("回放左端舍弃半个字符，按原始位置续接一次",async()=>{
+  const tail="文".repeat(ptyReplayLimit-1),raw="𠮷"+tail;
+  assert.equal(terminalReplayTail(raw),tail);
+  assert.equal(terminalReplayTail("旧"+raw.slice(0,-1)),raw.slice(0,-1));
+  const snapshot={...initial,terminal_output_end:raw.length,terminal_replay:terminalReplayTail(raw)};
+  let resets=0,output="";
+  const stream=new TerminalStream({read:async()=>snapshot,reset:async()=>{resets++;},write:data=>{output+=data;},error:error=>{throw error;}});
+  await stream.sync();
+  const next={...snapshot,terminal_sequence:2,terminal_output_end:raw.length+1,terminal_replay:terminalReplayTail(raw+"续")};
+  stream.receive({type:"terminal_snapshot",snapshot:next});
+  stream.receive({type:"terminal_snapshot",snapshot:next});
+  assert.equal(output,"续");assert.equal(resets,1);assert(stream.acceptsInput);
+});
 test("终端复制上下文限制长度并保留最近的完整字符", async () => {
   const terminal = new xterm.Terminal({cols: 90, rows: 10, scrollback: 1000, allowProposedApi: true});
   try {
@@ -33,6 +46,54 @@ test("回读失败或元数据不完整时关闭输入，核对成功才恢复",
   let snapshot={...initial};const inputStates:boolean[]=[];const stream=new TerminalStream({read:async()=>snapshot,reset:async()=>{},write:()=>{},error:()=>{},inputStatus:value=>inputStates.push(value)});
   await stream.sync();assert(stream.acceptsInput);assert.deepEqual(inputStates,[false,true]);snapshot={...initial,terminal_sequence:undefined};await assert.rejects(stream.sync(),/不完整/);assert(!stream.acceptsInput);assert.deepEqual(inputStates.slice(-2),[false,false]);snapshot={...initial};await stream.sync();assert(stream.acceptsInput);assert.deepEqual(inputStates.slice(-2),[false,true]);stream.dispose();assert.equal(inputStates.at(-1),false);
 });
+test("重连跳过旧代次和旧序号，保留读取期间的实时输出",async()=>{
+  const snapshots=[initial,{...initial,generation:0,terminal_sequence:99},initial,{...initial,terminal_sequence:2,terminal_replay:"AB"}];
+  const resets:string[]=[];let output="";
+  const stream=new TerminalStream({read:async()=>snapshots.shift()!,reset:async text=>{resets.push(text);output=text;},write:text=>{output+=text;},error:error=>{throw error;}});
+  await stream.sync();
+  stream.receive({type:"terminal",session_id:"session-one",generation:1,sequence:2,data:"B"});
+  const reconnect=stream.sync();
+  stream.receive({type:"terminal",session_id:"session-one",generation:1,sequence:3,data:"C"});
+  await reconnect;
+  assert.deepEqual(resets,["A","AB"]);assert.equal(output,"ABC");assert(stream.acceptsInput);
+  snapshots.push({...initial,session_id:"other",terminal_sequence:8});
+  await assert.rejects(stream.sync(),/原会话/);assert(!stream.acceptsInput);assert.equal(output,"ABC");
+  snapshots.push({...initial,terminal_sequence:3,terminal_replay:"ABC"});
+  stream.receive({type:"terminal",session_id:"session-one",generation:1,sequence:4,data:"D"});
+  assert(!stream.acceptsInput);await stream.sync();assert.equal(output,"ABCD");assert(stream.acceptsInput);
+  stream.dispose();
+});
+
+test("没有新输出的断开和接续也重新核对输入权",async()=>{
+  let snapshot=initial;
+  const stream=new TerminalStream({read:async()=>snapshot,reset:async()=>{},write:()=>assert.fail(),error:error=>{throw error;}});
+  await stream.sync();
+  for(const connected of [false,true]){
+    snapshot={...initial,terminal_connected:connected};
+    stream.receive({type:"terminal_snapshot",snapshot});
+    assert(!stream.acceptsInput);await stream.sync();assert.equal(stream.acceptsInput,connected);
+  }
+  stream.dispose();
+});
+
+test("同步期间同序号连接变更以变更后的宿主重读为准",async()=>{
+  for(const connected of [true,false]){
+    let reads=0;
+    const snapshot={...initial,terminal_connected:connected};
+    const stream=new TerminalStream({read:async()=>{
+      reads++;
+      if(reads===2){
+        stream.receive({type:"terminal_snapshot",snapshot:{...snapshot,terminal_connected:!connected}});
+        stream.receive({type:"terminal_snapshot",snapshot});
+      }
+      return snapshot;
+    },reset:async()=>{},write:()=>assert.fail(),error:error=>{throw error;}});
+    await stream.sync();await stream.sync();
+    assert.equal(reads,3);assert.equal(stream.acceptsInput,connected);
+    stream.dispose();
+  }
+});
+
 test("旧页面关闭后迟到回放不再写入已释放终端",async()=>{
   let release:(value:SessionSnapshot)=>void=()=>{},resets=0;
   const pending=new Promise<SessionSnapshot>(resolve=>{release=resolve;}),stream=new TerminalStream({read:()=>pending,reset:async()=>{resets++;},write:()=>{throw Error("旧页面不应收到输出");},error:()=>{}});
@@ -157,3 +218,13 @@ for (const transport of ["push", "poll"]) {
     stream.dispose();
   });
 }
+test("首读失败后新输出触发一次同步，销毁后停止",async()=>{
+  let reads=0,output="";
+  const stream=new TerminalStream({read:async()=>{if(++reads===1)throw Error("断开");return initial;},reset:async text=>{output=text;},write:data=>{output+=data;},error:error=>{throw error;}});
+  await assert.rejects(stream.sync(),/断开/);assert(!stream.acceptsInput);
+  const event={type:"terminal" as const,session_id:initial.session_id,generation:1,sequence:2,data:"B"};
+  stream.receive(event);stream.receive(event);
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(output,"AB");assert(stream.acceptsInput);
+  stream.dispose();stream.receive({...event,sequence:4});assert.equal(reads,2);
+});

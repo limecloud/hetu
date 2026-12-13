@@ -4,6 +4,7 @@ import {CodexBotPermissions} from "./codex-permissions.ts";
 import {CodexBackgroundPolicy} from "./codex-background.ts";
 import {botBackgroundDuration} from "../../shared/bot-background.ts";
 import { validTerminalQuote } from "../../shared/terminal-replay.ts";
+import { clipSessionText } from "../../shared/external-message.ts";
 import {machineEnvironment} from "./machine-environment.ts";
 import {ptyMachineEnvironment} from "./pty-machine-runtime.ts";
 import { mkdir, realpath } from "node:fs/promises";
@@ -23,7 +24,7 @@ import {CodexAccountReset} from "./codex-account-reset.ts";
 import {skillsInText,validateSkillRefs,type AgentSkillRef} from "../../shared/agent-skills.ts";
 import {SessionAttachments} from "./session-attachments.ts";
 import {validateAttachments,isAttachmentImage,type SessionAttachment,type AttachmentOwner} from "../../shared/session-attachments.ts";
-import { CodexRpc, CodexRpcError, type CodexRpcOptions, type CodexWireMessage } from "./codex-rpc.ts";
+import { CodexRpc, CodexRpcError, readCodexModels, type CodexRpcOptions, type CodexWireMessage } from "./codex-rpc.ts";
 import type { ReserveRuntimeProcess } from "./desktop-runtime-recovery.ts";
 import { CodexTerminal } from "./codex-terminal.ts";
 import {codexWorkerRoster, readCodexWorkerObservations, type CodexWorkerHistoryInput, type CodexWorkerInterruptInput, type CodexWorkerRequestsInput, type CodexWorkerRespondInput} from "../../shared/codex-workers.ts";
@@ -116,6 +117,7 @@ export class CodexSession implements AgentSessionAdapter {
   #ownerGeneration = 0;
   #requestGeneration = 0;
   #starting?: Promise<SessionSnapshot>;
+  #recoveryRevision=0;
   #transition?: Promise<SessionSnapshot>;
   #sending = false;
   #commanding=false;
@@ -355,9 +357,17 @@ export class CodexSession implements AgentSessionAdapter {
       generation: this.#ownerGeneration,
     };
   }
+  #interruptDeliveries(messages:ThreadProjection["messages"]){
+    for(const message of messages)if(message.delivery==="prepared"||message.delivery==="written")message.delivery="unknown";
+  }
   async load() {
     if (this.#loaded) return this.snapshot();
     const saved = await loadRecord(this.#record, this.#options.work, this.#options.cwd);
+    // 旧宿主退出后收不到原连接的回执，只能由原线程历史确认投递。
+    if(saved){
+      this.#interruptDeliveries(saved.messages);
+      for(const thread of Object.values(saved.threads??{}))this.#interruptDeliveries(thread.messages);
+    }
     if (saved) { const { threads,input_generation,request_generation,engine_identity,command_operations,context_archives,fork_operations,crew_approval_receipts, ...projection } = saved;this.#crewApprovals.restore(crew_approval_receipts);this.#retained=true;this.#forks=fork_operations??[];this.#conversation.restore({command_operations,context_archives});this.#identity=engine_identity;this.#ownerGeneration=input_generation??Date.now();this.#requestGeneration=request_generation??Date.now(); this.#snapshot = { ...this.#snapshot, ...projection, session_id: this.#snapshot.session_id, state: saved.conversation_cleared?"ready":"idle" }; this.#threads = new Map(Object.entries(threads ?? {})); }
     const unresolved=this.#conversation.unresolved();if(unresolved)this.#snapshot.error=unresolved.error??"原会话命令结果待核对，请查询原操作。";
     this.#sequence=Math.max(0,...this.#snapshot.messages.map(item=>item.sequence??0),...(this.#snapshot.tools??[]).map(item=>Math.max(item.sequence??0,item.worker_sequence??0)));
@@ -426,7 +436,7 @@ export class CodexSession implements AgentSessionAdapter {
       spawned:async pid=>{await this.#lease.update(pid);await this.#threadLease?.update(pid);},
       httpStatus:status=>{if(generation===this.#generation&&!this.#closed&&["running","stopping"].includes(this.#snapshot.state)){this.#set({service_notice:codexHttpNotice(status)});}},
       message: value => { if (generation === this.#generation) this.#message(value); },
-      disconnected: error => { if (!this.#closed && generation === this.#generation) { for (const message of this.#snapshot.messages) if (message.delivery === "written" || message.delivery === "prepared") message.delivery = "unknown"; this.#crewApprovals.ended();this.#unknownTools();this.#set({ state: "disconnected", error, pending_request: undefined, requests: [] }); this.#saveBackground(); } },
+      disconnected: error => { if (!this.#closed && generation === this.#generation) { this.#interruptDeliveries(this.#snapshot.messages); this.#crewApprovals.ended();this.#unknownTools();this.#set({ state: "disconnected", error, pending_request: undefined, requests: [] }); this.#saveBackground(); } },
     });
     this.#rpc = rpc;this.#crewRuntime=randomUUID();this.#crewActiveTurn=undefined;this.#crewRest=undefined;this.#crewSteerUnavailable=false;this.#goalProtocol=new CodexGoalProtocol();this.#background.reset();this.#workerRequests.clear();
     this.#skills=undefined;this.#skillsKey=undefined;this.#botSkillPaths.clear();this.#botSkillRootsApplied=false;
@@ -439,6 +449,7 @@ export class CodexSession implements AgentSessionAdapter {
       await this.#checkIdentity();
       await this.#applyBotSkills();
       await this.#restoreThread();
+      this.#watchInterruptedDelivery();
       if (this.#snapshot.surface === "tui") await this.#openTerminal();
       return this.snapshot();
     } catch (error) {
@@ -476,8 +487,7 @@ export class CodexSession implements AgentSessionAdapter {
       // 原目标可以在没有新turn/start的情况下启动工作；恢复线程前先核验并暂停。
       if(previous&&(this.#snapshot.thread_goal?.status==="active"||this.#snapshot.goal_stop_pending))await this.#pauseNativeGoal();
       if(!previous&&this.#snapshot.bot_context){
-        const models=[];let cursor:string|undefined;
-        do{const page=await this.#rpc!.request("model/list",{includeHidden:false,...(cursor?{cursor}:{})});models.push(...codexModelOptions(page.data??[]));cursor=page.nextCursor??undefined;if(models.length>500)throw Error("模型目录超过核对预算，原配置保持。");}while(cursor);
+        const models=codexModelOptions((await readCodexModels(this.#rpc!)).data);
         validateModelChoices(models,this.#snapshot);
       }
       if(previous&&this.#snapshot.native_origin){
@@ -834,7 +844,7 @@ export class CodexSession implements AgentSessionAdapter {
       const params = approval.request?.params as Record<string, unknown> | undefined;
       const tool = params && this.#snapshot.tools?.find(tool =>
         tool.id === params.itemId && tool.turn_id === scope.turn_id && tool.kind === "fileChange");
-      return tool?.input ? { ...approval, detail: tool.input.slice(0, 24_000) } : approval;
+      return tool?.input ? { ...approval, detail: clipSessionText(tool.input, 24_000) } : approval;
     });
   }
   async readCrewApprovalReasons(recipient: CrewSession) {
@@ -923,6 +933,11 @@ export class CodexSession implements AgentSessionAdapter {
     let prepared=false;
     try {
       await this.start();
+      const identity=this.#identityRevision,rpc=this.#rpc,owner=this.#ownerGeneration,thread=this.#snapshot.thread_id;
+      const assertDispatchScope=()=>{
+        if(identity!==this.#identityRevision||rpc!==this.#rpc||!rpc?.connected||this.#closed||owner!==this.#ownerGeneration||thread!==this.#snapshot.thread_id)
+          throw new CodexAccountScopeError();
+      };
       const attempt = options.attempt_id ?? randomUUID();
       if (crewMessage && !options.crew_guard) throw Error("Crew 消息须使用原会话投递。");
       const steer = crewMessage ? options.crew_turn : undefined;
@@ -939,7 +954,8 @@ export class CodexSession implements AgentSessionAdapter {
       if(this.#background.active&&(!connector&&this.#snapshot.messages.some(message=>message.role==="user")||skillRefs.length||attachments.length||options.context_refs?.length||options.model&&options.model!==this.#snapshot.model||options.reasoning_effort&&options.reasoning_effort!==this.#snapshot.reasoning_effort))throw Error("后台运行只接受固定输入，不附加其他技能、来源或模型。");
       await this.refreshBotTools();
       await this.#reconcile((await this.#rpc!.request("thread/read",{threadId:this.#snapshot.thread_id,includeTurns:true})).thread);
-      const owner=this.#ownerGeneration,thread=this.#snapshot.thread_id,draftVersion=this.#snapshot.draft_version??0;
+      assertDispatchScope();
+      const draftVersion=this.#snapshot.draft_version??0;
       const resolved=attachments.length?await this.#attachmentStore().resolve(options.attachment_owner??this.#attachmentOwner(),attachments,this.#attachmentOwner()):[];
       if(owner!==this.#ownerGeneration||thread!==this.#snapshot.thread_id||!options.queued_draft&&draftVersion!==(this.#snapshot.draft_version??0))throw Error("核对附件期间原会话或草稿已变化，未发送旧请求。");
       const fileText=resolved.filter(row=>!isAttachmentImage(row.attachment)).map(row=>`[文件：${row.attachment.name}]\n@${JSON.stringify(row.path)}`).join("\n"),sentText=[text,fileText].filter(Boolean).join("\n\n");
@@ -949,16 +965,20 @@ export class CodexSession implements AgentSessionAdapter {
       if (steer ? this.#snapshot.state !== "running" || this.#snapshot.turn_id !== steer : this.#snapshot.state !== "ready")
         throw new Error(steer ? "原收件轮次已变化。" : "当前轮次尚未结束或结果待核对，请先恢复原线程。");
       const checkDispatch = options.dispatch_guard ?? options.crew_guard;
+      const queueBlocked=()=>options.queued_draft&&this.#snapshot.requests?.length;
       await checkDispatch?.();
+      assertDispatchScope();
+      const deferredQueue = () => ({...this.snapshot(), deferred_attempt_id:attempt});
+      if(queueBlocked())return deferredQueue();
       if (options.queued_draft) bindChatQueueThread(this.#snapshot,this.#pendingChatDrafts(),attempt);
       const message = { id: attempt, role: "user" as const, text: displayText, at: now(), input_sha256: codexInputDigest(nativeInput),payload_sha256:payloadHash, delivery: "prepared" as const,sequence:++this.#sequence,draft_version:this.#snapshot.draft_version??0,...(options.item_reply||options.crew_guard||options.queued_draft?{preserve_draft:true}:{}),context_refs:validateContextRefs(options.context_refs??[]),...(skillRefs.length?{skill_refs:skillRefs}:{}),...(attachments.length?{attachments}:{}) };
       const submitted = options[terminalShortcut] ? {...message, draft_surface:"tui" as const} : message;
       this.#snapshot.messages.push(steer ? { ...submitted, turn_id: steer } : submitted);
       if(this.#background.active)this.#snapshot.background_deadline_ms=Date.now()+botBackgroundDuration(this.#snapshot.bot_context!.background_run!);
       prepared=true;
-      if (this.#snapshot.title === "新对话") this.#snapshot.title = (displayText.trim()||attachments[0]?.name||"新对话").slice(0, 40);
+      if (this.#snapshot.title === "新对话") this.#snapshot.title = clipSessionText(displayText.trim()||attachments[0]?.name||"新对话", 40);
       await this.#save();
-      try { await checkDispatch?.(); }
+      try { await checkDispatch?.(); assertDispatchScope(); }
       catch(error) {
         if (crewMessage) this.#snapshot.messages = this.#snapshot.messages.filter(item => item.id !== attempt);
         else {
@@ -968,6 +988,12 @@ export class CodexSession implements AgentSessionAdapter {
         await this.#save(); this.#emit();
         throw Object.assign(error as Error,{notSent:true});
       }
+      if(queueBlocked()){
+        // 保存期间收到原线程请求，保留队首，撤回尚未写入引擎的准备记录。
+        this.#snapshot.messages=this.#snapshot.messages.filter(item=>item.id!==attempt);
+        await this.#save();
+        return deferredQueue();
+      }
       if (!steer) this.#set({ state: "running", error: undefined,turn_error:undefined,service_notice:undefined, model: options.model??this.#snapshot.model, reasoning_effort: options.reasoning_effort??this.#snapshot.reasoning_effort });
       this.#armBackgroundDeadline();
       try {
@@ -975,7 +1001,7 @@ export class CodexSession implements AgentSessionAdapter {
           threadId: thread, expectedTurnId: steer, clientUserMessageId: attempt, input: nativeInput,
         } : {
           threadId: this.#snapshot.thread_id, input: nativeInput,
-          ...(crewMessage ? { clientUserMessageId: attempt } : {}),
+          clientUserMessageId: attempt,
           ...this.#permissions.turn(),
           ...(options.crew_report?{outputSchema:crewReportSchema}:{}),
           ...(this.#snapshot.model ? { model: this.#snapshot.model } : {}), ...(this.#snapshot.reasoning_effort ? { effort: this.#snapshot.reasoning_effort } : {}),
@@ -1015,13 +1041,48 @@ export class CodexSession implements AgentSessionAdapter {
       if (this.#snapshot.state === "ready" || this.#snapshot.state === "running") this.#emit();
     }
   }
+  #watchInterruptedDelivery(){
+    const {thread_id:thread,messages,surface,bot_context,state}=this.#snapshot;
+    if(!thread||surface!=="gui"||bot_context||state!=="uncertain"||this.#background.active)return;
+    const pending=messages.filter(row=>row.delivery==="unknown");
+    const row=pending[0];
+    if(pending.length!==1||row.role!=="user"||row.turn_id||row.preserve_draft||row.draft_surface==="tui"||
+      row.attachments?.length||row.skill_refs?.length||row.context_refs?.length||!row.input_sha256)return;
+    const age=Date.now()-Date.parse(row.at),remaining=(this.#options.timeout??30000)-age;
+    if(age<0||!Number.isFinite(remaining)||remaining<=0)return;
+    const deadline=performance.now()+remaining,rpc=this.#rpc,owner=this.#ownerGeneration;
+    const identity=this.#identityRevision,revision=++this.#recoveryRevision;
+    const current=()=>revision===this.#recoveryRevision&&performance.now()<deadline&&!this.#closed&&
+      rpc===this.#rpc&&!!rpc?.connected&&identity===this.#identityRevision&&owner===this.#ownerGeneration&&
+      this.#snapshot.thread_id===thread&&this.#snapshot.surface==="gui"&&this.#snapshot.state==="uncertain"&&
+      !this.#transition&&!this.#commanding&&!this.#sending&&!this.#snapshot.pending_request&&
+      row.delivery==="unknown"&&this.#snapshot.messages.includes(row);
+    // 首次恢复已经读取过历史，只在剩余时限内串行核对原投递。
+    const poll=async()=>{
+      if(!current())return;
+      const result=await rpc!.request("thread/read",{threadId:thread,includeTurns:true});
+      if(!current())return;
+      await this.#reconcile(result.thread,current);
+      if(current())schedule();
+      else if(row.delivery==="accepted"&&revision===this.#recoveryRevision){this.#emit();this.#saveBackground();}
+    };
+    const schedule=()=>{
+      const delay=Math.min(500,deadline-performance.now());
+      if(delay>0)setTimeout(()=>void poll().catch(()=>{
+        if(current())this.#set({error:"自动核对未完成，请手动恢复原线程。"});
+      }),delay).unref();
+    };
+    schedule();
+  }
   async recover() {
+    ++this.#recoveryRevision;
     await this.load();
     if(this.#snapshot.background_failure)return this.snapshot();
     const original=this.#conversation.unresolved();
     if(original?.command==="goal"&&!this.#transition){await this.commandOperation(original.operation_key);return this.snapshot();}
     if(original?.command==="clear"&&!this.#transition){await this.commandOperation(original.operation_key);return this.snapshot();}
     await this.start();
+    ++this.#recoveryRevision;
     const result = await this.#rpc!.request("thread/read", { threadId: this.#snapshot.thread_id, includeTurns: true });
     await this.#reconcile(result.thread); this.#emit(); await this.#save(); return this.snapshot();
   }
@@ -1079,7 +1140,22 @@ export class CodexSession implements AgentSessionAdapter {
     if (this.#crewApprovals.hasAnswered(params?.threadId, request.turn_id, id))
       throw Error("原审批已在 Crew 处理，请核对原回执。");
     if (this.#workerRequests.ownsNativeId(id)) throw Error("原生请求身份与子代理冲突，答复未发送。");
-    validateServerAnswer(request,result);
+    const files=validateServerAnswer(request,result,this.#snapshot.capabilities?.attachments===true);
+    if(files){
+      const answers=structuredClone((result as {answers:Record<string,{answers:string[];attachments?:SessionAttachment[]}>}).answers);
+      const resolved=await this.#attachmentStore().resolve(this.#attachmentOwner(),files);
+      const paths=new Map(resolved.map(row=>[row.attachment.attachment_id,row.path]));
+      for(const answer of Object.values(answers)){
+        if(!answer.attachments)continue;
+        const references=answer.attachments.map(ref=>`@${JSON.stringify(paths.get(ref.attachment_id))}`);
+        answer.answers=[[answer.answers[0],...references].filter(Boolean).join("\n")];
+        delete answer.attachments;
+      }
+      result={answers};
+      validateServerAnswer(request,result);
+      await this.#checkIdentity();
+      if(this.#snapshot.surface!=="gui"||this.#transition||generation!==this.#requestGeneration||!this.#snapshot.requests?.includes(request)||this.#workerRequests.ownsNativeId(id))throw Error("附件核验期间请求已经变化，未提交答复。");
+    }
     this.#rpc!.write(requestKind(request)==="unsupported"?{id,error:{code:-32601,message:"河图客户端未实现此服务端请求；未执行或授予权限。"}}:{ id, result });
     this.#removeRequest(id);
     if (isCrewApprovalMethod(request.method)) this.#notifyCrewApprovals(request.turn_id);
@@ -1414,7 +1490,7 @@ export class CodexSession implements AgentSessionAdapter {
     return this.updateDraft(this.#snapshot.draft??"",(this.#snapshot.context_refs??[]).filter(item=>!isDeepStrictEqual(item.reference,reference)),{surface:"gui",generation:expected.generation});
   }
   async rename(title: string) { if(typeof title!=="string"||title.length>100||!title.trim()&&!this.#snapshot.original_title)throw Error("会话名称需为1～100字。");if(title.trim()){this.#snapshot.original_title??=this.#snapshot.title;this.#snapshot.title=title.trim();}else{this.#snapshot.title=this.#snapshot.original_title;delete this.#snapshot.original_title;}await this.#save();this.#emit();return this.snapshot(); }
-  async models() { if(!this.#rpc?.connected||this.#closed)throw Error("请先连接原会话，模型读取不会启动新线程。");await this.#checkIdentity();return this.#rpc.request("model/list", { includeHidden: false }); }
+  async models() { if(!this.#rpc?.connected||this.#closed)throw Error("请先连接原会话，模型读取不会启动新线程。");await this.#checkIdentity();return readCodexModels(this.#rpc); }
   async accountUsage(input: CodexAccountUsageInput): Promise<CodexAccountUsage> {
     try {
       return await this.#withAccount(input, async ({rpc, identity}) => {
@@ -1613,7 +1689,7 @@ export class CodexSession implements AgentSessionAdapter {
         if(at<0||!["completed","interrupted"].includes(turn.status)||!turn.items.some((item:any)=>item.id===message.item_id&&item.type==="agentMessage"))throw Error("原回复尚未结束或已不在原生历史中。");
         const model=this.#snapshot.model??source.model,provider=this.#snapshot.model_provider??source.modelProvider;
         if(typeof model!=="string"||!model||typeof provider!=="string"||!provider)throw Error("原模型及提供方尚未核对，未使用默认模型创建分叉。");
-        const prefix=source.turns.slice(0,at+1).map((row:any)=>row.id),ids=new Set(prefix),destination="codex-"+randomUUID(),title=((this.#snapshot.title??"对话").slice(0,94)+" 分叉").slice(0,100);
+        const prefix=source.turns.slice(0,at+1).map((row:any)=>row.id),ids=new Set(prefix),destination="codex-"+randomUUID(),title=clipSessionText(this.#snapshot.title??"对话",94)+" 分叉";
         const seed:CodexRecord={schema_version:1,client:"codex",cwd:this.#options.cwd,session_id:destination,title,work_ref:structuredClone(this.#snapshot.work_ref),surface:"gui",messages:structuredClone(this.#snapshot.messages.filter(row=>row.turn_id&&ids.has(row.turn_id))),tools:structuredClone((this.#snapshot.tools??[]).filter(row=>ids.has(row.turn_id))),draft:"",gui_draft:"",tui_draft:"",gui_skill_refs:[],draft_version:0,context_refs:structuredClone(this.#snapshot.context_refs??[]),model,model_provider:provider,reasoning_effort:this.#snapshot.reasoning_effort,service_tier:this.#snapshot.service_tier,engine_identity:structuredClone(this.#identity),updated_at:now(),forked_from:{session_id:this.#snapshot.session_id!,thread_id:source.id,turn_id:turn.id,operation_key:input.operation_key,title:this.#snapshot.title??"对话"}};
         operation={operation_key:input.operation_key,sha256:forkHash(input),destination,source_thread:source.id,source_turn:turn.id,prefix,model,model_provider:provider,reasoning_effort:seed.reasoning_effort,service_tier:seed.service_tier,at:now(),state:"prepared",phase:"prepared",seed};this.#forks.push(operation);await this.#save();scope.check();
         operation.phase="dispatching";await this.#save();scope.check();assertSource();
@@ -1626,7 +1702,9 @@ export class CodexSession implements AgentSessionAdapter {
     }catch(error){
       if(!operation)throw Object.assign(Error(error instanceof CodexRpcError?"无法读取原生分叉来源，请核对原连接。":(error as Error).message),{notSent:true});
       operation.state=operation.phase==="prepared"||(error as {notSent?:boolean}).notSent||error instanceof CodexRpcError&&error.delivery!=="unknown"&&!operation.native_thread?"rejected":"unknown";
-      operation.error=operation.state==="rejected"?"Codex拒绝了原分叉，请核对原回复后继续。":"原分叉结果待核对，请查询原分叉，没有重新创建。";await this.#save();return this.#forkReceipt(operation);
+      operation.error=operation.state==="unknown"?"原分叉结果待核对，请查询原分叉，没有重新创建。":
+        error instanceof CodexRpcError&&error.delivery==="rejected"?"Codex拒绝了原分叉，请核对原回复后继续。":"分叉未发送，请核对原会话和输入状态。";
+      await this.#save();return this.#forkReceipt(operation);
     }
   }
   async #prepareFork(operation:CodexForkOperation,request:(method:string,params:unknown)=>Promise<any>){
@@ -1802,9 +1880,10 @@ export class CodexSession implements AgentSessionAdapter {
       }
     }catch(error){if(!operation)Object.assign(error as Error,{notSent:true});throw error;}
   }
-  async #readNativeGoal(){
+  async #readNativeGoal(current?:()=>boolean){
     const thread=this.#snapshot.thread_id;if(!thread||!this.#rpc?.connected)return;
     const value=await this.#goalProtocol.read(this.#rpc,thread);
+    if(current&&!current())return;
     if(thread!==this.#snapshot.thread_id)throw Error("原目标线程已变化。");
     this.#snapshot.capabilities={...this.#snapshot.capabilities!,goal:value.supported};
     if(value.supported)this.#snapshot.thread_goal=value.goal;
@@ -1998,7 +2077,7 @@ export class CodexSession implements AgentSessionAdapter {
     await this.#terminalBridge?.close(); this.#terminalBridge = undefined;
     await this.#rpc?.close(); this.#rpc = undefined;
     ++this.#generation;if(Number.isSafeInteger(this.#ownerGeneration+1)&&Number.isSafeInteger(this.#requestGeneration+1))await this.#advanceGeneration();
-    for (const message of this.#snapshot.messages) if (message.delivery === "written" || message.delivery === "prepared") message.delivery = "unknown";
+    this.#interruptDeliveries(this.#snapshot.messages);
     this.#unknownTools();
     if(this.#snapshot.goal_stop_pending&&!goalError&&this.#snapshot.thread_goal?.status!=="active")this.#snapshot.goal_stop_pending=false;
     this.#set({ state: "stopped", pending_request: undefined, requests: [], turn_id: undefined,...(goalError?{error:goalError}:{}) });
@@ -2090,11 +2169,13 @@ export class CodexSession implements AgentSessionAdapter {
     this.#persisting = this.#persisting.then(save,save);
     await this.#persisting;
   }
-  async #reconcile(thread: any) {
+  async #reconcile(thread: any,current?:()=>boolean) {
     // 线程读取可能晚于账号变化，不能用旧回包解除认证失败。
     await this.#checkIdentity();
+    if(current&&!current())return;
     if (!thread || thread.id !== this.#snapshot.thread_id) throw new Error("原线程读取不一致。");
-    await this.#readNativeGoal();
+    await this.#readNativeGoal(current);
+    if(current&&!current())return;
     this.#sequence=Math.max(this.#sequence,...this.#snapshot.messages.map(item=>item.sequence??0),...(this.#snapshot.tools??[]).map(item=>Math.max(item.sequence??0,item.worker_sequence??0)));
     const turns = Array.isArray(thread.turns) ? thread.turns : [];
     const active = turns.findLast((turn: any) => turn.status === "inProgress"),runtimeStatus=thread.status?.type;
@@ -2225,7 +2306,7 @@ export class CodexSession implements AgentSessionAdapter {
     if (value.method === "item/started" || value.method === "item/completed") this.#item(params.item, turnId, value.method === "item/completed");
     if (value.method === "item/agentMessage/delta") {
       const id = params.itemId ?? "assistant-" + turnId;
-      let message = this.#snapshot.messages.find(message => message.item_id === id);
+      let message = this.#snapshot.messages.find(message => message.role === "assistant" && message.turn_id === turnId && message.item_id === id);
       if (!message) { message = { id: randomUUID(), role: "assistant", text: "", at: now(), item_id: id, turn_id: turnId,sequence:++this.#sequence }; this.#snapshot.messages.push(message); }
       message.text += typeof params.delta === "string" ? params.delta : "";
       this.#snapshot.service_notice=undefined;
@@ -2234,14 +2315,20 @@ export class CodexSession implements AgentSessionAdapter {
       this.#emit(); this.#saveBackground();
     }
     if (value.method.endsWith("/outputDelta")) {
-      const tool = this.#snapshot.tools?.find(tool => tool.id === params.itemId);
-      if (tool) { tool.output = ((tool.output ?? "") + (params.delta ?? "")).slice(-128_000); this.#emit(); }
+      const tools = this.#snapshot.tools ?? [];
+      const tool = turnId ? tools.find(row => row.turn_id === turnId && row.id === params.itemId)
+        : uniqueTool(tools, params.itemId);
+      if (tool) { tool.output = clipSessionText((tool.output ?? "") + (params.delta ?? ""),128_000,true); this.#emit(); }
     }
     if (["turn/completed", "turn/failed", "turn/cancelled"].includes(value.method)) {
       const outcome = value.method === "turn/failed" || params.turn?.status === "failed" ? "failed"
         : value.method === "turn/completed" && params.turn?.status === "completed" ? "complete" : undefined;
       const observeOutcome = outcome && turnId && turnId === this.#snapshot.turn_id && params.threadId === this.#snapshot.thread_id &&
         this.#snapshot.authentication?.state === "ready";
+      if (observeOutcome && outcome === "complete") {
+        const answer = this.#snapshot.messages.findLast(row => row.role === "assistant" && row.turn_id === turnId);
+        if (answer?.phase === "final_answer") answer.turn_completed = true;
+      }
       if (turnId) this.#crewApprovals.ended(this.#snapshot.thread_id, turnId);
       if(this.#snapshot.thread_goal?.status!=="active")this.#snapshot.goal_stop_pending=false;
       if(turnId)this.#compactCompleted(params.turn??{id:turnId,status:value.method==="turn/completed"?"completed":"failed"});
@@ -2293,24 +2380,33 @@ export class CodexSession implements AgentSessionAdapter {
     if(item.type==="contextCompaction"){if(complete)this.#compacted(turn);}
     else if (item.type === "agentMessage") {
       this.#snapshot.service_notice=undefined;
-      const previous = this.#snapshot.messages.find(message => message.item_id === item.id);
+      const previous = this.#snapshot.messages.find(message => message.item_id === item.id && message.turn_id === turn && message.role === "assistant");
       if (previous) { previous.sequence??=++this.#sequence;if (typeof item.text === "string" && (complete||item.text.length >= previous.text.length)) previous.text = item.text; }
       else this.#snapshot.messages.push({ id: randomUUID(), role: "assistant", text: item.text ?? "", at: now(), item_id: item.id, turn_id: turn,sequence:++this.#sequence });
+      if (complete && (item.phase === "final_answer" || item.phase === "commentary")) {
+        (previous ?? this.#snapshot.messages.at(-1)!).phase = item.phase;
+      }
     } else if (item.type === "userMessage") {
       const text = (item.content ?? []).filter((part: any) => part.type === "text").map((part: any) => part.text).join("\n");
       const inputHash = codexInputDigest(item.content ?? []);
-      const previous = this.#snapshot.messages.find(message => message.item_id === item.id) ??
-        this.#snapshot.messages.find(message => message.role === "user" && !message.item_id &&
-          (isCrewMessageAttempt(message.id)
-            ? message.input_sha256 === inputHash && (!message.turn_id || message.turn_id === turn) &&
-              (item.clientId == null || item.clientId === message.id)
-            : message.turn_id ? message.turn_id === turn : message.input_sha256 === inputHash));
+      const messages = this.#snapshot.messages;
+      let previous = messages.find(message => message.role === "user" && message.turn_id === turn && message.item_id === item.id);
+      if (!previous && turn) {
+        const candidates = messages.filter(message => message.role === "user" && !message.item_id &&
+          message.delivery !== "rejected" && (item.clientId == null || message.id === item.clientId) &&
+          (!message.turn_id || message.turn_id === turn) && message.input_sha256 === inputHash);
+        const bound = candidates.filter(message => message.turn_id === turn);
+        // 旧协议可能先推送条目再返回轮次，旧轮次补发的条目不能认领新请求。
+        if (bound.length === 1) previous = bound[0];
+        else if (candidates.length === 1 && (item.clientId != null ||
+          !messages.some(message => message.role === "user" && message.turn_id === turn))) previous = candidates[0];
+      }
       if (previous) { const unconfirmed=["prepared","written","unknown"].includes(previous.delivery??"");previous.sequence??=++this.#sequence;previous.item_id = item.id; previous.turn_id = turn; previous.delivery = "accepted";if(unconfirmed)this.#consumeDraft(previous); }
       else this.#snapshot.messages.push({ id: randomUUID(), role: "user", text, at: now(), item_id: item.id, turn_id: turn, delivery: "accepted",sequence:++this.#sequence });
-      if (this.#snapshot.title === "新对话" && text.trim()) this.#snapshot.title = text.trim().slice(0, 40);
+      if (this.#snapshot.title === "新对话" && text.trim()) this.#snapshot.title = clipSessionText(text.trim(), 40);
       if(!historical&&!previous&&this.#snapshot.surface==="tui"){this.#snapshot.draft="";this.#snapshot.tui_draft="";}
     } else if (!["reasoning", "plan"].includes(item.type)) {
-      const existing = this.#snapshot.tools!.find(previous => previous.id === item.id);
+      const existing = this.#snapshot.tools!.find(previous => previous.turn_id === turn && previous.id === item.id);
       if (existing?.worker_observations && !complete && existing.state !== "running") return;
       const observations = readCodexWorkerObservations(item, this.#snapshot.thread_id, complete)?.map(worker => ({
         ...worker,
@@ -2341,6 +2437,11 @@ export class CodexSession implements AgentSessionAdapter {
     if(message.draft_version===undefined||message.draft_version!==(this.#snapshot.draft_version??0)||this.#snapshot.gui_draft!==message.text)return;
     this.#snapshot.gui_draft="";this.#snapshot.gui_skill_refs=[];this.#snapshot.gui_attachments=[];this.#snapshot.context_refs=[];if(this.#snapshot.surface==="gui")this.#snapshot.draft="";
   }
+}
+
+function uniqueTool(tools: AgentTool[], id: string) {
+  const matches = tools.filter(tool => tool.id === id);
+  return matches.length === 1 ? matches[0] : undefined;
 }
 
 /** 图片必须连同原路径匹配；相同文字不能证明另一份附件已受理。 */

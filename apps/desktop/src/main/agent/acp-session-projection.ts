@@ -83,8 +83,13 @@ export class AcpSessionProjection {
       tool.locations=update.locations.map((row:any)=>({path:row.path,...(row.line!=null?{line:row.line}:{})}));
     }
     let text=prior?.text??"";
-    if(update.content!=null)text=this.#output(update.content);
-    else if(Object.hasOwn(update,"rawOutput"))text=json(update.rawOutput);
+    if(update.content!=null){
+      text=this.#output(update.content);
+      const row=update.content.length===1?update.content[0]:undefined;
+      // 固定各段长度，正文也可能包含用于展示的分隔文字。
+      if(row?.type==="diff")tool.diffLengths=[row.path.length,row.oldText?.length??0,row.newText.length];
+      else delete tool.diffLengths;
+    }else if(Object.hasOwn(update,"rawOutput")){text=json(update.rawOutput);delete tool.diffLengths;}
     if(tool.kind==="command"&&Number.isSafeInteger(update.rawOutput?.exitCode)){tool.exit_code=update.rawOutput.exitCode;if(tool.status==="completed"&&tool.exit_code!==0)tool.status="failed";}
     return this.#save({id,turn_id:this.#turn,provider_item_id:update.toolCallId,role:"tool",text,tool,...(prior?.truncated?{truncated:true}:{})});
   }

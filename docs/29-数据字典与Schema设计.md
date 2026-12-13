@@ -1,5 +1,11 @@
 # 数据字典与 Schema 设计
 
+## 本机 Bot 群聊
+
+成员会话在原聊天描述中记录 `group_id` 与 `thread_id`，按客户端、作品、群聊、话题及固定成员唯一定位。聊天发布与恢复沿原记录，群聊目录投影只读取已发布会话身份。
+
+`group_id` 标识群聊，`revision` 用于并发核对。`member_refs` 保存一至三十二个同作品、互异且已启用的 `bot_id`、`revision`、`sha256` 引用。每个话题具有独立的 `thread_id`、`title` 和创建时的 `member_refs`。群聊目录按客户端和作品保存，写入与操作回执同事务提交。
+
 ## 作品变更的数据设计
 
 状态投影可按基线选择展开影响路径中已匹配的专业工程。投影项的 `object_ref` 固定作品、Owner、对象、修订及摘要，内容、Schema 版本和登记来源沿原工程记录读取。对象只展开一次，路径匹配状态沿原影响行保存。
@@ -146,7 +152,7 @@ MCP变更在同一`command_operations`中使用`command:mcp`，保存原`name/en
 
 `hetu.local_settings.prepare`按`kind`使用互斥、闭合的输入分支：偏好要求`patch`，套件要求`agent_client/suite_id`并按需设置`install`及单一作品范围，机器连接只接收`agent_client`，存储清理要求`selected_ids/storage_snapshot`；各分支共用`summary/operation_key`。字段定义仍由同一Schema拥有，未指定必需项或混入其他类型字段在准备前拒绝，不创建方案、不占用原准备键或改变设置。客户端是否实际支持安装由运行时能力核验，不因Schema参数有效就保证安装可用；已有固定方案、存储版本和恢复身份不变。
 
-`preferences.execution_mode` 只接受 `auto|confirm`，新安装与首次补入执行策略的旧设置默认 `auto`，已有显式选择保持。执行策略与阅读档案同属本机设置，只有这一份事实源；CLI、MCP 和 Skills 读取实际值，不缓存另一套默认。第一、二版先补齐执行策略，第三版补入完整会话偏好并到第五版；第四版补入`terminal_focus_on_hover=false`，第七版补入`chat_line_height=1.5`，保留其他会话偏好、策略修订、关联及安装记录。迁移固定原字节到`migrations/v<原版本>/settings.json`，与新设置原子提交；推进设置修订使旧CAS过期，重开不重复迁移。未知版本、缺字段、非法值或不同迁移原件均拒绝并保留原文件。
+`preferences.execution_mode` 只接受 `auto|confirm`，新安装与首次补入执行策略的旧设置默认 `auto`，已有显式选择保持。执行策略与阅读档案同属本机设置，CLI、MCP 和 Skills 读取实际值。第一、二版先补齐执行策略，第三版补入完整会话偏好。第四版补入 `terminal_focus_on_hover=false`，第七版补入 `chat_line_height=1.5`，第八版迁至第九版补入 `composer_markdown=true`，保留其他会话偏好、策略修订、关联及安装记录。迁移固定原字节到 `migrations/v<原版本>/settings.json`，与新设置原子提交。推进设置修订使旧 CAS 过期，重开不重复迁移。未知版本、缺字段、非法值或不同迁移原件均拒绝并保留原文件。
 
 更新档案使用字段级深合并，只改变本次明确字段，不替换另一类型或未指定字段；相同字段仍受整体修订CAS约束。修订1公开入口的旧字体／字号／额外行距／缩进字段在边界转为小说档案，读取投影按需计算旧字段，不持久化第二份值；旧字段与同次新档案字段混用时拒绝，避免优先级不明。
 

@@ -14,6 +14,7 @@ export type ConversationEvent=
   |{type:"installation";value:ExternalInstallation}
   |{type:"identity";id:string}
   |{type:"turn";id:string}
+  |{type:"retry";value:import("../../shared/external-session.ts").ExternalRetry}
   |{type:"input_accepted";turn_id:string}
   |{type:"prompt_receipt";turn_id:string;outcome?:ExternalRunOutcome}
   |{type:"message";message:ExternalMessage}
@@ -47,7 +48,7 @@ export interface ExternalConversationDriver {
   confirmManagedInput?(inputId:string,textDigest:string,attachments:SessionAttachment[]):Promise<boolean>;
   readCrewPrompt?(textDigest: string): Promise<CrewPromptReceipt | undefined>;
   interrupt():Promise<void>;
-  approve(id:string,option:string):Promise<void>;
+  approve(id:string,option:string,feedback?:string):Promise<void>;
   answer?(id:string,answers:ExternalAnswers):Promise<void>;
   respond?(id:string,response:ExternalElicitationResponse):Promise<void>;
   compact?():Promise<void>;

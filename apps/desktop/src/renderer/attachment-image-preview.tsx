@@ -2,6 +2,7 @@ import React, {useEffect, useRef, useState} from "react";
 import {IconButton} from "@hetu/workbench-ui";
 import {useAttachmentImageCopy} from "./attachment-image-copy.ts";
 import {contextKey} from "./text-context-menus.tsx";
+import {useAttachmentNotes} from "./attachment-notes.tsx";
 
 type Point = {x: number; y: number};
 type Size = {width: number; height: number};
@@ -10,7 +11,8 @@ const fitted: View = {zoom: 1, offset: {x: 0, y: 0}};
 const zoomStep = 1.25;
 const clamp = (value: number, minimum: number, maximum: number) => Math.max(minimum, Math.min(maximum, value));
 
-export function AttachmentImagePreview({name, url, error, retry, close}: {
+export function AttachmentImagePreview({name, url, error, retry, close,add}: {
+  add?(file:File):void;
   name: string;
   url: string;
   error: string;
@@ -26,6 +28,7 @@ export function AttachmentImagePreview({name, url, error, retry, close}: {
   const [view, setView] = useState(fitted);
   const [decodeFailed, setDecodeFailed] = useState(false);
   const imageCopy = useAttachmentImageCopy(image);
+  const notes=useAttachmentNotes(name,image,add,close);
   const padding = Math.min(96, viewport.width / 3, viewport.height / 3);
   const fit = natural && viewport.width && viewport.height
     ? Math.min(1, (viewport.width - padding * 2) / natural.width, (viewport.height - padding * 2) / natural.height)
@@ -96,14 +99,16 @@ export function AttachmentImagePreview({name, url, error, retry, close}: {
   }, []);
 
   const problem = error || (decodeFailed ? "无法解码图片。" : "");
+  const picture=natural?{width:natural.width*fit*view.zoom,height:natural.height*fit*view.zoom,
+    transform:`translate(-50%, -50%) translate(${view.offset.x}px, ${view.offset.y}px)`}:undefined;
   return <dialog ref={dialog} tabIndex={-1} className="composer-attachment-preview" aria-label={name}
-    onCancel={event => {event.preventDefault(); close();}}
+    onCancel={event => {event.preventDefault(); notes.dismiss();}}
     onKeyDown={event => {
       if (contextKey(event) && event.target === event.currentTarget) imageCopy.openMenu(event);
       if (event.key === "Escape") {
         event.preventDefault();
         event.stopPropagation();
-        close();
+        notes.dismiss();
       }
       if (!natural || event.altKey || !(event.metaKey || event.ctrlKey)) return;
       if (!["=", "+", "-", "0"].includes(event.key)) return;
@@ -135,20 +140,20 @@ export function AttachmentImagePreview({name, url, error, retry, close}: {
           if (atFit) zoomAt(fit < 1 ? 1 / fit : 2, anchor(event.clientX, event.clientY));
           else setView(fitted);
         } else if (event.button === 0 && event.target === event.currentTarget) {
-          close();
+          notes.dismiss();
         }
       }}
       onLostPointerCapture={() => {drag.current = undefined;}}>
       {url && !problem && <img ref={image} src={url} alt={name} draggable={false} onContextMenu={imageCopy.openMenu}
         className="attachment-image-original" data-loaded={natural ? "" : undefined}
-        style={natural ? {width: natural.width * fit * view.zoom, height: natural.height * fit * view.zoom,
-          transform: "translate(-50%, -50%) translate(" + view.offset.x + "px, " + view.offset.y + "px)"} : undefined}
+        style={picture}
         onLoad={event => {
           const {naturalWidth: width, naturalHeight: height} = event.currentTarget;
           if (width && height) setNatural({width, height});
           else setDecodeFailed(true);
         }}
         onError={() => setDecodeFailed(true)}/>}
+      {picture&&!problem&&notes.panel&&notes.layer(picture)}
       {problem ? <div className="attachment-image-state"><p role="alert">{problem}</p><button type="button" onClick={() => {
         setNatural(undefined);
         setDecodeFailed(false);
@@ -163,9 +168,11 @@ export function AttachmentImagePreview({name, url, error, retry, close}: {
         <IconButton icon="zoom-in" label="放大图片" disabled={!natural || view.zoom >= maximum} onClick={() => zoomAt(zoomStep)}/>
         <IconButton icon="maximize" label="适应窗口" disabled={!natural || atFit} onClick={() => setView(fitted)}/>
         {imageCopy.available && <IconButton icon="copy" label="复制 PNG" disabled={!natural || imageCopy.copying} onClick={() => void imageCopy.copy()}/>}
-        <IconButton icon="close" label="关闭附件预览" onClick={close}/>
+        {picture&&!problem&&notes.button}
+        <IconButton icon="close" label="关闭附件预览" onClick={notes.dismiss}/>
       </div>
     </header>
+    {notes.panel}
     {imageCopy.status && <p className="attachment-image-feedback" role="status">{imageCopy.status}</p>}
     {imageCopy.error && <p className="attachment-image-feedback" role="alert">{imageCopy.error}</p>}
   </dialog>;

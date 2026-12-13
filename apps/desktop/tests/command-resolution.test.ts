@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {mkdtemp,writeFile,chmod,mkdir} from "node:fs/promises";
+import {mkdtemp,writeFile,chmod,mkdir,symlink} from "node:fs/promises";
 import path from "node:path";
 import os from "node:os";
 import {runnableCommand,executableCandidates} from "../src/main/agent/command-resolution.ts";
@@ -72,6 +72,31 @@ test("登录Shell挂起或输出超限时有界结束，仍使用已继承的可
   await readLoginShellEnvironment(true);assert.equal((await resolveCodexCommand()).binary,binary);
  }finally{for(const [key,value] of Object.entries(previous)){if(value===undefined)delete process.env[key];else process.env[key]=value;}}
 });
+test("带引号的程序路径逐字解析，参数仍独立传递",async()=>{
+ const windows=String.raw`C:\Program Files (x86)\R&D!\agent.exe`;
+ for(const quote of ["'",'"']){
+  assert.deepEqual(executableCandidates(quote+windows+quote,["C:\\tools"],"win32"),[windows]);
+  for(const invalid of [quote+windows,quote+windows+quote+" --version",quote+windows+quote+" "+quote+"arg"+quote,quote+"agent"+quote,...["*","?","[1]"].map(mark=>quote+windows+mark+quote)]){
+   assert.deepEqual(executableCandidates(invalid,["C:\\tools"],"win32"),[]);
+  }
+ }
+ if(process.platform==="win32")return;
+ const folder=await mkdtemp(path.join(os.tmpdir(),"hetu (R&D)! "));
+ const binary=path.join(folder,"测试 引擎");await symlink(process.execPath,binary);
+ const candidates=executableCandidates(`"${binary}"`,[folder]);
+ assert.deepEqual(candidates,[binary]);assert.ok(await runnableCommand(candidates[0]));
+ const arg="原参数 (一) & 二!";
+ const result=spawnSync(candidates[0],["-p","process.argv[1]",arg],{encoding:"utf8"});
+ assert.equal(result.status,0);assert.equal(result.stdout.trim(),arg);
+});
+
+test("Windows PATH 解析双引号目录并跳过依赖当前盘或工作区的候选",()=>{
+ const paths=[String.raw` "C:\Program Files\CLI" `,".","",String.raw`\bin`,"C:tools",String.raw`"C:\broken`,String.raw`\\server\share\bin`];
+ assert.deepEqual(executableCandidates("agent.exe",paths,"win32"),[
+  String.raw`C:\Program Files\CLI\agent.exe`,String.raw`\\server\share\bin\agent.exe`,
+ ]);
+});
+
 test("Windows既有可执行扩展名和绝对路径保持原值，不添加第二个exe",()=>{
  assert.deepEqual(executableCandidates("powershell.exe",["C:\\Windows"],"win32"),["C:\\Windows\\powershell.exe"]);
  assert.deepEqual(executableCandidates("codex",["C:\\tools"],"win32"),["C:\\tools\\codex.exe","C:\\tools\\codex.cmd"]);

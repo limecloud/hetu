@@ -1,10 +1,11 @@
 import React,{useState} from "react";
+import {pastePromptField} from "./prompt-paste.ts";
 import type {ExternalAnswers,ExternalQuestionRequest} from "../shared/external-session.ts";
 
 /** 原请求的选项与自由回答分别保留；不预选、不代答，提交失败保留输入。 */
 export function ExternalQuestionForm({request,answer,error}:{request:ExternalQuestionRequest;answer(answers:ExternalAnswers):Promise<unknown>;error(message:string):void}){
   const [selected,setSelected]=useState<ExternalAnswers>({}),[other,setOther]=useState<Record<string,string>>({}),[busy,setBusy]=useState(false);
-  return <form className="external-conversation-question" aria-label={request.title} onSubmit={event=>{
+  return <form className="external-conversation-question" aria-label={request.title} onPaste={event=>pastePromptField(event,error)} onSubmit={event=>{
     event.preventDefault();if(busy)return;
     const answers=Object.fromEntries(request.questions.map(question=>[question.id,[...(selected[question.id]??[]),...(other[question.id]?.trim()?[other[question.id]]:[])]]));
     setBusy(true);void answer(answers).catch(cause=>error((cause as Error).message)).finally(()=>setBusy(false));

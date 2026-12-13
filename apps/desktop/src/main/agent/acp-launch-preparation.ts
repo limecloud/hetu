@@ -6,7 +6,11 @@ import {compareExternalVersions} from "../../shared/external-installation.ts";
 import type {NativeBotSkillMount} from "../../shared/external-ai.ts";
 
 export type AcpLaunchPreparation={
+  dshHome?:string;
  args:string[];
+ preferResume?:true;
+ emptyDefaultEffort?:true;
+ networkFailureNotice?:string;
  dropsPromptImages?:true;
  sessionMetadata?(initialized:any,resume:boolean):Record<string,unknown>|undefined;
  clientMetadata?:Record<string,unknown>;
@@ -82,8 +86,15 @@ export async function prepareAcpLaunch(input:{providerId:string;directory:string
  const {providerId:id,directory,instructions,env,version}=input,args:string[]=[],file=path.join(directory,"AGENTS.md");
  const write=async(name:string,content=instructions)=>{const target=path.join(directory,name);await mkdir(path.dirname(target),{recursive:true,mode:0o700});await writeFile(target,content,{mode:0o600});return target;};
  const contextFile=files.get(id);if(contextFile)await write(contextFile);
+ if(id==="dsh"){
+   const root=path.join(".hetu-acp-config",randomUUID());
+   const section={name:"hetu-instructions",order:900,text:instructions,interpolate:false};
+   const plugin=await write(path.join(root,"instructions.mjs"),`export const inject = ["systemPrompt"];\nexport function apply(ctx){ctx.systemPrompt.section(${JSON.stringify(section)});}\n`);
+   const patch=await write(path.join(root,"instructions.patch.json"),JSON.stringify([{insert:[{id:section.name,name:plugin}]}]));
+   return {args:["--patch",patch],preferResume:true,emptyDefaultEffort:true};
+ }
  if(id==="omp"||id==="aug")args.push("--append-system-prompt="+file);
- if(id==="droid")args.push("--append-system-prompt-file",file);
+ if(id==="droid"||id==="qoder-cn")args.push("--append-system-prompt-file",file);
  if(id==="cursor")await write(".cursor/rules/hetu.mdc","---\ndescription: 河图固定作品范围\nalwaysApply: true\n---\n"+instructions);
  if(id==="copilot"){
    const folder=path.join(directory,".hetu-copilot-instructions");
@@ -113,7 +124,7 @@ export async function prepareAcpLaunch(input:{providerId:string;directory:string
    }else inlineInstructions(env,"OPENCODE_CONFIG_CONTENT",file);
  }
  if(id==="kiro")return {args,clientMetadata:{kiro:{hooks:{enabled:true,v2:true}}},sessionMetadata:(_initialized,resume)=>resume?undefined:{kiro:{steering:[{name:"hetu",inclusion:"always",content:instructions}]}}};
- if(id==="antigravity")return {args,sessionMetadata:initialized=>{
+ if(id==="antigravity")return {args,networkFailureNotice:"\u26a0 There was a network issue connecting to the server, please try again.",sessionMetadata:initialized=>{
    if(initialized.agentCapabilities?._meta?.antigravity?.systemPrompt?.append!==true)throw Error("提供方未声明接收固定范围说明的能力，没有创建会话。");
    return {antigravity:{systemPrompt:{append:instructions}}};
  }};

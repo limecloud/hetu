@@ -7,9 +7,41 @@ import {boundedExternalHistory, terminalContinuationBudget, terminalContinuation
 import type {ExternalMessage,ExternalHistoryPage} from "../../shared/external-session.ts";
 import type {SessionAttachment} from "../../shared/session-attachments.ts";
 
+/** 仅隐藏恢复占位正文，保留同条工具块和原始父链。 */
+export function claudeRepairText(row:any):boolean {
+  const message=row.message;
+  if(row.type!=="assistant"||message?.role!=="assistant"||message.model!=="<synthetic>"||
+    row.subtype==="local_command"||row.isApiErrorMessage||row.is_api_error_message||row.isAbortedMidStream||
+    row.error||row.apiError||row.api_error||row.apiErrorStatus!=null||row.api_error_status!=null||
+    row.local_command_source!=null||row.local_command_run!=null||row.commandRun!=null)return false;
+  if(message.stop_reason!=null&&!["end_turn","stop_sequence"].includes(message.stop_reason)||
+    message.stop_sequence!=null&&message.stop_sequence!=="")return false;
+  const usage=message.usage;
+  if(usage!=null&&(typeof usage!=="object"||Array.isArray(usage)||
+    ["input_tokens","output_tokens","cache_read_input_tokens","cache_creation_input_tokens"].some(key=>usage[key]!=null&&usage[key]!==0)))return false;
+  const content=message.content;
+  const texts=Array.isArray(content)?content.filter(part=>part?.type==="text").map(part=>part.text):[content];
+  if(!texts.length||texts.some(text=>typeof text!=="string"))return false;
+  const text=texts.join("\n").trim();
+  return text==="No response requested."||row.closesQuietTurn===true&&!text;
+}
+
+export function claudeCompactionText(frame:{compact_metadata?:{pre_tokens?:number;post_tokens?:number};compactMetadata?:{preTokens?:number;postTokens?:number}}){
+  const before=frame.compact_metadata?.pre_tokens??frame.compactMetadata?.preTokens;
+  const after=frame.compact_metadata?.post_tokens??frame.compactMetadata?.postTokens;
+  if(before===undefined||after===undefined||!Number.isSafeInteger(before)||!Number.isSafeInteger(after)||before<0||after<0)return "外部会话上下文已压缩。";
+  return `上下文已压缩，${before} → ${after} tokens`;
+}
+
+export function claudeCompactionMessage(frame:any,id:string):ExternalMessage|undefined {
+  if(frame.type!=="system"||frame.subtype!=="compact_boundary"||frame.isSidechain===true||frame.parent_tool_use_id!=null)return;
+  if(frame.compact_result==="failed")return {id,role:"system",text:"上下文压缩未完成。"};
+  return {id,role:"system",text:claudeCompactionText(frame),presentation:"compaction"};
+}
+
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MAX_FILE=512*1024*1024,MAX_LINE=2*1024*1024,MAX_ROWS=100000;
-type Entry={id:string;parent?:string;offset:number;bytes:number;contentSha:string;prompt:boolean;caveat:boolean;conversation:boolean};
+type Entry={id:string;parent?:string;offset:number;bytes:number;contentSha:string;prompt:boolean;caveat:boolean;conversation:boolean;command?:boolean;output?:boolean};
 type Index={file:string;stamp:string;sha:string;contextSha:string;entries:Entry[]};
 type TerminalObservation={resolved:Set<string>;interrupted:boolean;completed:Map<string,number>;taskNotifications:Set<string>;waitingForBackground?:string};
 export type ClaudeHistoryCheckpoint={sha:string;context_sha:string;through:string|null;prefix:[string,string][];excluded:string[]};
@@ -130,7 +162,7 @@ export class ClaudeTranscriptHistory {
         if (bytesRead !== bytes.length) throw Error("Claude 历史条目已变化。");
         const row = JSON.parse(bytes.toString("utf8"));
         if (row.uuid !== entry.id || row.sessionId !== this.sessionId) throw Error("Claude 历史条目身份已变化。");
-        if (row.isMeta === true || row.isApiErrorMessage || taskNotification(row)) continue;
+        if (row.isMeta === true || row.isApiErrorMessage || taskNotification(row) || claudeRepairText(row)) continue;
         const content = row.message?.content;
         const text = typeof content === "string" ? content : Array.isArray(content) ?
           content.filter(part => part?.type === "text" && typeof part.text === "string").map(part => part.text).join("\n") : "";
@@ -233,7 +265,7 @@ export class ClaudeTranscriptHistory {
         }
         if (previous.uuid === row.uuid) break;
         if (previous.type === "assistant" && previous.message?.stop_reason === "end_turn" &&
-            !previous.isApiErrorMessage && !previous.isAbortedMidStream) success = true;
+            !previous.isApiErrorMessage && !previous.isAbortedMidStream && !claudeRepairText(previous)) success = true;
         if (prompt(previous) && previous.promptId) {
           const ended = Date.parse(row.timestamp);
           if (success && candidates.has(previous.promptId) && Number.isFinite(ended)) {
@@ -320,7 +352,11 @@ export class ClaudeTranscriptHistory {
       if(!uuid.test(value.uuid))throw Error("Claude历史条目身份无效。");
       const parent=value.logicalParentUuid??value.parentUuid;
       if(parent!==null&&parent!==undefined&&(typeof parent!=="string"||!uuid.test(parent)))throw Error("Claude历史父条目身份无效。");
-      entries.set(value.uuid,{id:value.uuid,parent:parent??undefined,offset,bytes,contentSha:contentSha(value),prompt:prompt(value),caveat:caveat(value),conversation:prompt(value)||value.type==="assistant"});leaf=value.uuid;
+      const text=value.type==="user"&&typeof value.message?.content==="string"?value.message.content:"";
+      const command=/^\s*<command-name>\/[^<>\s]+<\/command-name>\s*<command-message>[^<>]*<\/command-message>\s*<command-args>[\s\S]*<\/command-args>\s*$/.test(text);
+      const output=/^\s*<local-command-(stdout|stderr)>[\s\S]*<\/local-command-\1>\s*$/.test(text);
+      const input=prompt(value)&&!value.isCompactSummary;
+      entries.set(value.uuid,{id:value.uuid,parent:parent??undefined,offset,bytes,contentSha:contentSha(value),prompt:input,caveat:caveat(value),conversation:input||value.type==="assistant",command,output});leaf=value.uuid;
       if(entries.size>MAX_ROWS)throw Error("Claude历史索引超过十万条预算。");
     };
     const buffer=Buffer.alloc(64*1024);
@@ -335,6 +371,11 @@ export class ClaudeTranscriptHistory {
     if(entries.size&&!scopeSeen)throw Error("Claude历史缺少可核验的固定工作目录。");
     const chain:Entry[]=[],seen=new Set<string>();
     while(leaf){if(seen.has(leaf))throw Error("Claude历史父链存在循环。");seen.add(leaf);const entry=entries.get(leaf);if(!entry)throw Error("Claude历史父链不完整，请在原生CLI核对。");chain.push(entry);leaf=entry.parent;}
+    // 单独粘贴的输出标签仍是作者输入，只有直接父记录为命令时才归入输出。
+    for(const entry of chain){
+      if(entry.command)entry.conversation=false;
+      if(entry.output&&entry.parent&&entries.get(entry.parent)?.command)entry.prompt=entry.conversation=false;
+    }
     const contextSha=createHash("sha256").update(JSON.stringify(chain.map(entry=>[entry.id,entry.parent,entry.contentSha]))).digest("hex");
     return {file,stamp:stamp(initial),sha:digest.digest("hex"),contextSha,entries:chain};
   }
@@ -355,10 +396,20 @@ export class ClaudeTranscriptHistory {
       while(end<index.entries.length&&messages.length<8){
         const entry=index.entries[end++],bytes=Buffer.alloc(entry.bytes);const read=await handle.read(bytes,0,bytes.length,entry.offset);if(read.bytesRead!==bytes.length)throw Error("Claude历史条目已变化。");
         const value=JSON.parse(bytes.toString("utf8"));if(value.uuid!==entry.id||value.sessionId!==undefined&&value.sessionId!==this.sessionId)throw Error("Claude历史条目身份已变化。");
+        if(claudeRepairText(value)){
+          const blocks=value.message.content;
+          if(!Array.isArray(blocks))continue;
+          value.message.content=blocks.filter(part=>part?.type!=="text");
+          if(!value.message.content.length)continue;
+        }
+        if(value.type==="system"&&value.subtype==="compact_boundary"){
+          const boundary=claudeCompactionMessage(value,entry.id);
+          if(boundary)messages.push(boundary);
+          continue;
+        }
         const content=textContent(value.message?.content);
         const toolResult=Array.isArray(value.message?.content)&&value.message.content.length>0&&value.message.content.every((part:any)=>part.type==="tool_result");
-        if(content)messages.push({id:entry.id,role:toolResult?"tool":value.type==="assistant"?"assistant":value.type==="system"||value.isMeta===true?"system":"user",text:content,...(value.type==="assistant"||entry.prompt?{turn_id:entry.id}:{})});
-        else if(value.type==="system"&&value.subtype==="compact_boundary")messages.push({id:entry.id,role:"system",text:"[提供方已压缩上下文]"});
+        if(content)messages.push({id:entry.id,role:toolResult?"tool":value.type==="assistant"?"assistant":value.type==="system"||value.isMeta===true||value.isCompactSummary===true||entry.output&&!entry.prompt?"system":"user",text:content,...(value.type==="assistant"||entry.prompt?{turn_id:entry.id}:{})});
         else if(value.type==="attachment")messages.push({id:entry.id,role:"system",text:"[会话附件："+String(value.attachment?.type??"未知")+"]\n"+(typeof value.rendered==="string"?value.rendered:JSON.stringify(value.attachment??{}))});
         else messages.push({id:entry.id,role:"system",text:"[提供方记录："+String(value.subtype??value.type)+"]",truncated:true});
       }

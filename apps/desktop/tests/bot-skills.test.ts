@@ -21,6 +21,15 @@ async function fixture(){
  const skill=async(base:string,name:string,body?:string)=>{const directory=path.join(base,name);await mkdir(directory,{recursive:true});await writeFile(path.join(directory,"SKILL.md"),text(name,body));return path.join(directory,"SKILL.md");};
  return {folder,root,project,save,skill};
 }
+test("技能说明兼容不同块缩进、多行、行内注释与引号内井号",()=>{
+ const read=(description:string)=>declaredBotSkill(`---\nname: proof # 名称\ndescription: ${description}\n---\n正文`);
+ assert.equal(read("文".repeat(599)+"𠮷名")?.description,"文".repeat(599));
+ assert.equal(read("文".repeat(598)+"𠮷名")?.description,"文".repeat(598)+"𠮷");
+ for(const field of ["|-\n    核对\n    人物", "\n  >-\n      核对\n      人物", "核对\n  人物 # 注释"]){
+  assert.deepEqual(read(field),{name:"proof",description:"核对 人物"});
+ }
+ assert.deepEqual(read('"核对 # 人物" # 注释'),{name:"proof",description:"核对 # 人物"});
+});
 test("实际YAML声明、项目优先级与链接目录读取，不从文件夹推断名称",async()=>{
  const f=await fixture(),agents=path.join(f.project,".agents/skills"),claude=path.join(f.project,".claude/skills");
  assert.deepEqual(declaredBotSkill(text("declared-name")),{name:"declared-name",description:"一份真实的 方法说明"});
@@ -114,10 +123,16 @@ test("后台技能读取期间停止原会话，迟到结果不能设置新根�
  }finally{await session.stop();if(previous===undefined)delete process.env.HETU_CODEX_BIN;else process.env.HETU_CODEX_BIN=previous;}
 });
 
-test("Pi Bot 在图形和终端启动只挂载已核对的项目技能", async () => {
+test("Pi Bot 在图形和终端启动同时挂载自有包和项目技能", async () => {
  const f = await fixture();
  const file = await f.skill(path.join(f.project,".agents/skills"),"pi-reference");
- await f.save([{source_id:"project",kind:"project",label:"项目",root:f.project}]);
+ const packageRoot=path.join(f.root,"skill-packages",botId,packageId);
+ const own=await f.skill(path.join(packageRoot,"skills"),"pi-own");
+ const files={"skills/pi-own/SKILL.md":hash(await readFile(own))};
+ const package_sha256=botRecordDigest(files);
+ await writeFile(path.join(packageRoot,"manifest.json"),JSON.stringify({files,package_sha256}));
+ await f.save([{source_id:"project",kind:"project",label:"项目",root:f.project},
+   {source_id:"own",kind:"own",label:"自身方法",package_id:packageId,package_sha256,file_count:1}]);
  await writeFile(path.join(f.root,"profiles",botId+".json"),JSON.stringify({
   bot_id:botId,revision:1,status:"active",work_ref:null,config:{execution:{provider_id:"pi"}},
  }));
@@ -131,6 +146,7 @@ test("Pi Bot 在图形和终端启动只挂载已核对的项目技能", async (
   assert(argument >= 0);
   const root = launch.args[argument+1];
   assert.equal(await realpath(path.join(root,"000-pi-reference/SKILL.md")),await realpath(file));
+  assert.equal(await realpath(path.join(root,"001-pi-own/SKILL.md")),await realpath(own));
   assert.equal(launch.reportPiSkills,mode==="structured"?true:undefined);
   const ordinary = await prepareExternalLaunch(options);
   assert(!ordinary.args.includes("--skill"));

@@ -7,6 +7,7 @@ import {tabClosedTime,type PreviewTabNavigation} from "./execution-tab-navigatio
 import {createPreviewView,ExecutionPreviewOutlet,type PanePreviewTransfer,type PreviewView} from "./execution-preview-portal.tsx";
 import type {PreviewPaneActions} from "./execution-pane-workspace.tsx";
 import {executionViewStorage} from "./execution-view-storage.ts";
+import type {TerminalFileLocation} from "./terminal-file-location.ts";
 
 function readOpenBotFiles(key: string) {
  try {
@@ -32,7 +33,9 @@ export function useBotHomeTabs(botId:string,revision:string,notify:(message:stri
  const flush=async()=>{for(const save of [...saves.current.values()])await save();};
  const focus=(path?:string)=>requestAnimationFrame(()=>{if(path)views.current.get(path)?.container.querySelector<HTMLTextAreaElement>("textarea")?.focus({preventScroll:true});});
  const select=async(path?:string)=>{await flushBotNames();setActive(path);focus(path);};
- const open=async(path:string)=>{if(!validBotHomePath(path))throw Error("Bot资料路径无效。");await flushBotNames();if(!views.current.has(path))views.current.set(path,createPreviewView());setPaths(value=>value.includes(path)?value:[...value,path]);setClosed(value=>value.filter(row=>row.path!==path));setActive(path);focus(path);};
+ const [location,setLocation]=useState<TerminalFileLocation>();
+ const open=async(path:string,target?:TerminalFileLocation)=>{if(!validBotHomePath(path))throw Error("Bot资料路径无效。");await flushBotNames();if(!views.current.has(path))views.current.set(path,createPreviewView());setPaths(value=>value.includes(path)?value:[...value,path]);setClosed(value=>value.filter(row=>row.path!==path));setActive(path);setLocation(target);focus(path);};
+ useLayoutEffect(()=>{if(location&&active!==location.path)setLocation(undefined);},[location,active]);
  const remove=(keys:string[],record:boolean)=>{
   const value=current.current,remaining=value.paths.filter(path=>!keys.includes(path));
   const retired=record?value.paths.flatMap((path,index)=>keys.includes(path)?[{path,index,at:tabClosedTime()}]:[]):[];
@@ -76,6 +79,6 @@ export function useBotHomeTabs(botId:string,revision:string,notify:(message:stri
  const renderTab=(id:string,edge?:"left"|"right")=><AgentPreviewTabs sessionTitle="Bot" includeSession={false} tabs={displayTabs} activeId={active} onSelect={path=>void select(path).catch(error=>notify(error.message))} onClose={keys=>{void close(keys).catch(error=>notify(error.message));return active;}} onKeep={()=>{}} menuItems={id=>pane.previewMenu(id,moveDisabled)} dragSource={moveDisabled?undefined:pane.previewDrag} notify={notify} onlyId={id} dropEdge={edge}/>;
  const navigation:PreviewTabNavigation={renderTab,items:paths.map(path=>({id:path,title:path,type:"document"})),activeId:active,select,onSession:()=>select(),close,closedAt:closed[0]?.at??0,reopen:async()=>{const row=current.current.closed.find(row=>!current.current.paths.includes(row.path));if(!row)return;await open(row.path);setPaths(paths=>{const next=paths.filter(path=>path!==row.path);next.splice(Math.min(row.index,next.length),0,row.path);return next;});return row.path;}};
  return {active,open,flush,navigation,transfer,showSession:()=>select(),closeCurrent:async()=>{if(current.current.active)await close([current.current.active]);},
-  body:paths.map(path=><ExecutionPreviewOutlet key={path} className="bot-workspace-document" hidden={active!==path} view={views.current.get(path)!} activate={pane.activate}><BotHomeDocument workspace botId={botId} path={path} revision={revision} registerFlush={register(path)} focusOnLoad={!restored.paths.includes(path)}/></ExecutionPreviewOutlet>),
+  body:paths.map(path=><ExecutionPreviewOutlet key={path} className="bot-workspace-document" hidden={active!==path} view={views.current.get(path)!} activate={pane.activate}><BotHomeDocument workspace botId={botId} path={path} revision={revision} registerFlush={register(path)} focusOnLoad={!restored.paths.includes(path)} location={active===path&&location?.path===path?location:undefined}/></ExecutionPreviewOutlet>),
  };
 }

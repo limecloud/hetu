@@ -9,6 +9,7 @@ import type { AgentSessionEvent, SessionSnapshot } from "../../agent-session-con
 import { isDesktopCodex, type DesktopCodexSession } from "./desktop-codex-session.ts";
 import type { CodexSession } from "./codex-session.ts";
 import { CodexCrewApprovals } from "./codex-crew-approvals.ts";
+import { clipSessionText } from "../../shared/external-message.ts";
 import type { AgentSessions } from "./session-manager.ts";
 import { allSessionRecords, atomicJson, crewTerminalArchivePath, loadRecord, recordPath, type CodexRecord } from "./session-storage.ts";
 import { SessionLease } from "./session-lease.ts";
@@ -18,7 +19,8 @@ import { claudeCrewDigest, claudeCrewDirectory, claudeCrewInput, ClaudeCrewRecei
 import { engineName, resolveEngine } from "./engines.ts";
 import { acpCrewNoteReceipt, acpCrewRelease, acpCrewThread, ExternalAgentSession } from "./external-agent-session.ts";
 import { crewAcpClients, isCrewAcpClient, type CrewAcpClient } from "../../shared/crew.ts";
-import { crewAckFile, crewDigest as digest, crewDirectory, crewNoteFile, crewNoteLimit, readCrewAcknowledgement, readCrewNotes } from "./crew-mailbox-store.ts";
+import { crewAckFile, crewDigest as digest, crewDirectory, crewNoteFile, crewNoteLimit, crewQuestionSummary,
+  projectCrewQuestion, readCrewAcknowledgement, readCrewNotes, validQuestionLink } from "./crew-mailbox-store.ts";
 
 const sessionId = (value: unknown): value is string => typeof value === "string" && /^(codex|terminal)-[a-z0-9-]{16,64}$/i.test(value);
 const threadId = (value: unknown): value is string => typeof value === "string" && /^[a-z0-9_-]{1,160}$/i.test(value);
@@ -131,6 +133,7 @@ export class CrewService {
   #autoTimer?: ReturnType<typeof setTimeout>;
   #autoScan?: Promise<void>;
   #autoAgain = false;
+  #resourceWrites = new Map<string, Promise<void>>();
   private readonly profile: string;
   private readonly sessions: AgentSessions;
   private readonly emit?: (event: AgentSessionEvent) => void;
@@ -155,7 +158,9 @@ export class CrewService {
       original.claude_crew.runtime), original.claude_crew).attempt(row.dispatch_id);
     return Promise.all(notes.map(note => receipts.projectNotice(note)));
   }
-  async #projectNotes(work: WorkRef, row: CrewAssignment, notes: CrewNote[], saved?: CodexRecord) {
+  async #projectNotes(work: WorkRef, row: CrewAssignment, ledger: CrewNote[], saved?: CodexRecord, messageId?: string) {
+    const notes = (messageId ? ledger.filter(note => note.id === messageId) : ledger)
+      .map(note => projectCrewQuestion(note, ledger));
     if (!notes.length) return notes;
     if (row.worker_client === "claude-code") return this.#projectClaudeNotes(work, row, notes, saved);
     const original = saved ?? await this.#workerRecord(work, row.worker.session_id);
@@ -267,7 +272,9 @@ export class CrewService {
     }));
   }
   async note(work: WorkRef, coordinator: CrewSession, dispatchKey: string, operationKey: string, check: () => void,
-    input: { text: string } | undefined) {
+    input: { text: string; interrupt?:boolean;question?:true;for_question?:string } | undefined) {
+    if(input&&!validQuestionLink(input))throw Error("请核对 Crew 提问或跟进的问题引用。");
+    if(input?.interrupt!==undefined&&typeof input.interrupt!=="boolean")throw Error("中断选项无效。");
     if (typeof dispatchKey !== "string" || !keyPattern.test(dispatchKey) || typeof operationKey !== "string" ||
         !keyPattern.test(operationKey) || !validScope(coordinator) || input && (typeof input.text !== "string" ||
         !input.text.trim() || Buffer.byteLength(input.text) > 4000 || /[\x00-\x09\x0b-\x1f\x7f-\x9f]/.test(input.text)))
@@ -287,10 +294,14 @@ export class CrewService {
         throw Error("当前协调会话没有这个可收件的派发。");
       const notes = await readCrewNotes(file);
       const existing = notes.find(note => note.id === id);
+      if(input?.for_question&&!notes.some(note=>note.question&&note.id===input.for_question&&sameRecipient(note.sender,coordinator)))
+        throw Error("原派发中没有这个问题。");
+      if(input&&existing&&(existing.question!==input.question||existing.for_question!==input.for_question))
+        throw Error("原消息操作键对应其他问题关联。");
       if (!input || existing) {
-        if (input && existing?.text !== input.text) throw Error("原消息操作键对应其他内容。");
+        if (input && (existing?.text !== input.text||!!existing.interrupt!==!!input.interrupt)) throw Error("原消息操作键对应其他内容或中断选项。");
         current();
-        const messages = await this.#projectNotes(work, row, existing ? [existing] : []);
+        const messages = await this.#projectNotes(work, row, notes, undefined, id);
         current();
         return { message: (await this.#withAcknowledgements(work, row.worker, messages))[0] ?? null };
       }
@@ -300,7 +311,10 @@ export class CrewService {
       const observed = await this.#observe(work, row);
       if (!observed.turn_id || !["running", "finished"].includes(observed.state))
         throw Error("请等待原执行会话确认接收任务。");
+      if(input.interrupt&&row.worker_client!=="claude-code")throw Error("当前派发不支持终端中断。");
       const note: CrewNote = { id, kind: "note", at: new Date().toISOString(), operation_key: operationKey,
+        ...(input.question?{question:true}:{}),...(input.for_question?{for_question:input.for_question}:{}),
+        ...(input.interrupt?{interrupt:true,...(observed.state==="running"?{interrupt_turn_id:observed.turn_id}:{})}:{}),
         title: row.title, sender: coordinator, text: input.text, delivery: "queued" };
       notes.push(note);
       current();
@@ -311,7 +325,7 @@ export class CrewService {
       current();
       await atomicJson(file, { notes, sha256: digest(notes) }, true);
       this.emit?.({ type: "crew_messages_changed", work_ref: work, session_id: row.worker.session_id, thread_id: row.worker.thread_id });
-      return { message: note };
+      return { message: projectCrewQuestion(note, notes) };
     } finally { if (input) await lease.release(); }
   }
   #lease(work:WorkRef) { return new SessionLease(this.profile,this.#directory(work)+":crew-dispatch"); }
@@ -535,9 +549,21 @@ export class CrewService {
       return observed;
     }catch{return row.state==="finished"?{...row,report_pending:true}:{...row,state:"unknown"};}
   }
+  // 回报在租约释放前已可读。同一宿主的关闭操作须等发布者完成释放。
+  async #sequenceResource<T>(work: WorkRef, run: () => Promise<T>): Promise<T> {
+    const key = this.#directory(work);
+    const result = (this.#resourceWrites.get(key) ?? Promise.resolve()).then(run);
+    const done = result.then(() => {}, () => {});
+    this.#resourceWrites.set(key, done);
+    try { return await result; }
+    finally { if (this.#resourceWrites.get(key) === done) this.#resourceWrites.delete(key); }
+  }
   async #persistReports(work:WorkRef,observed:CrewAssignment[],check:()=>void) {
     const reports=observed.filter(row=>row.report);
     if(!reports.length)return;
+    return this.#sequenceResource(work, () => this.#writeReports(work, reports, check));
+  }
+  async #writeReports(work:WorkRef,reports:CrewAssignment[],check:()=>void) {
     const lease=this.#lease(work);
     // 并发派发或观察者正在写入时，读路径继续使用已发布的回执。
     try { await lease.acquire(); } catch { return; }
@@ -818,6 +844,11 @@ export class CrewService {
   }
   async #resource(work: WorkRef, key: string, action: ResourceAction, current: () => void | Promise<void>,
     coordinator?: CrewSession, automatic?: { now: number; idleTurn: string }) {
+    const run = () => this.#applyResource(work, key, action, current, coordinator, automatic);
+    return action === 'observe' ? run() : this.#sequenceResource(work, run);
+  }
+  async #applyResource(work: WorkRef, key: string, action: ResourceAction, current: () => void | Promise<void>,
+    coordinator?: CrewSession, automatic?: { now: number; idleTurn: string }) {
     const lease = this.#lease(work);
     try { await lease.acquire(); }
     catch (error) {
@@ -1048,8 +1079,8 @@ export class CrewService {
     const rows = entries.flatMap(row => row.approvals.filter(approval => approval.state === "pending").map(approval => {
       const params = approval.request?.params as { reason?: unknown; command?: unknown } | undefined;
       return { operation_key: row.operation_key, title: row.title, approval_token: approval.token, method: approval.method,
-        ...(typeof params?.reason === "string" ? { reason: params.reason.slice(0, 500) } : {}),
-        ...(typeof params?.command === "string" ? { command: params.command.slice(0, 2000) } : {}),
+        ...(typeof params?.reason === "string" ? { reason: clipSessionText(params.reason, 500) } : {}),
+        ...(typeof params?.command === "string" ? { command: clipSessionText(params.command, 2000) } : {}),
       };
     }));
     return { approvals: rows.slice(0, 12), additional_pending: Math.max(0, rows.length - 12) };
@@ -1140,7 +1171,26 @@ export class CrewService {
       .filter(worker => worker !== undefined);
     const claude = this.sessions.canHostCrewTerminal && !!await resolveEngine("claude-code").catch(() => undefined);
     check();
-    return {assignments:assignments.map(row => projectResource(row, transferred)),workers,
+    const readable = assignments.filter(row => row.worker_client && !row.resource_release &&
+      !transferred.has(row.dispatch_id) && row.turn_id && ["running", "finished"].includes(row.state));
+    const ledgers = await Promise.allSettled(readable.map(row => readCrewNotes(crewNoteFile(this.#directory(work), row.dispatch_id))));
+    const questions: NonNullable<CrewView["questions"]> = [];
+    const question_unavailable: string[] = [];
+    for (const [index, result] of ledgers.entries()) {
+      const { dispatch_id } = readable[index];
+      if (result.status === "rejected") {
+        question_unavailable.push(dispatch_id);
+        continue;
+      }
+      for (const note of result.value) {
+        if (note.question && sameRecipient(note.sender, coordinator)) {
+          questions.push({ dispatch_id, id: note.id, summary: crewQuestionSummary(note.text) });
+        }
+      }
+    }
+    check();
+    return {assignments:assignments.map(row => projectResource(row, transferred)),workers,...(questions.length?{questions}:{}),
+      ...(question_unavailable.length ? { question_unavailable } : {}),
       ...(myLaunches.length ? {launches:myLaunches} : {}), ...(claude ? { claude_available: true } : {}),
       ...(acp_workers.length ? { acp_workers } : {})};
   }
@@ -1426,7 +1476,8 @@ export const isCrewRequest = (method: string) => ["crew_view", "crew_dispatch", 
 export function requestCrew(service:CrewService,method:string,work:WorkRef|undefined,input:{
   session_id?:string; generation?:number; coordinator?:CrewSession; assignment?:CrewAssignmentInput; operation_key?:string;
   approval_token?: string; decision?: CrewApprovalDecision; launch?: {title:string;task:string;worker_client?:CrewLaunchInput["worker_client"]};
-  resource_action?: "keep" | "allow" | "release" | "observe"; resume_key?: string; dispatch_key?: string; text?: string;
+  resource_action?: "keep" | "allow" | "release" | "observe"; resume_key?: string; dispatch_key?: string; text?: string; interrupt?:boolean;
+  question?:true;for_question?:string;
 },check:()=>void) {
   const coordinator=method==="crew_dispatch"?input.assignment?.coordinator:input.coordinator;
   if(!work||!coordinator||coordinator.session_id!==input.session_id||coordinator.generation!==input.generation)
@@ -1438,7 +1489,7 @@ export function requestCrew(service:CrewService,method:string,work:WorkRef|undef
   if(method==="crew_terminal_archive")return service.terminalArchive(work,coordinator,input.operation_key!,check);
   if(method==="crew_note_send"||method==="crew_note_status")
     return service.note(work,coordinator,input.dispatch_key!,input.operation_key!,check,
-      method==="crew_note_send"?{text:input.text!}:undefined);
+      method==="crew_note_send"?{text:input.text!,interrupt:input.interrupt,question:input.question,for_question:input.for_question}:undefined);
   if(method==="crew_reopen"||method==="crew_reopen_status")
     return service.resumeClaude(work,coordinator,input.operation_key!,check,input.resume_key,method==="crew_reopen");
   if(method==="crew_operation")return service.operation(work,coordinator,input.operation_key!,check);

@@ -1,5 +1,9 @@
 import { contextBridge, ipcRenderer } from "electron";
 const closeHandlers = new Set<() => Promise<void>>();
+let botStates:unknown;
+ipcRenderer.on("desktop:agent-session",(_event,value)=>{
+  if(value?.type==="bots/session-states")botStates=value;
+});
 ipcRenderer.on("desktop:flush", (_event, token: string) => {
   const body = document.body, inert = body?.inert;
   if (body) body.inert = true;
@@ -63,9 +67,10 @@ contextBridge.exposeInMainWorld(
       return () => closeHandlers.delete(listener);
     },
     agentSession: invoke("desktop:agent-session"),
-    onAgentSession: (listener: (value: unknown) => void) => {
+    onAgentSession: (listener: (value: unknown) => void, replayBotStates=false) => {
       const handler = (_event: unknown, value: unknown) => listener(value);
       ipcRenderer.on("desktop:agent-session", handler);
+      if(replayBotStates&&botStates)listener(botStates);
       return () => ipcRenderer.removeListener("desktop:agent-session", handler);
     },
     models: invoke("desktop:models"),
@@ -118,6 +123,8 @@ contextBridge.exposeInMainWorld(
     copyAttachmentText: invoke("desktop:copy-attachment-text"),
     copyAttachmentPng: invoke("desktop:copy-attachment-png"),
     saveAttachmentCopy: invoke("desktop:save-attachment-copy"),
+    convertAttachmentImage: process.platform==="darwin"?invoke("desktop:convert-attachment-image"):undefined,
+    attachmentPdfPage: process.platform==="darwin"?invoke("desktop:attachment-pdf-page"):undefined,
     paste: invoke("desktop:paste"),
     handoff: invoke("desktop:handoff"),
     writingPrompt: invoke("desktop:writing-prompt"),

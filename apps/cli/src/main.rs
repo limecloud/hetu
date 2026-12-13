@@ -30,7 +30,7 @@ hetu --creation-project <absolute path> --task <task_id> call <hetu.action> --in
 hetu --workspace <absolute path> bundle verify <bundle_id>\n\
 For hetu.work_changes.methods.plugin_package, add --package-output <absolute path> after --input.\n\
 hetu model-service <status|login|poll>\n\n\
-Calls return one AXI JSON result. Input is a UTF-8 JSON object, up to 16 MiB.\n\
+Calls return one AXI JSON result. Input is a JSON object in UTF-8 or UTF-16LE/BE with BOM. Both raw and decoded UTF-8 input are limited to 16 MiB.\n\
 Start without a workspace: inspect, then use the discovered creation action.\n\
 Keep the management reference, reserved directory and operation key.\n\
 This entry stays an Agent. Read hetu.execution.get_mode: auto runs workspace actions directly; confirm reads directly and confirms one fixed write plan. Keep CAS, original operation keys and recovery.\n"
@@ -48,7 +48,7 @@ hetu --creation-project <绝对目录> --task <任务ID> call <hetu.action> --in
 hetu --workspace <绝对目录> bundle verify <bundle_id>\n\
 调用 hetu.work_changes.methods.plugin_package 时可在 --input 后加 --package-output <绝对目录>。\n\
 hetu model-service <status|login|poll>\n\n\
-调用返回单个AXI JSON结果，输入须为完整UTF-8 JSON对象，最多16MiB。\n\
+调用返回单个AXI JSON结果，输入须为完整JSON对象，支持UTF-8或带BOM的UTF-16LE/BE。原始输入和转码后的UTF-8各限16MiB。\n\
 从零开始无需工作区：先inspect，再使用已发现的新建动作。\n\
 保留管理引用、预留目录与原操作键，按实际能力继续。\n\
 本入口保持Agent身份。先读hetu.execution.get_mode：auto直接处理当前工作区；confirm读取直通，写入集中确认固定计划。保留CAS、原操作键及恢复。\n"
@@ -70,13 +70,48 @@ fn input(path: &str) -> Result<Value> {
     if bytes.len() as u64 > INPUT_LIMIT {
         return Err(Error::new("invalid_input", "输入超过16MiB上限。"));
     }
-    // 接受常见编辑器写出的 UTF-8 BOM；预算仍按完整输入字节计算。
-    let bytes = bytes.strip_prefix(b"\xef\xbb\xbf").unwrap_or(&bytes);
-    let value: Value = serde_json::from_slice(bytes)?;
+    let value = decode_json(&bytes)?;
     if !value.is_object() {
         return Err(input_error());
     }
     Ok(value)
+}
+
+fn decode_json(bytes: &[u8]) -> Result<Value> {
+    let (body, decode): (&[u8], fn([u8; 2]) -> u16) = match bytes {
+        [0xff, 0xfe, 0, 0, ..] | [0, 0, 0xfe, 0xff, ..] => return Err(input_error()),
+        [0xff, 0xfe, body @ ..] => (body, u16::from_le_bytes),
+        [0xfe, 0xff, body @ ..] => (body, u16::from_be_bytes),
+        _ => {
+            let body = bytes.strip_prefix(b"\xef\xbb\xbf").unwrap_or(bytes);
+            return Ok(serde_json::from_slice(body)?);
+        }
+    };
+    let units = body.chunks_exact(2);
+    if !units.remainder().is_empty() {
+        return Err(input_error());
+    }
+    let mut text = String::with_capacity(body.len());
+    for ch in char::decode_utf16(units.map(|pair| decode([pair[0], pair[1]]))) {
+        let ch = ch.map_err(|_| input_error())?;
+        if (text.len() + ch.len_utf8()) as u64 > INPUT_LIMIT {
+            return Err(Error::new("invalid_input", "输入超过16MiB上限。"));
+        }
+        text.push(ch);
+    }
+    Ok(serde_json::from_str(&text)?)
+}
+
+#[test]
+fn utf16_preserves_unicode_and_rejects_unpaired_surrogates() {
+    for encode in [u16::to_le_bytes, u16::to_be_bytes] {
+        let bytes: Vec<_> = "\u{feff}{\"章\":\"𠮷\"}".encode_utf16().flat_map(encode).collect();
+        assert_eq!(decode_json(&bytes).unwrap(), json!({"章":"𠮷"}));
+        for invalid in [0xd800, 0xdc00] {
+            let bytes: Vec<_> = [0xfeff, 34, invalid, 34].into_iter().flat_map(encode).collect();
+            assert!(decode_json(&bytes).is_err());
+        }
+    }
 }
 
 fn absolute(value: &str) -> Result<PathBuf> {

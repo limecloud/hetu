@@ -19,6 +19,7 @@ import {executionViewStorage} from "./execution-view-storage.ts";
 import {tabClosedTime,type PreviewTabNavigation} from "./execution-tab-navigation.tsx";
 import {matchesShortcut,shortcutLabel} from "./workbench-shortcuts.ts";
 import type {WorkTextMatch} from "./work-text-search.tsx";
+import {TerminalWorkSearch,TerminalSearchResults} from "./terminal-work-search.tsx";
 import type {PreviewPaneActions} from "./execution-pane-workspace.tsx";
 import {createPreviewView, ExecutionPreviewOutlet, type PanePreviewTransfer, type WorkPreview as Preview} from "./execution-preview-portal.tsx";
 
@@ -460,6 +461,11 @@ export function AgentContent({work,snapshot,sessionTitle,children,notify,reviewT
   const displayTabs=previews.map(item=>({id:entryKey(item.entry),title:item.entry.title+(item.entry.fixed&&outdated(item.entry)?"（旧修订）":"")+(dirty.current.get(entryKey(item.entry))?" *":""),preview:!item.pinned}));
   const renderTab=(id?:string,edge?:"left"|"right")=><AgentPreviewTabs sessionTitle={sessionTitle} includeSession={id===undefined&&includeSessionTab} tabs={displayTabs} activeId={active} onSelect={select} onClose={close} onKeep={pin} onReveal={reveal} menuItems={id=>pane.previewMenu(id,moveDisabled)} dragSource={moveDisabled?undefined:pane.previewDrag} notify={notify} onlyId={id} dropEdge={edge}/>;
   const portal=(children:React.ReactNode)=>directoryTarget?createPortal(children,directoryTarget):children;
+  const selectionScope=JSON.stringify([workKey,snapshot.session_id]);
+  const [selection,setSelection]=React.useState<{scope:string;query:string}>();
+  const searchSelection=React.useCallback((query:string)=>setSelection({scope:selectionScope,query}),[selectionScope]);
+  React.useEffect(()=>{setSelection(undefined);},[selectionScope,surfaceActive]);
+  const searchable=React.useMemo(()=>groups.flatMap(group=>group.entries.flatMap(entry=>entry.kind==="document"&&!entry.fixed?[{document_id:entry.id,title:entry.title}]:[])),[groups]);
   const closedPreview=closedPreviews.rows.find(row=>!previews.some(item=>entryKey(item.entry)===entryKey(row.entry)));
   const tabNavigation:PreviewTabNavigation={renderTab,items:previews.map(item=>({id:entryKey(item.entry),title:item.entry.title,type:item.entry.kind,dirty:!!dirty.current.get(entryKey(item.entry))})),activeId:active,select:id=>{navigationFocus.current=id;select(id);},onSession:prepareSessionSelection(),close:closeFromTabBar,closedAt:closedPreview?.at??0,reopen:reopenClosed};
   return <>{header?.(directoryControl,{active:!!active,onSession:prepareSessionSelection(),navigation:tabNavigation})}<div className="agent-content" ref={panel} data-has-unsaved={[...dirty.current.values()].some(Boolean)}>
@@ -468,7 +474,8 @@ export function AgentContent({work,snapshot,sessionTitle,children,notify,reviewT
       <div className="agent-content-terminal" hidden={!!active} onDragOver={event=>{if(event.dataTransfer.types.includes(referenceType)){event.preventDefault();event.dataTransfer.dropEffect="copy";}}} onDrop={event=>{
         const raw=event.dataTransfer.getData(referenceType);if(!raw)return;event.preventDefault();event.stopPropagation();
         try{const value=JSON.parse(raw);const found=groups.flatMap(group=>group.entries).find(entry=>entryKey(entry)===entryKey(value.entry));if(!work||!sameWork(value.work_ref,work)||!found)throw Error("引用不属于当前作品，请从目录重新拖入。");void insert(found).catch(error=>notify(error.message));}catch(error){notify((error as Error).message);}
-      }}>{typeof children==="function"?children(!active):children}</div>
+      }}><TerminalWorkSearch.Provider value={work&&searchable.length?searchSelection:undefined}>{typeof children==="function"?children(!active):children}</TerminalWorkSearch.Provider></div>
+      {selection?.scope===selectionScope&&surfaceActive&&work&&<TerminalSearchResults query={selection.query} documents={searchable} open={match=>openAuthorDocument(match.document_id,match)} close={()=>setSelection(undefined)}/>}
       <section className="agent-content-preview" aria-label="作品内容预览" aria-busy={reading} hidden={!active}>
         {!authorDocument&&<header><strong>{selected?.entry.title??requested?.title??"预览"}</strong>{selected&&!selected.restore&&<><button onClick={()=>void insert(selected.entry).catch(error=>notify(error.message))}>插入引用</button>{selected.entry.kind==="resource"&&<button onClick={()=>edit(selected.entry)}>打开资料</button>}<button aria-label="保留当前预览" aria-pressed={selected.pinned} onClick={()=>pin(entryKey(selected.entry))}>保留标签</button></>}<IconButton icon="close" label="返回会话终端" onClick={returnToSession}/></header>}
         {selected&&head&&outdated(selected.entry)&&<div className="agent-content-revision" role="status"><span>{authorDocument?"当前稿有新修订，修改仍以原修订为准":"正在查看旧修订"}</span><button onClick={()=>{if(authorDocument)void tools.current.get(entryKey(selected.entry))?.reload?.();else void open(head,selected.pinned);}}>查看当前修订</button></div>}

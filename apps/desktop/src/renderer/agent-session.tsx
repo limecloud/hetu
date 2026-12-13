@@ -40,6 +40,8 @@ import type {ActivityItemRequest} from "../shared/activity-inbox.ts";
 import type {SessionAttachment} from "../shared/session-attachments.ts";
 import { terminalAcceptsQuote } from "../shared/terminal-replay.ts";
 import type { TerminalContinuation } from "./terminal-renderer.ts";
+import {ChatRewind,ReplyContinuation} from "./agent-chat.tsx";
+import {replyDraft,rewindDraft,type ReplyBoundary,type RewindBoundary} from "../shared/chat-continuation.ts";
 
 export function AgentSession({revealSession,beforeLeaveRef,...props}:Omit<React.ComponentProps<typeof AgentSessionPane>,"pane">&{revealSession?:SessionReveal;beforeLeaveRef?:BeforeWorkspaceLeave}){
   return <ExecutionNavigationProvider><section className="codex-session surface-page" aria-label="独立 Agent 会话"><ExecutionPaneWorkspace key={workChoiceKey(props.work)} scope={workChoiceKey(props.work)} notify={props.notify} onRuntimeChange={props.onRuntimeChange} revealSession={revealSession} beforeLeaveRef={beforeLeaveRef}>{pane=><SessionViewProvider id={pane.id} work={props.work}><AgentSessionPane {...props} pane={pane}/></SessionViewProvider>}</ExecutionPaneWorkspace></section></ExecutionNavigationProvider>;
@@ -53,6 +55,7 @@ function AgentSessionPane({ work, notify, controls, activity, activityItem, layo
   const layout:ExecutionLayout=providedLayout??{full:false,navigationVisible:false,navigationWidth:280,onNavigation:()=>{},onNavigationWidth:()=>{},onLibrary:()=>{},onScope,works,work};
   const [snapshot, setSnapshot] = useState<SessionSnapshot>({ state: "idle", client: "codex", surface: "tui", work_ref: work, messages: [], updated_at: "" });
   const [sessions, setSessions] = useState<ExecutionSessionItem[]>([]);
+  const sessionsById = React.useMemo(() => new Map(sessions.map(item => [item.session_id, item])), [sessions]);
   const [bots,setBots] = useState<BotNavigationItem[]>([]),[navigationError,setNavigationError]=useState("");
   const [renameTitle,setRenameTitle] = useState("");
   const [renameSessionId,setRenameSessionId]=useState<string>();
@@ -63,6 +66,41 @@ function AgentSessionPane({ work, notify, controls, activity, activityItem, layo
   const [creating,setCreating]=useState(false);
   const [creationQuote,setCreationQuote]=useState<()=>string>();
   const [continuation,setContinuation]=useState<TerminalContinuation>();
+  const [rewind,setRewind]=useState<{session:string;target:RewindBoundary;draft:string}>();
+  function prepareRewind(reply:ReplyBoundary){
+    if(!snapshot.session_id||!snapshot.thread_id||snapshot.generation===undefined)return;
+    const target={...reply,generation:snapshot.generation,thread_id:snapshot.thread_id,draft_version:snapshot.draft_version??0,operation_key:crypto.randomUUID()};
+    const draft=rewindDraft(snapshot,target);
+    if(!draft)return notify("请核对原消息、草稿和执行状态后再回退。");
+    setRewind({session:snapshot.session_id,target,draft});
+  }
+  async function confirmRewind(){
+    if(!rewind||busy)return;
+    setBusy(true);
+    try{
+      await saveDraft();
+      if(current.current.session_id!==rewind.session||rewindDraft(current.current,rewind.target)!==rewind.draft)throw Error("原记录或草稿已变化，请重新选择。");
+      const value=await agentSession("external",{...scope,session_id:rewind.session,generation:rewind.target.generation,external_method:"portable_rewind",external_input:rewind.target});
+      if(currentKey.current===key&&current.current.session_id===rewind.session){
+        accept(value.snapshot);
+        if(value.snapshot.error)notify(value.snapshot.error);
+        await list();
+      }
+    }catch(error){notify((error as Error).message);}
+    finally{setBusy(false);setRewind(undefined);requestAnimationFrame(focusSurface);}
+  }
+  function continueReply(reply:ReplyBoundary){
+    const draft=replyDraft(snapshot,reply);
+    if(!draft||!snapshot.session_id||snapshot.generation===undefined)return notify("原回复已变化，请重新选择。");
+    const source={session_id:snapshot.session_id,generation:snapshot.generation,thread_id:snapshot.thread_id,reply};
+    setCreationQuote(undefined);
+    setContinuation({source,options:[{label:"截至所选回复的对话文字",draft}],assertCurrent(){
+      const live=current.current;
+      if(live.session_id!==source.session_id||live.thread_id!==source.thread_id||live.generation!==source.generation||replyDraft(live,reply)!==draft)
+        throw Error("原回复或会话已变化，请重新选择接续内容。");
+    }});
+    setCreating(true);
+  }
   const contentSessionNavigation=useRef<()=>()=>void>();
   const previews=useRef<PanePreviewTransfer>();
   const restoringSession=useRef(!!pane.initialSessionId);
@@ -97,6 +135,7 @@ function AgentSessionPane({ work, notify, controls, activity, activityItem, layo
   const [connection,setConnection]=useState<{id:string;error?:string}>();
   type QueuedSend = {sessionId:string; attempt:string; draftVersion:number; registration:Promise<SessionSnapshot>; dispatching:boolean};
   const queued = useRef(new Map<string,QueuedSend>());
+  const queueHold=useRef(new Map<string,string>());
   const sendingQueue = useRef(new Map<string,{latest?:SessionSnapshot}>());
   const [,refreshQueued] = useState(0);
   const sendAuthority = useRef(0);
@@ -187,11 +226,11 @@ function AgentSessionPane({ work, notify, controls, activity, activityItem, layo
     });savingDraft.current=pending;
     try{await pending;}finally{if(savingDraft.current===pending)savingDraft.current=undefined;}
   }
-  useEffect(()=>{if(!localDraft.current.dirty)return;const timer=setTimeout(()=>void saveDraft().catch(error=>notify(error.message)),180);return()=>clearTimeout(timer);},[draftAttachments]);
+  useEffect(()=>{if(!localDraft.current.dirty)return;const timer=setTimeout(()=>void saveDraft().catch(error=>notify(error.message)),180);return()=>clearTimeout(timer);},[draft,draftSkills,draftAttachments,key,snapshot.session_id]);
   async function list() { const value=await agentSession("list", scope);if(currentKey.current===key)setSessions(value); }
   useEffect(()=>{if(pane.active)void list().catch(error=>notify(error.message));},[pane.active]);
   async function listBots() {
-    try {const value=await agentSession("runtime",{...scope,domain:"bots",input:{method:"list",limit:128}});if(value.status!=="succeeded")throw Error(value.error?.message??"Bots目录读取失败。");if(currentKey.current===key){setBots((value.data.bots??[]).map((row:any)=>({id:row.bot_ref.bot_id,name:row.bot.config.name,purpose:row.bot.config.purpose,status:row.bot.status})));setNavigationError("");}}
+    try {const value=await agentSession("runtime",{...scope,domain:"bots",input:{method:"list",limit:128}});if(value.status!=="succeeded")throw Error(value.error?.message??"Bots目录读取失败。");if(currentKey.current===key){setBots((value.data.bots??[]).map((row:any)=>({id:row.bot_ref.bot_id,name:row.bot.config.name,purpose:row.bot.config.purpose,status:row.bot.status,provider:row.bot.config.execution?.provider_id})));setNavigationError("");}}
     catch(error){if(currentKey.current===key)setNavigationError((error as Error).message);}
   }
   useEffect(()=>{if(!runtimeDomain&&preferences?.agent_session?.bots_enabled!==false)void listBots();},[key,runtimeDomain,preferences?.agent_session?.bots_enabled]);
@@ -287,10 +326,10 @@ function AgentSessionPane({ work, notify, controls, activity, activityItem, layo
   const currentStatus=snapshot.conversation_cleared?"新上下文":snapshot.authentication?.state==="required"?"需要登录":snapshot.authentication?.state==="signing_in"?"等待登录":firstConnection?(firstConnection.error?"连接失败":"正在连接"):snapshot.turn_error?.retrying&&snapshot.state==="running"?"正在重试":snapshot.service_notice&&snapshot.state==="running"?"模型连接待恢复":terminalStatus??status[snapshot.state]??snapshot.state;
   async function deliverQueuedSend(fixed:SessionSnapshot) {
     const id = fixed.session_id;
-    if (!id || !mounted.current || firstConnections.current.has(id)) return;
+    if (!id || !mounted.current || firstConnections.current.has(id)||queueHold.current.has(id)) return;
     const dispatch = sendingQueue.current.get(id);
     if (dispatch) { dispatch.latest = fixed; return; }
-    if (fixed.state!=="ready" || fixed.surface!=="gui" || !fixed.thread_id) return;
+    if (fixed.state!=="ready" || fixed.surface!=="gui" || !fixed.thread_id || fixed.requests?.length || fixed.pending_request) return;
     const head = fixed.queued_drafts?.[0];
     for (const entry of queued.current.values()) {
       if (entry.sessionId===id && entry.dispatching && !fixed.queued_drafts?.some(draft=>draft.id===entry.attempt))
@@ -305,13 +344,15 @@ function AgentSessionPane({ work, notify, controls, activity, activityItem, layo
       await submission.registration;
       if (!mounted.current || queued.current.get(submission.attempt)!==submission || submission.dispatching) return;
       submission.dispatching = true;
-      const delivered:SessionSnapshot = await desktop.agentSession("send",{...scope,queued_send:true,
+      const delivered:SessionSnapshot & {deferred_attempt_id?:string} = await desktop.agentSession("send",{...scope,queued_send:true,
         attempt_id:submission.attempt,session_id:id,generation:fixed.generation,
         draft_version:submission.draftVersion,queued_thread:fixed.thread_id});
       if (!mounted.current) return;
       if (current.current.session_id===id) accept(delivered);
       if (!delivered.queued_drafts?.some(draft=>draft.id===submission.attempt)) {
         await releaseQueuedAttempt(submission);
+      } else if (delivered.deferred_attempt_id===submission.attempt || delivered.requests?.length || delivered.pending_request) {
+        submission.dispatching=false;
       }
       pending.latest ??= delivered;
     } catch (error) {
@@ -324,25 +365,46 @@ function AgentSessionPane({ work, notify, controls, activity, activityItem, layo
       if (pending.latest && hasLiveQueue(id)) void deliverQueuedSend(pending.latest);
     }
   }
-  async function editQueuedSend(attempt_id:string,action:"restore"|"discard") {
-    const {session_id} = current.current;
-    if (!session_id) return;
+  const editQueuedSend:import("./agent-queued-messages.tsx").QueueAction=async(attempt_id,action,input)=>{
+    const {session_id}=snapshot;
+    if(!session_id)return false;
+    const holds=queueHold.current;
+    const resume=()=>{
+      if(holds.get(session_id)!==attempt_id)return;
+      holds.delete(session_id);
+      if(current.current.session_id===session_id)void deliverQueuedSend(current.current);
+    };
+    if(action==="resume"){resume();return true;}
+    if(action==="detach"){
+      if(holds.get(session_id)!==attempt_id)return false;
+      holds.delete(session_id);
+      try{await releaseQueuedSend([session_id]);return true;}
+      catch(error){notify((error as Error).message);return false;}
+    }
+    if(current.current.session_id!==session_id)return false;
+    if(action==="edit"?holds.get(session_id)!==attempt_id:holds.has(session_id))return false;
+    if(sendingQueue.current.has(session_id)||[...queued.current.values()].some(row=>row.sessionId===session_id&&row.dispatching)){
+      notify("正在投递消息，请等待原回执。");return false;
+    }
+    holds.set(session_id,attempt_id);
+    if(action==="hold")return true;
     try {
       const submission = queued.current.get(attempt_id);
-      if (submission?.dispatching) throw Error("正在投递此消息，请等待原回执。");
-      if (submission) await releaseQueuedAttempt(submission);
+      if(submission)await submission.registration;
       await saveDraft();
-      if (current.current.session_id!==session_id) return;
-      const next = await agentSession(action==="restore"?"restore_queued_send":"discard_queued_send",{
-        ...scope,session_id,attempt_id,draft_version:current.current.draft_version??0,
+      if (current.current.session_id!==session_id||holds.get(session_id)!==attempt_id)return false;
+      const next = await agentSession(`${action}_queued_send`,{
+        ...scope,...input,session_id,attempt_id,draft_version:current.current.draft_version??0,
       });
       if (current.current.session_id===session_id) {
         accept(next);
         if (action==="restore") focusSurface();
       }
-      void deliverQueuedSend(next);
-    } catch (error) { notify((error as Error).message); }
-  }
+      if(submission&&(action==="discard"||action==="restore"))await releaseQueuedAttempt(submission);
+      return true;
+    } catch (error) { notify((error as Error).message);return false; }
+    finally{if(action!=="edit")resume();}
+  };
   async function send(launchSession?: string) {
     const submitted = localDraft.current;
     if ((!submitted.text.trim() && !submitted.attachments.length) || busy && !launchSession || sending.current) return;
@@ -464,9 +526,8 @@ function AgentSessionPane({ work, notify, controls, activity, activityItem, layo
         if (snapshot.placeholder || !(snapshot.surface === "gui" || currentTerminalAcceptsQuote)) return [];
         return [{session_id:id, surface:snapshot.surface, title:snapshot.title || engineTitle(snapshot.client), thread_id:snapshot.thread_id}];
       }
-      const tab = sessions.find(row => row.session_id === id &&
-        (row.surface === "gui" || row.surface === "tui" && terminalAcceptsQuote(row.client) && row.thread_id));
-      return tab ? [tab] : [];
+      const tab = sessionsById.get(id);
+      return tab && (tab.surface === "gui" || tab.surface === "tui" && terminalAcceptsQuote(tab.client) && tab.thread_id) ? [tab] : [];
     });
   };
   useEffect(()=>{if(!creating){setCreationQuote(undefined);setContinuation(undefined);}},[creating]);
@@ -595,15 +656,17 @@ function AgentSessionPane({ work, notify, controls, activity, activityItem, layo
       onClick={openQuickCommands}/>}
     <IconButton icon="plus" label="新建会话" disabled={busy||pane.moving} onClick={()=>setCreating(true)}/>
   </>;
-  const landingActions=[{id:"new",title:"新建聊天",client:"codex",run:()=>setCreating(true)},{id:"terminal",title:"终端",client:"shell",run:()=>void call("new",{session_id:undefined,launch:{client:"shell",surface:"tui"}})},...sessions.filter(item=>!pane.assigned(item.session_id)).map(item=>({id:item.session_id,title:item.title,client:item.client??"codex",run:()=>void pane.select(item.session_id).catch(error=>setLandingError(error.message))}))].filter(item=>item.title.toLocaleLowerCase().includes(landingQuery.trim().toLocaleLowerCase()));
+  const landingActions = !empty || view.closed ? [] : [{id:"new",title:"新建聊天",client:"codex",run:()=>setCreating(true)},{id:"terminal",title:"终端",client:"shell",run:()=>void call("new",{session_id:undefined,launch:{client:"shell",surface:"tui"}})},...sessions.filter(item=>!pane.assigned(item.session_id)).map(item=>({id:item.session_id,title:item.title,client:item.client??"codex",run:()=>void pane.select(item.session_id).catch(error=>setLandingError(error.message))}))].filter(item=>item.title.toLocaleLowerCase().includes(landingQuery.trim().toLocaleLowerCase()));
   return <section ref={panel} className="codex-session" aria-label="会话窗格" aria-busy={busy}>
     <div className={runtimeDomain?"codex-main-underlay is-covered":"codex-main-underlay"} data-navigation-open={layout.full&&layout.navigationVisible} aria-hidden={!!runtimeDomain}>
     {pane.active&&pane.navigationTarget&&createPortal(<ExecutionNavigation {...nav}/>,pane.navigationTarget)}
+    <ChatRewind.Provider value={snapshot.external&&!snapshot.bot_context?prepareRewind:undefined}>
+    <ReplyContinuation.Provider value={snapshot.external&&!snapshot.bot_context?continueReply:undefined}>
     <div className="codex-session-main" data-surface={snapshot.surface}>
     <AgentContent key={key+":"+pane.id} pane={pane} transferRef={previews} moveDisabled={busy||renaming} reviewTask={layout.onWorkSurface?id=>{shell.setAgentStatus({state:"waiting_for_audit",taskId:id});void layout.onWorkSurface!("work.tasks").catch(error=>notify(error.message));}:undefined} viewKey={key+":"+pane.id} beforeClose={beforeClose} work={work} snapshot={snapshot} sessionTitle={engineTitle(snapshot.client)} notify={notify} maximized={maximized} includeSessionTab={false} documentRequest={pane.active?documentRequest:undefined} surfaceActive={visible&&!pane.covered&&pane.active} sessionNavigation={contentSessionNavigation} sessionClosed={view.closed||empty} onOpenSession={openForReference} header={(directoryControl,preview)=><>
     <header className="codex-session-header">
       {layout.full&&!layout.navigationVisible&&<IconButton icon="sidebar" label="展开左侧栏" onClick={()=>layout.onNavigation(true)}/>}
-      <ExecutionTabs view={view} preview={preview.navigation} onClosePane={pane.split?pane.onClose:undefined} tabOrder={preferences.agent_session?.ctrl_tab_order} owner={pane.id} dragScope={workChoiceKey(work)} onDrop={pane.onDrop} menuItems={tabMenu} onRename={item=>rename(fixedSessionItem(item))} notify={notify} renaming={renaming&&renameSessionId?{id:renameSessionId,text:renameTitle,busy:renameBusy,error:renameError,onChange:text=>{if(renameRequest.current)renameRequest.current.text=text;setRenameTitle(text);setRenameError("");},onSave:blur=>void commitRename(blur),onCancel:cancelRename}:undefined} items={(preview.navigation.items.length&&!view.closed&&!view.ids.length&&!snapshot.placeholder&&snapshot.session_id?[snapshot.session_id]:view.ids).filter(id=>!pane.assigned(id)).flatMap(id=>{const item=sessions.find(item=>item.session_id===id);return item?[item]:id===snapshot.session_id?[{session_id:id,title:snapshot.title??engineTitle(snapshot.client),client:snapshot.client,surface:snapshot.surface}]:[];})} activeId={view.closed||preview.active?undefined:snapshot.session_id} disabled={busy||pane.moving} onSelect={async id=>{await pane.select(id);preview.onSession();}} onClose={id=>void view.close(id).catch(error=>notify(error.message))} onNew={()=>setCreating(true)} newControl={newTabControls}/>
+      <ExecutionTabs view={view} preview={preview.navigation} onClosePane={pane.split?pane.onClose:undefined} tabOrder={preferences.agent_session?.ctrl_tab_order} owner={pane.id} dragScope={workChoiceKey(work)} onDrop={pane.onDrop} menuItems={tabMenu} onRename={item=>rename(fixedSessionItem(item))} notify={notify} renaming={renaming&&renameSessionId?{id:renameSessionId,text:renameTitle,busy:renameBusy,error:renameError,onChange:text=>{if(renameRequest.current)renameRequest.current.text=text;setRenameTitle(text);setRenameError("");},onSave:blur=>void commitRename(blur),onCancel:cancelRename}:undefined} items={(preview.navigation.items.length&&!view.closed&&!view.ids.length&&!snapshot.placeholder&&snapshot.session_id?[snapshot.session_id]:view.ids).filter(id=>!pane.assigned(id)).flatMap(id=>{const item=sessionsById.get(id);return item?[item]:id===snapshot.session_id?[{session_id:id,title:snapshot.title??engineTitle(snapshot.client),client:snapshot.client,surface:snapshot.surface}]:[];})} activeId={view.closed||preview.active?undefined:snapshot.session_id} disabled={busy||pane.moving} onSelect={async id=>{await pane.select(id);preview.onSession();}} onClose={id=>void view.close(id).catch(error=>notify(error.message))} onNew={()=>setCreating(true)} newControl={newTabControls}/>
       <div className="codex-session-actions">
         {!connectionBlocked&&needsLogin&&<button disabled={busy} onClick={()=>void call("login")}>{snapshot.authentication?.state==="signing_in"?"打开登录页面":"登录 Codex"}</button>}
         {!connectionBlocked && !running && !needsLogin && !["idle","uncertain"].includes(snapshot.state) && (snapshot.state !== "ready" || snapshot.surface === "tui" && !snapshot.terminal_connected) && <button disabled={busy} onClick={() => void call("start")}>重新连接</button>}
@@ -674,6 +737,13 @@ function AgentSessionPane({ work, notify, controls, activity, activityItem, layo
     </>}
     </AgentContent>
     </div>
+    </ReplyContinuation.Provider>
+    </ChatRewind.Provider>
+    {rewind&&<dialog className="agent-launch-dialog" ref={node=>{if(node&&!node.open)node.showModal();}} aria-label="回到此消息前" onCancel={event=>{event.preventDefault();if(!busy)setRewind(undefined);}}>
+      <h2>回到此消息前</h2><p>原线程将停止。记录保留在本标签，以下文字放入新线程草稿。作品和文件保持原状。</p>
+      <pre style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere",maxHeight:"40vh",overflow:"auto"}}>{rewind.draft}</pre>
+      <footer><button disabled={busy} onClick={()=>setRewind(undefined)}>取消</button><button className="primary" disabled={busy} onClick={()=>void confirmRewind()}>确认回退</button></footer>
+    </dialog>}
     </div>
     {runtimeDomain&&pane.overlayTarget&&createPortal(<ExternalRuntimePanel key={JSON.stringify([key,runtimeDomain])} domain={runtimeDomain} registerFlush={flush=>{runtimeFlush.current=flush;}} activityItem={activityItem} botSessionReveal={pane.active ? botSessionReveal : undefined} fileRequest={botFileRequest} visible={visible} navigation={nav} initialBotId={runtimeBot} createBot={runtimeCreate} work={work} snapshot={snapshot} preferences={preferences} notify={notify} onClose={()=>setRuntimeDomain(undefined)}/>,pane.overlayTarget)}
     {contextPicker&&<AgentContextPicker key={JSON.stringify([contextPicker.kind,contextPicker.work,contextPicker.session_id,contextPicker.generation])} kind={contextPicker.kind} work={contextPicker.work} onClose={closeContextPicker} onSelect={async value=>{
@@ -681,7 +751,7 @@ function AgentSessionPane({ work, notify, controls, activity, activityItem, layo
       return !!await call("attach_context",{...value,work_ref:contextPicker.work,session_id:contextPicker.session_id,generation:contextPicker.generation},true);
     }}/>}
     {history.dialog}
-    {creating&&<AgentLaunchDialog client={snapshot.client} defaultSurface={preferences.agent_session?.default_surface??"tui"} context={work?"当前作品":"创作库"} work={work} works={creationQuote||continuation?[]:works} chatOnly={!!creationQuote} continuation={continuation} busy={busy} onClose={closeCreate} onCreate={async(launch:SessionLaunch,target?:WorkRef,continuationDraft?:string)=>{
+    {creating&&<AgentLaunchDialog client={snapshot.client} defaultSurface={preferences.agent_session?.default_surface??"tui"} context={work?"当前作品":"创作库"} work={work} works={creationQuote||continuation?[]:works} chatOnly={!!creationQuote||!!continuation?.source.reply} continuation={continuation} busy={busy} onClose={closeCreate} onCreate={async(launch:SessionLaunch,target?:WorkRef,continuationDraft?:string)=>{
       if(workChoiceKey(target)!==workChoiceKey(work)&&onLaunch){setBusy(true);try{return await onLaunch(launch,target);}finally{setBusy(false);}}
       continuation?.assertCurrent();
       const quote=creationQuote?.();

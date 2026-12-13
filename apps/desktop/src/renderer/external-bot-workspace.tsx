@@ -12,7 +12,8 @@ import {botExecutionChoice,fixedBotExecution,botSurfaceChoice,botExecutionModels
 import {ExecutionNavigation,type ExecutionNavigationProps} from "./execution-navigation.tsx";
 import {ExecutionPaneWorkspace} from "./execution-pane-workspace.tsx";
 import {BotChatPane,type BotChat,type BotPaneHandle} from "./bot-chat-pane.tsx";
-import {BotInspector} from "./bot-configuration.tsx";
+import {BotInspector,botActivity} from "./bot-configuration.tsx";
+import {BotGroups} from "./bot-groups.tsx";
 import type {BotRequest} from "./bot-session-view.ts";
 import {flushBotNames} from "./bot-name-inline.tsx";
 import type {BotHomeOpen} from "../shared/bot-home.ts";
@@ -31,13 +32,14 @@ export function BotWorkspace({request,snapshot,work,preferences,notify,registerF
  const [accessNotice,setAccessNotice]=useState<{botId:string;requestId:string}>();
  const [newChat,setNewChat]=useState<{bot:any;homeId?:string;paneId?:string}>(),[skipChatConfirm,setSkipChatConfirm]=useState(false),[sideChat,setSideChat]=useState<{paneId?:string;bot:any;readQuote?:()=>string;continuation?:TerminalContinuation}>();
  const [continuationSelection,setContinuationSelection]=useState(0);
- const sideLaunching=useRef(false);
+ const sideLaunching=useRef(false),[openingSide,setOpeningSide]=useState(false);
  const dialog=useRef<HTMLDialogElement>(null),newChatDialog=useRef<HTMLDialogElement>(null),sideDialog=useRef<HTMLDialogElement>(null),section=useRef<HTMLDivElement>(null),dialogOpener=useRef<HTMLElement>(),submitting=useRef(false),selection=useRef(0),catalogRead=useRef(0),operations=useRef(0),handles=useRef(new Map<string,BotPaneHandle>()),activePane=useRef<string>(),homePane=useRef<{scope:string;id:string}>(),live=useRef(true),currentBot=useRef<string>(),inspectorEpoch=useRef(0);
  currentBot.current=selected?.bot_ref.bot_id;
  const activity=useActivityInbox();
  const itemFlush=useRef<()=>Promise<void>>();
  const handledFile=useRef<string>();
  const handledActivity=useRef<string>();
+ const [showGroups,setShowGroups]=useState<boolean|"suspended">(false);
  const handledBotSession=useRef<typeof botSessionReveal>();
  const latestBotSession=useRef(botSessionReveal);
  latestBotSession.current=botSessionReveal;
@@ -86,7 +88,7 @@ export function BotWorkspace({request,snapshot,work,preferences,notify,registerF
   await new Promise<void>(resolve=>requestAnimationFrame(()=>resolve()));const handle=await waitHandle(paneId);await handle.navigate(id);if(start)await (await waitHandle(paneId)).start(id);remember(botId,id);
  };
  const createSession=async(bot:any,kind:"home"|"side",paneId?:string,execution?:BotChat["execution"],confirmed=false,readQuote?:()=>string,
-                          shortcut?:{command:AgentQuickPrompt;checkSource():void})=>{
+                          shortcut?:{command:AgentQuickPrompt;checkSource():void},onPrepared?:()=>void)=>{
   if(!botsEnabled)throw Error("Bots已在本机设置中停用，原聊天与草稿保留。");
   const currentChats=await request({method:"sessions",bot_id:bot.bot_ref.bot_id,limit:1});
   const originalHome=currentChats.home_session_id??undefined;
@@ -122,6 +124,7 @@ export function BotWorkspace({request,snapshot,work,preferences,notify,registerF
          title:shortcut.command.label,operation_key:crypto.randomUUID()});
      }
    }
+   onPrepared?.();
    if(!readQuote||currentBot.current===bot.bot_ref.bot_id){
      await readChats(bot);await openCreated(sessionId,bot.bot_ref.bot_id,owner,true);
      if (shortcut) {
@@ -235,42 +238,52 @@ export function BotWorkspace({request,snapshot,work,preferences,notify,registerF
  }, [botSessionReveal, loading, working, rows, visible]);
  const navigate=async(id:string)=>{const handle=await waitHandle(activePane.current);await handle.navigate(id);};
  const leave=(action:()=>void|Promise<void>)=>perform(async()=>{await flush();await action();});
- const nav:ExecutionNavigationProps={...navigation,active:"bots",botsEnabled,busy:working||loading,bots:rows.map(row=>({id:row.bot_ref.bot_id,name:row.bot.config.name,purpose:row.bot.config.purpose,status:row.bot.status})),botId:selected?.bot_ref.bot_id,botSessions:sessions,botSessionId:session?.session_id,
+ const requests=[...(session?.external?.approvals??[]),...(session?.external?.questions??[]),...(session?.external?.elicitations??[]),...(session?.requests??[])];
+ const runtime=botActivity(selected?.bot.status,session?.state,requests.length+Number(session?.terminal_waiting===true),selected?.bot.config.name??"Bot").label;
+ const nav:ExecutionNavigationProps={...navigation,active:"bots",botsEnabled,busy:working||loading,bots:rows.map(row=>({id:row.bot_ref.bot_id,name:row.bot.config.name,purpose:row.bot.config.purpose,status:row.bot.status,provider:row.bot.config.execution?.provider_id,runtime:session?.bot_ref?.bot_id===row.bot_ref.bot_id?runtime:undefined})),botId:selected?.bot_ref.bot_id,botSessions:sessions,botSessionId:session?.session_id,
   layout:{...navigation.layout,onScope:target=>leave(()=>navigation.layout.onScope?.(target)),onWorkSurface:navigation.layout.onWorkSurface?page=>leave(()=>navigation.layout.onWorkSurface!(page)):undefined,onLibrary:()=>void leave(navigation.layout.onLibrary).catch(error=>notify(error.message))},
   onSession:id=>leave(()=>navigation.onSession(id)),onBot:async id=>{if(innerWidth<760)navigation.layout.onNavigation(false);if(id===selected?.bot_ref.bot_id&&session){await navigate(session.session_id);return;}const row=rows.find(row=>row.bot_ref.bot_id===id);if(row)await select(row);},onBotSession:navigate,onSessions:()=>void leave(navigation.onSessions).catch(error=>notify(error.message)),onBots:()=>{},onNewBot:()=>void newBot().catch(error=>notify(error.message)),onComputer:()=>void leave(navigation.onComputer).catch(error=>notify(error.message)),onRefresh:()=>void load().catch(error=>notify(error.message))};
- const requests=[...(session?.external?.approvals??[]),...(session?.external?.questions??[]),...(session?.external?.elicitations??[]),...(session?.requests??[])];
+ const terminalAvailable=engines.find(engine=>engine.id===choice.client)?.terminal!==false;
  const changeChoice=(value:AgentPickerValue)=>{
-  const chat=engines.find(engine=>engine.id===value.client)?.chat;
-  const target=chat===false?"tui":sideChat?.continuation&&!terminalAcceptsQuote(value.client)?"gui":surface;
+  const engine=engines.find(engine=>engine.id===value.client);
+  const target=engine?.chat===false?"tui":engine?.terminal===false||sideChat?.continuation&&!terminalAcceptsQuote(value.client)?"gui":surface;
   setChoice(botSurfaceChoice(value,target));setSurface(target);
  };
  const changeSurface=(value:string)=>{setSurface(value);setChoice(choice=>botSurfaceChoice(choice,value));};
  const choiceModels=botExecutionModels(models,choice.client,surface),speed=choice.client==="codex"?{value:choice.service_tier,onChange:(tier:string|null)=>setChoice(value=>({...value,service_tier:tier}))}:undefined;
  return <div ref={section} className="bot-workspace" data-navigation-open={navigation.layout.navigationVisible} data-inspector-open={inspector}>
-  <ExecutionNavigation {...nav}/>
+  <ExecutionNavigation {...nav} onBotGroups={()=>setShowGroups(true)}/>
+  {showGroups&&<BotGroups key={scopeKey} visible={showGroups===true} request={request} close={()=>setShowGroups(false)} suspend={()=>setShowGroups("suspended")} open={async(bot_id,id)=>{
+    if(currentBot.current!==bot_id)await select({bot_ref:{bot_id}});
+    else await refreshChats();
+    await new Promise<void>(resolve=>requestAnimationFrame(()=>resolve()));
+    if(!live.current||currentBot.current!==bot_id)throw Error("原 Bot 工作面已切换。");
+    await navigate(id);
+  }}/>}
   <div className="bot-workspace-center">{notices}{selected?<ExecutionPaneWorkspace key={paneScope} scope={paneScope} homeSessionId={homeId} notify={notify}>{pane=>{
    if(homePane.current?.scope!==paneScope)homePane.current={scope:paneScope,id:pane.id};
    return <BotChatPane visible={visible} beforeResult={flush} workspaceBusy={working} pane={pane} scope={paneScope} selected={selected} sessions={sessions} homeId={homeId} ensureHome={homePane.current.id===pane.id} initialSessionId={views.get(scopeKey)?.botId===selected.bot_ref.bot_id?views.get(scopeKey)?.sessionId:undefined} request={request} work={work} preferences={preferences} engines={engines} notify={notify} onQuickPrompt={(command,check)=>newSideWithQuickPrompt(pane.id,command,check)} onShellOpened={sessionId=>navigation.onSession(sessionId,false)} onContinue={source=>newSideWithQuote(pane.id,undefined,source)} onNew={(kind,provider,execution,readQuote)=>{if(readQuote)newSideWithQuote(pane.id,readQuote);else if(kind==="side")newSide(selected,pane.id,provider,execution);else void createSession(selected,"home",pane.id).catch(error=>notify(error.message));}} onSessionsChanged={refreshChats} onCurrent={value=>{activePane.current=pane.id;setSession((previous:any)=>previous===value?previous:value);if(value)remember(selected.bot_ref.bot_id,value.session_id);}} onRegister={handle=>handles.current.set(pane.id,handle)} onUnregister={()=>handles.current.delete(pane.id)} onSettings={()=>{++inspectorEpoch.current;setInspector(true);setInspectorView("settings");}} onInspector={()=>{const epoch=++inspectorEpoch.current;void flushBotNames().then(()=>{if(inspectorEpoch.current===epoch)setInspector(value=>!value);}).catch(error=>notify(error.message));}} inspector={inspector} navigationVisible={navigation.layout.navigationVisible} onNavigation={visible=>navigation.layout.onNavigation(visible)} onClose={()=>void leave(onClose).catch(error=>notify(error.message))} onSave={updateConfig}/>;
   }}</ExecutionPaneWorkspace>:<section className="bot-main"><header className="bot-chat-header">{!navigation.layout.navigationVisible&&<IconButton icon="sidebar" label="展开左侧栏" onClick={()=>navigation.layout.onNavigation(true)}/>}<span/>{!navigation.layout.navigationVisible&&!activity?.open&&<ActivityInboxButton/>}<IconButton icon="close" label="关闭外部工作面" onClick={onClose}/></header><div className="bot-empty">{loading||working?<p role="status">正在读取 bots…</p>:<><Icon name="comment" size={28}/><h3>让 bot 接手当前任务</h3><p>选择一个 bot 继续，或创建新的 bot。</p><button className="primary" onClick={event=>void newBot(event.currentTarget).catch(error=>notify(error.message))}>新建 bot</button></>}</div></section>}</div>
   {inspector&&<BotInspector registerItemFlush={flush=>{itemFlush.current=flush;}} activityItem={activityItem?.item_ref.bot_id===selected?.bot_ref.bot_id?activityItem:undefined} visible={visible} key={selected?.bot_ref.bot_id??"empty"} selected={selected} session={session} sessions={sessions} engines={engines} view={inspectorView} accessRequest={accessNotice?.botId===selected?.bot_ref.bot_id?accessNotice?.requestId:undefined} runNotice={runNotice?.bot_id===selected?.bot_ref.bot_id?runNotice:undefined} onView={view=>{setAccessNotice(undefined);setRunNotice(undefined);setInspectorView(view);}} onClose={()=>{++inspectorEpoch.current;setAccessNotice(undefined);setRunNotice(undefined);setInspector(false);requestAnimationFrame(()=>section.current?.querySelector<HTMLButtonElement>('.execution-pane[data-active=true] [aria-label="切换 Bot 详情"]')?.focus());}} onOpenSession={navigate} onPlaceDraft={async(id,ask,key)=>{const owner=currentBot.current;if(!owner||!live.current)throw Error("原Bot工作面已关闭，建议仍可恢复。");await flush();const handle=handles.current.get(homePane.current?.id??"")??handles.current.values().next().value;if(!handle)throw Error("原主聊天工作面尚未就绪。");await handle.placeDraft(id,ask,key);if(!live.current||currentBot.current!==owner)throw Error("当前Bot已切换，原建议仍可恢复。");}} onSave={updateConfig} onStatus={changeBot} requests={requests} onRequest={item=>handles.current.get(activePane.current??"")?.showRequest(item)} busy={working} notify={notify}/ >}
   {newChat&&<dialog ref={newChatDialog} className="bot-new-chat-dialog" aria-labelledby="bot-new-chat-title" onCancel={event=>{event.preventDefault();event.stopPropagation();if(!working)setNewChat(undefined);}} onKeyDown={event=>{if(event.key==="Escape")event.stopPropagation();}}><h2 id="bot-new-chat-title">开始新的主聊天？</h2><p>{newChat.bot.bot.config.name}将使用新的主聊天。原聊天和草稿保留，可以从聊天历史重新打开。</p><label><input type="checkbox" checked={skipChatConfirm} disabled={working} onChange={event=>setSkipChatConfirm(event.target.checked)}/>不再询问</label><footer><button type="button" autoFocus disabled={working} onClick={()=>setNewChat(undefined)}>取消</button><button type="button" className="primary" disabled={working||!botsEnabled} onClick={()=>void perform(async()=>{const fixed=newChat;if(fixed.bot.bot_ref.sha256!==selected?.bot_ref.sha256||fixed.homeId!==homeId)throw Error("Bot或主聊天已变化，请重新选择。");if(skipChatConfirm){const state=await desktop.settings("get");await desktop.settings("update",{expected_revision:state.revision,patch:{agent_session:{confirm_new_bot_chat:false}}});}setNewChat(undefined);await createSession(fixed.bot,"home",fixed.paneId,undefined,true);}).catch(error=>notify(error.message))}>开始新的主聊天</button></footer></dialog>}
-  {sideChat&&<dialog ref={sideDialog} className="bot-create-dialog bot-side-chat-dialog" aria-labelledby="bot-side-chat-title" onKeyDown={event=>{if(event.key==="Escape")event.stopPropagation();}} onCancel={event=>{event.preventDefault();event.stopPropagation();if(!working)setSideChat(undefined);}}>
+  {sideChat&&<dialog ref={sideDialog} className="bot-create-dialog bot-side-chat-dialog" aria-labelledby="bot-side-chat-title" onKeyDown={event=>{if(event.key==="Escape")event.stopPropagation();}} onCancel={event=>{event.preventDefault();event.stopPropagation();if(!working&&!openingSide)setSideChat(undefined);}}>
+    {openingSide?<h2 id="bot-side-chat-title" role="status">{sideChat.continuation?"正在打开接续会话…":"正在打开旁支聊天…"}</h2>:<>
     <header><h2 id="bot-side-chat-title">{sideChat.continuation?"在新会话中接续":"新的旁支聊天"}</h2><IconButton icon="close" label="取消旁支聊天" onClick={()=>setSideChat(undefined)}/></header>
     <p>{sideChat.bot.bot.config.name}</p>
     {sideChat.continuation&&<ContinuationPreview source={sideChat.continuation} selection={continuationSelection} onChange={setContinuationSelection} disabled={working}/>}
     {sideChat.continuation&&<div className="bot-surface-choice" role="group" aria-label="运行方式">
       <button type="button" disabled={working||!engines.find(engine=>engine.id===choice.client)?.chat} aria-pressed={surface==="gui"} onClick={()=>changeSurface("gui")}>聊天</button>
-      <button type="button" disabled={working||!terminalAcceptsQuote(choice.client)} aria-pressed={surface==="tui"} onClick={()=>changeSurface("tui")}>终端</button>
+      <button type="button" disabled={working||!terminalAvailable||!terminalAcceptsQuote(choice.client)} aria-pressed={surface==="tui"} onClick={()=>changeSurface("tui")}>终端</button>
     </div>}
     <AgentLaunchPicker value={choice} onChange={changeChoice} engines={engines.filter(engine=>sideChat.readQuote?engine.chat:sideChat.continuation?engine.chat||terminalAcceptsQuote(engine.id):engine.id!=="shell")}
       models={choiceModels} speed={speed} allowDefault={false} customModelLabel="助手模型"
       footer={!sideChat.readQuote&&!sideChat.continuation&&<div className="bot-surface-choice" role="group" aria-label="运行方式">
         <button type="button" disabled={!engines.find(engine=>engine.id===choice.client)?.chat} aria-pressed={surface==="gui"} onClick={()=>changeSurface("gui")}>聊天</button>
-        <button type="button" aria-pressed={surface==="tui"} onClick={()=>changeSurface("tui")}>终端</button>
+        <button type="button" disabled={!terminalAvailable} aria-pressed={surface==="tui"} onClick={()=>changeSurface("tui")}>终端</button>
       </div>}/>
     <footer><button onClick={()=>setSideChat(undefined)}>取消</button>
       <button className="primary" disabled={working||!choice.model||!engines.find(engine=>engine.id===choice.client)?.available} onClick={()=>{
-        if(sideLaunching.current)return;
+        if(sideLaunching.current){notify("正在打开会话，请稍候。");return;}
         sideLaunching.current=true;
         const fixed=sideChat;
         const source=fixed.continuation;
@@ -278,18 +291,20 @@ export function BotWorkspace({request,snapshot,work,preferences,notify,registerF
           source.assertCurrent();
           return source.options[continuationSelection].draft;
         }:fixed.readQuote;
-        setSideChat(undefined);
-        void createSession(fixed.bot,"side",fixed.paneId,fixedBotExecution(choice,surface),false,readQuote)
-          .catch(error=>notify(error.message)).finally(()=>{sideLaunching.current=false;});
+        setOpeningSide(true);
+        const finish=()=>{setSideChat(current=>current===fixed?undefined:current);setOpeningSide(false);};
+        void createSession(fixed.bot,"side",fixed.paneId,fixedBotExecution(choice,surface),false,readQuote,undefined,finish)
+          .catch(error=>{finish();notify(error.message);}).finally(()=>{sideLaunching.current=false;});
       }}>{sideChat.continuation?surface==="gui"?"创建接续聊天":"创建接续终端":"开始聊天"}</button>
     </footer>
+    </>}
   </dialog>}
   {editing&&<dialog ref={dialog} className="bot-create-dialog" aria-labelledby="bot-create-title" onCancel={event=>{event.preventDefault();event.stopPropagation();if(!working)setEditing(false);}} onKeyDown={event=>{if(event.nativeEvent.isComposing)return;if(event.key==="Escape"){event.stopPropagation();return;}if(event.key==="Enter"&&(event.metaKey||event.ctrlKey)){event.preventDefault();void submit().catch(()=>{});}}}>
    <header><h2 id="bot-create-title">新建 bot</h2><IconButton icon="close" label="关闭 Bot 配置" disabled={working} onClick={()=>setEditing(false)}/></header>
    <form onSubmit={event=>{event.preventDefault();void submit().catch(()=>{});}}>
     <div className="bot-create-name"><span className="bot-avatar" aria-hidden="true">{Array.from(name)[0]||<Icon name="comment" size={28}/>}</span><input autoFocus aria-label="名称" placeholder="名称" maxLength={100} value={name} onChange={event=>setName(event.target.value)}/></div>
     <textarea aria-label="身份" placeholder="它是谁，负责做什么" rows={5} maxLength={8000} value={purpose} onChange={event=>setPurpose(event.target.value)}/>
-    <div className="bot-runs-on"><div><span>电脑</span><div className="agent-launch-value"><Icon name="terminal" size={14}/>本地{navigator.platform.includes("Mac")?" Mac":"电脑"}</div></div><AgentLaunchPicker value={choice} onChange={changeChoice} engines={engines.filter(item=>item.id!=="shell")} models={choiceModels} speed={speed} customModelLabel="助手模型" disabled={working} footer={<div className="bot-surface-choice" role="group" aria-label="运行方式"><button type="button" disabled={!engines.find(item=>item.id===choice.client)?.chat} aria-pressed={surface==="gui"} onClick={()=>changeSurface("gui")}><Icon name="comment" size={14}/>聊天</button><button type="button" aria-pressed={surface==="tui"} onClick={()=>changeSurface("tui")}><Icon name="terminal" size={14}/>终端</button></div>}/></div>
+    <div className="bot-runs-on"><div><span>电脑</span><div className="agent-launch-value"><Icon name="terminal" size={14}/>本地{navigator.platform.includes("Mac")?" Mac":"电脑"}</div></div><AgentLaunchPicker value={choice} onChange={changeChoice} engines={engines.filter(item=>item.id!=="shell")} models={choiceModels} speed={speed} customModelLabel="助手模型" disabled={working} footer={<div className="bot-surface-choice" role="group" aria-label="运行方式"><button type="button" disabled={!engines.find(item=>item.id===choice.client)?.chat} aria-pressed={surface==="gui"} onClick={()=>changeSurface("gui")}><Icon name="comment" size={14}/>聊天</button><button type="button" disabled={!terminalAvailable} aria-pressed={surface==="tui"} onClick={()=>changeSurface("tui")}><Icon name="terminal" size={14}/>终端</button></div>}/></div>
     <footer><span/>{!!templates.length&&newMode&&!name&&!purpose&&<details><summary><Icon name="grid" size={14}/>模板</summary><div>{templates.map(item=><button key={item.id??item.name} type="button" onClick={()=>{setName(item.name??item.label??"");setPurpose(item.purpose??item.config?.purpose??"");}}>{item.name??item.label}</button>)}</div></details>}<button className="primary" disabled={working||!name.trim()||!purpose.trim()||!choice.model?.trim()||!engines.find(item=>item.id===choice.client)?.available}>{working?"正在保存…":"创建"}<kbd aria-hidden>{navigator.platform.includes("Mac")?"⌘":"Ctrl"}↵</kbd></button></footer>
    </form>
   </dialog>}

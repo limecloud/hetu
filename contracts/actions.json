@@ -5876,6 +5876,9 @@
                   "enter_sends": {
                     "type": "boolean"
                   },
+                  "composer_markdown": {
+                    "type": "boolean"
+                  },
                   "terminal_font_family": {
                     "type": "string",
                     "maxLength": 300,

@@ -7,6 +7,12 @@ import {skillTrigger,skillsInText,validateSkillRefs} from "../src/shared/agent-s
 const cwd=path.resolve("skill-test-workspace"),skill=(name:string,suffix="")=>({name,path:path.join(cwd,"skills",name+suffix,"SKILL.md"),description:"固定技能说明"});
 const answer=(skills:any[],errors:any[]=[])=>({data:[{cwd,skills,errors}]});
 
+test("原生技能说明限长保留完整字符",async()=>{
+ const rows=[598,599].map(n=>({...skill("proof-"+n),description:"文".repeat(n)+"𠮷名"}));
+ const catalog=new CodexSkills({cwd,isCurrent:()=>true,request:async()=>answer(rows)});
+ assert.deepEqual((await catalog.refresh()).skills.map(row=>row.description),["文".repeat(598)+"𠮷","文".repeat(599)]);
+});
+
 test("技能触发保留正文位置、环境变量、Shell表达式与完整词边界",()=>{
  for(const text of ["/","/hetu","请使用 /hetu","$","使用 $hetu"]){const trigger=skillTrigger(text,text.length);assert(trigger);assert.equal(trigger.skillsOnly,text[0]!=="/");}
  for(const text of ["$HOME","echo $PATH","$(pwd)","$5","$?","$_","/tmp/file","https://host/path"]){assert.equal(skillTrigger(text,text.length),undefined,text);}

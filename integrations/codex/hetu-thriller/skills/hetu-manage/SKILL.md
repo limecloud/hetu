@@ -9,6 +9,10 @@ description: "作者选择河图洛书惊悚悬险套件时，作者需要在河
 
 只有作者明确请求时，才发现并调用 `hetu.bots.request`管理固定角色、WorkRef、引擎、工作面和模型。配置先读原bot_ref，变更使用CAS和原operation_key；新会话保存原配置，不自动启动或发送。原配置变化或助手停用后，旧会话仍可读取、停止及查询原键，新派发须核对当前配置。模板只提供角色文本，不安装Skills、不创建作品任务、不授予权限或费用。
 
+作者明确拒绝 Claude Code 的本次工具请求并提供原因时，核对原会话、代次和审批请求。发现 `approve` 或 `session_approve` 支持 `feedback` 后随 `option_id=deny` 返回说明，不另起一轮。其他引擎或允许操作省略说明。
+
+Codex 主会话普通自由问题需要附带资料时，先发现当前 `respond` 或 `session_respond` 和会话附件能力。只提交原会话已上传的固定引用，在 `response.answers[问题标识]` 内随单条 `answers` 文本传 `attachments`，仅附文件时文字为空字符串。秘密问题、纯选项和子代理答复不附文件，不传任意本机路径，未知结果只查原键。
+
 整理Bot执行事项时，发现`items_list/items_get/items_events/items_text/items_links`和`items_add/items_set/items_comment`。固定原Bot、已登记聊天、当前输入代次与`expected_item_ref`；等待和需要作者分别说明确切等待事项或问题。记录真实Agent客户端，不自报作者或原生Bot身份。评论可以补在已关闭事项中，保持关闭状态；作者取消的事项不能自行恢复执行。事项完成只关闭执行记录，不采纳、定稿或认可作品；评论保存的`sent=false`不表示模型已收到。未知沿原操作键查询，不能换键创建重复事项或评论；作者直接回复及独立评论草稿属于桌面私有工作面，普通机器入口不借用它们扩权。
 
 同一原Bot聊天中的多个事项可使用实际发现的`items_set_many`，固定一至一百个不同的`expected_item_refs`及共同状态说明。每项都核对原来源与版本，任一冲突整批不写；一个原键回读父回执的全部结果，不拆成逐项重发，不自行升级旧版本。批量状态不启动模型轮次，私有批量延后仍由作者工作面处理。
@@ -67,3 +71,5 @@ description: "作者选择河图洛书惊悚悬险套件时，作者需要在河
 插件安装使用 `hetu.plugins.inspect/inspect_package/apply/get_operation`，固定包摘要、依赖影响及安装状态基线。启用后沿当前精确作品连接发现`hetu.plugins.capabilities/invoke`，不再增加独立插件授权；`hetu.plugin_access.*`仅接续实际旧连接，不能扩大正文或其他作品范围。模型渠道使用 `hetu.model_settings.*`；密钥只经已授权私密输入交给本机存储，不在聊天、日志或普通回读重复展示。纯模型设置不执行付费生成。
 
 收到固定专业成果时，发现实际`hetu.plugin_results.get`，以当前作品连接、Owner、对象和确切修订读取并核对摘要。此读取不启动插件，包停用或移除后可继续回读保留成果；不要为了读取而启用或重装。要继续专业处理时另行发现当前兼容包和准确Schema，固定成果可读不代表旧插件方法仍能执行。
+群聊沿 `hetu.bots.request` 发现 `group_list/group_read/group_messages`，按原群修订和话题成员用 `group_member_session` 定位聊天。作者明确指定发送对象和内容后，核对 `session_read` 的就绪状态、代次和草稿，再用 `group_send` 固定目标。部分送达或结果未知沿 `operation` 原键查询，不自动重发。成员受理后按原会话、线程及轮次读取 `conversation`，仅将成功完成的完整 `final_answer` 作为该轮答复，不转发旁聊。
+当前 Schema 支持时，`session_read` 携带原 `thread_id` 和 `turn_id` 定位该轮末条助手消息。若 `text_truncated`，固定相同引用和代次，按 `format=text`、`next_offset` 分页，复核完整正文的 UTF-8 SHA-256 与 `last_text_sha256`、原消息标识和成功状态。无法核对时回到原聊天。

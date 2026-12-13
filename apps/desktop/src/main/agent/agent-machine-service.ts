@@ -13,6 +13,7 @@ import {ExternalAgentSession} from "./external-agent-session.ts";
 import {ProcessSession} from "./process-session.ts";
 import {CodexSession} from "./codex-session.ts";
 import {validateSkillRefs} from "../../shared/agent-skills.ts";
+import {clipSessionText} from "../../shared/external-message.ts";
 import {discoverEngines,validEngineId} from "./engines.ts";
 import {atomicJson,recordPath} from "./session-storage.ts";
 import {externalProvider} from "../../shared/external-ai.ts";
@@ -46,11 +47,12 @@ export class SessionMachine {
   constructor(options:{profile:string;bin:string;directory:string;client:string;crewAutoCloseEnabled?:()=>Promise<boolean>;runCrewLifecycle?:(operation:()=>Promise<void>)=>Promise<void>}){this.options=options;
     const suffix=process.platform==="win32"?".exe":"",dist=path.dirname(fileURLToPath(import.meta.url));
     const ptyHostScript=path.join(dist,"agent-pty-host.cjs");
+    const structuredHostScript=path.join(dist,"agent-codex-desktop.cjs");
     this.#sessions=new AgentSessions({profile:options.profile,machineDirectory:options.directory,machineMcpBinary:path.join(options.bin,"hetu-mcp"+suffix),machineNodeBinary:process.env.HETU_PLUGIN_NODE??process.execPath,machineRelay:path.join(dist,"agent-mcp-relay.mjs"),engineGuard:path.join(dist,"agent-engine-guard.mjs"),...(existsSync(ptyHostScript)?{ptyHostScript}:{}),crewAutoCloseEnabled:options.crewAutoCloseEnabled,runCrewLifecycle:options.runCrewLifecycle,emit:event=>{
       if (event.type !== "agent_attention" || !event.bot_id) return;
       this.#botAttention.push({ at: Date.now(), event });
       if (this.#botAttention.length > 64) this.#botAttention.shift();
-    }});
+    },...(["darwin","linux"].includes(process.platform)&&existsSync(structuredHostScript)?{structuredHostScript}:{})});
     this.#crew=this.#sessions.crew;
   }
   get connected(){return this.#sessions.connected;}
@@ -73,6 +75,7 @@ export class SessionMachine {
   async #describe(id:unknown){if(!identity(id))throw Error("会话身份无效。");const value=await this.#json(recordPath(this.options.profile,undefined,id as string),8*1024*1024);if(value.session_id!==id||!validEngineId(value.client))throw Error("会话记录与原身份不符。");return value;}
   request(input:Record<string,any>){
     if (input.method === "bot_attention") return Promise.resolve({
+      activity:this.#sessions.botActivity(),
       events: this.#botAttention.filter(({event}) => event.kind === "input"
         ? this.#sessions.hasNotificationRequest(event, event.id) : this.#sessions.matchesNotification(event)),
     });
@@ -124,7 +127,7 @@ export class SessionMachine {
       const {worker,title,task,operation_key,worker_client}=input;
       if (method === "crew_note_send" || method === "crew_note_status")
         return this.#crew.note(work, coordinator, input.dispatch_key, operation_key, check,
-          method === "crew_note_send" ? { text: input.text } : undefined);
+          method === "crew_note_send" ? { text: input.text, interrupt: input.interrupt,question:input.question,for_question:input.for_question } : undefined);
       if (method === "crew_terminal_archive") return this.#crew.terminalArchive(work, coordinator, operation_key, check);
       if (method === "crew_reopen" || method === "crew_reopen_status")
         return this.#crew.resumeClaude(work, coordinator, operation_key, check, input.resume_key, method === "crew_reopen");
@@ -160,15 +163,24 @@ export class SessionMachine {
       const record=await this.#operation(input.operation_key,true);
       // Core可先固定意图再派发；尚无宿主回执不能证明原操作未执行，也不补发。
       if(!record)return {state:"unknown",operation_key:input.operation_key,recorded:false};
-      if(record.method==="item_reply"&&["dispatching","unknown"].includes(record.state)&&identity(record.session_id)){
+      if(["item_reply","send"].includes(record.method)&&["dispatching","unknown"].includes(record.state)&&identity(record.session_id)){
         const saved=await this.#describe(record.session_id),session=await this.#sessions.get(saved.work_ref,saved.surface,record.session_id,false);
         if(session instanceof CodexSession){
-          let message=session.snapshot(false).messages.find(row=>row.id===record.operation_key);
-          if(message&&["prepared","written","unknown"].includes(message.delivery??"")){await session.recover();message=session.snapshot(false).messages.find(row=>row.id===record.operation_key);}
-          if(message?.delivery==="accepted"&&message.turn_id){record.state="succeeded";record.result={...compact(session.snapshot(false)),delivery:"accepted",turn_id:message.turn_id};}
-          else if(message?.delivery==="rejected"){record.state="rejected";record.error={message:message.error??"原事项回复已拒绝。"};}
-          await this.#saveOperation(path.join(this.options.profile,"machine-operations",hash(input.operation_key)+".json"),record);
+          const original=()=>session.snapshot(false).messages.find(row=>row.role==="user"&&row.id===record.operation_key);
+          let message=original();
+          if(message&&["prepared","written","unknown"].includes(message.delivery??"")){await session.recover();message=original();}
+          if(message?.delivery==="accepted"&&message.turn_id){record.state="succeeded";delete record.error;record.result={...compact(session.snapshot(false)),delivery:"accepted",turn_id:message.turn_id};}
+          else if(message?.delivery==="rejected"){record.state="rejected";delete record.result;record.error={message:message.error??"原消息已拒绝。"};}
+        }else if(record.method==="send"&&session instanceof ExternalAgentSession){
+          const receipt=await session.recoverDelivery(record.operation_key);
+          if(receipt?.state==="accepted"){
+            const origin=receipt.snapshot?compact(receipt.snapshot):{session_id:record.session_id,thread_id:receipt.thread_id,generation:receipt.generation};
+            record.state="succeeded";delete record.error;record.result={...origin,delivery:"accepted",turn_id:receipt.turn_id};
+          }else if(receipt?.state==="rejected"){
+            record.state="rejected";delete record.result;record.error={message:"原消息未获受理，请核对原会话。"};
+          }
         }
+        if(["succeeded","rejected"].includes(record.state))await this.#saveOperation(path.join(this.options.profile,"machine-operations",hash(input.operation_key)+".json"),record);
       }
       if (record.method === "worker_interrupt" && ["dispatching", "unknown"].includes(record.state) && identity(record.session_id) && record.worker_target) {
         const saved = await this.#describe(record.session_id);
@@ -211,17 +223,6 @@ export class SessionMachine {
         const saved=await this.#describe(record.session_id),source=await this.#sessions.get(saved.work_ref,saved.surface,record.session_id,false);
         if(source instanceof CodexSession){const fork=await source.forkOperation(input.operation_key);record.state=fork.state==="accepted"?"succeeded":fork.state==="rejected"?"rejected":"unknown";record.result=fork;await this.#saveOperation(path.join(this.options.profile,"machine-operations",hash(input.operation_key)+".json"),record);}
       }
-      if(record.method==="send"&&["dispatching","unknown"].includes(record.state)&&identity(record.session_id)){
-        const saved=await this.#describe(record.session_id),session=await this.#sessions.get(saved.work_ref,saved.surface,record.session_id,false);
-        if(session instanceof ExternalAgentSession){
-          const snapshot=await session.recover();
-          const message=snapshot.messages.find(row=>row.id===record.operation_key&&row.attachments?.length);
-          if(message?.delivery==="accepted"){
-            record.state="succeeded";record.result={...compact(snapshot),delivery:"accepted",turn_id:message.turn_id};
-            await this.#saveOperation(path.join(this.options.profile,"machine-operations",hash(input.operation_key)+".json"),record);
-          }
-        }
-      }
       if(["command","mcp_action"].includes(record.method)&&(["dispatching","unknown"].includes(record.state)||record.method==="mcp_action"&&record.result?.mcp_operation?.completion==="pending")&&identity(record.session_id)){
         const saved=await this.#describe(record.session_id),session=await this.#sessions.get(saved.work_ref,saved.surface,record.session_id,false);
         if(session instanceof CodexSession){const original=await session.commandOperation(input.operation_key);
@@ -262,6 +263,14 @@ export class SessionMachine {
       return session.attachmentRequest(fields);
     }
     if(method==="read"){
+      if(input.turn_id!==undefined){
+        const value=session!.snapshot();
+        if(!value.bot_context||value.bot_context.background_run||value.surface!=="gui"||!input.thread_id||value.thread_id!==input.thread_id||
+          typeof input.turn_id!=="string"||!input.turn_id||![undefined,"conversation","text"].includes(input.format))
+          throw Error("无法核对原 Bot 聊天的线程与轮次。");
+        const answer=value.messages.findLast(row=>row.role==="assistant"&&row.turn_id===input.turn_id);
+        return this.#read({...value,messages:answer?[answer]:[],tools:[],workers:[],draft:undefined,gui_skill_refs:undefined,gui_attachments:undefined},input);
+      }
       if(input.format==="terminal_continuation"){
         if(!(session instanceof CodexSession||session instanceof ProcessSession)||!Number.isSafeInteger(input.expected_generation))
           throw Error("当前终端没有可读的原生会话消息。");
@@ -333,7 +342,8 @@ export class SessionMachine {
       if(!(session instanceof ExternalAgentSession))throw Error("此引擎请在原会话中读取历史或命令。");
       const raw=await session.requestExternal(method as "history"|"commands",method==="history"?{history_revision:input.history_revision,cursor:input.cursor}:{});return raw.conversation;
     }
-    if(method==="restore"){
+    const shellRestore=method==="restore"&&session instanceof ProcessSession&&session.snapshot(false).client==="shell"?session:undefined;
+    if(method==="restore"&&!shellRestore){
       const current=session!.snapshot(false);
       if(!current.thread_id)throw Error("此会话没有可核验的原生线程身份，未启动替代线程。请读取原会话并明确新建或启动。");
       if(current.surface==="tui"&&current.client!=="codex"&&!current.terminal_connected&&
@@ -352,7 +362,14 @@ export class SessionMachine {
     }
     const folder=path.join(this.options.profile,"machine-operations");await mkdir(folder,{recursive:true,mode:0o700});if((await readdir(folder)).length>=4096)throw Error("会话操作账本达到预算，请保留原操作后维护。");
     const target=method==="create"?hash([input.work_ref??null,"create"]):input.session_id;
-    if(!["stop","interrupt","worker_interrupt","background_command_stop"].includes(method))for(const name of await readdir(folder)){if(!name.endsWith(".json"))continue;const prior=await this.#json(path.join(folder,name),65536);if(["dispatching","unknown"].includes(prior.state)&&(prior.target===target||prior.session_id===input.session_id&&input.session_id))throw Error("原会话操作仍待核对，未换键派发。");}
+    if(!["stop","interrupt","worker_interrupt","background_command_stop"].includes(method))for(const name of await readdir(folder)){
+      if(!name.endsWith(".json"))continue;
+      const prior=await this.#json(path.join(folder,name),65536);
+      if(!["dispatching","unknown"].includes(prior.state)||!(prior.target===target||prior.session_id===input.session_id&&input.session_id))continue;
+      // ACP 可能在本轮完成时才确认输入。原引擎仍会核验具体待答身份和代次。
+      if(prior.method==="send"&&prior.session_id===input.session_id&&["approve","answer","respond"].includes(method))continue;
+      throw Error("原会话操作仍待核对，未换键派发。");
+    }
     const file=path.join(folder,hash(input.operation_key)+".json");
     const record:any={version:1,method,operation_key:input.operation_key,request_sha256:hash(input),session_id:input.session_id,target,state:"dispatching"};
     if (method === "worker_interrupt") {
@@ -405,7 +422,8 @@ export class SessionMachine {
         const id=input.fixed_session_id??"terminal-"+randomUUID();
         session=await this.#sessions.get(input.work_ref,input.launch.surface,id,false,input.launch);
         if(input.launch.bot_context?.background_run&&session instanceof CodexSession)await session.prepareBackground();else await session.updateDraft("");
-      }else if(method==="start"||method==="restore")await session!.start();
+      }else if(shellRestore)await shellRestore.restoreShell(input.generation);
+      else if(method==="start"||method==="restore")await session!.start();
       else if(method==="stop")await session!.stop();
       else if(method==="interrupt"){
         if (session instanceof ProcessSession) await session.interrupt(geminiInterrupt);
@@ -427,6 +445,12 @@ export class SessionMachine {
       }
       else if(method==="item_reply")await (session as CodexSession).sendItemReply(input.data,input.display_text,input.operation_key,input.attachments,input.attachment_owner);
       else if(method==="draft")await session!.updateDraft(input.data,undefined,{generation:input.generation,draft_version:input.expected_draft_version,attachments:input.attachments,...(session instanceof CodexSession?{skill_refs:input.skill_refs}:{})});
+      else if(method==="send"&&input.require_empty_gui){
+        const current=session!.snapshot(false);
+        if(current.surface!=="gui"||current.state!=="ready"||current.generation!==input.generation||current.draft||current.gui_attachments?.length||current.gui_skill_refs?.length||current.queued_drafts?.length||current.requests?.length)
+          throw Object.assign(Error("成员聊天已变化或有未发送内容。"),{notSent:true});
+        await session!.send(input.data,input.display_text,{attempt_id:input.operation_key,draft_version:current.draft_version,...(session instanceof ExternalAgentSession?{require_receipt:true}:{})});
+      }
       else if(method==="paste"||method==="send"&&session!.snapshot(false).surface==="tui"){
         if(input.attachments?.length||(session!.snapshot(false).gui_attachments?.length&&method==="send"))throw Object.assign(Error("附件请在原GUI聊天发送，终端输入保持。"),{notSent:true});
         if(session!.snapshot(false).client==="shell")throw Error("Shell输入请使用明确的input动作。");
@@ -447,22 +471,24 @@ export class SessionMachine {
         const fields={...input};delete fields.method;delete fields.work_ref;delete fields.operation_key;delete fields.expected_bot_context;
         if(method==="model"){if(input.service_tier!==undefined)throw Error("当前执行端未接入速度选项。");await session.requestExternal("model",{model_id:input.model_id});if(input.effort_id)await session.requestExternal("effort",{effort_id:input.effort_id});}
         else await session.requestExternal(method as any,fields);
-      }else if(method==="approve")await session!.respond(input.approval_id,input.option_id,input.generation);
+      }else if(method==="approve"){
+        if(input.feedback!==undefined)throw Object.assign(Error("该引擎不支持拒绝说明。"),{notSent:true});
+        await session!.respond(input.approval_id,input.option_id,input.generation);
+      }
       else throw Error("此会话未接通该操作。");
       record.state="succeeded";record.result={...compact(session!.snapshot()),...(mcpOperation?{mcp_operation:mcpOperation}:{})};record.session_id=record.result.session_id;
-      if(method==="item_reply"){const message=session!.snapshot(false).messages.find(row=>row.id===input.operation_key);record.result.delivery=message?.delivery??"unknown";record.result.turn_id=message?.turn_id;record.state=message?.delivery==="accepted"?"succeeded":"unknown";}
-      if(method==="send"&&session instanceof ExternalAgentSession){
-        const message=session.snapshot(false).messages.find(row=>row.id===input.operation_key&&row.attachments?.length);
-        if(message){
-          record.result.delivery=message.delivery;record.result.turn_id=message.turn_id;
-          record.state=message.delivery==="accepted"?"succeeded":"unknown";
-        }
+      if(method==="item_reply"||method==="send"&&record.result.surface==="gui"){
+        const message=session!.snapshot(false).messages.find(row=>row.role==="user"&&row.id===input.operation_key);
+        record.result.delivery=message?.delivery??"unknown";record.result.turn_id=message?.turn_id;
+        record.state=message?.delivery==="accepted"&&message.turn_id?"succeeded":"unknown";
       }
       if(["input","paste"].includes(method)||method==="send"&&record.result.surface==="tui")record.result.delivery="written";
       await this.#saveOperation(file,record);
       return record.state==="unknown"&&method==="send"?{...record.result,state:"unknown"}:record.result;
     }catch(error){
-      record.state=(error as Error&{notSent?:boolean}).notSent||method==="native_import"&&!record.native_target?"rejected":session?.snapshot().state==="uncertain"||!["create","start","restore","resize","draft"].includes(method)?"unknown":"rejected";
+      const refused=method==="send"&&input.require_empty_gui&&session instanceof CodexSession&&
+        session.snapshot(false).messages.some(row=>row.role==="user"&&row.id===input.operation_key&&row.delivery==="rejected");
+      record.state=refused||(error as Error&{notSent?:boolean}).notSent||method==="native_import"&&!record.native_target?"rejected":session?.snapshot().state==="uncertain"||!["create","start","restore","resize","draft"].includes(method)?"unknown":"rejected";
       record.error={message:(error as Error).message};await this.#saveOperation(file,record);
       const failure=Error((error as Error).message) as Error&{unknown?:boolean};failure.unknown=record.state==="unknown";throw failure;
     }
@@ -511,20 +537,32 @@ export class SessionMachine {
     }
     if(value.client==="codex"){result.command_catalog={host:true,revision:CODEX_COMMAND_REVISION,commands:codexExecutableCommands(value)};result.thread_goal=value.thread_goal;result.goal_stop_pending=value.goal_stop_pending;result.mcp_revision=value.mcp_revision;}
     if(input.format==="conversation"){
-      const messages=value.messages.slice(-128).map(message=>({id:message.id,role:message.role,text:message.text,at:message.at,turn_id:message.turn_id,item_id:message.item_id,delivery:message.delivery,error:message.error,skill_refs:message.skill_refs,attachments:message.attachments,presentation:message.presentation}));
-      const tools=(value.tools??[]).slice(-32).map(tool=>({id:tool.id,turn_id:tool.turn_id,kind:tool.kind,title:tool.title,state:tool.state,input:tool.input,output:tool.output,server:tool.server,name:tool.name}));
+      const messages=value.messages.slice(-128).map(message=>({id:message.id,role:message.role,text:message.text,at:message.at,turn_id:message.turn_id,item_id:message.item_id,phase:message.phase,turn_completed:message.turn_completed,delivery:message.delivery,error:message.error,skill_refs:message.skill_refs,attachments:message.attachments,presentation:message.presentation}));
+      const tools=(value.tools??[]).slice(-32).map(tool=>({id:tool.id,turn_id:tool.turn_id,kind:tool.kind,title:tool.title,state:tool.state,input:tool.input,output:tool.output,server:tool.server,name:tool.name,diffLengths:tool.diffLengths}));
       const receipts=originalReceipts.slice();
       const draft=value.draft??"";result.draft_version=value.draft_version??0;result.gui_skill_refs=value.gui_skill_refs;result.gui_attachments=value.gui_attachments;
       if(value.client==="codex"&&value.bot_context&&!value.bot_context.background_run){
         const roster=value.workers??[];
-        result.workers=roster.slice(0,32).map(worker=>({...worker,result:worker.result?.slice(0,240)}));
+        result.workers=roster.slice(0,32).map(worker=>({...worker,result:worker.result&&clipSessionText(worker.result,240)}));
       }
       if(Buffer.byteLength(draft)<=8000){result.draft=draft;result.draft_complete=true;}
       else{result.draft_complete=false;result.draft_read={method:"draft_read",session_id:value.session_id,generation:value.generation,expected_draft_version:result.draft_version,offset:0,limit:4000};}
-      result.conversation={messages,tools,receipts,receipts_complete:true,total_receipts:originalReceipts.length,complete:true,total_messages:value.messages.length,total_tools:value.tools?.length??0,text_read:{method:"read",session_id:value.session_id,format:"text",offset:0,limit}};
+      const text_read=input.turn_id?{method:"session_read",session_id:value.session_id,work_ref:value.work_ref,generation:result.generation,
+        thread_id:value.thread_id,turn_id:input.turn_id,format:"text",offset:0,limit:Math.min(limit,4000)}:
+        {method:"read",session_id:value.session_id,format:"text",offset:0,limit};
+      result.conversation={messages,tools,receipts,receipts_complete:true,total_receipts:originalReceipts.length,complete:true,total_messages:value.messages.length,total_tools:value.tools?.length??0,text_read};
       // 有界投影保留原消息身份；省略范围明确返回，正文仍沿原读取分页。
       while(Buffer.byteLength(JSON.stringify(result))>62000&&(messages.length||tools.length||receipts.length)){
-        if(messages.length>1)messages.shift();else if(tools.length)tools.shift();else if(messages[0]?.text.length>4000){messages[0].text=messages[0].text.slice(0,4000);result.conversation.text_truncated=true;}else if(receipts.length)receipts.shift();else break;
+        if(messages.length>1)messages.shift();else if(tools.length)tools.shift();else if(messages[0]?.text.length>4000){
+          const body=messages[0].text;
+          // 此时仅余最后一条消息，正文位于拼接文本末尾。
+          if(value.surface!=="tui"){
+            result.conversation.last_text_offset=text.length-body.length;
+            result.conversation.last_text_sha256=createHash("sha256").update(body).digest("hex");
+          }
+          messages[0].text=clipSessionText(body,4000);
+          result.conversation.text_truncated=true;
+        }else if(receipts.length)receipts.shift();else break;
       }
       while (result.workers?.length && Buffer.byteLength(JSON.stringify(result))>62000) result.workers.pop();
       result.conversation.receipts_complete=receipts.length===originalReceipts.length;
@@ -542,6 +580,7 @@ export class SessionMachine {
   async close(){
     this.#crew.pauseMessages();
     await this.#sessions.stopAll();
+    await this.#sessions.detachStructured();
   }
 }
 

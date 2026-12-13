@@ -1,3 +1,4 @@
+import {ptyReplayLimit,terminalReplayTail} from "../../shared/terminal-replay.ts";
 import type { AgentSessionEvent, SessionSnapshot } from "../../agent-session-contract.ts";
 import { CodexDesktopClient, type RunCrewForAgent } from "./codex-desktop-client.ts";
 import type { CodexDesktopMethod } from "./codex-desktop-worker.ts";
@@ -19,8 +20,8 @@ export class DesktopCodexSession {
       if (event.type === "terminal" && this.#latest && event.generation === this.#latest.generation
         && event.sequence === (this.#latest.terminal_sequence ?? 0) + 1) {
         const replay = event.cleared ? "" : (this.#latest.terminal_replay ?? "") + event.data;
-        this.#latest.terminal_replay = replay.slice(-1_000_000);
-        if (event.cleared || replay.length > 1_000_000) this.#latest.terminal_replay_sizes = undefined;
+        this.#latest.terminal_replay = terminalReplayTail(replay);
+        if (event.cleared || replay.length > ptyReplayLimit) this.#latest.terminal_replay_sizes = undefined;
         if (event.cleared) {
           this.#latest.terminal_clear_sequence = event.sequence;
           this.#latest.terminal_checkpoint = undefined;

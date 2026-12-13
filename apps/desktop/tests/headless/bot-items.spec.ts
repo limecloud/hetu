@@ -28,6 +28,28 @@ async function sideChat(host:Host,bot:any,key:string){
  return {...session,...await request(host,{method:"session_get",session_id:session.session_id})};
 }
 
+test("未打开的 Bot 汇总旁聊状态，答复结束后恢复空闲",async({page})=>{
+  test.setTimeout(90000);
+  const host=await sessionWorkspaceHost({client:"codex",surface:"gui",title:"原工作面"},false,true);
+  const stop=watchBotAttention(()=>host.botAttention(),async()=>{},Date.now,activity=>host.broadcast({type:"bots/session-states",activity}));
+  try{
+    const {bot}=await seed(host,"gui");
+    const session=await sideChat(host,bot,"activity-side");
+    await connectSessionWorkspacePage(page,host);
+    const dot=page.locator(".external-bot-row .execution-status-dot");
+    await expect(dot).toHaveAttribute("title","空闲");
+    await request(host,{method:"session_send",session_id:session.session_id,generation:session.generation,data:"核对后台状态",operation_key:"activity-send"});
+    await expect(dot).toHaveAttribute("title","处理中");
+    const control=path.join(host.folder,"control.json");
+    await writeFile(control,JSON.stringify({action:"mcp-elicitation",action_thread_id:session.thread_id}));
+    await expect(dot).toHaveAttribute("title","需要你答复");
+    expect((await host.botAttention()).activity).toEqual([{work_ref:host.work,bot_id:bot.bot_ref.bot_id,state:"waiting"}]);
+    await writeFile(control,JSON.stringify({action:"complete",action_thread_id:session.thread_id,answer_text:"完成"}));
+    await expect(dot).toHaveAttribute("title","空闲");
+    await expect(page.locator(".bot-main:visible")).toHaveCount(0);
+  }finally{stop();await page.close();await host.close();}
+});
+
 test("Bot 通知从独立宿主读取，回到原对话并保留草稿", async ({page}) => {
   test.setTimeout(90000);
   const host=await sessionWorkspaceHost({client:"codex",surface:"gui",title:"原工作面"},false,true);
@@ -80,6 +102,9 @@ test("活动收件箱只打开所选 Bot 的原事项，另一条保持未读", 
     await connectSessionWorkspacePage(page,host);
     await page.getByRole("button",{name:/活动收件箱，2 条/}).click();
     const inbox=page.getByRole("region",{name:"活动收件箱"});
+    await inbox.getByRole("combobox").selectOption("attention");
+    await inbox.getByRole("searchbox").fill("事项助手");
+    await expect(inbox.getByRole("listitem")).toHaveCount(2);
     await inbox.getByRole("button",{name:/核对原事项/}).click();
     await expect(inbox).toBeVisible();
     await expect(inbox.getByRole("button",{name:/核对原事项/})).toHaveAttribute("aria-current","true");
@@ -93,7 +118,9 @@ test("活动收件箱只打开所选 Bot 的原事项，另一条保持未读", 
     await page.getByRole("button",{name:/活动收件箱，1 条/}).click();
     await expect(inbox).toContainText("另一个待答");
     await expect(inbox).not.toContainText("核对原事项");
-    await inbox.getByRole("button",{name:"全部标为已读"}).click();
+    await inbox.getByRole("searchbox").fill("另一个待答");
+    await inbox.getByRole("button",{name:"将筛选结果标为已读"}).click();
+    await inbox.getByRole("button",{name:"清除筛选"}).click();
     await expect(inbox).toContainText("没有待查看的活动");
     expect((await author(page,{method:"items_list",bot_id:bot.bot_ref.bot_id})).seen_event_id).toBe(list.seen_event_id);
   } finally { await page.close(); await host.close(); }
@@ -157,9 +184,18 @@ test("评论跨页按时间展开，作者答复独立显示，三处Markdown共
   await checkMarkdown(".bot-item-description .bot-item-markdown");
   const input=pane.getByRole("textbox",{name:"事项评论",exact:true});await input.fill("作者选择第二章");await input.press("Enter");await expect(pane.getByRole("region",{name:"事项评论"})).toContainText("作者选择第二章");await expect(input).toHaveText("");
   ref=(await author(page,{method:"items_get",bot_id:bot.bot_ref.bot_id,item_id:ref.item_id})).item_ref;
+  const reads=()=>host.calls.filter(call=>JSON.stringify(call.args).includes('"method":"session_read"')).length;
+  const startReads=reads();
+  await expect.poll(reads).toBeGreaterThan(startReads);
+  await page.evaluate(()=>(window as any).sessionFixture.visible(false));
+  await page.evaluate(()=>new Promise<void>(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))));
+  const hiddenReads=reads();
   for(let n=1;n<=11;n++)await comment("之后的资料 "+n);
+  await page.waitForTimeout(1100);
+  expect(reads()).toBe(hiddenReads);
   await writeFile(path.join(host.folder,"control.json"),JSON.stringify({action:"complete",answer_text:text}));
   await expect.poll(async()=>(await request(host,{method:"session_read",session_id:session.session_id,format:"conversation"})).state).toBe("ready");
+  await page.evaluate(()=>(window as any).sessionFixture.visible(true));
   await pane.getByRole("button",{name:"返回",exact:true}).click();await pane.locator(".bot-item-open").filter({hasText:"分清问题与答复"}).click();const comments=pane.getByRole("region",{name:"事项评论",exact:true});await expect(comments.locator("article")).toHaveCount(20);await pane.getByRole("button",{name:"更早的评论",exact:true}).click();await expect(comments.locator("article")).toHaveCount(23);
   expect(await comments.locator("article > .bot-item-markdown").allTextContents()).toEqual([...Array.from({length:11},(_,n)=>"之前的资料 "+(n+1)),"作者选择第二章",...Array.from({length:11},(_,n)=>"之后的资料 "+(n+1))]);await expect(comments.locator("article").nth(11).locator("header strong")).toHaveText("你");await expect(pane.locator(".bot-item-question")).toHaveText("选哪一章？");await expect(pane.locator("time")).toHaveCount(0);
   await checkMarkdown('.bot-main .agent-chat-message[data-role="assistant"]');

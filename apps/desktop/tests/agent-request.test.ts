@@ -4,6 +4,18 @@ import {elicitationContent,validateServerAnswer} from "../src/agent-request.ts";
 import type {AgentRequest} from "../src/agent-session-contract.ts";
 const request=(method:string,params:any):AgentRequest=>({id:1,method,params,generation:1});
 
+test("问题附件限定自由答复、宿主固定引用和整份去重",()=>{
+ const question=(fields:object={})=>request("item/tool/requestUserInput",{questions:[{id:"q",...fields}]});
+ const ref={attachment_id:"attachment_"+"a".repeat(64),name:"资料.txt",mime_type:"text/plain",byte_length:4,sha256:"b".repeat(64)};
+ const value={answers:[""],attachments:[ref]},result={answers:{q:value}};
+ assert.deepEqual(validateServerAnswer(question(),result,true),[ref]);
+ assert.throws(()=>validateServerAnswer(question(),result));
+ assert.throws(()=>validateServerAnswer(question({isSecret:true}),result,true));
+ assert.throws(()=>validateServerAnswer(question({options:[{label:"章节"}]}),result,true));
+ assert.throws(()=>validateServerAnswer(question(),{answers:{q:{...value,attachments:[{...ref,path:"/tmp/file"}]}}},true));
+ assert.throws(()=>validateServerAnswer(request("item/tool/requestUserInput",{questions:[{id:"q"},{id:"r"}]}),{answers:{q:value,r:value}},true));
+});
+
 test("MCP表单保留未勾选布尔值，验证必填、枚举和数字范围",()=>{
  const schema={type:"object",required:["confirmed","count","choice"],properties:{confirmed:{type:"boolean"},count:{type:"integer",minimum:1,maximum:3},choice:{type:"string",enum:["one","two"]},note:{type:"string"}}};
  const form=request("mcpServer/elicitation/request",{mode:"form",requestedSchema:schema});

@@ -23,9 +23,11 @@ test("原轮次消重，标记同一结果，重开后只保留真实未读", as
   const reopened = new ActivityInbox(file, () => {});
   await reopened.settle(complete("turn-1"), "重放同一轮");
   assert.deepEqual(await reopened.list(), []);
+  assert.deepEqual(await reopened.list([],true),[{...first,target,unread:false}]);
   await reopened.settle(complete("turn-2"), "当前轮");
   await reopened.mark([first.id], false);
   assert.deepEqual((await reopened.list()).map(row => row.title), ["当前轮"]);
+  assert.deepEqual(await reopened.list([],true),await reopened.list());
 });
 
 test("当前待答保持可见，全部已读与失去原线程分别处理", async () => {

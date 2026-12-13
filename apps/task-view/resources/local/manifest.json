@@ -48,7 +48,7 @@
     "../../packages/workbench-ui/src/manuscript-reading.tsx": "7464b4a43621d8e8ebb2f79d46a59c35ee99d424eb95166e4dc249b567c06d68",
     "../../packages/workbench-ui/src/manuscript-diff.ts": "ffb097c4a12134fe98779fc61ac5cbe0ae13776b23231ef45442e8218df4514b",
     "../../packages/workbench-ui/src/manuscript-comparison.tsx": "cd02bb12da027c07bb684e895a99f09587d0af69a00c324a2c906bbddcb37815",
-    "../../contracts/agent-session-defaults.json": "3e82e1be468008a6bda749e6c80664fcb592cc5465fcff47933facef97889409",
+    "../../contracts/agent-session-defaults.json": "4bcb43d9b7f80b30fe60893dcdfcb02015a82c593df721c6178eb76de8dae769",
     "../../packages/workbench-ui/src/agent-preferences.ts": "dc94599e7d2573b706f5c2d7a239dd41d2182fcafe9ea6996b30a208da0859ed",
     "../../packages/workbench-ui/src/domain-text.ts": "dcd5baecb97510565b98a5a0776afa6e5409967f3673fce207f994f3ae422d4d",
     "../../packages/workbench-ui/src/canon-details.tsx": "d03d26d8fd213d3f959d33bceb983a00b7b2c929f1c484899e02745e07641324",
@@ -78,7 +78,7 @@
     "../../packages/workbench-ui/src/task-feedback-history.css": "0e0940167699c5a8aa10f4d3e85f43aaf455251de0b37195c9a59852cd83f96d",
     "../../assets/fonts/OFL-Geist.txt": "021caa749f89fecd7c2e40a50499de29e84d2bc19251659b47d499c2fbfffc17",
     "scripts/build.mjs": "614fee33fe3b5c496ca54a490621576c3746dc4cdf149e76669db48e1b54d355",
-    "package.json": "8886f5a8a1d8317a58b73a45f4e4b5673e388a4deb30462d3ead799316aa7b46",
+    "package.json": "c69a83803e9badf6f77a03e679fe65ec9af0d5ebbfb999e16010b1659f8d18e7",
     "THIRD-PARTY-NOTICES.txt": "ffd73d169dd9822e8b702a54a9708431ed09e949ab51f907dc93687fdcc2c199",
     "src/local/host.ts": "97844772ecf15c8b00d49361b430a6b58ca2e3afd7f1cff0cd10dface1203fbc",
     "src/local/server.ts": "c40349033848d72726e6180b519c9e933f3808c6af817aeaf4260301d64c3c2b",
@@ -88,7 +88,7 @@
     "host.js": "2172d6a93a1c54e5247e5e0909487ea463b325cecf3b2d5a61ae7946ca0078b1",
     "server.mjs": "cde8ccbf7a8d9e09f8bcaa2ff53331144e8cd8c1b9cc44e03faf7347ba38cd29",
     "index.html": "452c2e34aa9b55ddf13a57fc1f6c5970198b90b7ecb3a88ab0c3d12844069fdc",
-    "task-view.html": "7d2929edd885bf152fddce0fcf1b018ac8bea657ba0d634c5b43086d0a08384b",
+    "task-view.html": "9398c9579f154075612ed6162a2ea4ada9d8cb5d998d8ccf36e31c174a6a1282",
     "THIRD-PARTY-NOTICES.txt": "882b27620fdeb473bb4c886ad3ae958b6ecde7334a041ec9bb0dade7a4c55c40"
   }
 }

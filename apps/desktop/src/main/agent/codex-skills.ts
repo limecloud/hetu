@@ -2,6 +2,7 @@ import path from "node:path";
 import {isDeepStrictEqual} from "node:util";
 import type {AgentSkill,AgentSkillCatalog,AgentSkillRef} from "../../shared/agent-skills.ts";
 import {validSkillName} from "../../shared/agent-skills.ts";
+import {clipSessionText} from "../../shared/external-message.ts";
 
 /** 只读取此连接已加载的目录，不代替引擎扫描或读取技能文件。 */
 export class CodexSkills{
@@ -25,7 +26,7 @@ export class CodexSkills{
     if(item?.enabled===false)continue;
     if(!validSkillName(item?.name)||typeof item.path!=="string"||!path.isAbsolute(item.path)||item.path.length>4096||/[\u0000-\u001f\u007f]/.test(item.path))throw Error("技能目录包含无效名称或路径，未使用该目录。");
     const description=item.interface?.shortDescription??item.shortDescription??item.description;
-    if(!skills.some(skill=>skill.path===item.path&&skill.name===item.name))skills.push({name:item.name,path:item.path,...(typeof description==="string"?{description:description.slice(0,600)}:{})});
+    if(!skills.some(skill=>skill.path===item.path&&skill.name===item.name))skills.push({name:item.name,path:item.path,...(typeof description==="string"?{description:clipSessionText(description,600)}:{})});
    }
   }catch(error){
    const message=(error as Error).message;

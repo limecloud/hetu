@@ -27,7 +27,7 @@ export function AgentCrew({ coordinator, openSession, openPending }: {
   const [title, setTitle] = useState("");
   const [task, setTask] = useState("");
   const [pending, setPending] = useState<CrewAssignmentInput | CrewLaunchInput>();
-  const [noteDraft, setNoteDraft] = useState<{ dispatch: string; text: string; pending?: string }>();
+  const [noteDraft, setNoteDraft] = useState<{ dispatch: string; text: string; pending?: string; interrupt?:boolean; topic?:string }>();
   const [sentNote, setSentNote] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -36,6 +36,10 @@ export function AgentCrew({ coordinator, openSession, openPending }: {
   const newClient: CrewLaunchInput["worker_client"] = workerId === "new-claude"
     ? "claude-code" : view?.acp_workers?.find(row => workerId === "new-" + row.client)?.client;
   const newWorker = workerId === "new" || !!newClient;
+  const noteTopic = noteDraft?.topic;
+  const noteDispatch = view?.assignments.find(row => row.operation_key === noteDraft?.dispatch);
+  const missingNoteQuestion = !!noteTopic && noteTopic !== "question" &&
+    !view?.questions?.some(question => question.dispatch_id === noteDispatch?.dispatch_id && question.id === noteTopic);
 
   useEffect(() => {
     let sequence = 0;
@@ -86,6 +90,7 @@ export function AgentCrew({ coordinator, openSession, openPending }: {
   }
   function showResult(result: CrewAssignment, clearForm = true) {
     setView(current => ({
+      ...current,
       workers: current?.workers.filter(row => row.session_id !== result.worker.session_id) ?? [],
       assignments: [result, ...(current?.assignments.filter(row => row.dispatch_id !== result.dispatch_id) ?? [])],
       launches: current?.launches?.filter(row => row.operation_key !== result.operation_key),
@@ -145,20 +150,22 @@ export function AgentCrew({ coordinator, openSession, openPending }: {
     await refresh();
   }
   async function sendNote() {
-    if (!noteDraft?.text.trim()) return;
-    const { dispatch, text, pending } = noteDraft;
+    if (!noteDraft?.text.trim() || missingNoteQuestion && !noteDraft.pending) return;
+    const { dispatch, text, pending, topic } = noteDraft;
     const operation_key = pending ?? crypto.randomUUID();
     const input = { ...scope, coordinator, dispatch_key: dispatch, operation_key };
-    setNoteDraft({ dispatch, text, pending: operation_key });
+    setNoteDraft({ ...noteDraft, pending: operation_key });
     if (pending) {
       const result = await sessionCall("crew_note_status", input);
       if (!result.message) {
-        setNoteDraft({ dispatch, text });
+        setNoteDraft({ ...noteDraft, pending:undefined });
         throw Error("未找到原消息，草稿已保留。");
       }
-    } else await sessionCall("crew_note_send", { ...input, text });
+    } else await sessionCall("crew_note_send", { ...input, text,...(noteDraft.interrupt?{interrupt:true}:{}),
+      ...(topic==="question"?{question:true}:topic?{for_question:topic}:{}) });
     setNoteDraft(undefined);
     setSentNote(dispatch);
+    if(topic==="question")await refresh();
   }
 
   return <details className="popover-menu agent-crew" data-keep-open-on-action ref={details} onToggle={event => {
@@ -229,15 +236,26 @@ export function AgentCrew({ coordinator, openSession, openPending }: {
               }}>写消息</button>}
           </div>
           {noteDraft?.dispatch === row.operation_key && <fieldset disabled={busy}>
+            <label>消息类型<select value={noteDraft.topic??""} disabled={!!noteDraft.pending}
+              onChange={event=>setNoteDraft({...noteDraft,topic:event.currentTarget.value})}>
+              <option value="">普通留言</option><option value="question">提出问题</option>
+              {missingNoteQuestion && <option value={noteTopic} disabled>原问题待核对</option>}
+              {view?.questions?.filter(question=>question.dispatch_id===row.dispatch_id).map((question,index)=>
+                <option key={question.id} value={question.id}>跟进问题 {index+1}：{question.summary}</option>)}
+            </select></label>
             <label>给执行会话的消息<textarea rows={2} value={noteDraft.text} readOnly={!!noteDraft.pending}
-              onChange={event => setNoteDraft({ dispatch: row.operation_key, text: event.currentTarget.value })}/></label>
+              onChange={event => setNoteDraft({ ...noteDraft, text: event.currentTarget.value })}/></label>
+            {row.worker_client==="claude-code"&&row.state==="running"&&<label><input type="checkbox" checked={!!noteDraft.interrupt} disabled={!!noteDraft.pending} onChange={event=>setNoteDraft({...noteDraft,interrupt:event.currentTarget.checked})}/>尝试中断当前轮次</label>}
             <div>
               {!noteDraft.pending && <button type="button" onClick={() => setNoteDraft(undefined)}>取消</button>}
-              <button type="button" disabled={!noteDraft.text.trim()} onClick={() => void run(sendNote)}>
+              <button type="button" disabled={!noteDraft.text.trim() || missingNoteQuestion && !noteDraft.pending}
+                onClick={() => void run(sendNote)}>
                 {noteDraft.pending ? "核对原消息" : "发送消息"}
               </button>
             </div>
           </fieldset>}
+          {view?.question_unavailable?.includes(row.dispatch_id) &&
+            <span role="status">原派发的消息记录待核对</span>}
           {sentNote === row.operation_key && <span role="status">已加入执行会话收件</span>}
           {row.resource_release?.state === "released" && <span>执行端已关闭</span>}
           {row.resource_release?.terminal_archived && <details className="agent-crew-report" onToggle={event => {

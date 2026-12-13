@@ -229,6 +229,7 @@ test("普通附件直到当前草稿、消息、历史、归档和分叉引用�
   draft,
   message,
   {threads:{thread:draft}},
+  {prior_chats:[message]},
   {context_archives:[{projection:message,threads:{thread:draft}}]},
   {context_archives:[{projection:{messages:[]},threads:{thread:draft}}]},
   {fork_operations:[{seed:message}]},

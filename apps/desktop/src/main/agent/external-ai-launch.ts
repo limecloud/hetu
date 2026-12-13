@@ -1,4 +1,5 @@
 import path from "node:path";
+import {engineEnvironment,providerSearchPaths} from "./command-resolution.ts";
 import {accessSync,constants,statSync,openSync,readSync,closeSync} from "node:fs";
 import {mkdir,writeFile} from "node:fs/promises";
 import {externalProviders,externalProvider,type ExternalProviderAvailability,type ExternalSessionMode} from "../../shared/external-ai.ts";
@@ -21,11 +22,12 @@ import {botExtraSkillRoots,botSkillListing,claudeBotSkillRoot,prepareClaudeBotSk
 
 export type ExternalLaunch={binary:string;args:string[];env:NodeJS.ProcessEnv;label:string;mcpServer:{command:string;args:string[]};instructions?:string;acp?:AcpLaunchPreparation;openCodeTerminalVersion?:string;refreshClaudeSkills?:Awaited<ReturnType<typeof prepareClaudeBotSkillMount>>["refresh"];reportPiSkills?:true};
 
-export function externalCommand(commands:readonly string[],env:NodeJS.ProcessEnv=process.env):string|undefined {
+export function externalCommand(commands:readonly string[],env:NodeJS.ProcessEnv=process.env,providerId=""):string|undefined {
   const pathValue=env.PATH??env.Path??"";
+  const search=providerSearchPaths(providerId,pathValue.split(path.delimiter).filter(value=>value&&path.isAbsolute(value)),env);
   const extensions=process.platform==="win32"?(env.PATHEXT??".EXE;.CMD;.BAT;.COM").split(";"):[""];
   for(const command of commands){
-    for(const directory of path.isAbsolute(command)?[""]:pathValue.split(path.delimiter).filter(value=>value&&path.isAbsolute(value))){
+    for(const directory of path.isAbsolute(command)?[""]:search){
       for(const ext of path.extname(command)?[""]:extensions){
         const file=path.isAbsolute(command)?command:path.join(directory,command+ext);
         try{accessSync(file,constants.X_OK);if(!statSync(file).isFile())continue;
@@ -38,12 +40,13 @@ export function externalCommand(commands:readonly string[],env:NodeJS.ProcessEnv
 }
 export function externalAvailability(env:NodeJS.ProcessEnv=process.env):ExternalProviderAvailability[]{
   return externalProviders.map(provider=>{
-    const installed=!!externalCommand(provider.commands,env)&&!provider.requiredCommands?.some(command=>!externalCommand([command],env));
-    return {id:provider.id,label:provider.label,installed,tui:!provider.pendingReason,structured:hasExternalProtocol(provider.structured?.protocol),context:provider.context,...(provider.structured?{protocol:provider.structured.protocol}:{}),...(provider.structured?.minimumVersions?{structured_minimum_versions:[...provider.structured.minimumVersions]}:{}),...(provider.pendingReason?{reason:provider.pendingReason}:!installed?{reason:"未发现本机CLI；安装后重新检查。"}:{})};
+    const terminal=!!externalCommand(provider.commands,env,provider.id)&&!provider.requiredCommands?.some(command=>!externalCommand([command],env,provider.id));
+    const installed=terminal||!!(provider.structured?.command&&externalCommand([provider.structured.command],env,provider.id));
+    return {id:provider.id,label:provider.label,installed,tui:!provider.pendingReason&&(!installed||terminal),structured:hasExternalProtocol(provider.structured?.protocol),context:provider.context,...(provider.structured?{protocol:provider.structured.protocol}:{}),...(provider.structured?.minimumVersions?{structured_minimum_versions:[...provider.structured.minimumVersions]}:{}),...(provider.pendingReason?{reason:provider.pendingReason}:!installed?{reason:"未发现本机CLI；安装后重新检查。"}:{})};
   });
 }
-export function externalEnvironment(source:NodeJS.ProcessEnv=process.env):NodeJS.ProcessEnv {
-  const env={...source},settings=new Set(["HETU_LOCAL_SETTINGS_DIR","HETU_COLLABORATION_DIR","HETU_PLUGIN_STATE_DIR","HETU_PLUGIN_ACCESS_DIR","HETU_INTEGRATIONS_DIR"]);
+export function externalEnvironment(source:NodeJS.ProcessEnv=process.env,platform:NodeJS.Platform=process.platform):NodeJS.ProcessEnv {
+  const env=engineEnvironment(source,platform),settings=new Set(["HETU_LOCAL_SETTINGS_DIR","HETU_COLLABORATION_DIR","HETU_PLUGIN_STATE_DIR","HETU_PLUGIN_ACCESS_DIR","HETU_INTEGRATIONS_DIR"]);
   delete env.NO_COLOR;if(env.FORCE_COLOR==="0")delete env.FORCE_COLOR;if(env.CLICOLOR==="0")delete env.CLICOLOR;
   for(const key of Object.keys(env))if(key.startsWith("HETU_")&&!settings.has(key)||key.startsWith("CODEX_")&&key!=="CODEX_HOME"||/(?:^|_)AGENT_TEAMS_/i.test(key)||["ELECTRON_RUN_AS_NODE","CLAUDECODE","CLAUDE_CODE_ENTRYPOINT","CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS","TMUX","TMUX_PANE","COPILOT_ALLOW_ALL","OPENCODE_SERVER_PASSWORD","OPENCODE_SERVER_USERNAME","OPENCODE_SERVER_URL"].includes(key))delete env[key];
   return env;
@@ -58,8 +61,11 @@ export async function prepareExternalLaunch(options:{providerId:string;mode:Exte
   const env=externalEnvironment(options.env);
   // OpenCode 优先用 PWD 定位项目技能，子进程已有明确的工作目录。
   if (provider.context === "opencode") delete env.PWD;
-  const binary=externalCommand(options.binary?[options.binary]:provider.id==="codex"?[options.codexBinary,...provider.commands]:provider.commands,env);
-  if(!binary||provider.requiredCommands?.some(command=>!externalCommand([command],env)))throw Error("未发现 "+provider.label+" 的本机CLI或必需命令。");
+  const dedicated=options.mode==="structured"?provider.structured?.command:undefined;
+  const commands=dedicated?[dedicated]:provider.id==="codex"?[options.codexBinary,...provider.commands]:provider.commands;
+  const binary=externalCommand(options.binary?[options.binary]:commands,env,provider.id);
+  if(!binary||provider.requiredCommands?.some(command=>command!==dedicated&&!externalCommand([command],env,provider.id)))throw Error("未发现 "+provider.label+" 的本机CLI或必需命令。");
+  if(provider.id==="dsh")env.PATH=providerSearchPaths(provider.id,(env.PATH??env.Path??"").split(path.delimiter).filter(Boolean),env).join(path.delimiter);
   if(options.resume&&!provider.historyArgs)throw Error(provider.label+" 尚无经过核验的范围历史选择器，请在原生终端中选择历史。");
   if(options.reconnectId&&options.mode==="tui"&&provider.id!=="codex")throw Error("当前提供方尚不能验证原会话身份，没有另开会话。");
   const storage=await resolveExternalStorageBinding(provider.id,binary,env,options.directory,options.expectedStorage?.profile);
@@ -151,7 +157,9 @@ export async function prepareExternalLaunch(options:{providerId:string;mode:Exte
   args.unshift(...profileArgs);
   let acp:AcpLaunchPreparation|undefined;
   if(options.mode==="structured"&&provider.structured?.protocol==="acp"){
+    if(["qoder-cn","dsh"].includes(provider.id)&&!path.isAbsolute(server.command))throw Error(provider.label+" 需要绝对路径的 MCP 命令。");
     acp=await prepareAcpLaunch({providerId:provider.id,directory:options.directory,instructions,env,version});args.push(...acp.args);
+    if(provider.id==="dsh")acp.dshHome=storage.directories.find(directory=>directory.name==="DSH_HOME")?.canonical;
     const {botContext,binding}=options;
     if (provider.botSkillListing && botContext && !botContext.background_run)
       acp.readBotSkillListing=async()=>botSkillListing((await readBotSkillConfiguration(binding.accessDirectory,botContext,binding.workRef))!);

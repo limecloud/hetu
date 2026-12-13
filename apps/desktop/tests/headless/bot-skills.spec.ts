@@ -28,6 +28,17 @@ test("自身固定包从真实声明展示，公共来源不回传项目路径",
  const catalog=await request({method:"skills_list",bot_id:bot.bot_ref.bot_id}),content=Buffer.from("---\nname: own-method\ndescription: 自身固定技能\n---\n固定内容\n"),hash=createHash("sha256").update(content).digest("hex"),files={"skills/own/SKILL.md":hash};
  await request({method:"skills_put",expected_ref:bot.bot_ref,expected_skills_ref:catalog.skills_ref,source_id:"own-methods",label:"自身方法",files:[{path:"skills/own/SKILL.md",sha256:hash,base64:content.toString("base64")}],package_sha256:botRecordDigest(files),operation_key:"own-install"});
  await page.keyboard.press("Escape");await page.locator('[data-bot-field="skills"]').click();const source=page.locator(".bot-skill-source-row").filter({hasText:"自身方法"});await source.locator("summary").click();await expect(source).toContainText("own-method");await expect(source).toContainText("自身固定技能");
+ const summary=source.locator("summary");
+ for(const reducedMotion of ["no-preference","reduce"] as const){
+  await page.emulateMedia({reducedMotion});
+  const duration=await source.evaluate(node=>getComputedStyle(node,"::details-content").transitionDuration);
+  expect(duration).toBe(reducedMotion==="reduce"?"0s":"0.2s, 0.18s, 0.2s");
+  await summary.press("Enter");await summary.press("Space");await summary.press("Enter");
+  await expect(summary).toBeFocused();await expect(source).not.toHaveAttribute("open","");
+  await page.keyboard.press("Tab");
+  expect(await source.evaluate(node=>node.contains(document.activeElement))).toBe(false);
+  await summary.press("Enter");await expect(source).toHaveAttribute("open","");
+ }
  const visible=await settings(page,{method:"skills_view",bot_id:bot.bot_ref.bot_id});
  const folder=visible.sources[0].skills_dir;
  await expect(source.locator(".bot-skill-source-path")).toHaveText(folder);

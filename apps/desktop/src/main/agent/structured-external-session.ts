@@ -1,7 +1,7 @@
 import path from "node:path";
-import {randomUUID} from "node:crypto";
+import {createHash,randomUUID} from "node:crypto";
 import {
-  ExternalConversationState,validateExternalAnswers,boundedExternalQuestions,validExternalForkOrigin,validExternalRewindOrigin,validExternalRewindState,
+  ExternalConversationState,idleCompactWindowMs,validateExternalAnswers,boundedExternalQuestions,validExternalForkOrigin,validExternalRewindOrigin,validExternalRewindState,
   type ExternalSession,type ExternalSessionState,type ExternalMessage,type ExternalApproval,
   type ExternalQuestionRequest,type ExternalContextUsage,type ExternalRunOutcome,type ExternalRewindOrigin,
 } from "../../shared/external-session.ts";
@@ -10,6 +10,8 @@ import type {ExternalInstallation} from "../../shared/external-installation.ts";
 import {validExternalStorageBinding,canBindExternalStorage,type ExternalStorageBinding} from "../../shared/external-storage-binding.ts";
 import {sameTerminalBinding,type TerminalBinding,type TerminalMethod,type TerminalSnapshot,type TerminalEvent} from "../../shared/codex-terminal.ts";
 import {terminalUuid} from "./codex-session-identity.ts";
+import {originalChildExited} from "./pty-host-protocol.ts";
+import {originalProcessAlive} from "./process-identity.ts";
 import {externalSessionDirectory} from "./terminal-workspace-state.ts";
 import type {ConversationEvent,ExternalConversationDriver} from "./external-conversation-driver.ts";
 import {validateExternalImages} from "../../shared/external-attachment.ts";
@@ -21,10 +23,11 @@ import type {SessionAttachment} from "../../shared/session-attachments.ts";
 
 type Options={
   profile:string;id?:string;providerId:string;restored?:ExternalSessionState;
+  retiredThreads?:ReadonlySet<string>;
   emit(event:TerminalEvent):void;
   checkpoint?(enginePid?:number):Promise<void>;
   attention?(kind: "complete" | "failed" | "input", id: string): void;
-  managedReceipt?(id:string,state:"accepted"|"unknown",turn?:string):void;
+  managedReceipt?(id:string,state:"accepted"|"rejected"|"unknown",turn?:string):void;
   managedPromptReceipt?(id: string, turn: string, outcome?: ExternalRunOutcome): void;
   driver(directory:string,binding:TerminalBinding,event:(value:ConversationEvent)=>void,storage?:ExternalStorageBinding,bindStorage?:(value:ExternalStorageBinding)=>Promise<void>):Promise<ExternalConversationDriver>;
 };
@@ -33,10 +36,10 @@ const fields:Record<TerminalMethod,string[]>={
   get:[],start:["cols","rows"],resume:["cols","rows"],reconnect:["cols","rows"],
   stop:["session_id","generation"],input:["session_id","generation","data"],paste:["session_id","generation","data"],
   resize:["session_id","generation","cols","rows"],draft:["session_id","generation","data"],send:["session_id","generation","data","attachments"],
-  interrupt:["session_id","generation"],approve:["session_id","generation","approval_id","option_id"],
+  interrupt:["session_id","generation"],approve:["session_id","generation","approval_id","option_id","feedback"],
   model:["session_id","generation","model_id"],answer:["session_id","generation","request_id","answers"],
   respond:["session_id","generation","request_id","request_revision","response"],
-  effort:["session_id","generation","effort_id"],compact:["session_id","generation"],
+  effort:["session_id","generation","effort_id"],compact:["session_id","generation","idle_compact_at","history_revision"],
   history:["session_id","generation","history_revision","cursor"],rewind:["session_id","generation","history_revision","turn_id"],
   configure:["session_id","generation","configuration_revision","option_id","value"],
   commands:["session_id","generation"],command:["session_id","generation","command_revision","command_name","command_arguments"],
@@ -72,6 +75,15 @@ export class StructuredExternalSession implements ExternalSession {
   #effort?:string;
   #context?:ExternalContextUsage;
   #outcome?:ExternalRunOutcome;
+  #antigravityEnd:ExternalSessionState["antigravity_end"];
+  #historyDigest(){
+    const last=this.#messages.at(-1);
+    if(this.#truncated||!this.#providerSessionId||last?.role!=="assistant"||!last.provider_item_id||last.channel)return;
+    // ACP 回放会重新分配本地轮次号，用户输入也可能在回放时才有提供方标识。
+    const rows=this.#messages.map(row=>[row.role,row.role==="user"?null:row.provider_item_id,row.channel,row.text,row.tool,row.plan]);
+    return createHash("sha256").update(JSON.stringify([this.#id,this.#providerSessionId,rows])).digest("hex");
+  }
+  #compacting=false;
   #error?:string;
   #installation?:ExternalInstallation;
   #storageBinding?:ExternalStorageBinding;
@@ -91,7 +103,8 @@ export class StructuredExternalSession implements ExternalSession {
   #providerMutation=false;
   #configurationRevision=0;
   #activeTurnId?:string;
-  #managedInput?:{id:string;turn?:string;prompt?:true};
+  #retry?:import("../../shared/external-session.ts").ExternalRetry;
+  #managedInput?:{id:string;turn?:string;prompt?:true;plain?:boolean};
   #lastCompletedTurnId?:string;
   #publishTimer?:NodeJS.Timeout;
   private options:Options;
@@ -118,6 +131,10 @@ export class StructuredExternalSession implements ExternalSession {
     this.#forkVerified=saved?.fork_verified??(options.providerId==="codex"&&!!saved?.provider_session_id);
     if(saved?.fork_origin&&(!this.#started||!this.#forkVerified)){this.#model=saved.fork_origin.model_id;this.#effort=saved.fork_origin.effort_id;}
     this.#providerSessionId=saved?.provider_session_id;
+    const end=saved?.antigravity_end;
+    if(options.providerId==="antigravity"&&this.#providerSessionId&&end&&
+       (end.outcome==="failed"||end.outcome==="interrupted")&&typeof end.history_sha256==="string"&&/^[a-f0-9]{64}$/.test(end.history_sha256))
+      this.#antigravityEnd={outcome:end.outcome,history_sha256:end.history_sha256};
     this.#rewindHistory=structuredClone(saved?.rewind_history??[]);this.#pendingRewind=saved?.pending_rewind?structuredClone(saved.pending_rewind):undefined;
     const selection=this.#pendingRewind??this.#rewindHistory.at(-1);if(selection){this.#model=selection.model_id;this.#effort=selection.effort_id;}
     this.#priorPid=saved?.process_id;
@@ -126,16 +143,24 @@ export class StructuredExternalSession implements ExternalSession {
   persistent():ExternalSessionState{
     const processId=this.#driver?.processId??this.#priorPid;
     return {id:this.#id,generation:this.#generation,has_started:this.#started,provider_id:this.options.providerId,mode:"structured",
+      ...(this.#priorPid&&this.options.restored?.process_start?{process_start:this.options.restored.process_start}:{}),
+      ...(this.#antigravityEnd?{antigravity_end:{...this.#antigravityEnd}}:{}),
       ...(this.#storageBinding?{storage_binding:structuredClone(this.#storageBinding)}:{}),
       ...(this.options.restored?.fork_origin?{fork_origin:structuredClone(this.options.restored.fork_origin),fork_verified:this.#forkVerified}:{}),
       ...(this.#rewindHistory.length?{rewind_history:structuredClone(this.#rewindHistory)}:{}),...(this.#pendingRewind?{pending_rewind:structuredClone(this.#pendingRewind)}:{}),
       ...(this.#pendingBackgroundStops.length?{pending_background_stops:structuredClone(this.#pendingBackgroundStops)}:{}),
       ...(this.#providerSessionId?{provider_session_id:this.#providerSessionId}:{}),...(processId?{process_id:processId}:{})};
   }
+  renewDesktopControl() {
+    if(this.#changing||this.#providerMutation||this.#responding.size)throw Error("原会话仍在交接，请核对原操作。");
+    this.#generation++;
+    if(this.#driverEpoch)this.#driverEpoch.generation=this.#generation;
+  }
+  attentionRequestIds() {
+    return [...this.#approvals, ...this.#questions, ...this.#elicitations].map(request=>JSON.stringify([this.#activeTurnId,request.id]));
+  }
   hasAttentionRequest(id: string) {
-    return [...this.#approvals, ...this.#questions, ...this.#elicitations].some(
-      request => JSON.stringify([this.#activeTurnId, request.id]) === id,
-    );
+    return this.attentionRequestIds().includes(id);
   }
   hasManagedPrompt(id: string, turn: string) {
     return this.#managedInput?.prompt === true && this.#managedInput.id === id &&
@@ -164,7 +189,9 @@ export class StructuredExternalSession implements ExternalSession {
         background_revision:this.#backgroundRevision,pending_background_stops:structuredClone(this.#pendingBackgroundStops),
         approvals:structuredClone(this.#approvals),questions:structuredClone(this.#questions),elicitations:structuredClone(this.#elicitations),
         models:structuredClone(this.#driver?.models??[]),model:this.#model,effort:this.#effort,
+        ...(this.#retry&&this.#state.status==="running"&&this.#activeTurnId===this.#retry.turn_id?{retry:{...this.#retry}}:{}),
         context:this.#context?{...this.#context}:undefined,outcome:this.#outcome,
+        ...(this.#compacting&&this.#state.status==="running"?{compacting:true}:{}),
         capabilities:this.#driver?.capabilities?{...this.#driver.capabilities,...(this.#providerMutation||this.#pendingRewind?{fork:false,rewind:false}:{})}:undefined,error:this.#error,truncated:this.#truncated,history_revision:this.#historyRevision,
         command_catalog:this.#driver?.commandCatalog?structuredClone(this.#driver.commandCatalog):undefined,
         configuration:structuredClone(this.#driver?.configuration??[]),configuration_revision:this.#configurationRevision,
@@ -204,15 +231,22 @@ export class StructuredExternalSession implements ExternalSession {
     if(this.#changing&&this.#state.status==="stopped"&&(event.type==="approval"||event.type==="elicitation")){
       if(this.#openingRequests.length>=16)this.#unknown("启动期间的外部交互超过预算。");else this.#openingRequests.push(structuredClone(event));return;
     }
-    if(event.type==="installation"){
+    if(event.type==="turn"||event.type==="closed"||event.type==="complete"||event.type==="approval"||event.type==="question"||
+      event.type==="delta"||event.type==="message"&&event.message.role==="assistant")this.#retry=undefined;
+    if(event.type==="retry"){
+      if(event.value.turn_id===this.#activeTurnId&&this.#state.status==="running")this.#retry=event.value;
+    }else if(event.type==="installation"){
       this.#installation=structuredClone(event.value);
     }else if(event.type==="identity"){
       const replacement=this.#pendingRewind&&(this.#changing||this.#providerMutation)&&event.id===this.#pendingRewind.target_provider_session_id;
-      if(!providerIdentity.test(event.id)||this.#providerSessionId&&event.id!==this.#providerSessionId&&!replacement){
+      if(this.options.retiredThreads?.has(event.id)){
+        this.#startupFault=true;this.#unknown("提供方返回了回退前的线程，未连接。请核对原记录。");
+      }else if(!providerIdentity.test(event.id)||this.#providerSessionId&&event.id!==this.#providerSessionId&&!replacement){
         this.#unknown("提供方返回的会话身份无效或与原会话不同。");
       }else this.#providerSessionId=event.id;
     }else if(event.type==="history"){
       this.#messages=event.page.messages;this.#truncated=event.page.truncated||!!event.page.next_cursor;
+      this.#historyRevision++;
     }else if(event.type==="history_changed"){
       this.#historyRevision++;
     }else if(event.type==="catalog"){
@@ -239,8 +273,10 @@ export class StructuredExternalSession implements ExternalSession {
       if (event.outcome) this.#managedInput = undefined;
       this.options.managedPromptReceipt?.(input.id, event.turn_id, event.outcome);
     }else if(event.type==="message"){
+      if(event.message.role==="system"&&event.message.presentation==="compaction")this.#context=undefined;
       const incoming={...event.message,...(!event.message.turn_id&&this.#activeTurnId?{turn_id:this.#activeTurnId}:{})};
-      const prior=this.#messages.find(message=>externalMessageIdentity(message)===externalMessageIdentity(incoming)||message.role==="user"&&incoming.role==="user"&&!!incoming.turn_id&&message.turn_id===incoming.turn_id);
+      const identity=externalMessageIdentity(incoming);
+      const prior=this.#messages.find(message=>externalMessageIdentity(message)===identity||message.role==="user"&&incoming.role==="user"&&!!incoming.turn_id&&message.turn_id===incoming.turn_id);
       if(prior){
         const managedId=prior.managed_input?prior.id:undefined;
         Object.assign(prior,incoming);
@@ -248,7 +284,7 @@ export class StructuredExternalSession implements ExternalSession {
       }else this.#messages.push(incoming);
     }else if(event.type==="delta"){
       const turn_id=event.turn_id??this.#activeTurnId;
-      let message=this.#messages.find(message=>externalMessageIdentity(message)===externalMessageIdentity({id:event.id,turn_id}));
+      let message=this.#messages.find(message=>message.role==="assistant"&&message.id===event.id&&message.turn_id===turn_id);
       if(!message){message={id:event.id,role:"assistant",text:"",...(turn_id?{turn_id}:{})};this.#messages.push(message);}message.text+=event.text;
     }else if(event.type==="interaction_resolved"){
       this.#openingRequests=this.#openingRequests.filter(value=>value.type==="approval"?value.approval.id!==event.id:value.type==="elicitation"?value.request.id!==event.id:true);this.#removeRequest(event.id);
@@ -279,8 +315,15 @@ export class StructuredExternalSession implements ExternalSession {
       const usage=event.usage;
       if(Number.isSafeInteger(usage.used_tokens)&&usage.used_tokens>=0&&(usage.window_tokens===undefined||Number.isSafeInteger(usage.window_tokens)&&usage.window_tokens>0))this.#context={...usage};
     }else if(event.type==="run_failure"){
+      for(const row of this.#messages)if(row.turn_id===event.turn_id)delete row.completed_answer;
       if(event.turn_id===this.#activeTurnId||!this.#activeTurnId&&this.#state.status==="ready"&&event.turn_id===this.#lastCompletedTurnId){this.#outcome="failed";this.#error=event.error;}
     }else if(event.type==="complete"){
+      const input=this.#managedInput;
+      if(input?.plain&&input.turn&&input.turn===this.#activeTurnId&&
+        (event.outcome==="failed"||event.outcome==="interrupted")){
+        this.#managedInput=undefined;
+        this.options.managedReceipt?.(input.id,"rejected",input.turn);
+      }
       this.#unknownManagedInput();
       // unknown只能通过显式核对恢复；迟到的完成不能冲掉协议故障。
       if(["running","blocked"].includes(this.#state.status)){
@@ -290,6 +333,13 @@ export class StructuredExternalSession implements ExternalSession {
         if(this.#standaloneRequests.size){this.#blockedFromReady=true;this.#state.block();}else this.#blockedFromReady=false;
         this.#historyRevision++;this.#lastCompletedTurnId=this.#activeTurnId;this.#activeTurnId=undefined;
         if(this.#lastCompletedTurnId){
+          const last=this.#messages.findLast(row=>row.turn_id===this.#lastCompletedTurnId);
+          if(this.options.providerId==="antigravity"&&last&&last===this.#messages.at(-1)&&
+             (event.outcome==="failed"||event.outcome==="interrupted")){
+            const digest=this.#historyDigest();
+            if(digest)this.#antigravityEnd={outcome:event.outcome,history_sha256:digest};
+          }
+          if(event.outcome==="completed"&&!event.error&&last?.role==="assistant"&&!last.channel&&!last.plan&&!last.tool&&!last.truncated&&last.text.trim())last.completed_answer=true;
           this.#crewRest={turn_id:this.#lastCompletedTurnId,since:Date.now()};
           if(event.outcome==="completed" && this.#state.status==="ready")
             this.options.attention?.("complete",this.#lastCompletedTurnId);
@@ -354,8 +404,12 @@ export class StructuredExternalSession implements ExternalSession {
     if(fork?.source_directory&&fork.source_directory!==externalSessionDirectory(this.options.profile,binding,fork.session_id,this.options.providerId))throw Error("分支来源目录不属于当前作品范围和提供方。");
     if(fork&&this.#started&&method!=="reconnect")throw Error("分支已发起创建，请按原身份恢复或核对原操作；没有再次创建。");
     if(this.#priorPid){
-      let live=true;try{process.kill(this.#priorPid,0);}catch(error){if((error as NodeJS.ErrnoException).code==="ESRCH")live=false;}
-      if(live)throw Error("原外部进程仍存在，没有重复启动。");this.#priorPid=undefined;
+      this.#changing=true;
+      try{
+        const exited=process.platform==="win32"?!await originalProcessAlive(this.#priorPid,this.options.restored?.process_start):originalChildExited(this.#priorPid);
+        if(!exited)throw Error("原外部进程仍存在或进程组退出待核对，没有重复启动。");
+        this.#priorPid=undefined;
+      }finally{this.#changing=false;}
     }
     this.#changing=true;this.#acceptEvents=false;
     this.#crewRest=undefined;
@@ -381,6 +435,11 @@ export class StructuredExternalSession implements ExternalSession {
       }else await this.#driver.open(resumeId,pendingFork);
       if(this.#startupFault||!this.#driver.connected||!this.#providerSessionId)throw Error(this.#error??"提供方在启动期间退出或未确认会话身份。");
       if(this.#pendingRewind)await this.#finishRewind(this.#driver);
+      const end=this.#antigravityEnd;
+      if(end&&resumeId&&end.history_sha256===this.#historyDigest()){
+        this.#outcome=end.outcome;
+        this.#error=end.outcome==="failed"?"上一轮执行失败。":"上一轮已中断。";
+      }else this.#antigravityEnd=undefined;
       if(fork)this.#forkVerified=true;
       if(this.#model&&!this.#driver.models.some(model=>model.id===this.#model)){
         if(refresh)throw Error("刷新后原模型不可用，请核对模型选择。");
@@ -409,7 +468,7 @@ export class StructuredExternalSession implements ExternalSession {
     if (driver === this.#driver && driver.connected && driver.sessionId === sessionId &&
         generation === this.#generation && this.#state.status === "ready") return receipt;
   }
-  async request(method:TerminalMethod,input:Record<string,unknown>={},binding?:TerminalBinding,managed?:{id:string;inputId?:string;prompt?:true}):Promise<TerminalSnapshot>{
+  async request(method:TerminalMethod,input:Record<string,unknown>={},binding?:TerminalBinding,managed?:{id:string;inputId?:string;prompt?:true;plain?:boolean}):Promise<TerminalSnapshot>{
     const managedId=managed?.id;
     if(!Object.hasOwn(fields,method)||!input||typeof input!=="object"||Array.isArray(input)||Object.keys(input).some(key=>!fields[method].includes(key)))throw Error("外部会话动作或参数无效。");
     if(method==="get")return this.snapshot();
@@ -516,7 +575,15 @@ export class StructuredExternalSession implements ExternalSession {
       const images=method==="send"?validateExternalImages(input.attachments):[];
       if(images.length&&!driver.capabilities?.images)throw Error("当前提供方尚未声明支持会话图片，图片未发送。");
       if(method==="send"&&(typeof text!=="string"||!text.trim()&&!images.length||Buffer.byteLength(text)>64*1024))throw Error("请填写不超过64KiB的会话请求。");
-      if (driver.prepareInput && this.#state.status === "ready") {
+      const scheduled=method==="compact"&&input.idle_compact_at!==undefined;
+      if(scheduled){
+        const due=this.#context?.idle_compact_at,now=Date.now();
+        if(this.options.providerId!=="claude-code"||!due||input.idle_compact_at!==due||now<due||now>due+idleCompactWindowMs||
+          this.#outcome!=="completed"||this.#state.status!=="ready"||this.#draft||input.history_revision!==this.#historyRevision)
+          throw Error("预约已过期或会话已变化，未执行压缩。");
+      }
+      // 预约只使用当前连接，不为后台压缩触发技能刷新或重连。
+      if (!scheduled && driver.prepareInput && this.#state.status === "ready") {
         this.#providerMutation = true;
         try {
           const prompt=method==="send"?text as string:undefined;
@@ -538,12 +605,14 @@ export class StructuredExternalSession implements ExternalSession {
           throw Object.assign(Error("技能刷新未完成，原稿已保留。"+(error as Error).message), {notSent:true});
         } finally { this.#providerMutation = false; }
       }
-      this.#state.begin();this.#outcome=undefined;this.#error=undefined;this.#historyRevision++;
+      this.#state.begin();this.#compacting=method==="compact";this.#outcome=undefined;this.#error=undefined;this.#historyRevision++;
+      this.#antigravityEnd=undefined;
+      if(this.#context)delete this.#context.idle_compact_at;
       if(method!=="compact"){
         this.#messages.push({id:managedId??randomUUID(),role:"user",
           text:(text as string)+(images.length&&!managedId?"\n"+images.map(image=>"[图片："+image.name+"]").join("\n"):""),
           ...(managedId?{managed_input:true}:{})});
-        if(managedId)this.#managedInput={id:managedId,prompt:managed?.prompt};
+        if(managedId)this.#managedInput={id:managedId,prompt:managed?.prompt,plain:managed?.plain};
       }
       const draftRevision=this.#draftRevision;this.#trim();this.#publish();
       try{
@@ -562,21 +631,37 @@ export class StructuredExternalSession implements ExternalSession {
       if(typeof id!=="string"||this.#responding.has(id)||this.#state.status!=="blocked")throw Error("交互请求已变化或正在提交。");
       const approval=this.#approvals.find(value=>value.id===id),question=this.#questions.find(value=>value.id===id),elicitation=this.#elicitations.find(value=>value.id===id);
       if(method==="approve"&&(!approval||!approval.options.some(option=>option.id===input.option_id)))throw Error("权限请求或决定已变化。");
+      const feedback=input.feedback;
+      if(feedback!==undefined&&(this.options.providerId!=="claude-code"||method!=="approve"||input.option_id!=="deny"||
+        typeof feedback!=="string"||!feedback.trim()||feedback.includes("\0")||feedback.length>16384))throw Error("拒绝说明仅适用于 Claude Code 本次拒绝，须填写有效内容且不超过 16384 个字符。");
       if(method==="answer"&&(!question||!driver.answer))throw Error("问题请求已变化或提供方不支持回答。");
       if(method==="respond"&&(!elicitation||elicitation.revision!==input.request_revision||!driver.respond))throw Error("表单请求已变化或提供方不支持回答。");
       const answers=question&&method==="answer"?validateExternalAnswers(question,input.answers):undefined;
       const response=elicitation&&method==="respond"?validateExternalElicitationResponse(elicitation,input.response):undefined;
       this.#responding.add(id);
       try{
-        if(method==="approve")await driver.approve(id,input.option_id as string);else if(method==="answer")await driver.answer!(id,answers!);else await driver.respond!(id,response!);
+        if(method==="approve")await driver.approve(id,input.option_id as string,feedback);else if(method==="answer")await driver.answer!(id,answers!);else await driver.respond!(id,response!);
         this.#assertCurrent(generation,driver);
         this.#removeRequest(id);
       }finally{this.#responding.delete(id);}
     }else if(method==="model"||method==="effort"){
       if(this.#state.status!=="ready")throw Error("模型不可选或会话仍在运行。");
       if(method==="model"){
-        if(typeof input.model_id!=="string"||!driver.models.some(model=>model.id===input.model_id))throw Error("模型不可选。");
-        this.#model=input.model_id;this.#effort=undefined;
+        const requested=input.model_id;
+        if(typeof requested!=="string"||!requested)throw Error("模型不可选。");
+        let selected=driver.models.find(model=>model.id===requested);
+        if(!selected&&this.options.providerId==="dsh"){
+          const matches=driver.models.filter(({id})=>{
+            if(!id.startsWith("["))return false;
+            let pair:unknown;try{pair=JSON.parse(id);}catch{return false;}
+            return Array.isArray(pair)&&pair.length===2&&pair.every(part=>typeof part==="string"&&part)&&
+              (requested.includes("/")?`${pair[0]}/${pair[1]}`:pair[1])===requested;
+          });
+          if(matches.length===1)selected=matches[0];
+        }
+        if(!selected)throw Error("模型不可选。");
+        if(this.#model!==selected.id)this.#context=undefined;
+        this.#model=selected.id;this.#effort=undefined;
       }else{
         const model=driver.models.find(model=>model.id===this.#model);
         if(typeof input.effort_id!=="string"||!model?.efforts?.some(effort=>effort.id===input.effort_id))throw Error("思考强度不在当前模型提供的选项中。");

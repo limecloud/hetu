@@ -8,6 +8,31 @@ test.afterEach(async({page},info)=>{if(info.status!==info.expectedStatus)await p
 const row=(page:Page,id:string)=>page.locator('[data-shortcut="'+id+'"]');
 async function record(page:Page,id:string,keys:string){const item=row(page,id);await item.getByRole("button",{name:/^录制 /}).first().click();await expect(item.getByRole("button",{name:/^录制 /}).first()).toHaveAttribute("aria-pressed","true");await page.keyboard.press(keys);await expect(item).toHaveAttribute("data-modified","true");await expect(item.getByRole("button",{name:/^恢复默认 /})).toBeEnabled();}
 
+test("窄窗停用快捷键时状态、标题与操作独立可读",async({page},info)=>{
+ const item=row(page,"tabs.previous");
+ await item.getByRole("button",{name:/^停用快捷键 /}).click();
+ await expect(item.getByText("未绑定",{exact:true})).toBeVisible();
+ for(const width of [600,480,360]){
+  await page.setViewportSize({width,height:800});
+  await item.hover();
+  await item.screenshot({path:info.outputPath(`disabled-${width}.png`)});
+  const issues=await item.evaluate(node=>{
+   const bounds=node.getBoundingClientRect();
+   const parts=[...node.querySelectorAll("strong,.shortcut-state,.shortcut-settings-actions button")];
+   return parts.filter((part,i)=>{
+    const box=part.getBoundingClientRect();
+    return box.x<bounds.left||box.right>bounds.right||box.height>40||parts.slice(i+1).some(other=>{
+     const rect=other.getBoundingClientRect();
+     return rect.left<box.right&&rect.right>box.left&&rect.top<box.bottom&&rect.bottom>box.top;
+    });
+   }).map(part=>part.textContent||part.getAttribute("aria-label"));
+  });
+  expect.soft(issues,`${width}px`).toEqual([]);
+ }
+ await item.getByRole("button",{name:/^启用快捷键 /}).click();
+ await expect(item.locator(".shortcut-settings-keys")).toHaveAttribute("aria-label","⇧+⌘+[");
+});
+
 test("快捷键偏好读取失败时保留控件入口，重新读取前不按默认执行",async({page})=>{
  host.failPreferenceRead();await page.reload();await expect(page.getByRole("button",{name:"重新读取快捷键",exact:true})).toBeVisible();
  const offset=host.calls.length;await page.keyboard.press("Meta+Comma");expect(host.calls.slice(offset).filter(value=>value.method==="settingsWindow")).toHaveLength(0);

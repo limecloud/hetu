@@ -162,7 +162,7 @@ export async function sessionWorkspaceHost(launch:SessionLaunch={client:"shell",
   }
   async function agentSession(method:string,input:any={}){
     if(method==="activity_list"){
-      const rows=await activity.list(input.retained);
+      const rows=await activity.list(input.retained,input.include_read===true);
       if(!enableBots)return rows;
       const items=await readActivityItems((domain, input)=>executionSettings.request(domain,input),
         reference=>JSON.stringify(reference)===JSON.stringify(work));
@@ -223,6 +223,8 @@ export async function sessionWorkspaceHost(launch:SessionLaunch={client:"shell",
     if(method==="open_link"){const url=new URL(input.url);if(!["https:","http:"].includes(url.protocol))throw Error("网页地址无效。");return;}
     if(method==="list")return sessions.list(work);
     if(method==="catalog")return [
+      ...(codexState?.missingEngine?[{id:"qoder-cn",name:"Qoder CLI China",available:false,chat:true,models:true},
+        {id:"dsh",name:"DeepSeek Harness",available:true,chat:true,terminal:false,models:false}]:[]),
       ...(model?[{id:"codex",name:"Codex",available:true,chat:true,models:true}]:[]),
       ...(externalFixture?[{id:fixtureClient,name:fixtureClient==="pi"?"Pi":fixtureClient,available:true,chat:true,models:false}]:[]),
       {id:"shell",name:"本机Shell",available:true,chat:false,models:false},
@@ -259,11 +261,11 @@ export async function sessionWorkspaceHost(launch:SessionLaunch={client:"shell",
     if(method==="get"||method==="select")return session.snapshot();
     if(method==="terminal_continuation"&&(isDesktopCodex(session)||session instanceof ProcessSession))
       return session.readTerminalContinuation({generation:input.generation,thread_id:input.thread_id},()=>views.assert(input,work,1));
-    if((method==="queue_send"||method==="restore_queued_send"||method==="discard_queued_send")&&
+    if((method==="queue_send"||method==="restore_queued_send"||method==="discard_queued_send"||method==="move_queued_send"||method==="edit_queued_send")&&
        (isDesktopCodex(session)||session instanceof ExternalAgentSession)){
-      const action=method==="queue_send"?"enqueue":method==="restore_queued_send"?"restore":"discard";
+      const action=method==="queue_send"?"enqueue":method==="restore_queued_send"?"restore":method==="edit_queued_send"?"edit":method==="move_queued_send"?"move":"discard";
       if(action==="enqueue")views.prepareQueuedSend(input,work,1);
-      return session.chatQueue({id:input.attempt_id,action,draft_version:input.draft_version},()=>views.assert(input,work,1));
+      return session.chatQueue({id:input.attempt_id,action,draft_version:input.draft_version,text:input.text,original:input.original,order:input.order,target:input.target},()=>views.assert(input,work,1));
     }
     if(method==="models"&&isDesktopCodex(session))return session.models();
     if(method==="commands"&&isDesktopCodex(session)){
@@ -314,8 +316,10 @@ export async function sessionWorkspaceHost(launch:SessionLaunch={client:"shell",
       return result;
     }
     if(method==="attachment"&&(isDesktopCodex(session)||session instanceof ExternalAgentSession))return session.attachmentRequest(input.attachment_input);
+    if(method==="respond"&&isDesktopCodex(session)){await session.respond(input.id,input.result,input.generation);return session.snapshot();}
     if(method==="recover"&&session instanceof ExternalAgentSession)return session.recover();
     if(method==="external"&&session instanceof ExternalAgentSession){
+      if(input.external_method==="portable_rewind")return {snapshot:await session.portableRewind({...input.external_input,generation:input.generation},()=>views.assert(input,work,1))};
       const result=await session.requestExternal(input.external_method,{...input.external_input,generation:input.generation});
       views.assert(input,work,1);
       return {snapshot:session.snapshot(),result};

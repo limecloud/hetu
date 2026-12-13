@@ -6,9 +6,11 @@ import type { AgentSessionEvent, SessionSnapshot } from "../../agent-session-con
 import type { WorkRef } from "@hetu/plugin-sdk";
 import type { CrewSession } from "../../shared/crew.ts";
 import type { CrewMcpOperation } from "./crew-mcp-caller.ts";
-import { codexDesktopIdentity, type CodexDesktopLaunch, type CodexDesktopMethod } from "./codex-desktop-worker.ts";
+import { codexDesktopIdentity, type CodexDesktopLaunch, type CodexDesktopMethod, type ExternalDesktopMethod } from "./codex-desktop-worker.ts";
+import type { ExternalAgentSession } from "./external-agent-session.ts";
 import type { CodexSession } from "./codex-session.ts";
 import { matchesPtyProof, ptyFrameLimit, ptyProof, readPtyEndpoint, type PtyEndpoint } from "./pty-host-protocol.ts";
+import { originalProcessAlive } from "./process-identity.ts";
 
 type Reply = { id: number; result?: unknown; proof?: string; error?: string; notSent?: boolean };
 type Pending = { received(reply: Reply): void; reject(error: Error): void; check?: () => void | Promise<void> };
@@ -59,10 +61,14 @@ export class CodexDesktopClient {
     return this.#call(method, args, check) as Promise<Awaited<ReturnType<CodexSession[M]>>>;
   }
 
-  async #call(method: CodexDesktopMethod, args: unknown[], check?: () => void | Promise<void>) {
+  external<M extends ExternalDesktopMethod>(method:M,args:unknown[],check:()=>void|Promise<void>):Promise<Awaited<ReturnType<ExternalAgentSession[M]>>>{
+    return this.#call(method,args,check) as Promise<Awaited<ReturnType<ExternalAgentSession[M]>>>;
+  }
+
+  async #call(method: CodexDesktopMethod|ExternalDesktopMethod, args: unknown[], check?: () => void | Promise<void>) {
     const socket = this.#socket;
-    if (!socket) throw Object.assign(Error("Codex 桌面连接已断开。"), { notSent: true });
-    const supplied = args.map(value => value === undefined ? {} : { value });
+    if (!socket) throw Object.assign(Error("会话连接已断开，请求尚未发送。"), { notSent: true });
+    const supplied = Array.from(args,value => value === undefined ? {} : { value });
     const reply = await this.#request(socket, { type: "call", method, args: supplied }, callTimeout, undefined, check);
     return reply.result;
   }
@@ -78,10 +84,10 @@ export class CodexDesktopClient {
   async #connect(create: boolean): Promise<SessionSnapshot | undefined> {
     const identity = codexDesktopIdentity(this.#config);
     const original = await readPtyEndpoint(identity);
-    if (original && this.#running(original.hostPid)) return this.#attach(original);
+    if (original && await originalProcessAlive(original.hostPid, original.hostStart)) return this.#attach(original);
     if (!create) return undefined;
     const input = JSON.stringify(this.#config);
-    if (Buffer.byteLength(input) > 128 * 1024) throw Error("Codex 会话启动配置超过预算。");
+    if (Buffer.byteLength(input) > 128 * 1024) throw Error("会话启动配置超过大小限制。");
     const child = spawn(this.#runtime.node, [
       ...(this.#runtime.nodeArgs ?? []), this.#runtime.script, "--codex-desktop-host",
     ], { detached: true, stdio: ["pipe", "ignore", "ignore"], windowsHide: true });
@@ -97,12 +103,7 @@ export class CodexDesktopClient {
       if (endpoint && endpoint.hostPid === child.pid) return this.#attach(endpoint);
       await delay(25);
     }
-    throw Error("原 Codex 宿主未就绪，请重新进入会话核对。");
-  }
-
-  #running(pid: number) {
-    try { process.kill(pid, 0); return true; }
-    catch (error) { return (error as NodeJS.ErrnoException).code !== "ESRCH"; }
+    throw Error("原会话宿主未就绪，请重新进入会话核对。");
   }
 
   async #attach(endpoint: PtyEndpoint) {
@@ -111,7 +112,7 @@ export class CodexDesktopClient {
     socket.on("close", () => {
       if (this.#socket !== socket) return;
       this.#socket = undefined;
-      for (const request of this.#pending.values()) request.reject(Error("Codex 连接中断，请查询原操作。"));
+      for (const request of this.#pending.values()) request.reject(Error("会话连接中断，请查询原操作。"));
       this.#disconnected();
     });
     socket.on("message", bytes => {
@@ -132,16 +133,18 @@ export class CodexDesktopClient {
     try {
       await new Promise<void>((resolve, reject) => {
         socket.once("open", resolve);
-        socket.once("error", () => reject(Error("原 Codex 宿主连接失败。")));
-        socket.once("close", () => reject(Error("原 Codex 宿主连接已关闭。")));
+        socket.once("error", () => reject(Error("原会话宿主连接失败。")));
+        socket.once("close", () => reject(Error("原会话宿主连接已关闭。")));
       });
       const nonce = randomBytes(24).toString("hex");
       const reply = await this.#request(socket, { type: "attach", nonce, proof: ptyProof(endpoint.secret, "client", nonce) }, handshakeTimeout,
         result => {
-          if (!matchesPtyProof(result.proof, ptyProof(endpoint.secret, "host", nonce))) throw Error("原 Codex 宿主身份无法核对。");
+          if (!matchesPtyProof(result.proof, ptyProof(endpoint.secret, "host", nonce))) throw Error("原会话宿主身份无法核对。");
           this.#socket = socket;
         });
-      return reply.result as SessionSnapshot;
+      const snapshot=reply.result as SessionSnapshot;
+      if(this.#config.client!=="codex"&&(snapshot.client!==this.#config.client||snapshot.session_id!==this.#config.id))throw Error("原引擎或会话不一致。");
+      return snapshot;
     } catch (error) { socket.terminate(); throw error; }
   }
 
@@ -170,7 +173,7 @@ export class CodexDesktopClient {
   #request(socket: WebSocket, message: object, timeout: number, verify?: (reply: Reply) => void, check?: () => void | Promise<void>) {
     return new Promise<Reply>((resolve, reject) => {
       const id = ++this.#next;
-      const timer = setTimeout(() => { fail(Error("Codex 宿主原回执待核对。")); socket.terminate(); }, timeout);
+      const timer = setTimeout(() => { fail(Error("会话宿主原回执待核对。")); socket.terminate(); }, timeout);
       const done = () => { this.#pending.delete(id); clearTimeout(timer); };
       const fail = (error: Error) => { done(); reject(error); };
       this.#pending.set(id, { reject: fail, check, received: reply => {
@@ -178,7 +181,7 @@ export class CodexDesktopClient {
         if (reply.error) { reject(Object.assign(Error(reply.error), { notSent: reply.notSent })); return; }
         try { verify?.(reply); resolve(reply); } catch (error) { reject(error); }
       } });
-      socket.send(JSON.stringify({ ...message, id }), error => { if (error) fail(Error("Codex 宿主原回执待核对。")); });
+      socket.send(JSON.stringify({ ...message, id }), error => { if (error) fail(Error("会话宿主原回执待核对。")); });
     });
   }
 }

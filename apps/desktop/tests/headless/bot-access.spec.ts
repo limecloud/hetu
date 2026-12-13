@@ -41,7 +41,14 @@ test("活动收件箱打开固定 Slack 申请，丢回执后沿原申请核对"
     await connectSessionWorkspacePage(page,host);
     await page.getByRole("button",{name:/活动收件箱/}).click();
     const inbox=page.getByRole("region",{name:"活动收件箱"});
+    await inbox.getByRole("combobox").selectOption("attention");
+    await inbox.getByRole("searchbox").fill("访问助手");
+    await expect(inbox.getByRole("listitem")).toHaveCount(2);
+    await expect(inbox.getByRole("button",{name:"将筛选结果标为已读"})).toBeDisabled();
     await inbox.getByRole("button",{name:/^Slack 访问申请/}).click();
+    await expect.poll(()=>calls[0]?.method,{timeout:20_000}).toBe("access_get");
+    await expect(inbox.getByRole("searchbox")).toHaveValue("访问助手");
+    await expect(inbox.getByRole("combobox")).toHaveValue("attention");
     const detail=page.getByRole("region",{name:"原访问申请"});
     await expect(detail.getByRole("heading",{name:"访问申请"})).toBeFocused();
     await expect(detail).toContainText("UORIGINAL");
@@ -52,6 +59,11 @@ test("活动收件箱打开固定 Slack 申请，丢回执后沿原申请核对"
     expect(calls.map(entry=>entry.method)).toEqual(["access_get","access_decide","access_resume","access_get"]);
     expect((await host.wire()).filter(entry=>entry.method==="turn/start")).toHaveLength(0);
     await expect(inbox.getByRole("button",{name:/另一条 Slack 申请/})).toBeVisible();
+    await inbox.getByRole("button",{name:"返回导航"}).click();
+    await expect(inbox).toBeHidden();
+    await page.getByRole("button",{name:/活动收件箱/}).click();
+    await expect(inbox.getByRole("searchbox")).toHaveValue("");
+    await expect(inbox.getByRole("combobox")).toHaveValue("all");
   } finally {await page.close();await host.close();}
 });
 

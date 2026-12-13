@@ -2,6 +2,55 @@ import {test} from "node:test";
 import assert from "node:assert/strict";
 import type {WorkRef} from "@hetu/plugin-sdk";
 import {SessionViews} from "../src/main/agent/session-views.ts";
+import {launchEngines,searchModels,matchPreview,previewPrefix} from "../src/renderer/session-search.ts";
+import {searchSettings} from "../src/renderer/settings-search.ts";
+import {externalProviders} from "../src/shared/external-ai.ts";
+
+test("聊天摘要保留整字，设置多词搜索仅向独立桌面返回已安装引擎",()=>{
+  for(const glyph of ["𠮷","e\u0301","👩‍💻"]){
+    assert.equal(previewPrefix("甲"+glyph+"乙",2),"甲");
+    assert.equal(previewPrefix("甲"+glyph+"乙",1+glyph.length),"甲"+glyph);
+  }
+  for(const query of ["installed Claude Code","provider Ｃｏｄｅｘ","Gemini CLI 检测","Shell 检测",...externalProviders.flatMap(({id,label})=>[`${label} 检测`,`installed ${id}`])]){
+    const search=(host:boolean)=>searchSettings(query,[{id:"agents",title:"智能体",icon:"search"}],host);
+    assert.equal(search(true)[0]?.title,"已安装");assert.deepEqual(search(false),[]);
+  }
+  assert.deepEqual(searchSettings("Claude Gemini",[{id:"agents",title:"智能体",icon:"search"}],true),[]);
+});
+
+test("启动目录保留可用、已选、按名称命中和仅 Shell 时的全部引擎",()=>{
+  const shell={id:"shell",name:"终端",available:true,chat:false,models:false};
+  const codex={id:"codex",name:"Codex",available:true,chat:true,models:true};
+  const missing={...codex,id:"qoder-cn",name:"Qoder CLI China",available:false};
+  const all=[shell,codex,missing];
+  assert.deepEqual(launchEngines(all,"shell",""),[shell,codex]);
+  assert.deepEqual(launchEngines(all,"codex","unknown"),[shell,codex]);
+  assert.deepEqual(launchEngines(all,"codex","china ＱＯＤＥＲ"),all);
+  assert.deepEqual(launchEngines(all,missing.id,""),all);
+  assert.deepEqual(launchEngines([shell,missing],"shell",""),[shell,missing]);
+});
+
+test("模型分词及版本边界，长预览显示命中片段",()=>{
+  const models=[{name:"测试",id:"gpt-5.5",efforts:[]}];
+  for(const query of ["gpt5","ＧＰＴ 5","测试 gpt5-5"])assert.deepEqual(searchModels(models,query),models);
+  for(const query of ["gpt55","5.6"])assert.deepEqual(searchModels(models,query),[]);
+  assert.equal(matchPreview("长".repeat(60)+"原稿",["原稿"]),"…"+"长".repeat(18)+"原稿");
+});
+
+test("待发编辑与重排保留原标识，拒绝旧输入、过期顺序和未知投递",()=>{
+  const record:SessionSnapshot={surface:"gui",state:"starting",client:"codex",messages:[],updated_at:""};
+  const ids=[crypto.randomUUID(),crypto.randomUUID()];
+  const idle=()=>undefined;
+  ids.forEach((id,i)=>{record.draft="稿"+i;updateChatQueue(record,{id,action:"enqueue",draft_version:i},idle);});
+  const move={id:ids[0],action:"move" as const,target:ids[1],order:ids};
+  updateChatQueue(record,move,idle);
+  assert.throws(()=>updateChatQueue(record,move,idle),/顺序/);
+  const edit={id:ids[1],action:"edit" as const,original:"稿1",text:"新稿"};
+  assert.throws(()=>updateChatQueue(record,edit,()=>"unknown"),/投递/);
+  updateChatQueue(record,edit,idle);
+  assert.throws(()=>updateChatQueue(record,edit,idle),/核对/);
+  assert.deepEqual(record.queued_drafts?.map(row=>[row.id,row.text]),[[ids[1],"新稿"],[ids[0],"稿0"]]);
+});
 import type {SessionSnapshot} from "../src/agent-session-contract.ts";
 import {bindChatQueueThread,pendingChatDrafts,updateChatQueue} from "../src/main/agent/session-chat-queue.ts";
 

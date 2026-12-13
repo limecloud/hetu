@@ -1,6 +1,7 @@
 //! 外部执行只拥有会话与本机操作；作品、权限和作者决定保持原Core权威。
 mod bots;
 mod bot_chats;
+mod bot_groups;
 mod bot_resources;
 mod bot_tools;
 mod bot_skills;
@@ -244,6 +245,41 @@ pub(crate) fn read_checked(path: &Path, budget: u64) -> Result<Vec<u8>> {
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn crew_interrupt_recovers_only_by_original_note_and_dispatch() {
+        let schema = definition("sessions");
+        let validator = jsonschema::validator_for(&schema).unwrap();
+        let mut input = json!({
+            "method":"crew_note_send", "operation_key":"note-original", "dispatch_key":"dispatch-original",
+            "work_ref":{"workspace_id":"workspace_12345678-1234-4234-8234-123456789012","kind":"novel","object_id":"novel"},
+            "session_id":"terminal-1234567890123456", "thread_id":"original", "generation":3, "text":"核对第一章"
+        });
+        assert!(validator.is_valid(&input));
+        let mut expected = input.clone();
+        expected["method"] = json!("crew_note_status");
+        expected.as_object_mut().unwrap().remove("text");
+        for interrupt in [false, true] {
+            input["interrupt"] = json!(interrupt);
+            assert!(validator.is_valid(&input));
+            assert_eq!(crew_recovery_input(&input).as_ref(), Some(&expected));
+        }
+        input["interrupt"] = json!("true");
+        assert!(!validator.is_valid(&input));
+        input.as_object_mut().unwrap().remove("interrupt");
+        input["question"] = json!(true);
+        assert!(validator.is_valid(&input));
+        assert_eq!(crew_recovery_input(&input).as_ref(), Some(&expected));
+        input["for_question"] = json!(format!("crew-note-{}", "a".repeat(64)));
+        assert!(!validator.is_valid(&input));
+        input.as_object_mut().unwrap().remove("question");
+        assert!(validator.is_valid(&input));
+        assert_eq!(crew_recovery_input(&input).as_ref(), Some(&expected));
+        input["for_question"] = json!("");
+        assert!(!validator.is_valid(&input));
+        expected["interrupt"] = json!(true);
+        assert!(!validator.is_valid(&expected));
+    }
 
     #[test]
     fn method_selection_preserves_required_fields_unknown_fields_and_one_of_exclusivity(){

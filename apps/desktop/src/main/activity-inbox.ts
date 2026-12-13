@@ -66,12 +66,12 @@ export class ActivityInbox {
     });
   }
 
-  async list(retained: readonly string[] = []) {
+  async list(retained: readonly string[] = [], includeRead=false) {
     await this.#ready();
     await this.#queue;
     const opened = new Set(retained);
     const rows = [...this.#outcomes.values()].filter(row =>
-      opened.has(row.id) || row.unread && !this.#pending.has(row.target.session_id));
+      opened.has(row.id) || (row.unread ? !this.#pending.has(row.target.session_id) : includeRead));
     rows.push(...this.#pending.values());
     return rows.sort((a, b) => b.at - a.at);
   }

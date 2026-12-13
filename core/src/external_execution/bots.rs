@@ -212,6 +212,23 @@ pub(crate) fn request(client: &str, directory: &Path, input: Value) -> Result<Va
     }
     let store = open(directory)?;
     let hub = CollaborationHub::open(directory, client)?;
+    if method=="group_member_session" {
+        return session_request(client,directory,&store,&hub,&input);
+    }
+    if method.starts_with("group_") {
+        hub.verify_external_work(&input["work_ref"])?;
+        if matches!(method,"group_send"|"group_messages") {
+            return super::bot_groups::messages(&store,client,&input,|child|request(client,directory,child));
+        }
+        if matches!(method,"group_list"|"group_read") {
+            return super::bot_groups::read(&store,client,&input);
+        }
+        return LocalSettings::open_default()?.with_bot_policy(|mode,_,enabled| {
+            ensure(mode=="auto","hetu.execution_confirmation_required","请确认群聊变更，当前模式没有写入。")?;
+            ensure(enabled,"bots_disabled","Bots 已停用，群聊仍可读取。")?;
+            super::bot_groups::write(&store,client,&input)
+        });
+    }
     if method.starts_with("items_") {
         return super::bot_items::request(client,directory,&input,false);
     }
@@ -248,6 +265,11 @@ pub(crate) fn request(client: &str, directory: &Path, input: Value) -> Result<Va
     if method == "operation" {
         let file = operation_path(client, input["operation_key"].as_str().unwrap())?;
         let mut record = store.json(&file)?;
+        if record["kind"]=="group_delivery" {
+            hub.verify_external_work(&record["work_ref"])?;
+            return super::bot_groups::receipt(&store,client,record,|child|request(client,directory,child));
+        }
+        if record["kind"]=="bot_group" {hub.verify_external_work(&record["work_ref"])?;}
         if record["memory_run"].is_object(){
             return super::bot_memory_runs::recover_operation(client,directory,&store,&file,record);
         }
@@ -352,11 +374,12 @@ fn session_request(
         return bot_chats::list(store, client, &bot.bot_id, input);
     }
     let broker = SessionBroker::new(directory, client)?;
-    if method == "session_create" {
+    if matches!(method,"session_create"|"group_member_session") {
         return LocalSettings::open_default()?.with_bot_policy(|mode, _, enabled| {
             ensure(mode == "auto", "hetu.execution_confirmation_required", "请确认固定Bot会话，当前模式没有派发。")?;
             ensure(enabled, "bots_disabled", "Bots已停用，原聊天与草稿仍保留。")?;
             let bot = read_bot(store, input["expected_ref"]["bot_id"].as_str().unwrap())?;
+            if method=="group_member_session" {check_scope(hub,&bot,input)?;}
             bot_chats::create(store, client, input, &bot, |fixed| {
                 check_scope(hub, fixed, input)?;
                 let current = read_bot(store, &fixed.bot_id)?;
@@ -491,6 +514,10 @@ fn session_request(
             current.check_session_continuation(&bot)?;
         }
         if mapped == "send" {
+            if let Some(room)=request.as_object_mut().unwrap().remove("group_delivery") {
+                super::bot_groups::check_target(store,client,&room,&descriptor)?;
+                request["require_empty_gui"] = json!(true);
+            }
             request["data"] = json!(format!(
                 "固定Bot角色：{}\n{}\n角色说明不扩大作品权限、确认策略或费用授权。\n\n当前作者请求：\n{}",
                 bot.config.name,

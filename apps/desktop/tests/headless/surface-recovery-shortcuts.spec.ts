@@ -59,6 +59,24 @@ test.describe("聊天恢复",()=>{
 
 test.describe("设置和快捷键",()=>{
  test.use({surface:"settings"});
+ test("设置侧栏按当前列表的纵向滚动显示细线",async({page})=>{
+  await page.setViewportSize({width:900,height:460});
+  const tabs=page.getByRole("tablist",{name:"设置分类"}),search=page.getByRole("combobox",{name:"搜索设置"});
+  await expect(tabs).toHaveCSS("box-shadow","none");
+  await tabs.evaluate(node=>node.scrollTop=60);
+  await expect(tabs).toHaveCSS("box-shadow",/inset/);
+  await search.fill("终端");
+  const results=page.getByRole("listbox",{name:"设置搜索结果"});
+  await expect(results).toHaveCSS("box-shadow","none");
+  await results.evaluate(node=>node.scrollTop=60);
+  await expect(results).toHaveCSS("box-shadow",/inset/);
+  await results.evaluate(node=>node.scrollTop=0);
+  await expect(results).toHaveCSS("box-shadow","none");
+  await search.fill("");
+  await page.setViewportSize({width:600,height:460});
+  await expect(tabs).toHaveAttribute("aria-orientation","horizontal");
+  await expect(tabs).toHaveCSS("box-shadow","none");
+ });
  for(const platform of ["MacIntel","Win32","Linux x86_64"])test.describe(platform,()=>{
   test.use({platform});
   test("按系统显示真实快捷键，搜索、分组、清除与输入法不执行动作",async({page})=>{

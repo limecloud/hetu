@@ -1,6 +1,6 @@
 import type {ChatQueueCommand, DeliveryState, QueuedChatDraft, SessionSnapshot} from "../../agent-session-contract.ts";
 import {validateContextRefs} from "../../agent-context.ts";
-import {validateSkillRefs} from "../../shared/agent-skills.ts";
+import {skillsInText,validateSkillRefs} from "../../shared/agent-skills.ts";
 import {validateAttachments} from "../../shared/session-attachments.ts";
 
 const maxDrafts = 16;
@@ -68,7 +68,22 @@ export function updateChatQueue(
     record.draft_version = version + 1;
     return;
   }
-  if (!existing || !["restore","discard"].includes(command.action)) throw Error("原待发消息已变化。");
+  if(!existing)throw Error("原待发消息已变化。");
+  if(command.action==="move"||command.action==="edit"){
+    if(drafts.some(item=>delivery(item.id)))throw Error("请先核对原消息的投递结果。");
+    if(command.action==="move"){
+      const target=drafts.findIndex(item=>item.id===command.target);
+      if(target<0||!Array.isArray(command.order)||command.order.length!==drafts.length||drafts.some((item,i)=>command.order?.[i]!==item.id))throw Error("待发顺序已变化，请重新选择。");
+      drafts.splice(drafts.indexOf(existing),1);drafts.splice(target,0,existing);
+    }else{
+      const text=command.text;
+      if(command.original!==existing.text||typeof text!=="string"||text.trimStart().startsWith("/"))throw Error("请核对原消息，命令需从输入框发出。");
+      drafts[drafts.indexOf(existing)]={...existing,text,skill_refs:skillsInText(text,existing.skill_refs)};
+    }
+    record.queued_drafts=validateQueuedChatDrafts(drafts);
+    return;
+  }
+  if(!["restore","discard"].includes(command.action))throw Error("待发操作无效。");
   const state = delivery(command.id);
   if (state && state !== "rejected") throw Error("请先核对原消息的投递结果。");
   if (command.action === "restore") {

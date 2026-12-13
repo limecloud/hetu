@@ -8,11 +8,15 @@ import type {ExternalStorageBinding} from "./external-storage-binding.ts";
 
 export type ExternalForkOrigin={session_id:string;provider_session_id:string;turn_id:string;model_id?:string;effort_id?:string;source_directory?:string;checkpoint_id?:string;checkpoint_token?:string;target_provider_session_id?:string};
 export type ExternalRewindOrigin={source_provider_session_id:string;target_provider_session_id:string;before_turn_id:string;through_entry_id:string|null;checkpoint_token:string;model_id?:string;effort_id?:string};
-export type ExternalSessionState={id:string;generation:number;has_started:boolean;provider_session_id?:string;process_id?:number;provider_id?:string;mode?:ExternalSessionMode;storage_binding?:ExternalStorageBinding;fork_origin?:ExternalForkOrigin;fork_verified?:boolean;rewind_history?:ExternalRewindOrigin[];pending_rewind?:ExternalRewindOrigin;pending_background_stops?:ExternalBackgroundRef[];team?:ExternalTeamPane};
+export type ExternalSessionState={id:string;generation:number;has_started:boolean;provider_session_id?:string;process_id?:number;provider_id?:string;mode?:ExternalSessionMode;storage_binding?:ExternalStorageBinding;fork_origin?:ExternalForkOrigin;fork_verified?:boolean;rewind_history?:ExternalRewindOrigin[];pending_rewind?:ExternalRewindOrigin;pending_background_stops?:ExternalBackgroundRef[];team?:ExternalTeamPane;
+  antigravity_end?:{outcome:"failed"|"interrupted";history_sha256:string};
+  process_start?:string;
+};
 export type ExternalConversationStatus="ready"|"running"|"blocked"|"stopped"|"unknown";
-export type ExternalToolActivity={kind:"command"|"file_change"|"mcp"|"dynamic"|"web_search";name:string;status:"running"|"completed"|"failed"|"declined"|"interrupted"|"unknown";input?:string;progress?:string;error?:string;exit_code?:number;duration_ms?:number;provider_kind?:string;locations?:{path:string;line?:number}[];background?:boolean;process_id?:string;process_state?:"running"|"stopped"|"unknown"};
+export type ExternalRetry={turn_id:string;message:string;retrying:true;http_status?:number;retry_at?:number};
+export type ExternalToolActivity={kind:"command"|"file_change"|"mcp"|"dynamic"|"web_search";name:string;status:"running"|"completed"|"failed"|"declined"|"interrupted"|"unknown";input?:string;progress?:string;error?:string;exit_code?:number;duration_ms?:number;provider_kind?:string;locations?:{path:string;line?:number}[];background?:boolean;process_id?:string;process_state?:"running"|"stopped"|"unknown";diffLengths?:[number,number,number]};
 export type ExternalPlanEntry={content:string;priority:string;status:string};
-export type ExternalMessage={id:string;role:"user"|"assistant"|"tool"|"system";text:string;turn_id?:string;provider_item_id?:string;channel?:"reasoning";plan?:ExternalPlanEntry[];truncated?:boolean;tool?:ExternalToolActivity;managed_input?:true};
+export type ExternalMessage={id:string;role:"user"|"assistant"|"tool"|"system";text:string;turn_id?:string;provider_item_id?:string;channel?:"reasoning";plan?:ExternalPlanEntry[];truncated?:boolean;tool?:ExternalToolActivity;managed_input?:true;completed_answer?:true;presentation?:"compaction"};
 export type ExternalHistoryPage={messages:ExternalMessage[];next_cursor?:string;truncated:boolean};
 export type ExternalApproval={id:string;title:string;detail:string;options:{id:string;label:string}[]};
 export type ExternalQuestion={id:string;title:string;prompt:string;options:{id:string;label:string;description?:string}[];allow_other:boolean;multiple?:boolean;secret?:boolean};
@@ -20,10 +24,11 @@ export type ExternalQuestionRequest={id:string;title:string;questions:ExternalQu
 export type ExternalAnswers=Record<string,string[]>;
 export type ExternalModel={id:string;label:string;efforts?:{id:string;label:string}[]};
 export type ExternalConfigurationOption={id:string;label:string;description?:string;value:string|boolean;choices?:{id:string;label:string}[]};
-export type ExternalContextUsage={used_tokens:number;window_tokens?:number;estimated?:boolean};
+export type ExternalContextUsage={used_tokens:number;window_tokens?:number;estimated?:boolean;idle_compact_at?:number};
+export const idleCompactWindowMs=4*60_000;
 export type ExternalRunOutcome="completed"|"interrupted"|"failed";
 export type ExternalConversationCapabilities={questions:boolean;context:boolean;compact:boolean;images?:boolean;history?:boolean;rewind?:boolean;fork?:boolean;elicitations?:boolean;background?:boolean;commands?:boolean};
-export type ExternalConversationSnapshot={status:ExternalConversationStatus;messages:ExternalMessage[];draft:string;approvals:ExternalApproval[];model?:string;models:ExternalModel[];error?:string;truncated?:boolean;questions?:ExternalQuestionRequest[];elicitations?:ExternalElicitation[];interruptible?:boolean;background_revision?:number;background_page?:ExternalBackgroundPage;pending_background_stops?:ExternalBackgroundRef[];effort?:string;context?:ExternalContextUsage;outcome?:ExternalRunOutcome;capabilities?:ExternalConversationCapabilities;history_revision?:number;history_page?:ExternalHistoryPage;configuration?:ExternalConfigurationOption[];configuration_revision?:number;command_catalog?:ExternalCommandCatalog};
+export type ExternalConversationSnapshot={retry?:ExternalRetry;compacting?:boolean;status:ExternalConversationStatus;messages:ExternalMessage[];draft:string;approvals:ExternalApproval[];model?:string;models:ExternalModel[];error?:string;truncated?:boolean;questions?:ExternalQuestionRequest[];elicitations?:ExternalElicitation[];interruptible?:boolean;background_revision?:number;background_page?:ExternalBackgroundPage;pending_background_stops?:ExternalBackgroundRef[];effort?:string;context?:ExternalContextUsage;outcome?:ExternalRunOutcome;capabilities?:ExternalConversationCapabilities;history_revision?:number;history_page?:ExternalHistoryPage;configuration?:ExternalConfigurationOption[];configuration_revision?:number;command_catalog?:ExternalCommandCatalog};
 
 export function validExternalForkOrigin(value:unknown):value is ExternalForkOrigin {
   if(!value||typeof value!=="object"||Array.isArray(value)||Object.keys(value).some(key=>!["provider_session_id","session_id","turn_id","model_id","effort_id","source_directory","checkpoint_id","checkpoint_token","target_provider_session_id"].includes(key)))return false;

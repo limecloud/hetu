@@ -26,6 +26,7 @@ import {TerminalScreen} from "../src/main/agent/terminal-checkpoint.ts";
 import {terminalInputModeReset} from "../src/shared/terminal-replay.ts";
 import type {AgentSessionEvent} from "../src/agent-session-contract.ts";
 import {ClaudeCrewReceipts,claudeCrewDigest,claudeCrewInput,claudeCrewNotice} from "../src/main/agent/claude-crew-receipts.ts";
+import {ClaudeCrewPty} from "../src/main/agent/claude-crew-pty.ts";
 import {preparePiTerminal,readPiTerminalContinuation,readPiTerminalReceipt,verifyPiTerminalFile} from "../src/main/agent/pi-terminal-session.ts";
 import {GeminiHistorySelections,geminiHistoryProject,geminiPromptDigest} from "../src/main/agent/gemini-acp-turn.ts";
 import {readGeminiActiveSession,readGeminiFirstPrompt,readGeminiTerminalResult,watchGeminiHistory} from "../src/main/agent/gemini-terminal-session.ts";
@@ -100,6 +101,26 @@ test("Gemini 快捷提示词核对完整边框及反显的编辑器光标", () =
     assert.equal(screen.geminiPrompt(),undefined);
     screen.write(frame(" > 已输入\x1b[7m \x1b[27m",10),400);
     assert.equal(screen.geminiPrompt(),"occupied");
+    assert.equal(screen.geminiPrompt("已输入"),"occupied");
+    assert.equal(screen.geminiPrompt("已替换"),undefined);
+    screen.write(frame(" > 第一行\r\n   第二行\x1b[7m \x1b[27m",10)+"\x1b[3;10H",500);
+    assert.equal(screen.geminiPrompt("第一行\n第二行"),"occupied");
+    assert.equal(screen.geminiPrompt("第一行\n另一行"),undefined);
+    assert.equal(screen.geminiPrompt("第一行第二行"),undefined);
+    assert.equal(screen.geminiPrompt("第一行 第二行"),undefined);
+    const wide = "文".repeat(47);
+    screen.write(frame(` > ${wide}\r\n   续写\x1b[7m \x1b[27m`,8)+"\x1b[3;8H",530);
+    assert.equal(screen.geminiPrompt(wide + "续写"),"occupied");
+    assert.equal(screen.geminiPrompt(wide + "续读"),undefined);
+    const word = "a".repeat(90);
+    screen.write(frame(` > ${word}\r\n   next\x1b[7m \x1b[27m`,8)+"\x1b[3;8H",550);
+    assert.equal(screen.geminiPrompt(word + " next"),"occupied");
+    assert.equal(screen.geminiPrompt(word + "next"),undefined);
+    screen.write(frame(" > [Pasted Text: 20 lines]\x1b[7m \x1b[27m",27),600);
+    assert.equal(screen.geminiPrompt(),"occupied");
+    assert.equal(screen.geminiPrompt("[Pasted Text: 20 lines]"),undefined);
+    screen.write(frame(" > \x1b[7m \x1b[27m",4),700);
+    assert.equal(screen.geminiPrompt("原稿"),undefined);
   } finally { screen.dispose(); }
 });
 
@@ -672,6 +693,9 @@ test("Claude 派发区分信任弹窗、任务粘贴确认和运行中的空行"
     assert.equal(draw("", "? for shortcuts"), "empty");
     assert.equal(draw("", "⏵⏵ auto mode on (shift+tab to cycle) · ← for agents"), "empty");
     assert.equal(draw("", "esc to interrupt"), undefined);
+    assert.equal(screen.claudePrompt(true),"running");
+    assert.equal(draw("作者原草稿","esc to interrupt"),undefined);
+    assert.equal(screen.claudePrompt(true),undefined);
     assert.equal(draw("Yes, I trust this folder", "Enter to confirm · Esc to cancel"), undefined);
     assert.equal(draw("作者原草稿", "? for shortcuts"), undefined);
     assert.equal(draw("[Pasted text #1 +3 lines]", "paste again to expand"), "pasted");
@@ -765,6 +789,33 @@ test("Claude 引用只粘贴到原 PTY 的完整空输入框，重接后仍核�
   } finally {
     await terminal.close();
     await rm(cwd, { recursive: true, force: true });
+  }
+});
+
+test("Claude 派发中断只写一次，过期、切换前台、作者输入和授权等待保持原任务",async()=>{
+  for(const mode of ["正常","授权","输入","切换"]){
+    const directory=await mkdtemp(path.join(os.tmpdir(),"hetu-crew-interrupt-"));
+    const spec={runtime:randomUUID(),dispatch_id:"crew-dispatch-"+"1".repeat(64),input_sha256:claudeCrewDigest("任务")};
+    const ledger=new ClaudeCrewReceipts(directory,spec);
+    const writes:string[]=[];
+    let foreground=true;
+    const terminal={sequence:0,connected:true,claudePrompt:()=>writes.length?"pasted":"empty",claudeInterruptReady:()=>true,
+      write(data:string){this.sequence++;writes.push(data);}};
+    const crew=new ClaudeCrewPty(ledger,{binary:"fixture"} as any,terminal as any,()=>foreground);
+    await ledger.record("start");
+    assert.equal(await crew.stage("任务",()=>{}),"pasted");
+    assert.equal(await crew.submit(()=>{}),"submitted");
+    await ledger.record("submit",{prompt_id:"one"});
+    const note={interrupt:true,interrupt_turn_id:"one",at:new Date().toISOString()} as const;
+    const attempt=(change={})=>crew.interruptForNote(ledger,{...note,...change} as any,async()=>true);
+    await attempt({at:new Date(Date.now()-11000).toISOString()});
+    await attempt({interrupt_turn_id:"other"});await attempt({interrupt:false});
+    assert.equal(await ledger.read("interrupt"),undefined);
+    if(mode==="授权")await ledger.observe({session_id:spec.runtime,hook_event_name:"PermissionRequest"});
+    if(mode==="输入")crew.inputChanged("a");
+    if(mode==="切换")foreground=false;
+    await Promise.all([attempt(),attempt()]);await attempt();
+    assert.equal(writes.filter(data=>data==="\x1b").length,mode==="正常"?1:0);
   }
 });
 
@@ -1820,6 +1871,62 @@ test("ConPTY 优先使用随包版本，仅在子进程创建前回退一次", (
   assert.deepEqual(attempts, [true]);
   assert.equal(start("darwin"), engine);
   assert.deepEqual(attempts, [undefined]);
+});
+
+test("原 PTY 连续两次在接回快照时失去控制端，离线输出和后续输入保持原序号",{timeout:30000},async()=>{
+  const cwd=await realpath(await mkdtemp(path.join(os.tmpdir(),"hetu-repeated-attach-")));
+  const identity={profile:cwd,record:path.join(cwd,"session.json")};
+  const runtime={node:process.execPath,script:process.env.HETU_PTY_TEST_WORKER??fileURLToPath(new URL("../dist/agent-pty-host.cjs",import.meta.url))};
+  const client=new PtyHostClient(identity,runtime);
+  const events={onData(){},onExit(){},onDisconnect(){}};
+  const engine=`
+    const fs=require('node:fs');
+    process.stdin.setRawMode(true);
+    process.stdin.on('data',data=>process.stdout.write('输入'+data));
+    process.stdout.write('就绪');
+    let n=1;
+    setInterval(()=>{
+      if(!fs.existsSync('permit'+n))return;
+      const current=n++;
+      process.stdout.write('离线'+current,()=>fs.writeFileSync('sent'+current,''));
+    },10);
+  `;
+  const wait=async(probe:()=>boolean|Promise<boolean>)=>{
+    const deadline=Date.now()+5000;
+    while(!await probe()){assert(Date.now()<deadline,client.replay);await delay(20);}
+  };
+  try{
+    await client.startProcess({...events,binary:process.execPath,args:["-e",engine],cwd,env:process.env});
+    await wait(()=>client.replay.includes("就绪"));
+    const pid=client.pid,initial=client.replay,sequence=client.sequence;
+    await client.detach();
+    // 控制端在收到快照时直接退出，模拟没有 detach 回执的连接中断。
+    const controller=`
+      import {PtyHostClient} from ${JSON.stringify(new URL("../src/main/agent/pty-host-client.ts",import.meta.url).href)};
+      const client=new PtyHostClient(${JSON.stringify(identity)},${JSON.stringify(runtime)});
+      await client.attach({onData(){},onExit(){},onDisconnect(){},onAttach(){
+        process.exit(client.pid===${pid}&&client.replay.endsWith(process.argv[1])?0:2);
+      }});
+      process.exit(3);
+    `;
+    for(const n of [1,2]){
+      const lost=spawnSync(process.execPath,["--experimental-transform-types","--input-type=module","-e",controller,n===1?"就绪":"离线1"],{timeout:7000,encoding:"utf8"});
+      assert.equal(lost.status,0,lost.stderr);
+      await writeFile(path.join(cwd,"permit"+n),"");
+      await wait(async()=> (await readdir(cwd)).includes("sent"+n));
+    }
+    assert(await client.attach(events));assert.equal(client.pid,pid);
+    await wait(()=>client.replay.endsWith("离线2"));
+    assert(client.sequence>=sequence+2);
+    const before=client.sequence;
+    await client.write("x");await wait(()=>client.replay.endsWith("输入x"));
+    assert(client.sequence>before);
+    assert.equal(client.replay,initial+"离线1离线2输入x");
+    assert.equal(client.outputEnd,client.replay.length);
+  }finally{
+    if(!client.connected)await client.attach(events);
+    await client.close();
+  }
 });
 
 test("original PTY answers OSC 7501 once without a controller and preserves live observations on reattach", async () => {

@@ -150,7 +150,7 @@ export class TerminalScreen {
     }
   }
 
-  claudePrompt(): "empty" | "pasted" | undefined {
+  claudePrompt(includeRunning=false): "empty" | "pasted" | "running" | undefined {
     const terminal = this.#terminal;
     const parser = this.#core._inputHandler._parser;
     // Claude draws its own cursor while leaving the terminal cursor hidden.
@@ -161,6 +161,7 @@ export class TerminalScreen {
     if (cursorY < 1 || cursorY + 2 >= terminal.rows || !line(cursorY).startsWith("❯") ||
         !/^─{8,}$/.test(line(cursorY - 1)) || !/^─{8,}$/.test(line(cursorY + 1))) return;
     const footer = line(cursorY + 2);
+    if(includeRunning&&cursorX===2&&line(cursorY)==="❯"&&/^esc to interrupt$/i.test(footer))return "running";
     if (/esc to (?:interrupt|cancel)|enter to confirm/i.test(footer)) return;
     if (cursorX === 2 && line(cursorY) === "❯" &&
         /\? for shortcuts|\(shift\+tab to cycle\)/.test(footer)) return "empty";
@@ -184,7 +185,7 @@ export class TerminalScreen {
       inputRow(cursorY + 2).startsWith("┃");
   }
 
-  geminiPrompt(): "empty" | "occupied" | "unfocused-empty" | undefined {
+  geminiPrompt(expected?: string): "empty" | "occupied" | "unfocused-empty" | undefined {
     const terminal = this.#terminal;
     const { currentState, initialState } = this.#core._inputHandler._parser;
     if (this.geminiActivity !== "idle" || currentState !== initialState ||
@@ -215,7 +216,43 @@ export class TerminalScreen {
     if (last + 1 >= terminal.rows) return;
     if (first === last && prompt === placeholder)
       return cursorX === 3 ? "empty" : undefined;
-    if (cursorX > 3 && (first < last || prompt.length > 3)) return "occupied";
+    if (cursorX <= 3 || first === last && prompt.length <= 3) return;
+    if (expected !== undefined) {
+      if (cursorY !== last || line(last) !== activeLine.translateToString(true, 0, cursorX).trimEnd()) return;
+      // Gemini 在边框内为提示符、左右留白、滚动条与光标保留六列。
+      const width = line(first - 1).length - 6;
+      if (line(last + 1).length !== width + 6) return;
+      const source = expected.replace(/\r\n?/g, "\n");
+      if (/\[Pasted Text: \d+ (?:lines|chars)(?: #\d+)?\]/.test(source)) return;
+      let offset = 0, previousWidth = 0;
+      for (let row = first; row <= last; row++) {
+        const text = line(row);
+        if (row > first && text && !text.startsWith("   ")) return;
+        const content = text.slice(3);
+        const cells = buffer.getLine(baseY + row)!;
+        if (row > first) {
+          if (source[offset] === "\n") offset++;
+          else if (source[offset] === " ") {
+            let wordWidth = 0;
+            while (wordWidth < width) {
+              const char = cells.getCell(3 + wordWidth);
+              if (!char?.getChars() || char.getChars() === " " || !char.getWidth()) break;
+              wordWidth += char.getWidth();
+            }
+            if (!wordWidth || previousWidth + 1 + wordWidth <= width) return;
+            offset++;
+          } else if (!content || previousWidth + (cells.getCell(3)?.getWidth() ?? 0) <= width) return;
+        }
+        if (!source.startsWith(content, offset)) return;
+        offset += content.length;
+        previousWidth = cells.length;
+        while (previousWidth > 3 && !cells.getCell(previousWidth - 1)?.getChars()?.trim()) previousWidth--;
+        previousWidth = previousWidth > 3 ? previousWidth - 4 + cells.getCell(previousWidth - 1)!.getWidth() : 0;
+        if (previousWidth > width) return;
+      }
+      if (offset !== source.length) return;
+    }
+    return "occupied";
   }
 
   #capture(end: number) {

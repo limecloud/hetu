@@ -22,7 +22,7 @@ printf '%s\n' '{"method":"capabilities"}' | "target/debug/hetu" --client generic
 printf '%s\n' '{"method":"capabilities"}' | "target/debug/hetu" --client generic computer request --input -
 ```
 
-会话宿主通过随包Node运行，不依赖Electron窗口；CLI/MCP退出保留原PTY，显式stop才停止确切会话。会话读写固定客户端、WorkRef、session_id及输入代次；原键绑定完整请求摘要。`restore`要求原生线程身份与已接通的恢复协议，普通PTY标签或屏幕回放不能代替它。Bot派发回执的 `result`包含会话身份与代次，原 `operation_key`可独立查询。
+会话宿主通过随包Node运行，不依赖Electron窗口。CLI/MCP退出保留原PTY，显式stop才停止确切会话。会话读写固定客户端、WorkRef、session_id及输入代次。原键绑定完整请求摘要。`restore`恢复引擎线程要求原生线程身份与已接通的恢复协议。普通 Shell 只允许接回该会话仍存活的独立 PTY，原进程消失时拒绝创建替代 Shell。Bot派发回执的 `result`包含会话身份与代次，原 `operation_key`可独立查询。
 
 电脑观察不需要作品管理引用，使用实际应用PID及系统window_id。截图返回真实PNG/JPEG字节，原树查询绑定短期snapshot_ref；动作重新核对原窗口及元素，接管跨客户端冻结窗口输入。恢复前后均须新观察，不清除未知动作围栏。读取、系统权限、外部工具许可及作者决定分别处理。精确方法、预算及当前平台限制见[30外部执行合同](30-应用API详细设计.md#外部执行应用入口)。
 
@@ -83,7 +83,7 @@ Rust Core以library供App Server、CLI、MCP和插件CLI静态复用。桌面通
 
 Rust CLI源码位于 `apps/cli/src/main.rs`，使用 `cargo build --locked --package hetu-cli --bin hetu` 构建。它直接复用Core和CollaborationHub，不调用桌面作者RPC，不依赖桌面进程或动态Core库。
 
-机器输入为文件或stdin中的完整UTF-8 JSON对象，上限16MiB，接受UTF-8 BOM并计入完整字节预算；默认输出单个AXI结果，也接受命令末尾的 `--json`。无效参数及输入不回显原文或路径。全局 `--locale zh-CN|en` 控制帮助，`--version` 读取制品版本，不要求作品或用户授权目录。稳定接入、旧任务入口、bundle验证及模型连接状态沿用现有公开参数和权限。
+CLI 的 `--input` 文件与 stdin 使用完整 JSON 对象。默认编码为 UTF-8，可带 BOM。UTF-16LE 和 UTF-16BE 必须带 BOM。原始输入（含 BOM）与解码后的 UTF-8 各限 16 MiB。拒绝 UTF-32、残缺码元和未配对的代理项。默认输出单个 AXI 结果，也接受命令末尾的 `--json`。无效参数及输入不回显原文或路径。全局 `--locale zh-CN|en` 控制帮助，`--version` 读取制品版本，不要求作品或用户授权目录。稳定接入、旧任务入口、bundle验证及模型连接状态沿用现有公开参数和权限。
 
 本机偏好及所选方法安装由独立Rust本机Owner执行；稳定客户端调用及兼容`--local --client`入口复用同一私密存储，不递归调用自身。公开合同无作者批准，可信Electron App Server独立提供固定审核。历史设置和方案保留原义，新服务不静默双写。模型服务命令仅开放 `status|login|poll` 和既有公开连接字段，不开放渠道配置或费用批准。目标平台与制品分发分别验收，不能由核心读写通过推导完成。
 

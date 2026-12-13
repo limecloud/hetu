@@ -1,7 +1,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {mkdtemp,mkdir,readFile,writeFile,symlink,open,link,realpath,readdir,rm} from "node:fs/promises";
-import {spawnSync} from "node:child_process";
+import {mkdtemp,mkdir,readFile,writeFile,symlink,open,link,realpath,readdir,rm,copyFile,rename,cp} from "node:fs/promises";
+import {existsSync} from "node:fs";
+import {fork,spawnSync} from "node:child_process";
+import {once} from "node:events";
+import {fileURLToPath} from "node:url";
+import {AgentSessions} from "../src/main/agent/session-manager.ts";
+import {codexDesktopIdentity} from "../src/main/agent/codex-desktop-worker.ts";
 import {DatabaseSync} from "node:sqlite";
 import os from "node:os";
 import path from "node:path";
@@ -20,7 +25,8 @@ import {prepareCodexModelEngine} from "./fixtures/codex-model-engine.ts";
 import type {CrewMessage} from "../src/shared/crew.ts";
 import {readOpenCodeCrewPrompt} from "../src/main/agent/opencode-crew-history.ts";
 import {machineRuntimeActivity,reclaimMachineRuntimes,terminalReleases} from "../src/main/agent/machine-runtime-recovery.ts";
-import {ptyEndpointPath} from "../src/main/agent/pty-host-protocol.ts";
+import {ptyEndpointPath,readPtyEndpoint} from "../src/main/agent/pty-host-protocol.ts";
+import {crewDirectory,crewNoteFile} from "../src/main/agent/crew-mailbox-store.ts";
 
 test("无窗口宿主须收到启动许可并持有自己的租约", async () => {
  const dir = await mkdtemp(path.join(os.tmpdir(), "hetu-broker-start-"));
@@ -121,6 +127,15 @@ test("仅从当前租约和终端端点记录本次机器运行时的使用者",
   await lease.acquire();
   assert.deepEqual(await terminalReleases(profile, name, [record]), [id]);
   assert.deepEqual(await terminalReleases(profile, "runtime-" + randomUUID(), [record]), []);
+  const structured=record+":structured-desktop",host=new SessionLease(profile,structured);
+  const otherId="c".repeat(64);
+  await atomicJson(ptyEndpointPath({profile,record:structured}),{version:1,port:1235,secret:"d".repeat(64),hostPid:process.pid,runtimeRelease:{name,id:otherId}});
+  assert.equal(await terminalReleases(profile,name,[record,structured]),undefined);
+  await host.acquire();
+  try {
+   assert.deepEqual(await terminalReleases(profile,name,[record,structured]),[id,otherId]);
+   assert.equal(await terminalReleases(profile,name,[record]),undefined);
+  } finally { await host.release(); }
   await unrelated.acquire();
   assert.equal(await terminalReleases(profile, name, [record]), undefined);
  } finally {
@@ -331,6 +346,7 @@ test("无窗口 Crew 创建专属会话并按原派发保留或关闭，重开�
    assert.equal(observed.dispatch_id, first.dispatch_id);
    assert.equal(observed.resource_kept_open, true);
    assert.equal(observed.resource_release, undefined);
+   await assert.rejects(machine.request(keep), /另一执行端占用/);
   } finally { await closingLease.release(); }
   await assert.rejects(machine.request(release), /请等原执行轮次/);
   await atomicJson(path.join(folder, "control.json"), {
@@ -379,8 +395,56 @@ test("无窗口会话固定字节分块和原键恢复独立于模型操作账�
   const started=await machine.request({method:"start",...target,operation_key:"start"}),send={method:"send",session_id:started.session_id,generation:started.generation,data:"读取这份固定参考",attachments:[result.attachment],operation_key:"send-once"};
   await machine.request(send);await machine.request(send);const frames=(await readFile(engine.wire,"utf8")).split("\n").filter(Boolean).map(line=>JSON.parse(line));assert.equal(frames.filter(row=>row.method==="turn/start").length,1);
   const read=await machine.request({method:"read",session_id:started.session_id,format:"conversation"});assert.deepEqual(read.conversation.messages.find((row:any)=>row.role==="user").attachments,[result.attachment]);
+  // 模拟会话已落盘、宿主尚未保存最终回执时中断。
+  const digest=(value:unknown)=>createHash("sha256").update(JSON.stringify(value)).digest("hex");
+  const file=path.join(profile,"machine-operations",digest(send.operation_key)+".json");
+  const {record_sha256,result:savedResult,...pending}=JSON.parse(await readFile(file,"utf8"));
+  pending.state="dispatching";
+  await writeFile(file,JSON.stringify({...pending,record_sha256:digest(pending)}));
+  const recovered=await machine.request({method:"operation",operation_key:send.operation_key});
+  assert.equal(recovered.state,"succeeded");assert.equal(recovered.result.delivery,"accepted");
+  assert.equal(recovered.result.turn_id,read.conversation.messages.find((row:any)=>row.role==="user").turn_id);
+  assert.deepEqual(await machine.request(send),JSON.parse(JSON.stringify(recovered.result)));
+  assert.equal((await readFile(engine.wire,"utf8")).split("\n").filter(Boolean).filter(line=>JSON.parse(line).method==="turn/start").length,1);
   await assert.rejects(machine.request({...send,attachments:[]}),/不能更换输入/);
  }finally{await machine.close();if(before===undefined)delete process.env.HETU_CODEX_BIN;else process.env.HETU_CODEX_BIN=before;}
+});
+
+test("外部发送按固定线程和原键回读缺页回执，拒绝清理旧结果且不重发",async()=>{
+ const folder=await mkdtemp(path.join(os.tmpdir(),"hetu-receipt-page-")),profile=path.join(folder,"profile");
+ const options={profile,bin:folder,directory:folder,client:"generic"};
+ let machine=new SessionMachine(options);
+ const {session_id}=await machine.request({method:"create",launch:{client:"opencode",surface:"gui"},operation_key:"create"});
+ await machine.close();
+ const digest=(value:unknown)=>createHash("sha256").update(JSON.stringify(value)).digest("hex");
+ const file=recordPath(profile,undefined,session_id),saved=JSON.parse(await readFile(file,"utf8"));
+ saved.external_state.provider_session_id=saved.thread_id="original";
+ saved.external_state.has_started=true;
+ saved.delivery_records=[];
+ const cases=[
+  ["accepted","original","accepted","turn-1","succeeded"],
+  ["refused","original","rejected",undefined,"rejected"],
+  ["other","different","accepted","turn-2","unknown"],
+  ["unbound","original","accepted",undefined,"unknown"],
+ ] as const;
+ for(const [id,thread_id,state,turn_id] of cases){
+  saved.delivery_records.push({id,thread_id,state,turn_id,selection:{},sha256:digest(id),plain:true});
+  const record={version:1,method:"send",operation_key:id,session_id,state:"unknown",...(id==="refused"?{result:{delivery:"written"}}:{})};
+  await atomicJson(path.join(profile,"machine-operations",digest(id)+".json"),{...record,record_sha256:digest(record)});
+ }
+ await atomicJson(file,saved);
+ machine=new SessionMachine(options);
+ try{
+  for(const [operation_key,,,,expected] of cases){
+   const query={method:"operation",operation_key};
+   const value=await machine.request(query);
+   assert.equal(value.state,expected,operation_key);
+   if(expected==="succeeded")assert.equal(value.result.turn_id,"turn-1");
+   else assert.equal(value.result,undefined);
+   assert.equal((await machine.request(query)).state,expected);
+  }
+  assert.equal(machine.connected,false);
+ }finally{await machine.close();}
 });
 
 test("原意图先于宿主回执时查询保持未知，原键随后只创建一次且损坏回执不被吞掉",async()=>{
@@ -458,10 +522,46 @@ test("ACP Crew 收件经原轮次唤醒，保留任务回报、草稿与未知�
   assert.equal(note.delivery, "queued");
   assert.equal((await machine.request(noteInput)).message.id, note.id);
   await assert.rejects(machine.request({ ...noteInput, text: "覆盖原消息" }), /其他内容/);
+  await assert.rejects(machine.request({ ...noteInput, interrupt:true }), /中断选项/);
   const inbox = { ...workerScope, method: "crew_messages", message_id: note.id };
   assert.equal((await machine.request(inbox)).messages[0].delivery, "queued");
   await assert.rejects(machine.request({ ...inbox, generation: workerScope.generation - 1 }), /代次/);
   const acknowledged = (await machine.request({ ...noteInput, operation_key: "crew-acp-note-confirmed", text: "作者已人工确认" })).message;
+  const ask=async(key:string)=>{
+    const message=(await machine.request({...noteInput,operation_key:key,text:key,question:true})).message;
+    assert.equal(message.question,true);
+    await machine.request({...workerScope,method:"crew_acknowledge",operation_key:message.id});
+    return message.id;
+  };
+  const q1=await ask("question-one"),q2=await ask("question-two");
+  const questionView=await machine.request({...scope,method:"crew_view"});
+  assert.deepEqual(questionView.questions.filter((q:any)=>q.dispatch_id===first.dispatch_id).map((q:any)=>q.id),[q1,q2]);
+  const follow={...noteInput,operation_key:"follow-first",for_question:q1};
+  for(const for_question of ["",note.id,"crew-note-"+"0".repeat(64)])
+    await assert.rejects(machine.request({...follow,for_question}),/问题/);
+  await assert.rejects(machine.request({...follow,question:true}),/问题/);
+  const reply=(await machine.request(follow)).message;
+  assert.equal(reply.for_question,q1);
+  assert.equal(reply.question_summary, "question-one");
+  assert.equal((await machine.request(follow)).message.id,reply.id);
+  await assert.rejects(machine.request({...follow,for_question:q2}),/问题关联/);
+  await machine.request({...workerScope,method:"crew_acknowledge",operation_key:reply.id});
+  const second=(await machine.request({...follow,operation_key:"follow-second",for_question:q2})).message;
+  assert.equal(second.for_question,q2);
+  const recent = await machine.request({ ...workerScope, method: "crew_messages", limit: 1 });
+  assert.equal(recent.messages[0].id, second.id);
+  assert.equal(recent.messages[0].question_summary, "question-two");
+  await machine.request({...workerScope,method:"crew_acknowledge",operation_key:second.id});
+  const ledger = crewNoteFile(crewDirectory(options.profile, work_ref), first.dispatch_id);
+  const originalLedger = JSON.parse(await readFile(ledger, "utf8"));
+  assert(originalLedger.notes.every(note => !("question_summary" in note)));
+  await atomicJson(ledger, { ...originalLedger, sha256: "invalid" }, true);
+  try {
+   const degraded = await machine.request({ ...scope, method: "crew_view" });
+   assert(degraded.assignments.some(row => row.dispatch_id === first.dispatch_id && row.state === "running"));
+   assert.deepEqual(degraded.question_unavailable, [first.dispatch_id]);
+   assert(!degraded.questions?.some(question => question.dispatch_id === first.dispatch_id));
+  } finally { await atomicJson(ledger, originalLedger, true); }
   assert((await machine.request({ ...workerScope, method: "crew_acknowledge", operation_key: acknowledged.id })).message.acknowledged_at);
   assert.equal((await prompts()).length, 1);
   await machine.request({ ...workerScope, method: "draft", data: "保留作者草稿", operation_key: "crew-acp-author-draft" });
@@ -482,20 +582,42 @@ test("ACP Crew 收件经原轮次唤醒，保留任务回报、草稿与未知�
   assert.equal((await machine.request({ ...noteInput, method: "crew_note_status" })).message.delivery, "accepted");
   await machine.request({ ...approvalScope, method: "approve", approval_id: "permission-fixed",
    option_id: "allow-once", operation_key: "approve-crew-acp-note" });
-  const lostNote = (await machine.request({ ...noteInput, operation_key: "crew-acp-note-unknown", text: "回执中断" })).message;
+  const lostNote = (await machine.request({ ...noteInput, operation_key: "crew-acp-note-unknown", text: "回执中断",
+   for_question: q2 })).message;
   const lostInbox = { ...inbox, message_id: lostNote.id };
   await poll(lostInbox, row => row.messages[0].delivery === "checking");
+  const followPrompt = (await prompts())[2].params.prompt[0].text;
+  assert.deepEqual(JSON.parse(followPrompt.split("\n")[1]), { id: lostNote.id, title: first.title, text: "回执中断",
+   for_question: q2, question_summary: "question-two" });
   await assert.rejects(machine.request({ ...workerScope, method: "crew_acknowledge", operation_key: lostNote.id }), /待核对/);
   const failed = { ...input, operation_key: "crew-acp-disconnected", task: "回执中断" };
   await machine.request(failed);
   const lost = { ...query, operation_key: failed.operation_key };
   await poll(lost, row => row.assignment?.state === "unknown");
+  const crossDispatch = { ...follow, dispatch_key: failed.operation_key, operation_key: "cross-dispatch" };
+  await assert.rejects(machine.request(crossDispatch), /原派发中没有这个问题/);
+  assert.equal((await machine.request({ ...crossDispatch, method: "crew_note_status" })).message, null);
   assert.equal((await machine.request(failed)).assignment.state, "unknown");
   await machine.close();
   machine = new BundledMachine(options);
   const current = await machine.request({ method: "describe", session_id });
   const originalWorker = await machine.request({ method: "describe", session_id: workerScope.session_id });
   assert.equal((await machine.request({ ...lostInbox, generation: originalWorker.generation })).messages[0].delivery, "checking");
+  const readNote = async (operation_key: string) => (await machine.request({ ...scope, generation: current.generation,
+    method: "crew_note_status", dispatch_key: input.operation_key, operation_key })).message;
+  const delivered = await readNote(noteInput.operation_key);
+  assert.equal((await readNote("follow-first")).for_question,q1);
+  assert.equal((await readNote("follow-second")).for_question,q2);
+  assert.equal(delivered.id, note.id);
+  assert.equal(delivered.text, noteInput.text);
+  assert.equal(delivered.delivery_turn_id, accepted.delivery_turn_id);
+  const confirmed = await readNote("crew-acp-note-confirmed");
+  assert.equal(confirmed.id, acknowledged.id);
+  assert(confirmed.acknowledged_at);
+  const uncertain = await readNote("crew-acp-note-unknown");
+  assert.equal(uncertain.id, lostNote.id);
+  assert.equal(uncertain.delivery, "checking");
+  assert.equal(uncertain.question_summary, "question-two");
   assert.equal((await machine.request({ ...query, generation: current.generation })).assignment.report.summary, "已核对原章节");
   assert.equal((await machine.request({ ...lost, generation: current.generation })).assignment.state, "unknown");
   assert.equal((await prompts()).length, 4);
@@ -599,10 +721,184 @@ test("ACP Crew 的保留、关闭和同键重开保持原生线程及旧派发�
  }
 });
 
+const debugBin=path.resolve(import.meta.dirname,"../../../target/debug");
+test("独立桌面 ACP 移走安装资源后原引擎仍可启动固定 MCP",{
+ skip:process.platform==="win32"||!["hetu-app-server","hetu-mcp","hetu","hetu-plugin"].every(name=>existsSync(path.join(debugBin,name))),timeout:60000,
+},async()=>{
+ const root=await realpath(await mkdtemp(path.join(os.tmpdir(),"hetu-acp-upgrade-")));
+ const profile=path.join(root,"profile"),resources=path.join(root,"Resources"),bin=path.join(resources,"bin");
+ const app=path.join(resources,"app"),dist=path.resolve(import.meta.dirname,"../dist");
+ const log=path.join(root,"wire.jsonl"),binary=path.join(root,"opencode"),directory=path.join(root,"collaboration");
+ const script="agent-codex-desktop.cjs",id="terminal-"+randomUUID();
+ const launch={client:"opencode",surface:"gui",model:"test-model"} as const;
+ const options={profile,machineDirectory:directory,machineNodeBinary:path.join(bin,"node"),machineMcpBinary:path.join(bin,"hetu-mcp"),
+  codexHostScript:path.join(app,"dist",script),packagedTerminalRuntime:resources,emit:()=>{}};
+ const env={HETU_OPENCODE_BIN:binary,TEST_PROTOCOL_LOG:log,HETU_LOCAL_SETTINGS_DIR:path.join(root,"settings"),HETU_COLLABORATION_DIR:directory,
+  HETU_PLUGIN_CLI:path.join(bin,"hetu-plugin"),HETU_INTEGRATIONS_DIR:path.join(resources,"integrations")};
+ const previous=Object.fromEntries(Object.keys(env).map(key=>[key,process.env[key]]));
+ let sessions=new AgentSessions(options);
+ try{
+  await mkdir(bin,{recursive:true});await mkdir(directory,{mode:0o700});
+  for(const name of ["hetu-app-server","hetu-mcp","hetu","hetu-plugin"])await copyFile(path.join(debugBin,name),path.join(bin,name));
+  await copyFile(process.execPath,options.machineNodeBinary);
+  await cp(dist,path.join(app,"dist"),{recursive:true});
+  for(const name of ["node-pty","ws"])await cp(path.dirname(fileURLToPath(import.meta.resolve(name+"/package.json"))),path.join(app,"node_modules",name),{recursive:true});
+  await copyFile(path.resolve(dist,"../package.json"),path.join(app,"package.json"));
+  for(const name of ["catalog.json","codex","computer-use"])await cp(path.resolve(dist,"../../../integrations",name),path.join(resources,"integrations",name),{recursive:true});
+  await writeFile(binary,acp.replace("NODE",process.execPath).replace("FIXTURE_VERSION","2.0.14"),{mode:0o700});
+  Object.assign(process.env,env);
+  const first=await sessions.get(undefined,"gui",id,true,launch);
+  assert(first instanceof ExternalAgentSession);
+  await first.start();await first.send("升级后继续");
+  await until(async()=>!!first.snapshot().external?.approvals.length);
+  const before=first.snapshot(),pid=before.external_state?.process_id;assert(pid);
+  const frames=(await readFile(log,"utf8")).trim().split("\n").map(line=>JSON.parse(line));
+  const server=frames.find(row=>row.method==="session/new").params.mcpServers.find((item:{name:string})=>item.name==="hetu");
+  const runtime=path.dirname(path.dirname(server.command));
+  assert.equal(path.dirname(runtime),path.join(profile,"agent-sessions","pty-hosts"));
+  const config=JSON.parse(await readFile(server.args[1],"utf8"));
+  assert.equal(config.binary,path.join(runtime,"bin","hetu-mcp"));
+  assert.equal(config.env.HETU_PLUGIN_CLI,path.join(runtime,"bin","hetu-plugin"));
+  assert.equal(config.env.HETU_INTEGRATIONS_DIR,path.join(runtime,"integrations"));
+  assert.equal(config.env.HETU_LOCAL_SETTINGS_DIR,env.HETU_LOCAL_SETTINGS_DIR);
+  assert.equal(config.env.HETU_COLLABORATION_DIR,directory);
+  const owner=JSON.parse(await readFile(path.join(runtime,"codex-owner.json"),"utf8"));
+  assert.equal(owner.pending,0);assert(owner.groups.includes(pid));
+  await sessions.detachAll();await rename(resources,path.join(root,"previous"));
+  sessions=new AgentSessions({...options,machineNodeBinary:process.execPath,codexHostScript:path.join(dist,script)});
+  const next=await sessions.get(undefined,"gui",id);assert(next instanceof ExternalAgentSession);
+  const current=next.snapshot();assert.equal(current.external_state?.process_id,pid);
+  assert.equal(current.thread_id,before.thread_id);assert(current.generation!>before.generation!);
+  const input=[{id:1,method:"initialize",params:{protocolVersion:"2025-06-18",capabilities:{},clientInfo:{name:"hetu-test",version:"1"}}},
+   {method:"notifications/initialized"},{id:2,method:"tools/list",params:{}}].map(row=>JSON.stringify({jsonrpc:"2.0",...row})).join("\n")+"\n";
+  const result=spawnSync(server.command,server.args,{input,encoding:"utf8",timeout:10000,cwd:root});
+  assert.equal(result.status,0,result.error?.message??result.stderr);
+  const replies=result.stdout.trim().split("\n").map(line=>JSON.parse(line));
+  assert(replies.find(row=>row.id===1)?.result?.serverInfo);
+  assert(replies.find(row=>row.id===2)?.result?.tools.some((tool:{name:string})=>tool.name==="hetu_call_action"));
+  await next.respond("permission-fixed","allow-once",current.generation);
+  await until(async()=>next.snapshot().messages.some(row=>row.text.includes("ACP运行完成")));
+  await next.stop();await sessions.detachAll();
+  await until(async()=>!existsSync(runtime));
+  assert.throws(()=>process.kill(pid,0),{code:"ESRCH"});
+ }finally{
+  await sessions.detachAll().catch(()=>{});
+  for(const [key,value] of Object.entries(previous))if(value===undefined)delete process.env[key];else process.env[key]=value;
+  const identity=codexDesktopIdentity({profile,id,client:launch.client});
+  const host=await readPtyEndpoint(identity);
+  if(host){
+   process.kill(host.hostPid,"SIGTERM");
+   await until(async()=>!await readPtyEndpoint(identity));
+  }
+  await rm(root,{recursive:true,force:true});
+ }
+});
+
+for(const offlineExit of [false,true])test(offlineExit?"独立桌面 ACP 离线完成后退出，保留结果并释放宿主":"独立桌面 ACP 脱离和控制端崩溃后接回原审批与离线完成",{skip:process.platform==="win32",timeout:30000},async()=>{
+ const folder=await mkdtemp(path.join(os.tmpdir(),"hetu-desktop-acp-"));
+ const binary=path.join(folder,"opencode"),profile=path.join(folder,"profile"),log=path.join(folder,"wire.jsonl");
+ await writeFile(binary,acp.replace("NODE",process.execPath).replace("FIXTURE_VERSION","2.0.14"),{mode:0o700});
+ const script=path.resolve(import.meta.dirname,"../dist/agent-codex-desktop.cjs");
+ const options={profile,machineMcpBinary:path.join(folder,"hetu-mcp"),machineNodeBinary:process.execPath,codexHostScript:script,emit:()=>{}};
+ const launch={client:"opencode",surface:"gui",model:"test-model"} as const;
+ const previous={HETU_OPENCODE_BIN:process.env.HETU_OPENCODE_BIN,TEST_PROTOCOL_LOG:process.env.TEST_PROTOCOL_LOG,TEST_RESTART_DIR:process.env.TEST_RESTART_DIR};
+ Object.assign(process.env,{HETU_OPENCODE_BIN:binary,TEST_PROTOCOL_LOG:log,TEST_RESTART_DIR:folder});
+ const runtime=path.join(await realpath(folder),"runtime-"+randomUUID()),dist=path.join(runtime,"app","dist");
+ await mkdir(dist,{recursive:true});
+ const pinned=path.join(dist,path.basename(script));
+ await copyFile(script,pinned);
+ await mkdir(path.join(runtime,"app","node_modules"));
+ await symlink(path.dirname(fileURLToPath(import.meta.resolve("node-pty/package.json"))),path.join(runtime,"app","node_modules","node-pty"));
+ const notifications:boolean[]=[];
+ let sessions=new AgentSessions({...options,codexHostScript:pinned,emit:event=>{
+  if(event.type==="agent_attention"&&event.kind==="input")notifications.push(sessions.hasNotificationRequest(event,event.id));
+ }}),child:ReturnType<typeof fork>|undefined;
+ const id="terminal-"+randomUUID(),identity=codexDesktopIdentity({profile,id,client:launch.client});
+ try{
+  const first=await sessions.get(undefined,"gui",id,true,launch);
+  assert(first instanceof ExternalAgentSession);
+  await first.updateDraft("旧稿");await first.start();
+  let checks=0;
+  await assert.rejects(first.send("旧稿","旧稿",{dispatch_guard:async()=>{
+    if(++checks===2)await first.updateDraft("待审批");
+  }}),{notSent:true});
+  assert.equal(first.snapshot().draft,"待审批");
+  await first.send("待审批");
+  await until(async()=>!!first.snapshot().external?.approvals.length);
+  await first.updateDraft("下一稿");
+  const original=first.snapshot(),pid=original.external_state?.process_id;
+  assert.deepEqual(notifications,[true]);
+  assert(pid);assert.equal(original.thread_id,"session-fixed");
+  const release=(await readPtyEndpoint(identity))?.runtimeRelease;
+  assert.equal(release?.name,path.basename(runtime));assert(release);
+  const marker=path.join(runtime,"pty-released",release.id);
+  await rename(pinned,pinned+".previous");
+  await assert.rejects(new AgentSessions(options).get(undefined,"gui",id),/原会话仍有桌面控制端/);
+  await sessions.detachAll();
+  await assert.rejects(first.respond("permission-fixed","allow-once",original.generation),/控制权已释放/);
+  const config={...options,id,client:launch.client,launch,cwd:folder};
+  child=fork(path.resolve(import.meta.dirname,"fixtures/codex-desktop-controller.ts"),[JSON.stringify(config),script],{execArgv:["--experimental-transform-types"]});
+  const [middle]=await once(child,"message");
+  assert.equal(middle.external_state.process_id,pid);assert(middle.generation>original.generation!);
+  const exited=once(child,"exit");child.kill("SIGKILL");await exited;
+  sessions=new AgentSessions(options);
+  const second=await sessions.get(undefined,"gui",id);
+  assert(second instanceof ExternalAgentSession);
+  const current=second.snapshot();
+  assert.equal(current.draft,"下一稿");assert.equal(current.external_state?.process_id,pid);
+  assert.equal(current.thread_id,original.thread_id);assert(current.generation!>middle.generation);
+  assert.deepEqual(current.external?.approvals,original.external?.approvals);
+  const requestId=original.terminal_request_ids?.[0];assert(requestId);
+  const target={session_id:id,thread_id:original.thread_id,generation:current.generation!};
+  assert.equal(sessions.hasNotificationRequest({...target,generation:original.generation!},requestId),false);
+  assert.equal(sessions.hasNotificationRequest(target,requestId),true);
+  await assert.rejects(readFile(marker),{code:"ENOENT"});
+  await assert.rejects(second.respond("permission-fixed","allow-once",middle.generation),/代次/);
+  await second.respond("permission-fixed","allow-once",current.generation);
+  assert.equal(sessions.hasNotificationRequest(target,requestId),false);
+  await sessions.detachAll();await writeFile(path.join(folder,"release"),"");
+  await until(async()=>!!(await readFile(path.join(folder,"sent")).catch(()=>undefined)));
+  if(offlineExit){
+   process.kill(pid,"SIGTERM");
+   await until(async()=>!await readPtyEndpoint(identity));
+   await until(async()=>existsSync(marker));
+   const saved=JSON.parse(await readFile(recordPath(profile,undefined,id),"utf8"));
+   assert.equal(saved.draft,"下一稿");
+   assert.equal(saved.thread_id,original.thread_id);
+   assert(saved.messages.some((row:{text:string})=>row.text.includes("ACP运行完成")));
+   return;
+  }
+  sessions=new AgentSessions(options);
+  const final=await sessions.get(undefined,"gui",id);
+  await until(async()=>final.snapshot().state==="ready");
+  assert.equal(final.snapshot().external_state?.process_id,pid);
+  assert.equal(final.snapshot().draft,"下一稿");
+  assert(final.snapshot().messages.some(row=>row.text.includes("ACP运行完成")));
+  const wire=(await readFile(log,"utf8")).trim().split("\n").map(line=>JSON.parse(line));
+  assert.equal(wire.filter(row=>row.method==="session/prompt").length,1);
+  assert.equal(wire.filter(row=>row.id==="permission-fixed"&&row.result).length,1);
+  await sessions.remove(undefined,id,"gui");
+  await until(async()=>!await readPtyEndpoint(identity));
+  await until(async()=>await readFile(marker,"utf8").then(value=>JSON.parse(value)===true,()=>false));
+  assert.throws(()=>process.kill(pid,0),{code:"ESRCH"});
+ }finally{
+  if(child&&child.exitCode===null&&!child.signalCode)child.kill();
+  await sessions.detachAll().catch(()=>{});
+  const host=await readPtyEndpoint(identity);if(host)process.kill(host.hostPid,"SIGTERM");
+  for(const [key,value] of Object.entries(previous))if(value===undefined)delete process.env[key];else process.env[key]=value;
+ }
+});
+
 test("即时ACP完成后发布持久受理快照，下一条请求可继续且不重复发送",{skip:process.platform==="win32",timeout:30000},async()=>{
  const folder=await mkdtemp(path.join(os.tmpdir(),"hetu-acp-delivery-")),binary=path.join(folder,"opencode"),log=path.join(folder,"wire.jsonl");
  const fixture=acp.replace("NODE",process.execPath).replace("FIXTURE_VERSION","2.0.14").replace(/ if\(v\.method==='session\/prompt'\).*\n/," if(v.method==='session/prompt'){send({method:'session/update',params:{sessionId:'session-fixed',update:{sessionUpdate:'agent_message_chunk',content:{type:'text',text:'固定回复'}}}});return send({id:v.id,result:{stopReason:'end_turn'}});}\n");
- await writeFile(log,"");await writeFile(binary,fixture,{mode:0o700});
+ const gated=fixture.replace("if(v.method==='session/prompt'){",`if(v.method==='session/prompt'){
+  if(v.params.prompt[0].text==='取消')return send({id:v.id,result:{stopReason:'cancelled'}});
+  if(v.params.prompt[0].text==='延迟'){
+   const timer=setInterval(()=>{if(fs.existsSync(process.env.TEST_PROTOCOL_LOG+'.continue')){clearInterval(timer);send({id:v.id,result:{stopReason:'end_turn'}});}},10);
+   return;
+  }`);
+ await writeFile(log,"");await writeFile(binary,gated,{mode:0o700});
  const previousBinary=process.env.HETU_OPENCODE_BIN,previousLog=process.env.TEST_PROTOCOL_LOG;
  process.env.HETU_OPENCODE_BIN=binary;process.env.TEST_PROTOCOL_LOG=log;
  const events:any[]=[],waiters=new Set<()=>void>(),session=new ExternalAgentSession({id:"terminal-11111111-1111-4111-8111-111111111111",launch:{client:"opencode",surface:"gui",model:"test-model"},cwd:folder,profile:path.join(folder,"profile"),machineMcpBinary:path.join(folder,"hetu-mcp"),emit:event=>{events.push(event);for(const check of waiters)check();}});
@@ -619,7 +915,53 @@ test("即时ACP完成后发布持久受理快照，下一条请求可继续且�
    const saved=JSON.parse(await readFile(recordPath(path.join(folder,"profile"),undefined,session.snapshot().session_id),"utf8"));assert.equal(saved.draft,"");assert(saved.delivery_records.every((record:any)=>record.state==="accepted"));
   }
   const wire=(await readFile(log,"utf8")).split("\n").filter(Boolean).map(line=>JSON.parse(line));assert.equal(wire.filter(row=>row.method==="session/prompt").length,2);
+  await session.updateDraft("延迟");
+  const pending=await session.send("延迟","延迟",{attempt_id:"late"});
+  assert.equal(pending.draft,"延迟");
+  assert.equal(pending.messages.find(row=>row.id==="late")?.delivery,"written");
+  await session.updateDraft("下一稿");await writeFile(log+".continue","");
+  await until(async()=>session.snapshot().state==="ready");
+  assert.equal((await session.send("延迟","延迟",{attempt_id:"late"})).draft,"下一稿");
+  await session.updateDraft("取消");await session.send("取消");
+  await until(async()=>session.snapshot().state==="ready");
+  assert.equal(session.snapshot().draft,"取消");
+  await session.updateDraft("继续");const from=events.length;await session.send("继续","继续",{attempt_id:"explicit",require_receipt:true});await ready(from);
+  assert.equal(session.snapshot().messages.find(row=>row.id==="explicit")?.delivery,"accepted");
+  await session.stop();await session.start();
+  assert.equal(session.snapshot().messages.some(row=>row.id==="late"),false);
+  assert.equal(session.snapshot().messages.some(row=>row.id==="explicit"),false);
+  assert.equal((await session.commandOperation("explicit")).state,"accepted");
+  assert.equal((await session.commandOperation("late")).state,"accepted");
+  await session.send("延迟","延迟",{attempt_id:"late"});
+  assert.equal((await readFile(log,"utf8")).split("\n").filter(line=>line.includes('"method":"session/prompt"')).length,5);
  }finally{await session.stop();if(previousBinary===undefined)delete process.env.HETU_OPENCODE_BIN;else process.env.HETU_OPENCODE_BIN=previousBinary;if(previousLog===undefined)delete process.env.TEST_PROTOCOL_LOG;else process.env.TEST_PROTOCOL_LOG=previousLog;}
+});
+
+test("原 Bot 轮次移出近期摘要后可精确读取，分页不带入旁聊",async()=>{
+ const folder=await mkdtemp(path.join(os.tmpdir(),"hetu-bot-turn-")),profile=path.join(folder,"profile"),options={profile,bin:folder,directory:folder,client:"generic"};
+ const bot_context={bot_ref:{bot_id:"bot_00000000-0000-4000-8000-000000000001",revision:1,sha256:"a".repeat(64)},name:"原助手",purpose:"校对"};
+ let machine=new SessionMachine(options);
+ try{
+  const {session_id}=await machine.request({method:"create",launch:{client:"codex",surface:"gui",model:"fixed",bot_context},operation_key:"create"});
+  await machine.close();
+  const file=recordPath(profile,undefined,session_id),saved=JSON.parse(await readFile(file,"utf8"));
+  const answer={id:"answer",turn_id:"original",role:"assistant",text:"原答复",phase:"final_answer",turn_completed:true,at:new Date().toISOString()};
+  saved.thread_id="original-thread";
+  saved.messages=[{...answer,id:"progress",phase:"commentary",text:"进度"},answer,...Array.from({length:130},(_,i)=>({...answer,id:`later-${i}`,turn_id:`later-${i}`,text:"旁聊"}))];
+  await writeFile(file,JSON.stringify(saved));
+  machine=new SessionMachine(options);
+  const read={method:"read",session_id,format:"conversation",expected_bot_context:bot_context};
+  const target={...read,thread_id:saved.thread_id,turn_id:"original"};
+  assert.equal((await machine.request(read)).conversation.messages.length,128);
+  const view=await machine.request(target);
+  assert.deepEqual(view.conversation.messages.map((row:any)=>row.text),[answer.text]);
+  assert.equal(view.conversation.text_read.turn_id,target.turn_id);
+  assert.equal(view.conversation.text_read.thread_id,target.thread_id);
+  assert.equal(view.conversation.text_read.method,"session_read");
+  assert.equal((await machine.request({...target,format:"text",offset:1})).output,"答复");
+  assert.deepEqual((await machine.request({...target,turn_id:"missing"})).conversation.messages,[]);
+  for(const thread_id of [undefined,"other"])await assert.rejects(machine.request({...target,thread_id}),/线程/);
+ }finally{await machine.close();}
 });
 
 test("后台固定结果按摘要分页，不回显原输入，普通会话目录和读取不能解除限制",async()=>{
@@ -791,11 +1133,47 @@ test("结构化引擎启动固定模型后仍应用原强度，未适配的速�
   assert.equal((await machine.request({method:"list"})).total,0);
   const created=await machine.request({method:"create",launch:{client:"opencode",surface:"gui",model:"test-model",reasoning_effort:"high"},operation_key:"fixed-choice"});
   const started=await machine.request({method:"start",session_id:created.session_id,generation:created.generation,operation_key:"fixed-start"});assert.equal(started.reasoning_effort,"high");
-  await machine.request({method:"send",session_id:started.session_id,generation:started.generation,data:"固定协议请求",operation_key:"fixed-send"});
+  const target={session_id:started.session_id,generation:started.generation};
+  const send={method:"send",...target,data:"固定协议请求",operation_key:"fixed-send"};
+  const pending=await machine.request(send);
+  assert.equal(pending.state,"unknown");assert.equal(pending.delivery,"written");
+  assert.equal((await machine.request(send)).state,"unknown");
+  await assert.rejects(machine.request({...send,operation_key:"other-send"}),/待核对/);
   await until(async()=>(await readFile(wire,"utf8")).split("\n").filter(Boolean).some(line=>JSON.parse(line).method==="session/prompt"));
+  await until(async()=>(await machine.request({method:"read",session_id:target.session_id,format:"conversation"})).external.approvals.length===1);
+  await machine.request({...target,method:"approve",approval_id:"permission-fixed",option_id:"allow-once",operation_key:"fixed-approve"});
+  const receipt=()=>machine.request({method:"operation",operation_key:send.operation_key});
+  await until(async()=>(await receipt()).state==="succeeded");
+  assert.equal((await receipt()).result.delivery,"accepted");
+  assert.ok((await receipt()).result.turn_id);
   const frames=(await readFile(wire,"utf8")).split("\n").filter(Boolean).map(line=>JSON.parse(line));
   assert(frames.some(row=>row.method==="session/set_model"&&row.params.modelId==="test-model"));assert(frames.some(row=>row.method==="session/set_config_option"&&row.params.value==="high"));assert.equal(frames.filter(row=>row.method==="session/prompt").length,1);
  }finally{await machine.close();for(const [key,value] of Object.entries(before)){if(value===undefined)delete process.env[key];else process.env[key]=value;}}
+});
+
+test("随包机器宿主只接回存活的原 Shell，旧代次与停止后恢复均拒绝",{skip:process.platform==="win32",timeout:15000},async()=>{
+ const {SessionMachine:BundledMachine}=await import("../dist/agent-machine-service.mjs");
+ const profile=await mkdtemp(path.join(os.tmpdir(),"hetu-shell-restore-"));
+ const machine=new BundledMachine({profile,bin:path.join(root,"target/debug"),directory:profile,client:"generic"});
+ const session_id="terminal-"+randomUUID(),identity={profile,record:recordPath(profile,undefined,session_id)};
+ const terminal=new ProcessSession({profile,id:session_id,cwd:path.join(profile,"agent-sessions","sandbox","library",session_id),launch:{client:"shell",surface:"tui"},machineNodeBinary:process.execPath,ptyHostScript:path.resolve(import.meta.dirname,"../dist/agent-pty-host.cjs"),emit:()=>{}});
+ try{
+  const first=await terminal.start(),pid=(await readPtyEndpoint(identity))?.enginePid;
+  assert.ok(pid);
+  await terminal.terminalInput("HETU_RESTORE_MARK=original\r",first.generation!);
+  await terminal.detach();
+  const restore={method:"restore",session_id,generation:first.generation,operation_key:"resume-live"};
+  const resumed=await machine.request(restore);
+  assert(resumed.generation>first.generation!);
+  assert.equal((await readPtyEndpoint(identity))?.enginePid,pid);
+  const input={method:"input",session_id,data:`printf '\\nLIVE:%s:%s\\n' "$$" "$HETU_RESTORE_MARK"\r`,operation_key:"live-input"};
+  await assert.rejects(machine.request({...input,generation:first.generation}),/代次/);
+  await machine.request({...input,generation:resumed.generation});
+  await until(async()=>String((await machine.request({method:"read",session_id})).output).includes(`LIVE:${pid}:original`));
+  const stopped=await machine.request({method:"stop",session_id,generation:resumed.generation,operation_key:"stop-live"});
+  await assert.rejects(machine.request({...restore,generation:stopped.generation,operation_key:"restore-stopped"}),/原 Shell/);
+  assert.equal(await readPtyEndpoint(identity),undefined);
+ }finally{await machine.close();await terminal.stop();}
 });
 
 test("无窗口PTY保持原身份与代次；restore不以新Shell冒充线程恢复",{skip:process.platform==="win32",timeout:15000},async()=>{

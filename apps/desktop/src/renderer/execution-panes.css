@@ -3,6 +3,13 @@
 .execution-pane-layout { position:relative; flex:1; min-width:0; min-height:0; overflow:hidden; }
 .execution-pane { position:absolute; display:flex; min-width:0; min-height:0; }
 .execution-pane[hidden] { display:none; }
+@media (forced-colors:active) {
+  .execution-pane-layout:has(> .execution-pane-divider) > .execution-pane[data-active=true]::after {
+    content:""; position:absolute; inset:0; z-index:9; pointer-events:none;
+    outline:2px solid Highlight; outline-offset:-2px;
+  }
+  .execution-pane[data-active=true] .execution-tab-strip [aria-selected=true] { outline:2px solid Highlight; outline-offset:-2px; }
+}
 .execution-pane-drop-preview { position:absolute; inset:0; z-index:9; pointer-events:none; border:.5px solid var(--focus); background:color-mix(in srgb,var(--focus) 14%,transparent); }
 .execution-pane-drop-preview[data-direction=left] { right:50%; }
 .execution-pane-drop-preview[data-direction=right] { left:50%; }

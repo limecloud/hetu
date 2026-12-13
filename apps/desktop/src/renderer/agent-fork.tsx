@@ -13,8 +13,9 @@ export function useAgentFork(snapshot:SessionSnapshot,client:AgentForkClient|und
   catch(cause){setError((cause as Error).message);}
   finally{pending.current=false;setBusy(false);}
  };
- return {busy:busy||unknown,run:async(messageId:string,key:string=crypto.randomUUID(),command=false)=>{
+ const progress=busy?"正在打开分叉会话…":unknown?"请先查询原分叉，未创建新分叉。":"";
+ return {busy:busy||unknown,progress,run:async(messageId:string,key:string=crypto.randomUUID(),command=false)=>{
   if(unknown)throw Object.assign(Error("请先查询原分叉，未创建新分叉。"),{notSent:true});
   await perform(async()=>{try{return await client!.create(messageId,key);}catch(cause){if(!(cause as Error&{notSent?:boolean}).notSent)setResult({operation_key:key,state:"unknown"});throw cause;}},command);
- },notice:client&&(error||unknown)?<div className="agent-fork-notice" role="status"><span>{error||fixed?.error||"原分叉结果待核对。"}</span>{fixed&&<button type="button" disabled={busy} onClick={()=>void perform(()=>fixed.state==="accepted"?Promise.resolve(fixed):client.recover(fixed.operation_key))}>{fixed.state==="accepted"?"打开原分叉":"查询原分叉"}</button>}</div>:null};
+ },notice:client&&(busy||error||unknown)?<div className="agent-fork-notice" role="status"><span>{busy?progress:error||fixed?.error||"原分叉结果待核对。"}</span>{!busy&&fixed&&<button type="button" onClick={()=>void perform(()=>fixed.state==="accepted"?Promise.resolve(fixed):client.recover(fixed.operation_key))}>{fixed.state==="accepted"?"打开原分叉":"查询原分叉"}</button>}</div>:null};
 }

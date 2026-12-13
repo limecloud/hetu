@@ -8,7 +8,8 @@
 html[data-window-chrome] .settings-titlebar { -webkit-app-region: drag; }
 html[data-window-chrome] .settings-titlebar :is(button,a,input,select,summary) { -webkit-app-region: no-drag; }
 .settings-navigation { --muted:var(--gray-11); display:flex; flex-direction:column; min-height:0; min-width:0; background:var(--agent-workbench-sidebar); border-right:.5px solid var(--line); }
-.settings-navigation > header { display:flex; align-items:center; min-height:48px; padding:0 16px; border-bottom:.5px solid var(--line); }
+.settings-navigation > header { display:flex; align-items:center; min-height:48px; padding:0 16px; }
+.settings-navigation > :is(.settings-search-results,.settings-tabs[aria-orientation=vertical])[data-scrolled] { box-shadow:inset 0 .5px var(--line); }
 .settings-navigation > header > button { display:flex; align-items:center; gap:8px; padding:4px 6px; min-height:28px; border:0; background:transparent; color:var(--muted); font-size:13px; }
 .settings-search { display:flex; align-items:center; gap:8px; margin:12px; padding:0 10px; min-height:34px; background:var(--page); border:.5px solid var(--line); border-radius:6px; color:var(--muted); }
 .settings-search input { min-width:0; width:100%; height:32px; padding:0; border:0; background:transparent; color:var(--ink); font:inherit; font-size:13px; }
@@ -234,6 +235,25 @@ html[data-window-chrome] .settings-titlebar :is(button,a,input,select,summary) {
 .local-settings .settings-technical > summary {
   color: var(--muted);
   cursor: pointer;
+}
+@media (prefers-reduced-motion: no-preference) {
+  @supports (interpolate-size: allow-keywords) and selector(details::details-content) {
+    details:is(.settings-technical,.bot-resource-group,.bot-skill-source-row,.bot-inset-group,.agent-chat-archive,.agent-chat-user-request > details) {
+      &::details-content {
+        interpolate-size: allow-keywords;
+        height: 0;
+        opacity: 0;
+        overflow: clip;
+        transition: height 200ms ease-out, opacity 180ms ease-out, content-visibility 200ms allow-discrete;
+      }
+      &[open]::details-content {
+        height: auto;
+        opacity: 1;
+        overflow-clip-margin: 6px;
+      }
+      &:not([open]) > :not(summary) { interactivity: inert; }
+    }
+  }
 }
 .local-settings .author-preview {
   margin: 0;

@@ -3,12 +3,13 @@ import type {AgentNativeHistoryInput,AgentNativeHistoryPage,AgentNativeHistoryEn
 import {verifyCodexIdentity,type CodexIdentityBinding} from "./codex-identity.ts";
 import {CodexRpcError} from "./codex-rpc.ts";
 import {readCodexGoal} from "../../shared/codex-goal.ts";
+import {clipSessionText} from "../../shared/external-message.ts";
 
 type Request=(method:string,params:unknown)=>Promise<any>;
 type Scope={request:Request;home:string;check():void};
 type Reference={entry:AgentNativeHistoryEntry;fingerprint:string;binding:CodexIdentityBinding;provider:string};
 const digest=(value:unknown)=>createHash("sha256").update(JSON.stringify(value)).digest("hex");
-const text=(value:unknown,limit:number)=>typeof value==="string"?value.replace(/[\u0000-\u001f\u007f]/g," ").slice(0,limit):"";
+const text=(value:unknown,limit:number)=>typeof value==="string"?clipSessionText(value.replace(/[\u0000-\u001f\u007f]/g," "),limit):"";
 const id=(value:unknown):value is string=>typeof value==="string"&&/^[a-zA-Z0-9-]{1,128}$/.test(value);
 const fingerprint=(thread:any)=>digest([thread.id,thread.name??null,thread.preview??"",thread.cwd??null,thread.modelProvider,thread.updatedAt,thread.model??null,thread.reasoningEffort??null]);
 export const nativeSessionId=(home:string,thread:string)=>"codex-"+digest([home,thread]).slice(0,40);

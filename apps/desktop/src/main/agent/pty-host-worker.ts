@@ -19,7 +19,8 @@ import { validTerminalQuote } from "../../shared/terminal-replay.ts";
 import { runPtyHook } from "./pty-native-hooks.ts";
 import { ptyMachineRuntimePath, releasePtyMachineRuntime } from "./pty-machine-runtime.ts";
 import { trackDesktopRuntime } from "./desktop-runtime-recovery.ts";
-import { crewAckFile, crewDirectory, crewNoteFile, crewNoteId, readCrewAcknowledgement, readCrewNotes } from "./crew-mailbox-store.ts";
+import { crewAckFile, crewDirectory, crewNoteFile, crewNoteId, projectCrewQuestion, readCrewAcknowledgement,
+  readCrewNotes } from "./crew-mailbox-store.ts";
 import {
   fixedRuntimeName, matchesPtyProof, ptyEndpointPath, ptyFrameLimit, ptyProof, pidAlive,
   type PtyEndpoint, type PtyHostFrame, type PtyHostLaunch, type PtyReply, type PtyRequest, type PtyView,
@@ -96,13 +97,15 @@ async function serve(config: PtyHostLaunch) {
   }
   async function deliverNotice() {
     if (!crew || !mailbox || !work || !launched || finishing || delivering || !terminal.connected ||
-        terminal.claudePrompt() !== "empty") return;
+        terminal.claudePrompt() !== "empty" && !terminal.claudeInterruptReady()) return;
     delivering = true;
     try {
       const active = await crew.receipts.active();
-      if (!await active.read("stop") || await active.read("released")) return;
+      const stopped=await active.read("stop");
+      if (await active.read("released")||!stopped&&(!terminal.claudeInterruptReady()||await active.read("interrupt"))) return;
       const recipient = { session_id: path.basename(config.record, ".json"), thread_id: active.spec.runtime };
       for (const note of await readCrewNotes(crewNoteFile(mailbox, active.spec.dispatch_id))) {
+        if(!stopped&&(!note.interrupt_turn_id||Date.now()-Date.parse(note.at)>=10000))continue;
         const ackFile = crewAckFile(mailbox, recipient, note.id);
         if (await active.notice(note.id).read("paste") || await readCrewAcknowledgement(ackFile)) continue;
         const noteLease = new SessionLease(config.profile, ackFile);
@@ -121,6 +124,10 @@ async function serve(config: PtyHostLaunch) {
             draftScope ??= revision;
             return draftScope === revision;
           };
+          if(!stopped){
+            await crew.interruptForNote(active,note,async()=>{current();return guard();});
+            break;
+          }
           if (await crew.notify(active, note.id, current, guard)) {
             send(controller, { type: "crew_receipt", mail: true });
             break;
@@ -184,7 +191,7 @@ async function serve(config: PtyHostLaunch) {
       if (end < 0 || message_id && !selected.length) throw Error("当前收件记录中没有此消息。");
       const messages = await Promise.all(selected.map(async note => {
         const acknowledged_at = await readCrewAcknowledgement(crewAckFile(mailbox, recipient, note.id));
-        const message = await active.projectNotice(note);
+        const message = await active.projectNotice(projectCrewQuestion(note, rows));
         return acknowledged_at ? { ...message, acknowledged_at } : message;
       }));
       if (finishing || !terminal.connected || (await crew.receipts.active()).spec.dispatch_id !== active.spec.dispatch_id)
@@ -261,9 +268,10 @@ async function serve(config: PtyHostLaunch) {
         const earliest = Date.now() + 80;
         const deadline = earliest + 3000;
         while (current(1) && Date.now() < deadline) {
-          if (Date.now() >= earliest && terminal.geminiPrompt() === "occupied" &&
+          if (Date.now() >= earliest && terminal.geminiPrompt(message.text) === "occupied" &&
               await readGeminiActiveSession(cwd, launch) === message.thread &&
-              current(1) && terminal.geminiPrompt() === "occupied") {
+              !await readGeminiFirstPrompt(cwd, launch) && Date.now() < deadline &&
+              current(1) && terminal.geminiPrompt(message.text) === "occupied") {
             terminal.write("\r");
             return { type: "ok" };
           }
@@ -405,6 +413,7 @@ async function serve(config: PtyHostLaunch) {
     if (resume && (!original || !validClaudeResume(resume.id) || !validCrewDispatch(resume.dispatch_id)))
       throw Error("Claude 恢复配置无法核对。");
     const endpoint: PtyEndpoint = { version: 1, hostPid: process.pid, port: address.port, secret, runtimeRelease,
+      hostStart: lease.hostStart,
       ...(resume ? { resume_id: resume.id } : {}) };
     await atomicJson(file, endpoint, true);
     published = true;
@@ -491,6 +500,7 @@ async function serve(config: PtyHostLaunch) {
     enginePid = terminal.pid;
     await recordGroup?.(enginePid);
     await lease.update(enginePid);
+    endpoint.engineStart = lease.engineStart;
     if (terminal.connected) await atomicJson(file, { ...endpoint, enginePid }, true);
     if (recovery) {
       const deadline = Date.now() + 12_000;

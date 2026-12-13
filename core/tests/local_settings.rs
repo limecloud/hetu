@@ -1031,7 +1031,7 @@ fn codex_terminal_preferences_merge_and_migrate_without_changing_execution_polic
     assert_eq!(service.host(json!({"method":"get","input":{}})).unwrap()["execution_policy_revision"], policy);
     assert_eq!(std::fs::read(directory.path().join("migrations/v3/settings.json")).unwrap(), original);
     let stored: Value = serde_json::from_slice(&std::fs::read(&file).unwrap()).unwrap();
-    assert_eq!(stored["schema_version"], 8);
+    assert_eq!(stored["schema_version"], 9);
     drop(service);
     LocalSettings::open(directory.path()).unwrap();
     assert_eq!(serde_json::from_slice::<Value>(&std::fs::read(&file).unwrap()).unwrap(), stored);
@@ -1048,6 +1048,7 @@ fn terminal_hover_migration_preserves_preferences_policy_and_original_bytes() {
     let mut legacy: Value = serde_json::from_slice(&std::fs::read(&file).unwrap()).unwrap();
     legacy["schema_version"] = json!(4);
     legacy["preferences"]["agent_session"].as_object_mut().unwrap().remove("chat_line_height");
+    legacy["preferences"]["agent_session"].as_object_mut().unwrap().remove("composer_markdown");
     legacy["preferences"]["agent_session"].as_object_mut().unwrap().remove("terminal_focus_on_hover");
         for key in ["bots_enabled", "confirm_new_bot_chat", "ctrl_tab_order"] { legacy["preferences"]["agent_session"].as_object_mut().unwrap().remove(key); }
     let original = serde_json::to_vec(&legacy).unwrap();
@@ -1056,7 +1057,8 @@ fn terminal_hover_migration_preserves_preferences_policy_and_original_bytes() {
     let service = LocalSettings::open(directory.path()).unwrap();
     let migrated: Value = serde_json::from_slice(&std::fs::read(&file).unwrap()).unwrap();
     let mut expected = legacy.clone();
-    expected["schema_version"] = json!(8);
+    expected["schema_version"] = json!(9);
+    expected["preferences"]["agent_session"]["composer_markdown"] = json!(true);
     expected["preferences"]["agent_session"]["chat_line_height"] = json!(1.5);
     expected["revision"] = json!(legacy["revision"].as_u64().unwrap() + 1);
     expected["preferences"]["agent_session"]["terminal_focus_on_hover"] = json!(false);
@@ -1084,6 +1086,7 @@ fn invalid_terminal_hover_migration_preserves_the_old_settings() {
         let mut legacy: Value = serde_json::from_slice(&std::fs::read(&file).unwrap()).unwrap();
         legacy["schema_version"] = json!(4);
         legacy["preferences"]["agent_session"].as_object_mut().unwrap().remove("chat_line_height");
+        legacy["preferences"]["agent_session"].as_object_mut().unwrap().remove("composer_markdown");
         legacy["preferences"]["agent_session"].as_object_mut().unwrap().remove("terminal_focus_on_hover");
         for key in ["bots_enabled", "confirm_new_bot_chat", "ctrl_tab_order"] { legacy["preferences"]["agent_session"].as_object_mut().unwrap().remove(key); }
         if case == "missing-field" { legacy["preferences"]["agent_session"].as_object_mut().unwrap().remove("terminal_font_size"); }
@@ -1109,13 +1112,15 @@ fn bot_settings_migration_keeps_original_bytes_preferences_and_policy() {
     let mut legacy: Value = serde_json::from_slice(&std::fs::read(&file).unwrap()).unwrap();
     legacy["schema_version"] = json!(5);
     legacy["preferences"]["agent_session"].as_object_mut().unwrap().remove("chat_line_height");
+    legacy["preferences"]["agent_session"].as_object_mut().unwrap().remove("composer_markdown");
     for key in ["bots_enabled", "confirm_new_bot_chat", "ctrl_tab_order"] { legacy["preferences"]["agent_session"].as_object_mut().unwrap().remove(key); }
     let original = serde_json::to_string_pretty(&legacy).unwrap().replace('\n', "\r\n").into_bytes();
     drop(service);
     std::fs::write(&file, &original).unwrap();
     let service = LocalSettings::open(directory.path()).unwrap();
     let mut expected = legacy.clone();
-    expected["schema_version"] = json!(8);
+    expected["schema_version"] = json!(9);
+    expected["preferences"]["agent_session"]["composer_markdown"] = json!(true);
     expected["preferences"]["agent_session"]["chat_line_height"] = json!(1.5);
     expected["revision"] = json!(legacy["revision"].as_u64().unwrap() + 1);
     expected["preferences"]["agent_session"]["bots_enabled"] = json!(true);
@@ -1144,6 +1149,7 @@ fn invalid_bot_settings_migration_does_not_replace_the_old_file() {
         let mut legacy: Value = serde_json::from_slice(&std::fs::read(&file).unwrap()).unwrap();
         legacy["schema_version"] = json!(5);
         legacy["preferences"]["agent_session"].as_object_mut().unwrap().remove("chat_line_height");
+        legacy["preferences"]["agent_session"].as_object_mut().unwrap().remove("composer_markdown");
         for key in ["bots_enabled", "confirm_new_bot_chat", "ctrl_tab_order"] { legacy["preferences"]["agent_session"].as_object_mut().unwrap().remove(key); }
         if case == "missing-field" { legacy["preferences"]["agent_session"].as_object_mut().unwrap().remove("terminal_focus_on_hover"); }
         if case == "invalid-value" { legacy["preferences"]["agent_session"]["terminal_font_size"] = json!("invalid"); }
@@ -1249,13 +1255,15 @@ fn tab_order_migration_preserves_original_bytes_policy_and_cas() {
     let mut legacy: Value = serde_json::from_slice(&std::fs::read(&file).unwrap()).unwrap();
     legacy["schema_version"] = json!(6);
     legacy["preferences"]["agent_session"].as_object_mut().unwrap().remove("chat_line_height");
+    legacy["preferences"]["agent_session"].as_object_mut().unwrap().remove("composer_markdown");
     legacy["preferences"]["agent_session"].as_object_mut().unwrap().remove("ctrl_tab_order");
     let original = serde_json::to_string_pretty(&legacy).unwrap().replace('\n', "\r\n").into_bytes();
     drop(service);
     std::fs::write(&file, &original).unwrap();
     let service = LocalSettings::open(directory.path()).unwrap();
     let mut expected = legacy.clone();
-    expected["schema_version"] = json!(8);
+    expected["schema_version"] = json!(9);
+    expected["preferences"]["agent_session"]["composer_markdown"] = json!(true);
     expected["preferences"]["agent_session"]["chat_line_height"] = json!(1.5);
     expected["revision"] = json!(legacy["revision"].as_u64().unwrap() + 1);
     expected["preferences"]["agent_session"]["ctrl_tab_order"] = json!("mru");
@@ -1287,6 +1295,7 @@ fn invalid_tab_order_migration_retains_the_old_file_and_backup() {
         let mut legacy: Value = serde_json::from_slice(&std::fs::read(&file).unwrap()).unwrap();
         legacy["schema_version"] = json!(6);
         legacy["preferences"]["agent_session"].as_object_mut().unwrap().remove("chat_line_height");
+        legacy["preferences"]["agent_session"].as_object_mut().unwrap().remove("composer_markdown");
         legacy["preferences"]["agent_session"].as_object_mut().unwrap().remove("ctrl_tab_order");
         if case == "missing-field" { legacy["preferences"]["agent_session"].as_object_mut().unwrap().remove("bots_enabled"); }
         if case == "invalid-value" { legacy["preferences"]["agent_session"]["confirm_new_bot_chat"] = json!("invalid"); }
@@ -1313,6 +1322,7 @@ fn chat_typography_migrates_v7_and_round_trips_public_settings() {
     let mut legacy: Value = serde_json::from_slice(&std::fs::read(&file).unwrap()).unwrap();
     legacy["schema_version"] = json!(7);
     legacy["preferences"]["agent_session"].as_object_mut().unwrap().remove("chat_line_height");
+    legacy["preferences"]["agent_session"].as_object_mut().unwrap().remove("composer_markdown");
     legacy["preferences"]["agent_session"]["chat_font_size"] = json!(19);
     legacy["preferences"]["agent_session"]["terminal_font_size"] = json!(17);
     let bytes = serde_json::to_vec_pretty(&legacy).unwrap();
@@ -1322,7 +1332,8 @@ fn chat_typography_migrates_v7_and_round_trips_public_settings() {
     let service = LocalSettings::open(directory.path()).unwrap();
     let stored: Value = serde_json::from_slice(&std::fs::read(&file).unwrap()).unwrap();
     let mut expected = legacy.clone();
-    expected["schema_version"] = json!(8);
+    expected["schema_version"] = json!(9);
+    expected["preferences"]["agent_session"]["composer_markdown"] = json!(true);
     expected["revision"] = json!(2);
     expected["preferences"]["agent_session"]["chat_line_height"] = json!(1.5);
     assert_eq!(stored, expected);
@@ -1353,4 +1364,31 @@ fn chat_typography_migrates_v7_and_round_trips_public_settings() {
     assert_eq!(chat["code_font_size"], 24);
     assert_eq!(chat["chat_line_height"], 2.2);
     assert_eq!(chat["terminal_font_size"], 17);
+}
+
+#[test]
+fn composer_markdown_migrates_v8_once_and_round_trips() {
+    let directory = tempfile::tempdir().unwrap();
+    drop(LocalSettings::open(directory.path()).unwrap());
+    let file = directory.path().join("settings.json");
+    let mut legacy: Value = serde_json::from_slice(&std::fs::read(&file).unwrap()).unwrap();
+    legacy["schema_version"] = json!(8);
+    legacy["preferences"]["agent_session"].as_object_mut().unwrap().remove("composer_markdown");
+    legacy["preferences"]["agent_session"]["chat_line_height"] = json!(1.8);
+    let original = serde_json::to_vec_pretty(&legacy).unwrap();
+    std::fs::write(&file, &original).unwrap();
+    let service = LocalSettings::open(directory.path()).unwrap();
+    let state = data(call(&service,"codex","get",json!({})));
+    assert_eq!(state["settings_revision"], 2);
+    assert_eq!(state["preferences"]["agent_session"]["composer_markdown"], true);
+    assert!(service.host(json!({"method":"update","input":{"expected_revision":1,"patch":{"agent_session":{"composer_markdown":false}},"operation_key":"markdown-stale"}})).is_err());
+    assert_eq!(std::fs::read(directory.path().join("migrations/v8/settings.json")).unwrap(), original);
+    let plan = prepare(&service,"markdown",json!({"agent_session":{"composer_markdown":false}}));
+    data(execute(&service,&plan,"markdown-execute"));
+    drop(service);
+    let service = LocalSettings::open(directory.path()).unwrap();
+    let state = data(call(&service,"codex","get",json!({})));
+    assert_eq!(state["settings_revision"], 3);
+    assert_eq!(state["preferences"]["agent_session"]["composer_markdown"], false);
+    assert_eq!(state["preferences"]["agent_session"]["chat_line_height"], 1.8);
 }

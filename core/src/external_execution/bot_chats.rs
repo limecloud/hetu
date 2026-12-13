@@ -222,13 +222,28 @@ pub(super) fn create(store: &Store, client: &str, input: &Value, bot: &Bot, veri
     let mut catalog = load(store, client, &bot.bot_id)?;
     ensure(catalog.head.pending_operation.is_none(), "hetu.outcome_unknown", "原Bot新建操作仍待核对，请查询原operation_key。")?;
     ensure(catalog.rows.len() < 4096 && store.entries("operations")?.len() < 4096, "hetu.budget_exceeded", "Bot聊天或操作记录达到预算，原记录已保留。")?;
-    let is_home = input["chat_kind"] == "home" || input.get("chat_kind").is_none() && catalog.head.home_session_id.is_none();
+    let room=input["method"]=="group_member_session";
+    let group_title=if room {
+        let title=super::bot_groups::member_title(store,client,input)?;
+        if let Some(existing)=catalog.rows.iter().find(|row|published(row)&&row["group_id"]==input["group_id"]&&row["thread_id"]==input["thread_id"]) {
+            ensure(existing["bot_ref"]==input["expected_ref"],"revision_conflict","原话题成员配置已变化。")?;
+            let record=json!({"kind":"bot_group","work_ref":bot.work_ref,"operation_key":key,"request_sha256":record_digest(input)?,"state":"succeeded","result":catalog.view(existing)?});
+            store.install(&file,&serde_json::to_vec(&record)?,false)?;
+            return Ok(record);
+        }
+        Some(title)
+    }else{None};
+    let is_home = !room && (input["chat_kind"] == "home" || input.get("chat_kind").is_none() && catalog.head.home_session_id.is_none());
     if input["chat_kind"] == "home" { ensure(input.get("expected_home_session_id") == Some(&json!(catalog.head.home_session_id)), "revision_conflict", "主聊天引用已变化，请核对原聊天。")?; }
     ensure(!is_home || input.get("execution").is_none(), "invalid_input", "主聊天使用Bot的固定执行配置。")?;
     let mut choice = bot.config.clone(); if let Some(execution) = input.get("execution") { choice.execution = serde_json::from_value(execution.clone())?; }
     let choice = crate::domain::bots::Config::parse(serde_json::to_value(choice)?)?; bots::check_execution(&choice)?;
     let id = format!("terminal-{}", uuid::Uuid::new_v4()); let host_key = format!("bot-{}", record_digest(&json!([client, key]))?);
     let mut row = json!({"session_id":id,"bot_ref":bot.reference()?,"bot":bot,"client":client,"execution":choice.execution,"publication":"pending","chat":Chat{number:catalog.head.next_number,revision:1,title:String::new(),custom_title:false}});
+    if let Some(title)=group_title {
+        row["group_id"]=input["group_id"].clone();row["thread_id"]=input["thread_id"].clone();
+        row["chat"]["title"]=json!(title);row["chat"]["custom_title"]=json!(true);
+    }
     if let Some(snapshot)=super::bot_home::snapshot(store,bot)? {row["home_snapshot"]=snapshot;}
     let previous = catalog.head.home_session_id.clone();
     let mut record = json!({"kind":"bot_chat_creation","operation_key":key,"request_sha256":record_digest(input)?,"state":"dispatching","phase":if is_home&&previous.is_some(){"stopping"}else{"creating"},"host_key":if is_home&&previous.is_some(){format!("{host_key}-stop")}else{host_key.clone()},"create_host_key":host_key,"session_id":id,"bot_ref":bot.reference()?,"chat_kind":if is_home{"home"}else{"side"},"previous_home_session_id":previous});

@@ -6,7 +6,7 @@ export type NativeBotSkillMount = "opencode-paths" | "skill-argument" | "copilot
 export type ExternalProvider = {
   id:string; label:string; commands:readonly string[]; args?:readonly string[];
   requiredCommands?:readonly string[];modelArgs?:readonly string[];
-  structured?:{protocol:ExternalProtocol;args:readonly string[];minimumVersions?:readonly string[];versionArgs?:readonly string[]};
+  structured?:{protocol:ExternalProtocol;command?:string;args:readonly string[];minimumVersions?:readonly string[];versionArgs?:readonly string[]};
   context:"codex"|"claude"|"opencode"|"gemini"|"instructions";
   historyArgs?:readonly string[]; pendingReason?:string;
   botSkillListing?:true;

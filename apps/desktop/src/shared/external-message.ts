@@ -2,12 +2,23 @@ import type {ExternalMessage,ExternalToolActivity} from "./external-session.ts";
 
 export const externalToolStatus:Record<ExternalToolActivity["status"],string>={running:"执行中",completed:"已完成",failed:"失败",declined:"已拒绝",interrupted:"已中断",unknown:"结果待核对"};
 
-export const externalMessageIdentity=(message:Pick<ExternalMessage,"id"|"turn_id">)=>JSON.stringify([message.turn_id??null,message.id]);
+export const externalMessageIdentity=(message:Pick<ExternalMessage,"id"|"turn_id"|"role">)=>JSON.stringify([message.turn_id??null,message.role,message.id]);
+
+/** 显示预算按 UTF-16 计，截断点避开代理对。 */
+export function clipSessionText(text:string,max:number,fromEnd=false){
+  if(text.length<=max)return text;
+  if(max<=0)return "";
+  if(fromEnd){
+    const start=text.length-max;
+    return text.slice(/[\uDC00-\uDFFF]/.test(text[start])?start+1:start);
+  }
+  return text.slice(0,/[\uD800-\uDBFF]/.test(text[max-1])?max-1:max);
+}
 
 /** 工具参数、输出与错误同属显示预算；不解码或执行提供方内容。 */
 export function boundedExternalMessage(message:ExternalMessage,maxBytes=16000,maxText=16000,tail=false):ExternalMessage {
   const value=structuredClone(message);let cut=!!value.truncated;
-  const clip=(text:string,max:number,fromEnd=false)=>{if(text.length<=max)return text;cut=true;value.truncated=true;let start=fromEnd?text.length-max:0,end=fromEnd?text.length:max;if(start&&/[\uDC00-\uDFFF]/.test(text[start]))start++;if(end<text.length&&/[\uD800-\uDBFF]/.test(text[end-1]))end--;return text.slice(start,end);};
+  const clip=(text:string,max:number,fromEnd=false)=>{if(text.length<=max)return text;cut=true;value.truncated=true;return clipSessionText(text,max,fromEnd);};
   if(value.tool){
     value.tool.name=clip(value.tool.name,255);
     if(value.tool.provider_kind)value.tool.provider_kind=clip(value.tool.provider_kind,80);

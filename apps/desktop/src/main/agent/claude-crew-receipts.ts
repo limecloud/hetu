@@ -8,7 +8,7 @@ import { crewNoteId } from "./crew-mailbox-store.ts";
 export type ClaudeCrewSpec = { runtime: string; dispatch_id: string; input_sha256: string };
 export type ClaudeCrewContinuation = { dispatch_id: string; predecessor: string };
 type Receipt = { session_id: string; prompt_id?: string; at: number; report?: CrewReport; release?: CrewResourceReceipt };
-type Slot = "launch" | "start" | "submit" | "stop" | "end" | "paste" | "enter" | "released" | "canceled";
+type Slot = "launch" | "start" | "submit" | "stop" | "end" | "paste" | "enter" | "released" | "canceled" | "interrupt" | "interaction";
 
 export const validCrewDispatch = (id: unknown): id is string => typeof id === "string" && /^crew-dispatch-[a-f0-9]{64}$/.test(id);
 export const validClaudeResume = (id: unknown): id is string =>
@@ -169,6 +169,11 @@ export class ClaudeCrewReceipts {
     }
     if (event.hook_event_name === "SessionEnd") {
       await this.record("end");
+      return;
+    }
+    if(event.hook_event_name==="PermissionRequest"||event.hook_event_name==="Elicitation"||
+      event.hook_event_name==="PreToolUse"&&event.tool_name==="AskUserQuestion"){
+      await (await this.active()).record("interaction");
       return;
     }
     const prompt_id = event.prompt_id;

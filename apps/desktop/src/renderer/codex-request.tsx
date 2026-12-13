@@ -1,14 +1,26 @@
 import React,{useState} from "react";
 import type {CrewApprovalDecision} from "../shared/crew.ts";
 import type {AgentRequest} from "../agent-session-contract.ts";
-import {elicitationContent,enumOptions,oneTimeApprovalOption,requestKind,validateServerAnswer} from "../agent-request.ts";
+import {acceptsQuestionFiles,elicitationContent,enumOptions,oneTimeApprovalOption,requestKind,validateServerAnswer} from "../agent-request.ts";
+import {useComposerAttachments,type AttachmentClient} from "./composer-attachments.tsx";
+import type {SessionAttachment} from "../shared/session-attachments.ts";
 import {desktop} from "./bridge.ts";
+import {pastePromptField} from "./prompt-paste.ts";
 
-export function CodexRequest({request,busy,onAnswer,notify,values:retained,onValues,onceOnly=false,detail}:{request:AgentRequest;busy:boolean;onAnswer(result:unknown,decision?:CrewApprovalDecision):void;onceOnly?:boolean;detail?:string;notify(message:string):void;values?:Record<string,any>;onValues?(values:Record<string,any>):void}){
+function QuestionField({id,client,busy,update,children}:{id:string;client?:AttachmentClient;busy:boolean;update(id:string,refs:SessionAttachment[],blocked:boolean):void;children:React.ReactNode}){
+ const [refs,setRefs]=useState<SessionAttachment[]>([]);
+ const files=useComposerAttachments(id,refs,client,setRefs,busy,Infinity);
+ React.useLayoutEffect(()=>{if(client)update(id,refs,files.blocked);},[id,refs,files.blocked,!!client]);
+ return <fieldset {...files.events}>{children}{files.button}{files.list}</fieldset>;
+}
+
+export function CodexRequest({request,busy,onAnswer,notify,values:retained,onValues,onceOnly=false,detail,attachmentClient}:{request:AgentRequest;busy:boolean;onAnswer(result:unknown,decision?:CrewApprovalDecision):void;onceOnly?:boolean;detail?:string;notify(message:string):void;values?:Record<string,any>;onValues?(values:Record<string,any>):void;attachmentClient?:AttachmentClient}){
  const params=request.params as any,kind=requestKind(request);
  const [local,setValues]=useState<Record<string,any>>({}),[error,setError]=useState("");
  const values=retained??local;
- const answer=(result:unknown,decision?:CrewApprovalDecision)=>{try{validateServerAnswer(request,result);setError("");onAnswer(result,decision);}catch(value){setError((value as Error).message);}};
+ const [files,setFiles]=useState<Record<string,{refs:SessionAttachment[];blocked:boolean}>>({});
+ const blocked=Object.values(files).some(row=>row.blocked);
+ const answer=(result:unknown,decision?:CrewApprovalDecision)=>{try{validateServerAnswer(request,result,!!attachmentClient);setError("");onAnswer(result,decision);}catch(value){setError((value as Error).message);}};
  const change=(key:string,value:any)=>{if(onValues)onValues({...values,[key]:value});else setValues(current=>({...current,[key]:value}));};
  if(kind==="approval"){
   const fileChange=request.method==="item/fileChange/requestApproval";
@@ -31,7 +43,18 @@ export function CodexRequest({request,busy,onAnswer,notify,values:retained,onVal
    {error&&<p role="alert">{error}</p>}
   </section>;
  }
- if(kind==="questions")return <form className="codex-pending" aria-label="Codex问题" onSubmit={event=>{event.preventDefault();answer({answers:Object.fromEntries((params.questions??[]).map((q:any)=>[q.id,{answers:[values[q.id]??""]}]))});}}>{(params.questions??[]).map((q:any)=><fieldset key={q.id}><legend>{q.header||q.question}</legend>{q.header&&<p>{q.question}</p>}{q.options?.map((option:any)=><label key={option.label}><input type="radio" name={q.id} value={option.label} checked={values[q.id]===option.label} onChange={()=>change(q.id,option.label)} disabled={busy}/><span>{option.label}{option.description&&<small>{option.description}</small>}</span></label>)}{(!q.options?.length||q.isOther)&&<input type={q.isSecret?"password":"text"} aria-label={q.header||q.question} value={q.options?.some((option:any)=>option.label===values[q.id])?"":values[q.id]??""} onChange={event=>change(q.id,event.target.value)} disabled={busy} placeholder={q.isOther?"填写其他答复":undefined}/>}</fieldset>)}{error&&<p role="alert">{error}</p>}<div><button type="button" disabled={busy} onClick={()=>answer({answers:{}})}>取消回答</button><button disabled={busy}>提交答复</button></div></form>;
+ if(kind==="questions")return <form className="codex-pending" aria-label="Codex问题" onPaste={event=>pastePromptField(event,setError)}
+  onSubmit={event=>{
+   event.preventDefault();if(busy||blocked)return;
+   answer({answers:Object.fromEntries((params.questions??[]).map((q:any)=>{
+    const refs=files[q.id]?.refs;
+    return [q.id,{answers:[values[q.id]??""],...(refs?.length?{attachments:refs}:{})}];
+   }))});
+  }}>{(params.questions??[]).map((q:any)=><QuestionField key={q.id} id={q.id} busy={busy} client={acceptsQuestionFiles(q)?attachmentClient:undefined} update={(id,refs,blocked)=>setFiles(current=>({...current,[id]:{refs,blocked}}))}>
+   <legend>{q.header||q.question}</legend>{q.header&&<p>{q.question}</p>}
+   {q.options?.map((option:any)=><label key={option.label}><input type="radio" name={q.id} value={option.label} checked={values[q.id]===option.label} onChange={()=>change(q.id,option.label)} disabled={busy}/><span>{option.label}{option.description&&<small>{option.description}</small>}</span></label>)}
+   {(!q.options?.length||q.isOther)&&<input type={q.isSecret?"password":"text"} aria-label={q.header||q.question} value={q.options?.some((option:any)=>option.label===values[q.id])?"":values[q.id]??""} onChange={event=>change(q.id,event.target.value)} disabled={busy} placeholder={q.isOther?"填写其他答复":undefined}/>}
+  </QuestionField>)}{error&&<p role="alert">{error}</p>}<div><button type="button" disabled={busy} onClick={()=>answer({answers:{}})}>取消回答</button><button disabled={busy||blocked}>提交答复</button></div></form>;
  if(kind==="permissions")return <section className="codex-pending" aria-label="Codex权限请求"><h3>Codex 请求额外权限</h3>{params.reason&&<p>{params.reason}</p>}{params.cwd&&<p>工作目录 <code>{params.cwd}</code></p>}<pre>{JSON.stringify(params.permissions,null,2)}</pre><div><button disabled={busy} onClick={()=>answer({permissions:{},scope:"turn"},"deny")}>拒绝</button><button disabled={busy} onClick={()=>answer({permissions:params.permissions,scope:"turn"},"allow")}>仅本轮允许</button></div>{error&&<p role="alert">{error}</p>}</section>;
  if(kind==="elicitation"){
   const schema=params.requestedSchema,fields=schema?.properties??{};

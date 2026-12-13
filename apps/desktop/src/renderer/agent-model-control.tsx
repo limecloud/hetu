@@ -13,14 +13,21 @@ export function AgentModelControl({snapshot,notify}:{snapshot:SessionSnapshot;no
  useEffect(()=>()=>{++reading.current;},[]);
  const ready=snapshot.state==="ready";
  const scope=snapshot.work_ref?{work_ref:snapshot.work_ref}:{scope:"library"};
- useEffect(()=>{let active=true;if(external){setModels(external.models.map(model=>({id:model.id,name:model.label,efforts:(model.efforts??[]).map(effort=>effort.id)})));return;}
-  if(ready&&!snapshot.conversation_cleared&&snapshot.capabilities?.models&&!models.length)void agentSession("models",{...scope,session_id:snapshot.session_id}).then(value=>{if(active)setModels(codexModelOptions(value.data??[]));}).catch(()=>{});return()=>{active=false;};
- },[snapshot.session_id,external?.models,snapshot.capabilities?.models,snapshot.conversation_cleared,ready]);
- const discover=async()=>{
-  if(!snapshot.conversation_cleared||models.length||busy)return;
-  const ticket=++reading.current,key=owner.current;setBusy(true);
-  try{const rows=await agentSession("model_options",{client:snapshot.client});if(ticket===reading.current&&key===owner.current)setModels(rows);}
-  catch(error){if(ticket===reading.current&&key===owner.current)notify((error as Error).message);}
+ const [error,setError]=useState("");
+ const supported=!!snapshot.capabilities?.models||!!snapshot.conversation_cleared;
+ useEffect(()=>{
+  ++reading.current;setBusy(false);setError("");
+  setModels(external?.models.map(model=>({id:model.id,name:model.label,efforts:(model.efforts??[]).map(effort=>effort.id)}))??[]);
+ },[owner.current,external?.models,snapshot.conversation_cleared]);
+ useEffect(()=>{if(ready&&!external&&supported&&!snapshot.conversation_cleared)void discover(true);},[owner.current,ready,supported,snapshot.conversation_cleared]);
+ const discover=async(force=false)=>{
+  if(external||!ready||!supported||!force&&(models.length||busy))return;
+  const ticket=++reading.current,key=owner.current;setBusy(true);setError("");
+  try{
+   const rows=snapshot.conversation_cleared?await agentSession("model_options",{client:snapshot.client}):codexModelOptions((await agentSession("models",{...scope,session_id:snapshot.session_id})).data??[]);
+   if(ticket!==reading.current||key!==owner.current)return;
+   setModels(rows);if(!rows.length)setError("当前引擎没有返回可用模型。");
+  }catch(error){if(ticket===reading.current&&key===owner.current)setError((error as Error).message);}
   finally{if(ticket===reading.current&&key===owner.current)setBusy(false);}
  };
  const change=async(value:AgentPickerValue,serviceTier?:string|null)=>{
@@ -31,7 +38,8 @@ export function AgentModelControl({snapshot,notify}:{snapshot:SessionSnapshot;no
    else await agentSession("model",{...fixed,model_id:value.model,effort_id:value.reasoning_effort,...(serviceTier!==undefined?{service_tier:serviceTier}:{})});
   }catch(error){notify((error as Error).message);}finally{changing.current=false;setBusy(false);}
  };
- if(!models.length&&!snapshot.model&&!external?.model)return null;
+ if(!external&&error&&ready)return <button type="button" title={error} disabled={busy} onClick={()=>void discover(true)}>重新读取模型</button>;
+ if(!models.length&&!snapshot.model&&!external?.model&&(external||!supported))return null;
  const selection={client:snapshot.client,model:external?.model??snapshot.model,reasoning_effort:external?.effort??snapshot.reasoning_effort};
- return <AgentLaunchPicker value={selection} onOpen={()=>void discover()} onChange={value=>void change(value)} engines={[{id:snapshot.client,name:engineTitle(snapshot.client),available:true,models:true,chat:true}]} models={models} label="模型" showEngine={false} allowDefault={false} disabled={busy||snapshot.state!=="ready"} speed={!external&&snapshot.client==="codex"?{value:snapshot.service_tier,onChange:tier=>void change(selection,tier)}:undefined}/>;
+ return <AgentLaunchPicker existingSession value={selection} onOpen={()=>void discover()} onChange={value=>void change(value)} engines={[{id:snapshot.client,name:engineTitle(snapshot.client),available:true,models:true,chat:true}]} models={models} label="模型" showEngine={false} allowDefault={false} disabled={busy||snapshot.state!=="ready"} speed={!external&&snapshot.client==="codex"?{value:snapshot.service_tier,onChange:tier=>void change(selection,tier)}:undefined}/>;
 }

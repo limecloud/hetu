@@ -1,6 +1,8 @@
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import { lstat, readFile } from "node:fs/promises";
 import path from "node:path";
+import { originalProcessAlive, pidAlive } from "./process-identity.ts";
+export { pidAlive };
 import type { TerminalCheckpoint } from "../../shared/terminal-checkpoint.ts";
 import type { TerminalObservation } from "../../shared/terminal-observation.ts";
 import type { TerminalReplaySize } from "../../shared/terminal-replay.ts";
@@ -12,7 +14,7 @@ import type { ClaudeTerminalLaunch } from "./claude-terminal-attention.ts";
 import type { GeminiTerminalLaunch } from "./gemini-terminal-session.ts";
 import type { PiTerminalLaunch } from "./pi-terminal-session.ts";
 
-export const ptyReplayLimit = 1_000_000;
+export {ptyReplayLimit} from "../../shared/terminal-replay.ts";
 export const ptyFrameLimit = 12 * 1024 * 1024;
 
 export type PtyHostIdentity = { profile: string; record: string };
@@ -36,6 +38,7 @@ export function stagingRuntimePid(name: string) {
 }
 export const terminalReleaseId = /^[a-f0-9]{64}$/;
 export type PtyEndpoint = { version: 1; hostPid: number; enginePid?: number; port: number; secret: string; resume_id?: string; resume_ready?: true;
+  hostStart?: string; engineStart?: string;
   runtimeRelease?: {name: string; id: string} };
 export type TerminalPermission = { id: string; firstSeen: number };
 export type PtyView = {
@@ -108,18 +111,18 @@ export async function readPtyEndpoint(identity: PtyHostIdentity): Promise<PtyEnd
   }
 }
 
-export function ptyEndpointActive(endpoint: PtyEndpoint) {
-  if (pidAlive(endpoint.hostPid)) return true;
-  if (!endpoint.enginePid || pidAlive(endpoint.enginePid)
-    || (process.platform !== "win32" && pidAlive(-endpoint.enginePid))) {
+export async function ptyEndpointActive(endpoint: PtyEndpoint) {
+  if (await originalProcessAlive(endpoint.hostPid, endpoint.hostStart)) return true;
+  if (!endpoint.enginePid || await originalProcessAlive(endpoint.enginePid, endpoint.engineStart) ||
+      process.platform !== "win32" && pidAlive(-endpoint.enginePid)) {
     throw Error("原终端进程状态仍待核对，未启动替代终端。");
   }
   return false;
 }
 
-export function pidAlive(pid: number) {
-  try { process.kill(pid, 0); return true; }
-  catch (error) { return (error as NodeJS.ErrnoException).code !== "ESRCH"; }
+export function originalChildExited(pid: number) {
+  return Number.isSafeInteger(pid) && pid > 1 && pid <= 0x7fffffff && !pidAlive(pid) &&
+    (process.platform === "win32" || !pidAlive(-pid));
 }
 
 export function ptyProof(secret: string, side: "client" | "host" | "crew-mcp", nonce: string) {

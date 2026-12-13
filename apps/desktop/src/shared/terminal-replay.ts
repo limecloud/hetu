@@ -1,3 +1,10 @@
+import {clipSessionText} from "./external-message.ts";
+
+export const ptyReplayLimit = 1_000_000;
+export function terminalReplayTail(text:string){
+  return clipSessionText(text,ptyReplayLimit,true);
+}
+
 export type TerminalReplaySize = { offset: number; cols: number; rows: number };
 
 export const terminalInitialSize = { cols: 100, rows: 30 };

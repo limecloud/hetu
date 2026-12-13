@@ -16,6 +16,7 @@
     "mark_new_messages": true,
     "show_changes": true,
     "enter_sends": true,
+    "composer_markdown": true,
     "terminal_font_family": "",
     "terminal_font_size": 14,
     "terminal_font_weight": 300,

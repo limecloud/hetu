@@ -2,10 +2,11 @@ import {randomUUID} from "node:crypto";
 import {realpath} from "node:fs/promises";
 import {isDeepStrictEqual} from "node:util";
 import {JsonLineProcess} from "./json-line-process.ts";
+import {clipSessionText} from "../../shared/external-message.ts";
 import type {ConversationEvent,ExternalConversationDriver} from "./external-conversation-driver.ts";
 import {boundedExternalQuestions,validExternalForkOrigin,validExternalRewindOrigin,type ExternalAnswers,type ExternalModel,type ExternalForkOrigin,type ExternalRewindOrigin} from "../../shared/external-session.ts";
 import type {ExternalImageAttachment} from "../../shared/external-attachment.ts";
-import {ClaudeTranscriptHistory} from "./claude-transcript-history.ts";
+import {ClaudeTranscriptHistory,claudeCompactionMessage,claudeRepairText} from "./claude-transcript-history.ts";
 import {validSkillName} from "../../shared/agent-skills.ts";
 import type {ReportedSkill,ReportedSkillCatalog} from "../../shared/bot-resources.ts";
 
@@ -19,7 +20,7 @@ function claudeModels(value:unknown):ExternalModel[]{
   if(!Array.isArray(value))return [];
   const text=(value:unknown)=>typeof value==="string"&&value.length>0&&value.length<=255&&!/[\x00-\x1f\x7f]/.test(value),seen=new Set<string>();
   return value.filter(row=>row&&text(row.value)&&row.disabled!==true&&!seen.has(row.value)&&!!seen.add(row.value)).slice(0,128).map(row=>({
-    id:row.value,label:typeof row.displayName==="string"?row.displayName.slice(0,128):row.value,
+    id:row.value,label:typeof row.displayName==="string"?clipSessionText(row.displayName,128):row.value,
     ...(row.supportsEffort===true&&Array.isArray(row.supportedEffortLevels)?{efforts:[...new Set<string>(row.supportedEffortLevels.filter(text))].slice(0,16).map(id=>({id,label:id}))}:{}),
   }));
 }
@@ -32,8 +33,14 @@ function nativeForkSupported(version:unknown){
 export class ClaudeConversationDriver implements ExternalConversationDriver {
   #connection?:JsonLineProcess;#sessionId?:string;#models:ExternalModel[]=[];#messageId="";#selectedModel?:string;#selectedEffort?:string;#approvals=new Map<string,{input:unknown}>();
   #questions=new Map<string,{input:Record<string,unknown>;keys:string[]}>();#interrupted=false;
-  #running=false;#inputId?:string;#compact?:{boundary:boolean;failed:boolean};#watchdog?:NodeJS.Timeout;
+  #running=false;#inputId?:string;#compact?:{boundary?:ReturnType<typeof claudeCompactionMessage>;failed:boolean};#watchdog?:NodeJS.Timeout;
   #history?:ClaudeTranscriptHistory;#tools=new Map<string,string>();#historyOwnChange=false;
+  #streamRows=new Set<string>();
+  #messageSource?:string;
+  #messageFinished=false;
+  #awaitingFinal=false;
+  #usage?:{model?:string;tokens:number};
+  #hourCache?:{model:string;requested:number;tokens:number;inputId?:string};
   #bootstrap?:{id:string;resolve():void;reject(error:Error):void};
   #plannedClose=new WeakSet<JsonLineProcess>();#lifecycle=0;
   readonly capabilities={questions:true,context:true,compact:true,images:true,history:true,fork:false,rewind:false};
@@ -64,6 +71,7 @@ export class ClaudeConversationDriver implements ExternalConversationDriver {
     await this.#connect(id,args,{history:!!resumeId||!!fork,native:!!fork,materialize:!!fork&&!resumeId,...(fork?{verify:async()=>{await source!.checkpoint(fork.turn_id,fork.checkpoint_token);await this.#history!.verifyFork(checkpoint!);}}:{})});
   }
   async #connect(id:string,args:string[],options:{history?:boolean;native?:boolean;materialize?:boolean;verify?():Promise<void>}={}){
+    this.#hourCache=undefined;
     this.#sessionId=id;this.#history=new ClaudeTranscriptHistory(this.options.cwd,this.options.env,id);this.#historyOwnChange=false;this.#selectedModel=undefined;this.#selectedEffort=undefined;
     this.#launchDirectory = await realpath(this.options.cwd);
     this.#skillCatalog = {revision:this.#skillCatalog.revision+1};
@@ -93,22 +101,58 @@ export class ClaudeConversationDriver implements ExternalConversationDriver {
   #begin(compact=false,inputId:string=randomUUID()){
     if(!this.#connection||!this.#sessionId||this.#running)throw Error("Claude会话未就绪或原运行尚未结束。");
     this.#running=true;this.#inputId=inputId;this.#interrupted=false;this.#messageId="";
+    this.#streamRows.clear();
+    this.#usage=undefined;
+    this.#messageSource=undefined;this.#messageFinished=false;this.#awaitingFinal=false;
     if(!compact)this.options.event({type:"turn",id:this.#inputId});
     this.#historyOwnChange=true;
-    this.#compact=compact?{boundary:false,failed:false}:undefined;
+    this.#compact=compact?{failed:false}:undefined;
+    if(compact)this.#hourCache=undefined;
     clearTimeout(this.#watchdog);this.#watchdog=setTimeout(()=>{if(this.#running)this.options.event({type:"closed",error:"Claude本轮回执超时，请核对原会话，没有自动重发。"});},600000);this.#watchdog.unref();
   }
   #user(text:string,images:ExternalImageAttachment[]=[]){
     this.#connection!.send({type:"user",uuid:this.#inputId,session_id:this.#sessionId,parent_tool_use_id:null,message:{role:"user",content:[...(text?[{type:"text",text}]:[]),...images.map(image=>({type:"image",source:{type:"base64",media_type:image.mime_type,data:image.data}}))]}});
   }
+  #beginMessage(source?:string){
+    this.#messageId=source&&!this.#streamRows.has(source)?source:randomUUID();
+    this.#messageSource=source;this.#messageFinished=false;this.#awaitingFinal=false;
+    if(source)this.#streamRows.add(source);
+  }
+  #observeUsage(message:any){
+    const usage=message?.usage;
+    if(!usage||message.model==="<synthetic>")return;
+    const counts=[usage.input_tokens,usage.cache_creation_input_tokens??0,usage.cache_read_input_tokens??0];
+    if(!counts.every(n=>Number.isSafeInteger(n)&&n>=0))return;
+    const tokens=counts.reduce((sum,n)=>sum+n,0);
+    if(!Number.isSafeInteger(tokens)||!tokens)return;
+    const model=typeof message.model==="string"?message.model:this.#usage?.model;
+    this.#usage={model,tokens};
+    this.options.event({type:"context",usage:{used_tokens:tokens,estimated:true}});
+    return this.#usage;
+  }
+  #startUsage(message:any,latency=0){
+    const previous=this.#hourCache;
+    this.#hourCache=undefined;this.#usage=undefined;
+    const usage=this.#observeUsage(message);
+    if(!usage?.model||!Number.isSafeInteger(latency)||latency<0)return;
+    const written=message.usage.cache_creation;
+    const hour=written?.ephemeral_1h_input_tokens??0;
+    if(!Number.isSafeInteger(hour)||hour<0||(written?.ephemeral_5m_input_tokens??0)!==0)return;
+    // 纯读取只延续同模型尚未到期的已知缓存。
+    const requested=Date.now()-latency;
+    if(hour===0&&(!previous||previous.model!==usage.model||requested<previous.requested||
+        requested-previous.requested>=3600000||!message.usage.cache_read_input_tokens||message.usage.cache_creation_input_tokens))return;
+    this.#hourCache={model:usage.model,requested,tokens:usage.tokens,inputId:this.#inputId};
+  }
   #tool(id:string,detail:string){this.options.event({type:"message",message:{id,role:"tool",text:detail}});}
   #message(value:any){
     if(value.session_id&&value.session_id!==this.#sessionId){this.#bootstrap?.reject(Error("Claude返回了不同的分支会话身份。"));this.options.event({type:"closed",error:"Claude返回了不同的会话身份；原运行待核对。"});void this.close();return;}
-    if (value.type === "system" && !value.parent_tool_use_id &&
+    const root=value.parent_tool_use_id==null&&value.isSidechain!==true;
+    if (value.type === "system" && root &&
         (value.session_id === this.#sessionId || !value.session_id && value.subtype === "commands_changed"))
       this.#observeSkills(value);
     if(this.#bootstrap){
-      if(value.type==="result"&&value.session_id===this.#sessionId&&!value.parent_tool_use_id&&(!value.user_message_uuid||value.user_message_uuid===this.#bootstrap.id)){
+      if(value.type==="result"&&value.session_id===this.#sessionId&&root&&(!value.user_message_uuid||value.user_message_uuid===this.#bootstrap.id)){
         if(value.subtype==="success"&&!value.is_error)this.#bootstrap.resolve();else this.#bootstrap.reject(Error("Claude未确认原生分支成功，请核对原操作。"));
       }
       if(value.type==="control_request")this.#connection?.send({type:"control_response",response:{subtype:"error",request_id:value.request_id,error:"No tools allowed while materializing a conversation fork"}});
@@ -128,46 +172,92 @@ export class ClaudeConversationDriver implements ExternalConversationDriver {
           }catch{this.#connection?.send({type:"control_response",response:{subtype:"error",request_id:id,error:"Invalid question request"}});}
           return;
         }
-        this.#approvals.set(id,{input:request.input});this.options.event({type:"approval",approval:{id,title:"Claude请求使用工具："+String(request.tool_name??"工具").slice(0,128),detail:JSON.stringify(request.input??{}).slice(0,16000),options:[{id:"allow",label:"允许本次"},{id:"deny",label:"拒绝"}]}});
+        this.#approvals.set(id,{input:request.input});this.options.event({type:"approval",approval:{id,title:"Claude请求使用工具："+clipSessionText(String(request.tool_name??"工具"),128),detail:clipSessionText(JSON.stringify(request.input??{}),16000),options:[{id:"allow",label:"允许本次"},{id:"deny",label:"拒绝"}]}});
       }else this.#connection?.send({type:"control_response",response:{subtype:"error",request_id:id,error:"Host capability not implemented"}});
       return;
     }
-    if(!this.#running||value.parent_tool_use_id)return;
+    if(!this.#running||!root)return;
     if(value.user_message_uuid&&value.user_message_uuid!==this.#inputId)return;
-    if(value.type==="system"&&this.#compact){
-      if(value.subtype==="compact_boundary")this.#compact.boundary=true;
-      if(value.compact_result==="failed")this.#compact.failed=true;
+    if(value.type==="system"&&value.session_id===this.#sessionId){
+      if(value.subtype==="api_retry"&&this.#inputId&&!this.#compact){
+        const {error_status:status,attempt,max_retries:max,retry_delay_ms:delay}=value;
+        const http=Number.isInteger(status)&&status>=400&&status<=599?status:undefined;
+        const reason=http===429?"请求频率受限":http===529?"服务繁忙":http?`服务返回 HTTP ${http}`:"服务暂时不可用";
+        const count=Number.isSafeInteger(attempt)&&attempt>0?`，第 ${attempt} 次重试${Number.isSafeInteger(max)&&max>=attempt?`（最多 ${max} 次）`:""}`:"";
+        this.options.event({type:"retry",value:{turn_id:this.#inputId,retrying:true,message:reason+count,http_status:http,
+          ...(Number.isSafeInteger(delay)&&delay>0&&delay<=86400000?{retry_at:Date.now()+delay}:{})}});
+        return;
+      }
+      if(this.#compact&&value.compact_result==="failed")this.#compact.failed=true;
+      const id=typeof value.uuid==="string"&&value.uuid?value.uuid:this.#compact?this.#inputId+":compact":undefined;
+      const boundary=id&&claudeCompactionMessage(value,id);
+      if(boundary){
+        this.#hourCache=undefined;
+        this.#usage=undefined;
+        if(this.#compact)this.#compact.boundary=boundary;
+        else this.options.event({type:"message",message:boundary});
+      }
     }
     if(this.#compact&&["user","assistant","stream_event"].includes(value.type))return;
     if(value.type==="stream_event"){
       const event=value.event??{};
-      if(event.type==="message_start"&&typeof event.message?.id==="string")this.#messageId=event.message.id;
-      if(event.type==="content_block_delta"&&event.delta?.type==="text_delta"&&typeof event.delta.text==="string")this.options.event({type:"delta",id:this.#messageId||(this.#messageId=randomUUID()),text:event.delta.text});
+      if(event.type==="message_start"){
+        this.#startUsage(event.message,value.ttft_ms);
+        // 部分网关每段都返回相同编号，完整帧只修订当前段。
+        const source=event.message?.id;
+        this.#beginMessage(typeof source==="string"&&source?source:undefined);
+      }
+      if(event.type==="message_stop")this.#messageFinished=true;
+      if(event.type==="content_block_delta"&&event.delta?.type==="text_delta"&&typeof event.delta.text==="string"){
+        if(this.#messageFinished||!this.#messageId)this.#beginMessage();
+        this.#awaitingFinal=true;
+        this.options.event({type:"delta",id:this.#messageId,text:event.delta.text});
+      }
     }
     if(value.type==="assistant"){
-      const content=value.message?.content??[],id=value.message?.id??this.#messageId??value.uuid;
-      const text=content.filter((row:any)=>row.type==="text").map((row:any)=>row.text).join("\n");if(text&&id)this.options.event({type:"message",message:{id,role:"assistant",text}});
+      this.#observeUsage(value.message);
+      const raw=value.message?.content,source=value.message?.id;
+      const content=Array.isArray(raw)?raw:typeof raw==="string"?[{type:"text",text:raw}]:[];
+      const text=content.filter(row=>row.type==="text").map(row=>row.text).join("\n");
+      if(text&&!claudeRepairText(value)){
+        const key=typeof source==="string"&&source?source:!this.#awaitingFinal&&typeof value.uuid==="string"?value.uuid:undefined;
+        // 结束帧可能早于完整正文，仍需替换该段的增量内容。
+        if(!this.#messageId||(this.#messageFinished&&!this.#awaitingFinal)||(key&&this.#messageSource&&key!==this.#messageSource))this.#beginMessage(key);
+        else if(key&&!this.#messageSource){this.#messageSource=key;this.#streamRows.add(key);}
+        this.#awaitingFinal=false;
+        this.options.event({type:"message",message:{id:this.#messageId,role:"assistant",text}});
+      }
       for(const tool of content.filter((row:any)=>row.type==="tool_use"&&typeof row.id==="string")){
-        const detail=String(tool.name??"工具")+"\n"+JSON.stringify(tool.input??{}).slice(0,12000);this.#tools.set(tool.id,detail);this.#tool(tool.id,detail+"\n运行中");
+        const detail=String(tool.name??"工具")+"\n"+clipSessionText(JSON.stringify(tool.input??{}),12000);this.#tools.set(tool.id,detail);this.#tool(tool.id,detail+"\n运行中");
         if(this.#tools.size>128)this.#tools.delete(this.#tools.keys().next().value!);
       }
     }
     if(value.type==="user"&&Array.isArray(value.message?.content))for(const result of value.message.content){
       if(result.type!=="tool_result"||typeof result.tool_use_id!=="string")continue;
+      this.#messageFinished=true;this.#awaitingFinal=false;
       const output=typeof result.content==="string"?result.content:JSON.stringify(result.content??[]);
-      this.#tool(result.tool_use_id,(this.#tools.get(result.tool_use_id)??"工具")+"\n"+(result.is_error?"失败":"完成")+"\n"+output.slice(0,16000));
+      this.#tool(result.tool_use_id,(this.#tools.get(result.tool_use_id)??"工具")+"\n"+(result.is_error?"失败":"完成")+"\n"+clipSessionText(output,16000));
     }
     if(value.type==="result"){
       clearTimeout(this.#watchdog);this.#watchdog=undefined;this.#running=false;
       this.#approvals.clear();this.#questions.clear();
-      const usages=Object.values(value.modelUsage??{}) as any[];
-      if(usages.length){const last=usages.at(-1);const used=(last.inputTokens??0)+(last.cacheReadInputTokens??0)+(last.cacheCreationInputTokens??0);if(used>0)this.options.event({type:"context",usage:{used_tokens:used,window_tokens:last.contextWindow??undefined}});}
+      // modelUsage 汇总了多次请求和子代理，只取当前主模型的窗口。
+      const model=this.#usage?.model;
+      const size=model&&value.modelUsage?.[model]?.contextWindow;
+      if(this.#hourCache?.inputId!==this.#inputId||this.#hourCache?.model!==model||this.#interrupted||
+        value.is_error||value.subtype!=="success"||value.session_id!==this.#sessionId)this.#hourCache=undefined;
+      const cache=this.#hourCache;
+      const due=cache&&this.#usage&&cache.tokens>=200000&&this.#usage.tokens>=200000
+        ?cache.requested+54*60000:undefined;
+      const windowTokens=Number.isSafeInteger(size)&&size>0?size:undefined;
+      if(this.#usage&&(windowTokens||due))this.options.event({type:"context",usage:{used_tokens:this.#usage.tokens,estimated:true,
+        ...(windowTokens?{window_tokens:windowTokens}:{}),...(due?{idle_compact_at:due}:{})}});
       const compact=this.#compact;this.#compact=undefined;
       if(!compact&&!this.#interrupted&&this.#inputId&&value.session_id===this.#sessionId&&!value.is_error&&value.subtype==="success")
         this.options.event({type:"input_accepted",turn_id:this.#inputId});
       if(compact){
         const failed=compact.failed||value.is_error||value.subtype!=="success"||!compact.boundary&&!this.#interrupted;
-        if(compact.boundary&&!failed)this.options.event({type:"message",message:{id:this.#inputId+":compact",role:"system",text:"外部会话上下文已压缩。"}});
+        if(compact.boundary&&!failed)this.options.event({type:"message",message:compact.boundary});
         this.options.event({type:"complete",outcome:failed?"failed":!compact.boundary&&this.#interrupted?"interrupted":"completed",...(failed?{error:value.is_error||value.subtype!=="success"?claudeRunError(value)+"上下文压缩未完成。":"Claude尚未确认上下文压缩成功，请核对原会话。"}:{})});
       }else if(value.is_error||value.subtype!=="success"){
         this.options.event({type:"complete",outcome:"failed",error:claudeRunError(value)});
@@ -201,7 +291,7 @@ export class ClaudeConversationDriver implements ExternalConversationDriver {
     const details = new Map<string,string>();
     for (const command of commands) {
       if (validSkillName(command?.name) && typeof command.description === "string")
-        details.set(command.name, command.description.replace(/[\u0000-\u0020\u007f]+/g," ").trim().slice(0,600));
+        details.set(command.name, clipSessionText(command.description.replace(/[\u0000-\u0020\u007f]+/g," ").trim(),600));
     }
     this.#skillDetails = details;
   }
@@ -223,7 +313,7 @@ export class ClaudeConversationDriver implements ExternalConversationDriver {
   async send(text:string,model?:string,effort?:string,images:ExternalImageAttachment[]=[],inputId?:string){
     if(!this.#connection||!this.#sessionId||this.#running)throw Error("Claude会话未就绪或原运行尚未结束。");
     if(effort&&!this.#models.find(row=>row.id===model)?.efforts?.some(option=>option.id===effort))throw Error("Claude思考强度不在当前模型提供的选项中。");
-    if(model&&model!==this.#selectedModel){await this.#connection.request("set_model",{model},30000,"claude");this.#selectedModel=model;this.#selectedEffort=undefined;}
+    if(model&&model!==this.#selectedModel){await this.#connection.request("set_model",{model},30000,"claude");this.#hourCache=undefined;this.#selectedModel=model;this.#selectedEffort=undefined;}
     if(effort&&effort!==this.#selectedEffort){
       await this.#connection.request("apply_flag_settings",{settings:{effortLevel:effort}},30000,"claude");
       const settings=await this.#connection.request("get_settings",{},30000,"claude");
@@ -271,9 +361,9 @@ export class ClaudeConversationDriver implements ExternalConversationDriver {
     return this.#connect(origin.target_provider_session_id,["--resume",origin.target_provider_session_id],{history:true,native:true,verify:async()=>{await source.beforePrompt(origin.before_turn_id,origin.checkpoint_token);await this.#history!.verifyFork(checkpoint);}});
   }
   async interrupt(){if(!this.#connection||!this.#running||!this.#inputId)throw Error("没有已绑定的Claude运行可中断。");this.#interrupted=true;await this.#connection.request("interrupt",{},30000,"claude");}
-  async approve(id:string,option:string){
+  async approve(id:string,option:string,feedback?:string){
     const request=this.#approvals.get(id);if(!request||!["allow","deny"].includes(option))throw Error("Claude权限请求或选项已变化。");
-    this.#connection!.send({type:"control_response",response:{subtype:"success",request_id:id,response:option==="allow"?{behavior:"allow",updatedInput:request.input}:{behavior:"deny",message:"用户拒绝本次工具请求。"}}});this.#approvals.delete(id);
+    this.#connection!.send({type:"control_response",response:{subtype:"success",request_id:id,response:option==="allow"?{behavior:"allow",updatedInput:request.input}:{behavior:"deny",message:feedback??"用户拒绝本次工具请求。"}}});this.#approvals.delete(id);
   }
   async answer(id:string,answers:ExternalAnswers){
     const request=this.#questions.get(id);if(!request)throw Error("Claude问题请求已变化。");

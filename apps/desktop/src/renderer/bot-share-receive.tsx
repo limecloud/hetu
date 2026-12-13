@@ -112,9 +112,10 @@ export function BotShareReceive({ engines, onBack, onCreated }: {
             if (value.client !== "codex") setTools([]);
             setChoice(value);
             if (engine?.chat === false) setSurface("tui");
+            else if (engine?.terminal === false) setSurface("gui");
           }}/>
         <label>运行方式<select value={surface} onChange={event => setSurface(event.target.value === "gui" ? "gui" : "tui")} disabled={busy || !selected?.chat}>
-          <option value="gui" disabled={!selected?.chat}>聊天</option><option value="tui">终端</option>
+          <option value="gui" disabled={!selected?.chat}>聊天</option><option value="tui" disabled={selected?.terminal===false}>终端</option>
         </select></label>
         <p>导入的自动化初始停用。接入工具后，请在本机完成登录。</p>
         <footer>

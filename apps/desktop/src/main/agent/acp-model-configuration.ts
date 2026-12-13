@@ -5,7 +5,7 @@ export type AcpModelConfiguration={model?:Selection;effort?:Selection};
 const label=(value:unknown)=>typeof value==="string"&&value.length>0&&value.length<=255&&!/[\x00-\x1f\x7f]/.test(value);
 
 /** ACP的模型与思考目录可采用平铺或分组配置；不从提供方名称猜选项。 */
-export function acpModelConfiguration(value:unknown):AcpModelConfiguration {
+export function acpModelConfiguration(value:unknown,emptyDefaultEffort=false):AcpModelConfiguration {
   if(value===undefined||value===null)return {};
   if(!Array.isArray(value)||value.length>64)throw Error("ACP配置目录格式无效或超过预算。");
   const configIds=new Set<string>();
@@ -13,13 +13,15 @@ export function acpModelConfiguration(value:unknown):AcpModelConfiguration {
   const result:AcpModelConfiguration={};
   for(const row of value){
     if(!row||typeof row!=="object"||row.type!=="select"||!["model","thought_level"].includes(row.category))continue;
-    if(!label(row.id)||!label(row.currentValue)||!Array.isArray(row.options)||row.options.length>512)throw Error("ACP模型或思考配置无效。");
-    const options=row.options.flatMap((option:any)=>Array.isArray(option?.options)?option.options:[option]);
+    const normalize=(id:unknown)=>emptyDefaultEffort&&row.category==="thought_level"&&id===""?"default":id;
+    const currentValue=normalize(row.currentValue);
+    if(!label(row.id)||!label(currentValue)||!Array.isArray(row.options)||row.options.length>512)throw Error("ACP模型或思考配置无效。");
+    const options=row.options.flatMap((option:any)=>Array.isArray(option?.options)?option.options:[option]).map((option:any)=>({...option,value:normalize(option?.value)}));
     if(options.length>512||options.some((option:any)=>!label(option?.value)||!label(option?.name)))throw Error("ACP配置选项无效或超过预算。");
     const ids=new Set<string>();for(const option of options){if(ids.has(option.value))throw Error("ACP配置选项身份重复。");ids.add(option.value);}
     const choices:{id:string;label:string}[]=options.slice(0,128).map((option:any)=>({id:option.value as string,label:option.name as string}));
-    const current=options.find((option:any)=>option.value===row.currentValue);if(current&&!choices.some(option=>option.id===row.currentValue))choices[choices.length-1]={id:current.value,label:current.name};
-    const selection={id:row.id,current:row.currentValue,choices};
+    const current=options.find((option:any)=>option.value===currentValue);if(current&&!choices.some(option=>option.id===currentValue))choices[choices.length-1]={id:current.value,label:current.name};
+    const selection={id:row.id,current:currentValue as string,choices};
     if(row.category==="model"){
       if(result.model)throw Error("ACP返回了重复的模型配置。");result.model=selection;
     }else if(!result.effort||choices.length>result.effort.choices.length)result.effort=selection;

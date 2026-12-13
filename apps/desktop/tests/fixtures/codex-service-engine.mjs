@@ -165,7 +165,8 @@ function receive(message,send){
    active.status="interrupted";
    notify("turn/completed",{turn:{id:active.id,status:active.status}});
   }
-  reply({thread:result});
+  if(state.history_delay_ms)setTimeout(()=>reply({thread:result}),state.history_delay_ms);
+  else reply({thread:result});
  }
  else if(message.method==="thread/turns/list"&&read().continuation_thread===message.params.threadId){
   const cursor=message.params.cursor;
@@ -233,6 +234,12 @@ function receive(message,send){
  }
  else if(message.method==="turn/start"){
   const state=read();
+  if(state.replay_before_rejection)notify("item/completed",{turnId:"turn-1",item:{type:"userMessage",id:"late-user",content:message.params.input}});
+  if(state.reject_thread_id&&state.reject_thread_id===message.params.threadId){send({id:message.id,error:{code:-32000,message:"指定成员未受理"}});return;}
+  if(state.persist_silent_turn){
+   turns.push({id:"turn-silent",status:"completed",items:[{id:"user-silent",type:"userMessage",clientId:message.params.clientUserMessageId,content:message.params.input}]});
+   saveTurns();return;
+  }
   if(state.crew_reject_task&&message.params.outputSchema){send({id:message.id,error:{code:-32000,message:"Isolated task rejection"}});return;}
   if(state.crew_mail_receipt_lost&&message.params.input?.[0]?.text?.startsWith("河图 Crew 消息。")||
      state.crew_task_receipt_lost&&message.params.outputSchema){
@@ -243,6 +250,7 @@ function receive(message,send){
    return;
   }
   const turn={id:"turn-"+(turns.length+1),status:"inProgress",items:[{id:"user-"+(turns.length+1),type:"userMessage",content:message.params.input}]};turns.push(turn);saveTurns();const delay=read().turn_reply_delay_ms;if(Number.isInteger(delay)&&delay>0&&delay<=1000)setTimeout(()=>reply({turn:{id:turn.id,status:turn.status}}),delay);else reply({turn:{id:turn.id,status:turn.status}});
+  if(state.reuse_user_id)turn.items[0].id="user-1";
   notify("turn/started",{turn:{id:turn.id}});notify("item/completed",{turnId:turn.id,item:turn.items[0]});
   if(read().http_pending){const diagnostic='DEBUG codex_http_client::client: Request completed method=POST url=https://private.invalid/v1/responses status=502 Bad Gateway headers={"retry-after": "60", "authorization": "Bearer private-fixture-token"}\n';process.stderr.write(diagnostic.slice(0,75));process.stderr.write(diagnostic.slice(75));}
   else if(!state.skip_initial_retry)notify("error",{turnId:turn.id,error,willRetry:true});
@@ -303,6 +311,7 @@ setInterval(()=>{
  }
  if(state.action==="background-tool"){notify("item/started",{turnId:turn.id,item:{id:"unexpected-tool",type:"commandExecution",command:"fixture only"}});return;}
  if(state.action==="background-extra-turn"){const extra={id:"unexpected-extra-turn",status:"inProgress",items:[]};turns.push(extra);notify("turn/started",{turn:extra});return;}
+ if(state.action==="answer-delta"){notify("item/agentMessage/delta",{turnId:turn.id,itemId:"answer-"+turn.id,delta:state.answer_text});return;}
  if(state.action==="stale-error"){notify("error",{turnId:state.turn_id,error,willRetry:true});notify("test/barrier",{turnId:state.turn_id});}
  else if(state.action==="retry-notification")notify("error",{turnId:turn.id,error,willRetry:true});
  else if(["complete","fail","interrupt-complete"].includes(state.action)){

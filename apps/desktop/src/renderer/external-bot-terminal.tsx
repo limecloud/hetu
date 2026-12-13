@@ -12,7 +12,7 @@ const project=(value:any,output=value.output??""):SessionSnapshot&{total_units:n
 const outputChanged=(error:unknown)=>error instanceof Error&&/原(?:会话|终端)输出已变化|原终端检查点已变化/.test(error.message);
 
 /** 沿公开Bot会话读取同一PTY；原序列缺段交给既有TerminalStream回读，不另启进程。 */
-export function BotTerminal({session,request,preferences,notify,enabled,registerFlush,toolbarTarget,onStatus,paneActions,chatDraftTargets,onContinue,onQuickPrompt,quickPromptClient,visible=true,paneActive=true}:{visible?:boolean;paneActive?:boolean;paneActions:ContextMenuItem[];chatDraftTargets?(readQuote:()=>string,sourceId?:string):ContextMenuItem[];onContinue?(source:TerminalContinuation):void;onQuickPrompt?(command:AgentQuickPrompt,check:()=>void):Promise<void>;quickPromptClient?:string;session:any;request:Request;preferences:any;notify(message:string):void;enabled:boolean;registerFlush(value:TerminalWriteQueue["flush"]|undefined):void;toolbarTarget?:HTMLElement|null;onStatus(value:{session_id:string;generation:number},status:TerminalStatus):void}){
+export function BotTerminal({session,request,canObserve,preferences,notify,enabled,registerFlush,toolbarTarget,onStatus,paneActions,chatDraftTargets,onContinue,onQuickPrompt,quickPromptClient,visible=true,paneActive=true}:{canObserve(id:string):boolean;visible?:boolean;paneActive?:boolean;paneActions:ContextMenuItem[];chatDraftTargets?(readQuote:()=>string,sourceId?:string):ContextMenuItem[];onContinue?(source:TerminalContinuation):void;onQuickPrompt?(command:AgentQuickPrompt,check:()=>void):Promise<void>;quickPromptClient?:string;session:any;request:Request;preferences:any;notify(message:string):void;enabled:boolean;registerFlush(value:TerminalWriteQueue["flush"]|undefined):void;toolbarTarget?:HTMLElement|null;onStatus(value:{session_id:string;generation:number},status:TerminalStatus):void}){
   const [snapshot,setSnapshot]=useState(()=>project(session)),[readError,setReadError]=useState(false),latest=useRef(request),errors=useRef(notify);latest.current=request;errors.current=notify;
   const status=useRef(onStatus);status.current=onStatus;
   const channel=useMemo(()=>{
@@ -80,9 +80,13 @@ export function BotTerminal({session,request,preferences,notify,enabled,register
       subscribe: listener => {
       let active=true,timer:ReturnType<typeof setTimeout>,previous:SessionSnapshot|undefined;
       const poll=async()=>{
+        if(!active)return;
+        // 切换期间旧终端仍挂载，只有恢复原绑定后才继续观察。
+        if(!canObserve(session.session_id)){timer=setTimeout(()=>void poll(),500);return;}
         try{
           const first=await fetchPage(0);
           if(!active)return;
+          if(!canObserve(session.session_id)){timer=setTimeout(()=>void poll(),500);return;}
           // 状态取自同一页，持续输出造成回放重读时仍可显示当前活动。
           const {session_id,generation}=first;
           if(session_id&&generation!==undefined&&session_id===session.session_id&&generation===session.generation)
@@ -101,7 +105,7 @@ export function BotTerminal({session,request,preferences,notify,enabled,register
           if(!sameOutput)listener({type:"terminal_snapshot",snapshot:current});
           previous=current;
         }catch(error){
-          if(!outputChanged(error)){
+          if(canObserve(session.session_id)&&!outputChanged(error)){
             if(active){setReadError(true);errors.current((error as Error).message+" 请关闭重开原会话后核对。");}
             return;
           }

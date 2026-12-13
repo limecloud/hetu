@@ -11,7 +11,8 @@ import { CodexSession } from "../src/main/agent/codex-session.ts";
 import { projectCodexAccountUsage } from "../src/shared/codex-account-usage.ts";
 import {CodexIdentityError} from "../src/main/agent/codex-identity.ts";
 import { loadRecord, atomicJson,recordPath,defaultSessionId } from "../src/main/agent/session-storage.ts";
-import { SessionLease } from "../src/main/agent/session-lease.ts";
+import { SessionLease, sessionLeaseName } from "../src/main/agent/session-lease.ts";
+import { originalProcessAlive, windowsStartTime } from "../src/main/agent/process-identity.ts";
 import {TerminalStatus} from "../src/main/agent/terminal-status.ts";
 import {toolOutput} from "../src/main/agent/tool-output.ts";
 import type {AgentSessionEvent,SessionLaunch} from "../src/agent-session-contract.ts";
@@ -71,6 +72,37 @@ test("Codex 固定运行时保留正在启动和仍存活的进程组，只回�
   } finally {
     await rm(profile, { recursive: true, force: true });
   }
+});
+
+test("同文重试保持拒绝回执，跨轮重号和旧轮重放不消费新草稿", {skip:process.platform==="win32"}, async () => {
+ const r=await serviceSession();
+ try {
+  const {thread_id}=await r.value.start();
+  const send=(attempt_id:string)=>r.value.send("继续","继续",{attempt_id});
+  await atomicJson(r.control,{reject_thread_id:thread_id});
+  await assert.rejects(send("first"));
+  await atomicJson(r.control,{turn_reply_delay_ms:60});
+  await send("second");
+  const users=()=>r.value.snapshot().messages.filter(row=>row.role==="user");
+  assert.equal(users()[0].delivery,"rejected");
+  assert.equal(users()[1].item_id,"user-1");
+  await atomicJson(r.control,{action:"complete"});await r.until(()=>r.value.snapshot().state==="ready");
+  await r.value.updateDraft("继续");
+  await atomicJson(r.control,{reject_thread_id:thread_id,replay_before_rejection:true});
+  await assert.rejects(send("third"));
+  assert.equal(r.value.snapshot().draft,"继续");
+  await atomicJson(r.control,{reuse_user_id:true,turn_reply_delay_ms:60});
+  await send("fourth");
+  await atomicJson(r.control,{action:"worker-events",events:[
+   ...["turn-1","turn-2"].map(turnId=>({method:"item/started",params:{turnId,item:{type:"commandExecution",id:"same",command:"fixture"}}})),
+   ...["turn-2",null,"turn-1"].map(turnId=>({method:"item/commandExecution/outputDelta",params:{turnId,itemId:"same",delta:turnId??"歧义"}})),
+   {method:"item/agentMessage/delta",params:{turnId:"turn-2",itemId:"user-1",delta:"回复"}}
+  ]});
+  await r.until(()=>r.value.snapshot().messages.some(row=>row.role==="assistant"&&row.text==="回复"));
+  assert.deepEqual(r.value.snapshot().tools?.filter(row=>row.id==="same").map(row=>[row.turn_id,row.output]),[["turn-1","turn-1"],["turn-2","turn-2"]]);
+  assert.deepEqual(users().filter(row=>row.item_id==="user-1").map(row=>[row.id,row.turn_id,row.text]),[["second","turn-1","继续"],["fourth","turn-2","继续"]]);
+  assert.equal((await serviceWire(r.profile)).filter(row=>row.method==="turn/start").length,4);
+ } finally { await r.value.stop(); r.restore(); }
 });
 
 test("迟到的线程读取保留已经收到的轮次结束通知", {skip:process.platform==="win32"}, async () => {
@@ -136,6 +168,8 @@ test("HTTP层等待在结构化错误之前可见，原线程/草稿保持且终
   await r.until(()=>r.value.snapshot().service_notice?.http_status===502);const original=r.value.snapshot();
   assert.equal(original.state,"running");assert.equal(original.turn_error,undefined);assert.equal(original.service_notice?.retry_after_seconds,60);
   await r.value.updateDraft("原连接等待期间保留草稿");await r.value.recover();assert.equal(r.value.snapshot().service_notice?.http_status,502);
+  assert.ok(original.service_notice!.retry_at!>Date.now());
+  assert.equal(r.value.snapshot().service_notice?.retry_at,original.service_notice?.retry_at);
   const saved=await readFile(recordPath(r.profile,undefined,original.session_id),"utf8");assert.doesNotMatch(saved,/service_notice|private\.invalid|private-fixture-token|authorization/);
   assert.doesNotMatch(JSON.stringify(r.value.snapshot()),/private\.invalid|private-fixture-token|authorization/);
   await atomicJson(r.control,{action:"complete"});await r.until(()=>r.value.snapshot().state==="ready");assert.equal(r.value.snapshot().service_notice,undefined);
@@ -199,6 +233,111 @@ async function serviceSession(launch?:SessionLaunch,timeout=5000){
  const until=async(check:()=>boolean)=>{const deadline=Date.now()+5000;while(!check()){assert(Date.now()<deadline,"未到达原协议状态");await new Promise(resolve=>setTimeout(resolve,10));}};
  return {value,control,profile,until,events,restore:()=>{if(old===undefined)delete process.env.HETU_CODEX_BIN;else process.env.HETU_CODEX_BIN=old;}};
 }
+
+for(const mode of ["过期手动核对","自动等待","手动优先于后台核对"])test(`普通聊天宿主中断后${mode}原投递历史，保留新稿且不重发`,{skip:process.platform==="win32",timeout:20000},async()=>{
+ const expired=mode==="过期手动核对";
+ const r=await serviceSession();
+ try{
+  await atomicJson(r.control,{persist_native_turns:true,persist_silent_turn:true,record_launch_args:true});
+  const child=fork(path.join(import.meta.dirname,"fixtures/codex-interrupted-host.ts"),[r.profile],{execArgv:[]});
+  const exit=once(child,"exit");
+  try{
+   const deadline=Date.now()+8000;
+   for(;;){
+    const saved=await readFile(recordPath(r.profile),"utf8").catch(()=>"");
+    if(saved&&JSON.parse(saved).messages?.some((row:any)=>row.id==="silent-original"&&row.delivery==="written")&&
+      await stat(path.join(r.profile,"native-turns-thread-service-fixture.json")).then(info=>info.size>0,()=>false))break;
+    assert(child.exitCode===null&&Date.now()<deadline,"未到达原投递写入点");
+    await new Promise(resolve=>setTimeout(resolve,20));
+   }
+  }finally{child.kill("SIGKILL");await exit;}
+  const engine=(await serviceWire(r.profile)).find(row=>row.kind==="launch");
+  assert(engine?.pid>1);
+  await r.until(()=>{
+   try{process.kill(engine.pid,0);return false;}catch(error){return (error as NodeJS.ErrnoException).code==="ESRCH";}
+  });
+  if(expired){
+   const file=recordPath(r.profile),saved=JSON.parse(await readFile(file,"utf8"));
+   saved.messages.find((row:any)=>row.id==="silent-original").at=new Date(Date.now()-60000).toISOString();
+   await atomicJson(file,saved);
+  }
+  await atomicJson(r.control,{persist_native_turns:true,history_turns:[]});
+  const reopened=await r.value.start();
+  assert.equal(reopened.messages.find(row=>row.id==="silent-original")?.delivery,"unknown");
+  assert.equal(reopened.state,"uncertain");
+  await r.value.updateDraft("后写草稿");
+  await assert.rejects(r.value.send("后写草稿","后写草稿",{attempt_id:"new-attempt"}));
+  const reads=async()=>(await serviceWire(r.profile)).filter(row=>row.method==="thread/read").length;
+  const racing=mode==="手动优先于后台核对";
+  if(racing){
+   await atomicJson(r.control,{persist_native_turns:true,history_delay_ms:400,unobserved_active:true});
+   const before=await reads(),deadline=Date.now()+3000;
+   while(await reads()===before){assert(Date.now()<deadline);await new Promise(resolve=>setTimeout(resolve,10));}
+  }
+  await atomicJson(r.control,{persist_native_turns:true});
+  if(racing){
+   assert.equal((await r.value.recover()).state,"ready");
+   await new Promise(resolve=>setTimeout(resolve,550));
+  }else if(expired){
+   const before=await reads();
+   await new Promise(resolve=>setTimeout(resolve,600));
+   assert.equal(await reads(),before);
+   assert.equal(r.value.snapshot().state,"uncertain");
+  }else await r.until(()=>r.value.snapshot().state==="ready");
+  const recovered=expired?await r.value.recover():r.value.snapshot();
+  assert.equal(recovered.state,"ready");
+  assert.equal(recovered.draft,"后写草稿");
+  assert.deepEqual(recovered.messages.filter(row=>row.role==="user").map(row=>[row.id,row.delivery,row.turn_id]),[["silent-original","accepted","turn-silent"]]);
+  await r.value.send("待核对输入","待核对输入",{attempt_id:"silent-original"});
+  assert.equal((await serviceWire(r.profile)).filter(row=>row.method==="turn/start").length,1);
+ }finally{await r.value.stop();r.restore();}
+});
+
+for(const phase of [1,2])test(`Codex 第 ${phase} 次队首投递核对遇到表单时保留原请求与待发`,{skip:process.platform==="win32"},async()=>{
+ const fixture=await serviceSession();
+ try{
+  const session=fixture.value,id="11111111-2222-4333-8444-555555555555";
+  await session.start();
+  await session.updateDraft("队首原稿");
+  await session.chatQueue({action:"enqueue",id,draft_version:session.snapshot().draft_version!});
+  let checks=0;
+  const result=await session.sendQueued(["队首原稿","队首原稿",{attempt_id:id}],async()=>{
+   if(++checks!==phase)return;
+   await atomicJson(fixture.control,{action:"mcp-elicitation"});
+   await fixture.until(()=>session.snapshot().pending_request?.id===678);
+  });
+  assert.equal(result.pending_request?.id,678);
+  assert.equal(Reflect.get(result,"deferred_attempt_id"),id);
+  assert.equal(Reflect.has(session.snapshot(),"deferred_attempt_id"),false);
+  assert.equal(result.queued_drafts?.[0].id,id);
+  assert.equal(result.messages.some(row=>row.id===id),false);
+  assert.equal((await serviceWire(fixture.profile)).some(row=>row.method==="turn/start"),false);
+  await session.respond(678,{action:"decline"},result.pending_request!.generation);
+  const resumed=await session.sendQueued(["队首原稿","队首原稿",{attempt_id:id}],()=>{});
+  assert.equal(resumed.queued_drafts?.length,0);
+  assert.equal(resumed.messages.find(row=>row.id===id)?.delivery,"accepted");
+  assert.equal((await serviceWire(fixture.profile)).filter(row=>row.method==="turn/start").length,1);
+ }finally{await fixture.value.stop();fixture.restore();}
+});
+
+for(const phase of [1,2])test(`Codex 第 ${phase} 次投递核对期间账号更新保留原稿且不发送`,{skip:process.platform==="win32"},async()=>{
+ const fixture=await serviceSession();
+ try{
+  const native_account={account:{type:"chatgpt",email:"hidden@example.test"},requiresOpenaiAuth:true};
+  await atomicJson(fixture.control,{native_account,usage_changes_account:true});
+  const started=await fixture.value.start();
+  await fixture.value.updateDraft("待核对原稿");
+  let checks=0;
+  await assert.rejects(fixture.value.send("待核对原稿","待核对原稿",{dispatch_guard:async()=>{
+   if(++checks===phase)await assert.rejects(fixture.value.accountUsage({generation:started.generation!,thread_id:started.thread_id!}),/原 Codex 会话或账号已变化/);
+  }}),{notSent:true,message:/原 Codex 会话或账号已变化/});
+  assert.equal(checks,phase);
+  const snapshot=fixture.value.snapshot();
+  assert.equal(snapshot.draft,"待核对原稿");
+  assert.equal(snapshot.messages.find(row=>row.text==="待核对原稿")?.delivery,phase===1?undefined:"rejected");
+  assert.equal((await serviceWire(fixture.profile)).some(row=>["turn/start","turn/steer"].includes(row.method)),false);
+ }finally{await fixture.value.stop();fixture.restore();}
+});
 
 test("Codex 用量沿原线程读取，只返回公开窗口并拒绝过期账号回执", {skip:process.platform==="win32"}, async()=>{
  const fixture=await serviceSession();
@@ -1350,6 +1489,28 @@ test("损坏记录不静默清空，原子存储保留固定字节",async()=>{
  await writeFile(file,"broken");await assert.rejects(loadRecord(file,undefined,"sandbox"),/保留原文件/);assert.equal(await readFile(file,"utf8"),"broken");
  await atomicJson(file,{schema_version:1,cwd:"sandbox",messages:[]});assert.ok(await loadRecord(file,undefined,"sandbox"));
 });
+test("存活 PID 只有在两个有效创建时间不同的情况下判为复用",async()=>{
+ const start="134100000000000001";
+ const reused=async()=>"134100000000000002";
+ assert.equal(await originalProcessAlive(process.pid,start,reused),false);
+ assert.equal(await originalProcessAlive(process.pid,start,async()=>start),true);
+ assert.equal(await originalProcessAlive(process.pid,undefined,reused),true);
+ assert.equal(await originalProcessAlive(process.pid,start,async()=>"bad"),true);
+ assert.equal(await originalProcessAlive(process.pid,start,async()=>{throw Error("denied");}),true);
+ if(process.platform==="win32")assert.match(await windowsStartTime(process.pid)??"",/^\d{18}$/);
+});
+test("持有者、引擎或进程组损坏时保留原锁",async()=>{
+ const profile=await mkdtemp(path.join(os.tmpdir(),"hetu-invalid-lease-"));
+ const directory=path.join(profile,"agent-sessions","locks",sessionLeaseName("thread"));
+ await mkdir(directory,{recursive:true});
+ const file=path.join(directory,"owner.json");
+ for(const fields of [{},{owner_pid:-2},{owner_pid:2147483647,engine_pid:0},{owner_pid:2147483647,engine_group:"bad"}]){
+  const before=JSON.stringify({nonce:randomUUID(),...fields});
+  await writeFile(file,before);
+  await assert.rejects(new SessionLease(profile,"thread").acquire(),/占用/);
+  assert.equal(await readFile(file,"utf8"),before);
+ }
+});
 test("同会话第二个执行端失败，原owner释放后才能取得",async()=>{
  const profile=await mkdtemp(path.join(os.tmpdir(),"hetu-session-lease-"));const first=new SessionLease(profile,"same-thread"),second=new SessionLease(profile,"same-thread");
  await first.acquire();await assert.rejects(second.acquire(),/占用/);await first.release();await second.acquire();await second.release();
@@ -1509,6 +1670,19 @@ test("引擎关闭时切换GUI可阅读原对话和独立草稿，不启动进�
  }finally{await value.stop();restore();}
 });
 
+test("重启后未打开的终端列表保留自定义名称和原名称", async()=>{
+ const profile=await mkdtemp(path.join(os.tmpdir(),"hetu-terminal-title-"));
+ const sessions=new AgentSessions({profile,emit:()=>{}});
+ const terminal=await sessions.create(undefined,"tui",{client:"shell",surface:"tui",title:"校对终端"});
+ const id=terminal.snapshot().session_id;
+ await terminal.rename("第二卷校对");
+ await sessions.stopAll();
+ const reopened=new AgentSessions({profile,emit:()=>{}});
+ const row=(await reopened.list()).find(item=>item.session_id===id);
+ assert.equal(row?.title,"第二卷校对");
+ assert.equal(row?.original_title,"校对终端");
+ await reopened.stopAll();
+});
 test("会话切换保留各自草稿和范围，读取后台会话不改变当前选择", async()=>{
  const { AgentSessions }=await import("../src/main/agent/session-manager.ts");
  const profile=await mkdtemp(path.join(os.tmpdir(),"hetu-session-directory-"));

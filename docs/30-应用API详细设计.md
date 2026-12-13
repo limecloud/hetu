@@ -1,5 +1,33 @@
 # 应用 API 详细设计
 
+`crew_note_send` 可用 `question: true` 明确提问，返回的消息 `id` 同时作为问题引用。后续消息用 `for_question` 引用同作品、同协调会话和同派发的已有问题。两字段互斥，空引用、普通消息、跨派发引用及原键改绑在入队前拒绝。`crew_note_status` 仍只按原身份、派发和操作键查询。`crew_view` 按可收件派发提供问题摘要，单项记录读取失败时返回该派发的 `question_unavailable`。跟进消息的 `question_summary` 由同派发已校验的原问题派生，随收件、原键回读和 ACP 投递返回。关联只记录原问题引用，送达、回答、批准和采纳各自核对。
+
+`crew_note_send` 可用 `interrupt: true` 请求中断当前 Claude 终端派发。原键绑定该选项，消息先入收件记录。仅在提交轮次、前台进程、空输入和运行提示均匹配，且没有授权或提问等待时尝试一次 Escape。十秒后放弃中断，按普通通知规则等待安全输入。`queued` 只表示已入队。
+
+桌面普通外部会话私有 `external` 的 `portable_rewind` 复用会话和作品定位，固定 `generation`、`thread_id`、`history_revision`、`turn_id`、`id`、`draft_version` 和 `operation_key`。返回更新后的快照，原键按固定参数回读。仅调整桌面聊天与草稿，不改变作品、工具副作用或授权。
+
+## 工具审批
+
+Codex 主会话 `respond` 和 Bot `session_respond` 的普通自由问题允许在 `response.answers[问题标识]` 携带 `attachments` 固定引用数组，与单条 `answers` 文本共同提交。有附件时文字可以为空。整份答复遵循单消息附件限制。禁止直接传路径、重复附件、秘密问题、纯选项问题及子代理附带文件。宿主校验原会话、摘要、待答请求与代次后将受管文件引用写入原答复文本，不另开轮次。
+
+Claude Code 的结构化 `approve` 和 Bot `session_approve` 仅在 `option_id=deny` 时接受可选 `feedback`，限定 1 至 16384 个 UTF-16 单元，拒绝纯空白和空字符。固定原会话、输入代次和审批请求，直接通过提供方拒绝消息返回，不启动额外轮次。其他引擎与允许操作拒绝该参数。
+
+## Bot 群聊目录
+
+成员回执可包含原引擎 `thread_id` 和 `turn_id`。Bot 的 `session_read` 同时指定这两项和 `format=conversation` 时，只读取原线程该轮最后一条助手消息，核对成功完成且标记 `final_answer`。缺少该轮时消息为空，线程不符时拒绝。长文沿相同引用和代次用 `format=text` 在该条内按 UTF-16 偏移分页，校验 `last_text_sha256` 和完成状态后展示。未指定轮次的读取保持原范围。
+
+群发送在登记父操作前取得本次派发独占锁。查询原键时，若能取得同一把锁且成员没有子操作记录，则该成员未派发，标记为拒绝并说明中断。锁仍占用、旧记录没有锁标记或子操作已有未知结果时保持待核对。查询不会重发。
+
+群消息回执的 `result.delivery` 按成员受理情况汇总为 `accepted`、`partial`、`rejected` 或 `unknown`。任何未确定项都保留待核对状态。全部拒绝时原请求返回失败，逐项原因通过话题消息读取。
+
+外部结构化聊天的 `operation` 按原发送键读取投递回执。原线程一致且有受理轮次时，即使当前历史缺页也能确认。已拒绝的发送移除旧结果，仍未确认的投递保持未知。
+
+`group_send` 固定群聊、话题、群聊修订、消息文本 `data`、原操作键及明确选择的 `targets`。每项固定 `session_id` 和 `generation`，仅接受该话题已就绪的结构化成员会话。提交前核对成员与作品。原操作按成员保存子操作键，沿 `operation` 查询，部分送达时逐项展示。`group_messages` 按群聊和话题读取最近消息。各成员的实际回复沿原会话读取。
+
+`group_member_session` 按 `group_id`、`thread_id`、`expected_ref`、`expected_revision` 和 `operation_key` 打开成员旁聊，创建时核验话题、原成员及当前成员配置。原聊天仍可从 `group_read` 的 `threads[].sessions` 定位。待核对的创建沿原键查询，已发布的聊天复用原会话。启动、读取、停止仍由 `session_start`、`session_read`、`session_stop` 执行。
+
+`hetu.bots.request` 按客户端及 `work_ref` 隔离。`group_list` 返回群聊摘要，`group_read` 按 `group_id` 返回成员与话题。`group_create` 固定 `name`、`member_refs` 并建立首个话题。`group_update` 替换名称及完整成员表，`group_new_thread` 新建话题，`group_rename_thread` 按 `thread_id` 修改标题。话题名称使用 `title`。已有群聊写入携带 `group_id` 和 `expected_revision`。所有写入携带 `operation_key`，沿 `operation` 查询原回执。目录操作不启动执行端。
+
 ## 作品状态转换接口
 
 稳定 CLI 与 MCP 的 `hetu.collaboration.inspect` 为作品状态转换动作返回 `method_resource`。使用其中的 `action` 和 `input` 从同一运行时随包的作品管理工作法直接读取成组变更章节，按返回的字节范围和原摘要分页。工作法串起实际动作 Schema、所选状态投影、跨作品影响及专业插件的发现入口。规则以当前领域合同及 Core 的逐次校验为准。专业动作的参数、版本与可用范围继续从当前插件发现。
@@ -368,6 +396,8 @@ PTY 文本结果同时返回本代次从启动以来进入回放流的 UTF-16 �
 原输出的尺寸记录超出预算后，首个文本页带可选的 `terminal_checkpoint_available` 和 `terminal_tail_offset`，供工作面定位实时轮询尾部。恢复时以 `format: terminal_checkpoint`、原代次和输出序号读取同一 PTY 的检查点。第一页从零开始，续页沿返回的偏移和摘要游标读取。宿主只在 VT 解析器处于初始状态时捕获屏幕，跨分片控制串由检查点后的原输出继续解析。检查点和输出属于当前已知进程。
 
 原生终端连接期间，首个文本页可包含 `terminal_observation`。其中 `cwd` 为当前目录，`cwd_local` 表示报告的主机是否属于本机。程序投影提供状态、阻塞原因与子记录数，Shell 命令投影提供当前运行状态或可用的退出码。该字段随当前 PTY 消失，原轮次与待答仍使用引擎回执。
+
+普通 Shell 的 `restore` 使用原 `session_id`、当前 `generation` 和本次 `operation_key` 接回存活的独立 PTY。控制权重新取得后，按返回的新代次输入。原进程已退出时拒绝恢复，明确启动新进程使用 `start`。
 
 `attachment_begin/append/commit/status/read`由会话宿主统一处理，Bot聊天使用同名`session_`前缀动作。各请求固定原session与输入代次；begin固定`name/mime_type/byte_length/sha256/operation_key`，append固定原`attachment_id/offset/data/operation_key`，commit核验总长度、摘要和图片格式后返回不可变引用。status回读已接收字节，read按最多384KiB分块返回原字节。原键和偏移可恢复上传，不接受本机路径；上传和模型发送分别执行。send和draft可携带`attachments`固定引用，未声明支持的引擎在发送前拒绝。GUI草稿、消息及原投递保留同一引用，受理只消费原草稿版本；TUI不把这些引用当终端文字自动发送。
 

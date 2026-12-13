@@ -3,7 +3,7 @@
   "generated_by": "tools/sync-capability-map.py",
   "meaning": "source_wired仅表示源码合同和入口已连线；不证明安装、运行、跨平台或端到端通过。执行时先inspect实际能力。",
   "sources": {
-    "contracts/actions.json": "820c5085ffcfa134a8b90c23b6d4f16263500deaa40196b147dc6cc660ad2ea3",
+    "contracts/actions.json": "95e762415cbdaa4203c95b2c594efce79c5e4203821375e0e4197f366ddc5767",
     "contracts/schemas/media.schema.json": "3ecbabf480a91b8c8d82e6f1b8470c8fb4edb3d29f53129270b31eca8c9812a2",
     "contracts/schemas/resources.schema.json": "ea241711c67db552d493e0e3527b15cbf0efeec56281eef720ee1c7c27e34644",
     "contracts/schemas/video-review.schema.json": "25cb6701589dc99bd4a1ba188bb32e9cb5a91f205b13479b263734c102daa54a",
@@ -28,12 +28,12 @@
     "core/src/application/work_changes/novel_directory.rs": "8a9fa8b8022092fb2216d388608b1fdf1319dabd5e0c913dbcf939f21fca94f4",
     "core/src/application/work_changes/resource_changes.rs": "89d4460f81c1018ea31a069a75a761e860f293eed0dd15f174ebd84a1f3c242a",
     "core/src/application/work_changes/resource_usages.rs": "d7911635ff8d7f96d2cc89f0a4dff59303c27cfda3115e1f1f3899eeeb7064c1",
-    "core/src/application/work_changes/transform.rs": "f190c06acb47f885f06ac120d33d193da0773e13782c07b15326d2911d581cc3",
+    "core/src/application/work_changes/transform.rs": "14cdf94719a8324e0bf8f9ef23859c07b88aed5b5c2a15d2afa33808487d07c4",
     "core/src/application/work_links.rs": "28318a87c1e98e45a44ec606a480e38a23c67f63096aeec2a67af6a76acd6149",
     "core/src/application/work_scope.rs": "4fa3c193bed674e1aef6d7c01ab7975e4afaf54879e1a8d395134eee48154d1b",
     "core/src/collaboration/authoring.rs": "c7f43e0acde07000325e6a5a0b2a61bb2fdc676dfb76fe300da17e6a64b041aa",
     "core/src/execution.rs": "1e0ad15c0992a560f8e96dd558e337e9064e26205b832d82f30a8c4b42be1e8d",
-    "core/src/local_settings.rs": "5b035c2f6b3063bfca76afae55d0e0ab9c2b404b3626fefa93d4d07413699e9d",
+    "core/src/local_settings.rs": "a938770fc6ad996e185d079c7ba77a4a59fbcc99d820b41c3560a74a4e60ea44",
     "integrations/catalog.json": "c3b605b329f352f881a7acbc84e12f1b548830e0b912ba0e1628924401f130af",
     "tools/hetu-skills/base/skills/hetu-artwork/SKILL.md": "c36083101e25c4d79945075920ed5b53b40a63c9d4fe731186f57ede831b5a2c",
     "tools/hetu-skills/base/skills/hetu-book-create/SKILL.md": "7458c3f3b4a25c671e235a7c81f00ca6d61856c04b70adced108ed16f5c16f01",
@@ -42,7 +42,7 @@
     "tools/hetu-skills/base/skills/hetu-draft/SKILL.md": "5512787ab6d8c5adcf3198ab9b86ac62dfa87f8493d975125040bc8743366bc6",
     "tools/hetu-skills/base/skills/hetu-drama/SKILL.md": "a0b53fdd9dd526f8fbb5d3246f4f86a91e0e19385359c00bc2befbba74251663",
     "tools/hetu-skills/base/skills/hetu-import/SKILL.md": "06b645d541d52c16ae0bbb3a3ba8e3502e54d015d0fdefb964ce777e7bd60cfd",
-    "tools/hetu-skills/base/skills/hetu-manage/SKILL.md": "806fdee3dbd536fc4486b84938fbd90bd82aba6687a29934ba367f8584aad150",
+    "tools/hetu-skills/base/skills/hetu-manage/SKILL.md": "3f7bc6e41a4c4df12d52e42a03a4f1400279c1cebb7457dbbe4bb3d1bb5b032f",
     "tools/hetu-skills/base/skills/hetu-outline/SKILL.md": "bcbc5c66aee7ec6db81e99fb1c71ff3aeb3e63783ba326238666b2744fd05ecc",
     "tools/hetu-skills/base/skills/hetu-resources/SKILL.md": "fe17742a95a99b45874f510609d41fdf83689070473e63489aba26447d1e2fde",
     "tools/hetu-skills/base/skills/hetu-revise/SKILL.md": "8ff54e108036c68d84eed37c342268810828d2091ec1f46ebd1522738fa9a5e1",
@@ -8608,6 +8608,9 @@
                     "type": "boolean"
                   },
                   "enter_sends": {
+                    "type": "boolean"
+                  },
+                  "composer_markdown": {
                     "type": "boolean"
                   },
                   "terminal_font_family": {

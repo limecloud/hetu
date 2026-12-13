@@ -30,7 +30,7 @@ import {
 } from "electron";
 import path from "node:path";
 import {attachmentPngCopyLimits} from "../shared/session-attachments.ts";
-import {saveAttachmentCopy} from "./attachment-file-copy.ts";
+import {attachmentPdfPage,convertAttachmentImage,saveAttachmentCopy} from "./attachment-file-copy.ts";
 import {supportsTerminalQuickPrompt} from "../shared/terminal-quick-commands.ts";
 import { readFile } from "node:fs/promises";
 import { randomUUID, createHash } from "node:crypto";
@@ -155,7 +155,10 @@ let agentSession: AgentSessionAdapter | undefined;
 let agentSessions: AgentSessions | undefined;
 let stopAttachmentSweeps: (()=>Promise<void>) | undefined;
 const sessionViews=new SessionViews();
-let engineCatalog:EngineCatalog|undefined;
+let sharedCatalog:EngineCatalog|undefined;
+function desktopEngineCatalog(){
+  return sharedCatalog??=new EngineCatalog({directory:path.join(app.getPath("userData"),"agent-sessions","catalog"),runtimeDirectory:path.dirname(mcpBinary())});
+}
 let externalJournal:ExternalExecutionJournal|undefined;
 let localState: any;
 const agentAttention = new AgentAttention();
@@ -217,8 +220,8 @@ function refreshBotAccess() {
   void pollBotAccess();
 }
 
-async function activityRows(retained: readonly string[] = []) {
-  const sessions = (await activityInbox.list(retained)).filter(row =>
+async function activityRows(retained: readonly string[] = [], includeRead=false) {
+  const sessions = (await activityInbox.list(retained,includeRead)).filter(row =>
     !row.target.work_ref || registeredActivityWork(row.target.work_ref));
   if (localState?.preferences?.agent_session?.bots_enabled === false) return sessions;
   readingActivityItems ??= readActivityItems((domain, input) => runtimeSettings().request(domain, input), registeredActivityWork)
@@ -836,6 +839,7 @@ function shellHandler(name: string, fn: (...args: any[]) => unknown) {
 let executionSettings:ExecutionSettings|undefined;
 function runtimeSettings(){
   return executionSettings??=new ExecutionSettings({
+    catalog:desktopEngineCatalog(),
     profile:app.getPath("userData"),runtimeDirectory:path.dirname(mcpBinary()),desktopDist:dist,cliBinary:coreCliBinary(),
     request:async(method,input)=>{
       if(method==="local_settings/host"&&input.method==="bot_access") {
@@ -848,7 +852,11 @@ function runtimeSettings(){
         return settingsServer.botResources(input.input as Record<string,unknown>);
       return settingsServer.request(method,input);
     },
-    inspectConnection:()=>agentSettings("hetu.local_settings.inspect_connection",{agent_client:"codex"},"codex"),
+    inspectConnection:async()=>{
+      const state=await settings.get();
+      const inspection=await agentSettings("hetu.local_settings.inspect_connection",{agent_client:"codex"},"codex");
+      return {...inspection,associated_client:workAssociation(state,work).client,installable:state.installable_clients.includes("codex")};
+    },
     works:()=>library.rows(),projects:()=>library.skillProjects(),open:url=>shell.openExternal(url),
     openSkillFolder:async directory=>{
       if(await shell.openPath(directory))throw Error("无法打开原技能目录。");
@@ -1223,7 +1231,7 @@ app
         if (!Array.isArray(retained) || retained.length > 256 ||
             retained.some((id: unknown) => typeof id !== "string" || !/^[a-f0-9]{64}$/.test(id)))
           throw Error("活动收件箱位置无效。");
-        return activityRows(retained);
+        return activityRows(retained,input.include_read===true);
       }
       if (method === "activity_mark") {
         const itemIds: unknown = input.item_ids ?? [];
@@ -1282,7 +1290,7 @@ app
       const check = () => { if (selectedEpoch !== epoch || selected && (!work || !sameWork(work, selected))) throw new Error("作品已切换，请重新读取Codex会话。"); };
       const agentSessions = await ensureAgentSessions();
       const defaultSurface = localState?.preferences?.agent_session?.default_surface ?? "tui";
-      engineCatalog??=new EngineCatalog({directory:path.join(app.getPath("userData"),"agent-sessions","catalog"),runtimeDirectory:path.dirname(mcpBinary())});
+      const engineCatalog=desktopEngineCatalog();
       if(method==="catalog")return discoverEngines(path.dirname(mcpBinary()));
       if(method==="model_options")return engineCatalog.models(input.client);
       if(method==="runtime_pending")return (externalJournal??=new ExternalExecutionJournal(app.getPath("userData"))).read(selected);
@@ -1394,7 +1402,7 @@ app
             command => {
               const surface = input.quick_surface ?? "gui";
               if (surface === "tui" && !supportsTerminalQuickPrompt(command.client)) throw Error("此引擎尚未接入终端快捷启动。");
-              return engineCatalog!.validate({client:command.client, surface, title:command.label});
+              return engineCatalog.validate({client:command.client, surface, title:command.label});
             }, launch => selected ? ensureConnection(machineClient(launch.client)) : Promise.resolve());
           check();
           if (snapshot.session_id) {
@@ -1458,13 +1466,14 @@ app
       }
       if (method === "rename") return session.rename(input.title);
       const checkSession=(checkGeneration=true)=>{check();if(queuedSend)sessionViews.assertQueuedSend(input,selected,selectedEpoch);else if(boundView)sessionViews.assert(input,selected,selectedEpoch);else if(!agentSessions.isSelected(session,selected))throw new Error("会话已经切换，旧输入未发送。");if(checkGeneration&&input.generation!==undefined&&input.generation!==session.snapshot(false).generation)throw new Error("终端已重新连接，请重新准备输入。");};
-      checkSession(method !== "respond" || !(isDesktopCodex(session)));
-      if(method==="queue_send"||method==="restore_queued_send"||method==="discard_queued_send"){
+      const portableRewind=method==="external"&&input.external_method==="portable_rewind"&&session instanceof ExternalAgentSession;
+      checkSession(!portableRewind&&(method !== "respond" || !(isDesktopCodex(session))));
+      if(method==="queue_send"||method==="restore_queued_send"||method==="discard_queued_send"||method==="edit_queued_send"||method==="move_queued_send"){
         if(!boundView||!(isDesktopCodex(session)||session instanceof ExternalAgentSession))
           throw Error("请从原聊天处理待发消息。");
-        const action=method==="queue_send"?"enqueue":method==="restore_queued_send"?"restore":"discard";
+        const action=method==="queue_send"?"enqueue":method==="restore_queued_send"?"restore":method==="edit_queued_send"?"edit":method==="move_queued_send"?"move":"discard";
         if(action==="enqueue")sessionViews.prepareQueuedSend(input,selected,selectedEpoch);
-        return session.chatQueue({id:input.attempt_id,action,draft_version:input.draft_version},checkSession);
+        return session.chatQueue({id:input.attempt_id,action,draft_version:input.draft_version,text:input.text,original:input.original,order:input.order,target:input.target},checkSession);
       }
       if (isCrewRequest(method)) {
         const workerInbox = ["crew_messages", "crew_acknowledge"].includes(method) &&
@@ -1610,6 +1619,10 @@ app
       }
       if(method==="external"){
         if(!(session instanceof ExternalAgentSession))throw Error("当前引擎没有此结构化交互入口。");
+        if(input.external_method==="portable_rewind"){
+          const snapshot=await session.portableRewind({...input.external_input,generation:input.generation},()=>checkSession(false));
+          checkSession(false);return {snapshot};
+        }
         if(input.external_method==="open_url"){
           const request=session.snapshot().external?.elicitations?.find(value=>value.id===input.external_input?.request_id);
           if(!request||request.mode!=="url")throw Error("原网页验证请求已结束。");
@@ -1645,7 +1658,7 @@ app
           if(!queuedSend&&input.queued_thread===undefined)return;
           const current=session.snapshot(false);
           if((!boundView&&!queuedSend)||typeof input.queued_thread!=="string"||current.surface!=="gui"||current.thread_id!==input.queued_thread||
-             queuedSend&&(!queued||current.queued_drafts?.[0]?.id!==input.attempt_id||
+             queuedSend&&(!queued||current.queued_drafts?.[0]?.id!==input.attempt_id||current.queued_drafts?.[0]?.text!==queued.text||
                queued.thread_id&&queued.thread_id!==current.thread_id||current.generation!==input.generation)||
              selected&&!registeredActivityWork(selected))
             throw Error("首条消息的原会话或草稿已变化，草稿已保留。");
@@ -1913,6 +1926,8 @@ app
     });
     shellHandler("desktop:copy", copyText);
     shellHandler("desktop:copy-attachment-text", copyAttachmentText);
+    if(process.platform==="darwin")shellHandler("desktop:convert-attachment-image",convertAttachmentImage);
+    if(process.platform==="darwin")shellHandler("desktop:attachment-pdf-page",attachmentPdfPage);
     shellHandler("desktop:save-attachment-copy", (attachment: unknown, bytes: unknown) => saveAttachmentCopy(attachment, bytes, async name => {
       const choice = await dialog.showSaveDialog(window, {title: "保存附件副本", defaultPath: name});
       return choice.canceled ? undefined : choice.filePath;
@@ -2180,9 +2195,21 @@ app
       },
     );
     await window.loadURL(appUrl);
+    let lastBotStates:string|undefined;
+    window.webContents.on("did-finish-load",()=>{lastBotStates=undefined;});
     stopBotAttention = watchBotAttention(
       () => settingsServer.request("local_settings/host", { method: "bot_attention", input: {} }),
       deliverAgentAttention,
+      Date.now,
+      rows=>{
+        if(!window||window.isDestroyed()||requestsClosed)return;
+        const activity=localState?.preferences?.agent_session?.bots_enabled===false?[]:
+          rows.filter(row=>row.work_ref?work&&sameWork(row.work_ref,work):!work);
+        const signature=JSON.stringify(activity);
+        if(signature===lastBotStates)return;
+        window.webContents.send("desktop:agent-session",{type:"bots/session-states",activity});
+        lastBotStates=signature;
+      },
     );
     botAccessTimer=setInterval(()=>void pollBotAccess(),5*60_000);
     botAccessTimer.unref();

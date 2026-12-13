@@ -3,6 +3,7 @@ import { realpathSync } from "node:fs";
 import { setTimeout as delay } from "node:timers/promises";
 import { claudeCrewDigest, claudeCrewNotice, ClaudeCrewReceipts, type ClaudeCrewContinuation } from "./claude-crew-receipts.ts";
 import type { CodexTerminal } from "./codex-terminal.ts";
+import type { CrewNote } from "../../shared/crew.ts";
 import type { PtyHookRuntime, PtyLaunch } from "./pty-host-protocol.ts";
 
 const shellArg = (s: string) => "'" + s.replace(/'/g, "'\\''") + "'";
@@ -12,8 +13,9 @@ export function claudeCrewLaunch(launch: PtyLaunch, receipts: ClaudeCrewReceipts
   const hookArgs = [runtime.node, runtime.script, "--claude-crew-hook", directory, JSON.stringify(spec)];
   if (resume) hookArgs.push(resume);
   const command = hookArgs.map(shellArg).join(" ");
-  const events = resume ? ["SessionStart"] : ["SessionStart", "UserPromptSubmit", "Stop", "SessionEnd"];
+  const events = resume ? ["SessionStart"] : ["SessionStart", "UserPromptSubmit", "Stop", "SessionEnd", "PermissionRequest", "Elicitation"];
   const hooks = Object.fromEntries(events.map(event => [event, [{ hooks: [{ type: "command", command }] }]]));
+  if(!resume)Object.assign(hooks,{PreToolUse:[{matcher:"AskUserQuestion",hooks:[{type:"command",command}]}]});
   return { ...launch, args: [...launch.args, resume ? "--resume" : "--session-id", spec.runtime,
     "--settings", JSON.stringify({ hooks })] };
 }
@@ -27,7 +29,9 @@ export class ClaudeCrewPty {
   readonly receipts: ClaudeCrewReceipts;
   private readonly launch: PtyLaunch;
   private readonly terminal: CodexTerminal;
-  constructor(receipts: ClaudeCrewReceipts, launch: PtyLaunch, terminal: CodexTerminal) {
+  private readonly foreground:typeof ownsClaudeForeground;
+  constructor(receipts: ClaudeCrewReceipts, launch: PtyLaunch, terminal: CodexTerminal, foreground=ownsClaudeForeground) {
+    this.foreground=foreground;
     this.receipts = receipts;
     this.launch = launch;
     this.terminal = terminal;
@@ -128,6 +132,23 @@ export class ClaudeCrewPty {
     throw Object.assign(Error("原 Claude 终端已有新活动或草稿，已保留会话。"), { notSent: true });
   }
 
+  async interruptForNote(active:ClaudeCrewReceipts,note:CrewNote,guard:()=>Promise<boolean>){
+    const turn=note.interrupt_turn_id;
+    if(this.#staging||note.interrupt!==true||!turn)return;
+    const valid=async()=>{
+      if(!await guard()||(await this.receipts.active()).spec.dispatch_id!==active.spec.dispatch_id||
+        (await active.read("submit"))?.prompt_id!==turn||await active.read("released")||await this.receipts.read("end")||
+        await active.read("interaction")||await active.read("stop"))return false;
+      const age=Date.now()-Date.parse(note.at);
+      return age>=0&&age<10000&&this.#ownsLastInput(active.spec.dispatch_id)&&this.terminal.claudeInterruptReady()&&this.#foreground();
+    };
+    this.#staging=true;
+    try{
+      if(!await active.read("interrupt")&&await valid()&&await active.record("interrupt",{prompt_id:turn})&&await valid())
+        this.terminal.write("\x1b");
+    }finally{this.#staging=false;}
+  }
+
   async notify(active: ClaudeCrewReceipts, id: string, current: () => void, guard: () => Promise<boolean>) {
     if (this.#staging) return false;
     this.#staging = true;
@@ -189,7 +210,7 @@ export class ClaudeCrewPty {
   }
 
   #foreground(): boolean {
-    return ownsClaudeForeground(this.terminal.pid, this.launch.binary);
+    return this.foreground(this.terminal.pid, this.launch.binary);
   }
 }
 

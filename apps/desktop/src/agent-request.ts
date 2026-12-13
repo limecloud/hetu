@@ -1,4 +1,9 @@
 import type {AgentRequest} from "./agent-session-contract.ts";
+import {validateAttachments,type SessionAttachment} from "./shared/session-attachments.ts";
+
+export function acceptsQuestionFiles(question:{isSecret?:boolean;options?:unknown[];isOther?:boolean}){
+ return !question.isSecret&&(!question.options?.length||question.isOther===true);
+}
 
 export function requestKind(request:AgentRequest){
  if(request.method.endsWith("requestUserInput"))return "questions";
@@ -47,7 +52,7 @@ function primitive(schema:any,value:any){
  if(schema.type==="array")return Array.isArray(value)&&new Set(value).size===value.length&&value.length>=(schema.minItems??0)&&value.length<=(schema.maxItems??1000)&&value.every(item=>typeof item==="string"&&options.some(option=>option.value===item));
  return false;
 }
-export function validateServerAnswer(request:AgentRequest,result:unknown){
+export function validateServerAnswer(request:AgentRequest,result:unknown,allowFiles=false){
  const value=result as any,params=request.params as any;
  if(!object(value)||JSON.stringify(value).length>512000)throw new Error("答复格式无效或超过预算。");
  const kind=requestKind(request);
@@ -60,7 +65,19 @@ export function validateServerAnswer(request:AgentRequest,result:unknown){
   const questions=params.questions??[];
   if(Object.keys(value.answers).length===0)return;
   if(Object.keys(value.answers).length!==questions.length||Object.keys(value.answers).some(id=>!questions.some((q:any)=>q.id===id)))throw new Error("问题身份已经变化，请重新核对。");
-  for(const question of questions){const answer=value.answers[question.id];if(!object(answer)||Object.keys(answer).some(key=>key!=="answers")||!Array.isArray(answer.answers)||answer.answers.length!==1||typeof answer.answers[0]!=="string"||!answer.answers[0].trim()||answer.answers[0].length>64000)throw new Error("请回答全部问题。");if(question.options?.length&&!question.isOther&&!question.options.some((option:any)=>option.label===answer.answers[0]))throw new Error("答复不属于当前问题的选项。");}
+  const files:SessionAttachment[]=[];
+  for(const question of questions){
+   const answer=value.answers[question.id];
+   if(!object(answer)||Object.keys(answer).some(key=>key!=="answers"&&key!=="attachments")||!Array.isArray(answer.answers)||answer.answers.length!==1||typeof answer.answers[0]!=="string"||answer.answers[0].length>64000)throw Error("请回答全部问题。");
+   if(Object.hasOwn(answer,"attachments")){
+    if(!allowFiles||!acceptsQuestionFiles(question))throw Error("当前问题不接受附件。");
+    const refs=validateAttachments(answer.attachments);
+    if(!refs.length)throw Error("附件固定引用为空。");
+    files.push(...refs);
+   }else if(!answer.answers[0].trim())throw Error("请回答全部问题。");
+   if(question.options?.length&&!question.isOther&&!question.options.some((option:any)=>option.label===answer.answers[0]))throw Error("答复不属于当前问题的选项。");
+  }
+  if(files.length)return validateAttachments(files);
  }else if(kind==="permissions"){
   if(Object.keys(value).some(key=>!["permissions","scope"].includes(key))||!object(value.permissions)||!["turn","session"].includes(value.scope))throw new Error("权限答复无效。");
   for(const [key,permission]of Object.entries(value.permissions))if(!Object.hasOwn(params.permissions??{},key)||!equalJson(permission,params.permissions[key]))throw new Error("不能扩大本次请求的权限范围。");

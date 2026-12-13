@@ -53,8 +53,7 @@ test("引擎选择朗读当前值，图标标签、候选导航与Escape焦点�
   await expect(engines.getByRole("tab",{name:"Codex",exact:true})).toHaveAttribute("aria-selected","true");await expect(engines.getByRole("tab",{name:"Gemini CLI",exact:true})).toHaveAttribute("data-available","false");
   await search.fill("测试模型");await search.press("Home");await expect(search).toBeFocused();expect(await search.evaluate(element=>(element as HTMLInputElement).selectionStart)).toBe(0);
   await search.press("End");await expect(search).toBeFocused();await search.press("ArrowDown");
-  const defaultModel=picker.getByRole("option",{name:"使用已配置的默认模型",exact:true});await expect(defaultModel).toBeFocused();
-  await defaultModel.press("ArrowDown");const first=picker.getByRole("option",{name:"测试模型1",exact:true});await expect(first).toBeFocused();await first.press("Enter");await expect(first).toHaveAttribute("aria-selected","true");
+  const first=picker.getByRole("option",{name:"测试模型1",exact:true});await expect(first).toBeFocused();await first.press("Enter");await expect(first).toHaveAttribute("aria-selected","true");
   await first.press("Escape");await expect(picker).toHaveCount(0);await expect(trigger).toBeFocused();await expect(trigger).toHaveAccessibleName(/引擎.*测试模型1.*High/);
   if(reader){await reader.read(["引擎","测试模型1","High"]);await reader.restore();}
   await page.screenshot({path:info.outputPath("selected-engine-value.png")});

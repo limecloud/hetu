@@ -1,3 +1,5 @@
+import { clipSessionText } from "../../shared/external-message.ts";
+
 /** 会话过程投影不展示机器授权材料；MCP文本块内的JSON同样处理。 */
 function publicValue(value:unknown):unknown{
  if(Array.isArray(value))return value.map(publicValue);
@@ -9,5 +11,5 @@ function publicValue(value:unknown):unknown{
 }
 export function toolOutput(value:unknown){
  const projected=publicValue(value??"");
- return (typeof projected==="string"?projected:JSON.stringify(projected)).slice(0,128_000);
+ return clipSessionText(typeof projected==="string"?projected:JSON.stringify(projected),128_000);
 }

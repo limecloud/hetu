@@ -2,7 +2,23 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {unified} from "unified";
 import remarkParse from "remark-parse";
+import {remarkChatMath} from "../src/renderer/chat-math.ts";
 import {agentMarkdownPlugins,remarkAgentLineBreaks} from "../src/renderer/agent-markdown.ts";
+
+test("聊天公式区分金额、数值起始的 TeX、引用、代码与跨行公式",()=>{
+ const processor=unified().use(remarkParse).use(agentMarkdownPlugins!).use(remarkChatMath);
+ const formulas=(source:string)=>{
+  const tree=processor.runSync(processor.parse(source)) as any;
+  return tree.children.flatMap((p:any)=>p.children??[]).filter((n:any)=>n.data?.hName==="span").map((n:any)=>n.value);
+ };
+ assert.deepEqual(formulas(String.raw`$5 for x_1 and ($y$) $4.3 \times 10^{-8}$`),["$y$",String.raw`$4.3 \times 10^{-8}$`]);
+ assert.deepEqual(formulas("$5 and $10\n$HOME and $PATH\n`$x$` \\[1, 2\\] $未结束"),[]);
+ assert.deepEqual(formulas("$$\nx\n$$"),["$$\nx\n$$"]);
+ assert.deepEqual(formulas("\\(".repeat(5000)+"x\\)"),["\\(x\\)"]);
+ assert.deepEqual(formulas(String.raw`$5 \text{a {b {c}} mol}$ $5 mol x^2$`),[String.raw`$5 \text{a {b {c}} mol}$`]);
+ assert.deepEqual(formulas("$$\nx^2\n$$\n\\(a_b\\) \\[x+y\\]"),["$$\nx^2\n$$","\\(a_b\\)","\\[x+y\\]"]);
+ assert.deepEqual(formulas("```tex\n$a$\n```\n\\$a$"),[]);
+});
 
 test("Agent文稿保留单换行、范围文字及代码，只将双波浪显示为删除线",()=>{
  const source="第1~2章，参考3~4项\r\n下一行\n*强调\n继续*\n\n~~撤回~~\n\n`1~2\n代码`\n\n```text\n原代码\n保持\n```";

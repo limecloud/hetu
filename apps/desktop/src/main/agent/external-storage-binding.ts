@@ -10,6 +10,8 @@ const profileDirectories=new Map<string,[string,string[]]>([
  ["codebuddy",["CODEBUDDY_CONFIG_DIR",[".codebuddy"]]],["kimi",["KIMI_CODE_HOME",[".kimi-code"]]],["copilot",["COPILOT_HOME",[".copilot"]]],
  ["qwen-code",["QWEN_HOME",[".qwen"]]],["aug",["AUGMENT_CACHE_DIR",[".augment"]]],["cline",["CLINE_DIR",[".cline"]]],["kiro",["KIRO_HOME",[".kiro"]]],
  ["droid",["FACTORY_HOME_OVERRIDE",[]]],
+ ["qoder-cn",["QODERCN_CONFIG_DIR",[".qoder-cn"]]],
+ ["dsh",["DSH_HOME",[".dsh"]]],
 ]);
 const xdgProviders=new Set(["opencode","opencode2","kilo","mimo-code","devin"]);
 

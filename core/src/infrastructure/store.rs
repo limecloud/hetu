@@ -160,6 +160,13 @@ impl Store {
         )?;
         Ok(lease)
     }
+    pub(crate) fn group_delivery_lock(&self, delivery: &str) -> Result<Lock> {
+        crate::domain::checked_id(delivery, "delivery")?;
+        self.file_lock(
+            &format!(".hetu/{delivery}.lock"),
+            FlockOperation::NonBlockingLockExclusive,
+        )
+    }
     pub(crate) fn item_attachment_publication_lock(&self) -> Result<Lock> {
         self.file_lock(
             ".hetu/item-attachment-publication.lock",

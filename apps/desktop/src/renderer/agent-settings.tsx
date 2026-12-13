@@ -59,7 +59,7 @@ export function AgentEnginesSettings() {
   }
   useEffect(()=>{void refresh();return()=>{++sequence.current;};},[]);
   const available=engines.filter(engine=>engine.available), missing=engines.filter(engine=>!engine.available);
-  const rows=(items:AgentEngine[])=>items.map(engine=><div className="agent-settings-engine" key={engine.id} data-client={engine.id}><AgentProviderIcon client={engine.id} size={18}/><span>{engine.name}</span><span className="agent-settings-surfaces">{engine.chat&&<span>聊天</span>}<span>终端</span></span><span className="agent-settings-detection">{engine.available?"已安装":"未检测到"}</span></div>);
+  const rows=(items:AgentEngine[])=>items.map(engine=><div className="agent-settings-engine" key={engine.id} data-client={engine.id}><AgentProviderIcon client={engine.id} size={18}/><span>{engine.name}</span><span className="agent-settings-surfaces">{engine.chat&&<span>聊天</span>}{engine.terminal!==false&&<span>终端</span>}</span><span className="agent-settings-detection">{engine.available?"已安装":"未检测到"}</span></div>);
   return <div className="agent-engines-settings" aria-busy={loading}>
     <SettingsGroup title="已安装" action={<button type="button" disabled={loading} onClick={()=>void refresh()}><Icon name="refresh" size={12}/>刷新</button>}>
       {loading&&!engines.length?<p role="status" className="settings-note">正在检测本机智能体…</p>:error?<p role="alert" className="settings-note">{error}</p>:available.length?rows(available):<p className="settings-note">未检测到已安装的智能体</p>}

@@ -4036,7 +4036,7 @@ async fn stable_local_settings_need_exact_author_decision_and_survive_mcp_restar
         2
     );
     assert_eq!(categories["data"]["view"]["next_offset"], 2);
-    let input = json!({"kind":"preferences","patch":{"font_size":23,"appearance":"dark"},"summary":"设置阅读偏好","operation_key":"prepare"});
+    let input = json!({"kind":"preferences","patch":{"font_size":23,"appearance":"dark","agent_session":{"composer_markdown":false}},"summary":"设置阅读和输入偏好","operation_key":"prepare"});
     let created = client
         .tool("hetu_local_settings_prepare", input.clone())
         .await;
@@ -4076,10 +4076,9 @@ async fn stable_local_settings_need_exact_author_decision_and_survive_mcp_restar
         client.tool("hetu_local_settings_execute", execute).await,
         executed
     );
-    assert_eq!(
-        client.tool("hetu_local_settings_get", json!({})).await["data"]["preferences"]["font_size"],
-        23
-    );
+    let stored = client.tool("hetu_local_settings_get", json!({})).await;
+    assert_eq!(stored["data"]["preferences"]["font_size"], 23);
+    assert_eq!(stored["data"]["preferences"]["agent_session"]["composer_markdown"], false);
     assert_eq!(
         client
             .tool(

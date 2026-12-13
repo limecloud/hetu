@@ -4,6 +4,7 @@ import type {WorkRef} from "@hetu/plugin-sdk";
 import type {AgentEngine,SessionSnapshot} from "../agent-session-contract.ts";
 import {desktop} from "./bridge.ts";
 import {AgentChat} from "./agent-chat.tsx";
+import {ExternalApprovalActions} from "./external-approval-actions.tsx";
 import {useAgentSessionHistory} from "./agent-session-history.tsx";
 import {AgentProviderIcon} from "./agent-provider-icons.tsx";
 import {engineTitle} from "./agent-launch-picker.tsx";
@@ -30,6 +31,7 @@ import {skillsInText,type AgentSkillRef} from "../shared/agent-skills.ts";
 import type {SessionAttachment} from "../shared/session-attachments.ts";
 import { terminalAcceptsQuote } from "../shared/terminal-replay.ts";
 import {useBotHomeTabs} from "./bot-home-tabs.tsx";
+import {BotFileNavigation} from "./terminal-file-preview.tsx";
 import type { TerminalContinuation } from "./terminal-renderer.ts";
 import {quickCommandsForWork, terminalQuickCommands, type AgentQuickPrompt} from "../shared/terminal-quick-commands.ts";
 
@@ -154,7 +156,15 @@ export function BotChatPane({pane,scope,selected,sessions,homeId,ensureHome,init
       throw error;
     }
   });
-  const showRequest=(item:any)=>{if(session)void view.request({method:"session_interaction",session_id:session.session_id,request_id:String(item.id)}).then(value=>setInteraction(value.request)).catch(error=>notify(error.message));};
+  const requestSequence=useRef(0);
+  const showRequest=(item:any)=>{
+    if(!session)return;
+    const sequence=++requestSequence.current;
+    void view.request({method:"session_interaction",session_id:session.session_id,request_id:String(item.id)}).then(value=>{
+      const current=currentSession.current;
+      if(sequence===requestSequence.current&&current?.session_id===session.session_id&&current?.generation===session.generation)setInteraction(value.request);
+    }).catch(error=>notify(error.message));
+  };
   async function sendQuickPrompt(id: string, prompt: string) {
     const version = draft.current.version;
     if (draft.current.id !== id || draft.current.dirty || draft.current.text !== prompt)
@@ -281,20 +291,22 @@ export function BotChatPane({pane,scope,selected,sessions,homeId,ensureHome,init
     };
     // 事项回复由原无窗口宿主执行；空闲聊天也须接收活动，随后沿原状态轮询。
     const release=desktop.onAgentSession(event=>{if(event.type==="bots/activity"&&event.bot_id===selected.bot_ref.bot_id&&event.kind==="items")void refresh();});
-    if(becameVisible)void refresh();
+    if(becameVisible&&(session.read_error||session.state!=="running"&&session.thread_goal?.status!=="active"))void refresh();
     return()=>{active=false;release();};
   },[selected.bot_ref.bot_id,session?.session_id,session?.surface,workspaceVisible,pane.visible]);
   const observingWorkers=workspaceVisible&&pane.visible&&!!session?.workers?.some((worker:CodexWorker)=>worker.waiting||worker.state==="pendingInit"||worker.state==="running");
   useEffect(()=>{
     const running=session?.state==="running"||session?.thread_goal?.status==="active",watchMcp=mcpVisible&&workspaceVisible&&pane.visible;
-    if(!session||session.surface!=="gui"||!running&&!watchMcp&&!observingWorkers||session.read_error)return;
+    if(!workspaceVisible||!pane.visible||!session||session.surface!=="gui"||!running&&!watchMcp&&!observingWorkers||session.read_error)return;
     const id=session.session_id,started=Date.now();let active=true,timer:ReturnType<typeof setTimeout>,delay=2000;
     // 无窗口宿主不推送通知；面板可见时仅读会话投影，MCP目录仍按修订变化读取。
-    const poll=async()=>{try{const value=await view.request({method:"session_read",session_id:id,format:"conversation",limit:12000});if(!active)return;setSession((current:any)=>current?.session_id===id?value:current);
+    const poll=async()=>{try{const value=await view.request({method:"session_read",session_id:id,format:"conversation",limit:12000});if(!active)return;
+      if(value.bot_ref?.bot_id!==selected.bot_ref.bot_id||value.session_id!==id||value.generation<session.generation)throw Error("聊天身份或输入代次已变化。");
+      setSession((current:any)=>current?.session_id===id&&(current.generation??0)<=value.generation?value:current);
       if(value.capabilities?.attachment_images_only&&Number.isSafeInteger(value.draft_version)&&value.draft_version>(session.draft_version??0)&&draft.current.id===id&&!draft.current.dirty)await readSession(id);
       if(value.state!==session.state||value.thread_goal?.status!==session.thread_goal?.status)await onSessionsChanged();}catch{if(active)setSession((current:any)=>current?.session_id===id?{...current,read_error:true}:current);return;}if(active&&(running||observingWorkers||Date.now()-started<300000)){timer=setTimeout(()=>void poll(),running?500:delay);delay=Math.min(15000,delay*1.5);}};
     void poll();return()=>{active=false;clearTimeout(timer);};
-  },[session?.session_id,session?.surface,session?.state,session?.thread_goal?.status,session?.read_error,mcpVisible,observingWorkers,workspaceVisible,pane.visible]);
+  },[selected.bot_ref.bot_id,session?.session_id,session?.generation,session?.surface,session?.state,session?.thread_goal?.status,session?.read_error,mcpVisible,observingWorkers,workspaceVisible,pane.visible]);
   const updateTerminalStatus: React.ComponentProps<typeof BotTerminal>["onStatus"] = ({session_id,generation}, next)=>{
     setSession((current:any)=> current?.session_id===session_id && current.generation===generation &&
       (current.state!==next.state || current.terminal_connected!==next.terminal_connected ||
@@ -313,9 +325,11 @@ export function BotChatPane({pane,scope,selected,sessions,homeId,ensureHome,init
   const readResults=(current:SessionSnapshot)=>desktop.agentSession("runtime_results",{domain:"bots",session_id:current.session_id,generation:current.generation,bot_ref:session.bot_ref,...(work?{work_ref:work}:{scope:"library"})});
   const pending=<>{session?.conversation?.complete===false&&<p className="agent-chat-progress" role="status">这里显示有界会话记录，完整文字可沿原会话读取。</p>}{requests.map((item:any)=><button className="bot-pending-request" key={item.id} onClick={()=>showRequest(item)}>{item.title??"查看待答请求"}<Icon name="chevron" size={12}/></button>)}<fieldset disabled={working||!canExecute} className="external-bot-interaction">
     {interaction?.questions&&<ExternalQuestionForm key={interaction.id} request={interaction} answer={answers=>sessionCall("session_answer",{request_id:interaction.id,answers})} error={notify}/>}
-    {interaction?.options&&<div className="external-elicitation-actions">{interaction.options.map((option:any)=><button key={option.id} onClick={()=>void sessionCall("session_approve",{approval_id:interaction.id,option_id:option.id}).catch(error=>notify(error.message))}>{option.label}</button>)}</div>}
+    {interaction?.options&&<ExternalApprovalActions key={JSON.stringify([session.session_id,session.generation,interaction.id])} client={session.client} busy={working} options={interaction.options} answer={input=>void sessionCall("session_approve",{approval_id:interaction.id,...input}).catch(error=>notify(error.message))}/>}
     {interaction?.mode&&<ExternalElicitationForm request={interaction} respond={response=>sessionCall("session_respond",{request_id:interaction.id,request_revision:interaction.revision,response})} open={()=>desktop.agentSession("open_link",{url:interaction.url})} error={notify}/>}
-    {interaction?.method&&<CodexRequest request={interaction} busy={working} notify={notify} onAnswer={response=>void sessionCall("session_respond",{request_id:String(interaction.id),request_revision:0,response}).catch(error=>notify(error.message))}/>}
+    {interaction?.method&&session&&<CodexRequest key={JSON.stringify([session.session_id,session.generation,interaction.id])} request={interaction} busy={working||!canExecute} notify={notify}
+      attachmentClient={session.client==="codex"?input=>{const {method,...fields}=input;return view.request({method:"session_attachment_"+method,session_id:session.session_id,generation:session.generation,...fields});}:undefined}
+      onAnswer={response=>void sessionCall("session_respond",{request_id:String(interaction.id),request_revision:0,response}).catch(error=>notify(error.message))}/>}
   </fieldset></>;
   const moveItems=(item:ExecutionSessionItem):ContextMenuItem[]=>[
     {id:"rename",label:"重命名",disabled:working||item.session_id===homeId,action:()=>rename(item)},
@@ -336,7 +350,11 @@ export function BotChatPane({pane,scope,selected,sessions,homeId,ensureHome,init
   </div></details>;
   const activity = useActivityInbox();
   const panelId="bot-chat-panel-"+pane.id;
-  return <section ref={host} className="bot-main" aria-label="Bot 会话" data-surface={session?.surface??"gui"} data-session-id={visible} data-pane-active={pane.active}>
+  return <BotFileNavigation.Provider value={async target=>{
+    if(working||!pane.visible||!workspaceVisible) return;
+    await flush("input");
+    await homeFiles.open(target.path,target);
+  }}><section ref={host} className="bot-main" aria-label="Bot 会话" data-surface={session?.surface??"gui"} data-session-id={visible} data-pane-active={pane.active}>
     <header className="bot-chat-header">
       {!navigationVisible&&<IconButton icon="sidebar" label="展开左侧栏" onClick={()=>onNavigation(true)}/>}
       <ExecutionTabs preview={homeFiles.navigation} view={tabView} onClosePane={pane.split?pane.onClose:undefined} tabOrder={preferences.agent_session?.ctrl_tab_order} notify={notify} identity={<span className="bot-avatar">{Array.from(String(selected.bot.config.name))[0]}</span>} label="Bot 聊天" panelId={panelId} items={tabView.ids.flatMap(id=>{const row=sessions.find(row=>row.session_id===id);return row?[row]:[];})} activeId={homeFiles.active?undefined:visible} disabled={working||pane.moving} onSelect={id=>pane.select(id)} onClose={id=>void tabView.close(id).catch(error=>notify(error.message))} onNew={()=>onNew("home")} newControl={<>{newMenu}{(quickPrompts.length>0||shellCommands.length>0)&&<IconButton icon="zap" label={quickCommandLabel} onClick={openQuickCommands}/>}</>} owner={pane.id} dragScope={scope} onDrop={pane.onDrop} onRename={rename} menuItems={item=>({leading:moveItems(item)})} renaming={renaming?{...renaming,onChange:text=>setRenaming({...renaming,text,error:undefined,operation_key:crypto.randomUUID()}),onSave:blur=>void saveName(blur),onCancel:()=>{setRenaming(undefined);focus();}}:undefined}/>
@@ -370,7 +388,7 @@ export function BotChatPane({pane,scope,selected,sessions,homeId,ensureHome,init
               focus();
             }}
             clear={async()=>{await sessionCall("session_draft",{expected_draft_version:session.draft_version,data:""});}}/>}
-        {session.surface==="tui"?<><BotTerminal visible={workspaceVisible&&pane.visible&&!tabView.closed&&!homeFiles.active} paneActive={pane.active} chatDraftTargets={pane.chatDraftTargets} onQuickPrompt={quickPrompts.length?onQuickPrompt:undefined} quickPromptClient={quickPromptEngine} onContinue={canExecute&&!working&&engines.some(engine=>engine.available&&(engine.chat||terminalAcceptsQuote(engine.id)))?onContinue:undefined} paneActions={[
+        {session.surface==="tui"?<><BotTerminal canObserve={view.canObserve} visible={workspaceVisible&&pane.visible&&!tabView.closed&&!homeFiles.active} paneActive={pane.active} chatDraftTargets={pane.chatDraftTargets} onQuickPrompt={quickPrompts.length?onQuickPrompt:undefined} quickPromptClient={quickPromptEngine} onContinue={canExecute&&!working&&engines.some(engine=>engine.available&&(engine.chat||terminalAcceptsQuote(engine.id)))?onContinue:undefined} paneActions={[
           ...executionPaneMenu(pane,working), {id:"session-identity-separator",separator:true},
           ...executionIdentityMenu(pane.id,session,notify),
         ]} key={session.session_id+":"+session.generation} session={session} request={view.request} preferences={preferences} notify={notify} enabled={!!canExecute&&!working&&["ready","running"].includes(session.state)} registerFlush={value=>{terminalFlush.current=value;}} toolbarTarget={terminalTools} onStatus={updateTerminalStatus}/><footer className="agent-session-location"><span><Icon name="terminal" size={12}/>本地{navigator.platform.includes("Mac")?" Mac":"电脑"}</span><TerminalLocation cwd={observedTerminal?.cwd} fallback={persona.name}/><TerminalStatus className="bot-connection-state" observation={showTerminalObservation?observedTerminal:undefined} fallback={terminalStatus}/></footer></>:!tabView.closed&&<AgentChat quickCommandItems={quickCommandItems} key={session.session_id} snapshot={chat} persona={{name:persona.name,subtitle:persona.purpose,icon:<span className="bot-avatar">{Array.from(String(persona.name))[0]}</span>}} history={history.trigger} onMcpVisible={setMcpVisible} paneActive={pane.active} inputVisible={workspaceVisible&&pane.visible&&!homeFiles.active} preferences={preferences} draft={message} skillRefs={draftSkills} attachmentRefs={draftAttachments} attachmentClient={session.client==="codex"||session.capabilities?.attachments||chat.messages.some(message=>message.attachments?.length)||draftAttachments.length?input=>{const {method,...fields}=input;return view.request({method:"session_attachment_"+method,session_id:session.session_id,generation:session.generation,...fields});}:undefined} onAttachments={attachments=>{draft.current={...draft.current,attachments,version:draft.current.version+1,dirty:true};setDraftAttachments(attachments);}} registerAttachmentFlush={flush=>{attachmentFlush.current=flush;}} interruptWorker={session.client==="codex"?interruptWorker:undefined} readBackgroundCommands={session.client==="codex"?input=>view.request({method:"session_background_commands",session_id:session.session_id,...input}):undefined} stopBackgroundCommand={session.client==="codex"?stopBackgroundCommand:undefined} readWorkerRequests={session.client==="codex"?input=>view.request({method:"session_worker_requests",session_id:session.session_id,...input}):undefined} respondWorker={session.client==="codex"?input=>sessionCall("session_worker_respond",input):undefined} readWorkerHistory={session.client==="codex"?input=>view.request({method:"session_worker_history",session_id:session.session_id,...input}):undefined} readSkills={session.client==="codex"&&session.thread_id?input=>view.request({method:"session_commands",session_id:session.session_id,generation:session.generation,...input}):undefined} busy={working||!canExecute||session.read_error} controls={pending} awaiting={requests.length>0} commands={session.external?.command_catalog} readAccountUsage={session.client==="codex"?()=>view.request({method:"session_account_usage",
@@ -391,5 +409,5 @@ export function BotChatPane({pane,scope,selected,sessions,homeId,ensureHome,init
       </div>
     </div>
     {history.dialog}
-  </section>;
+  </section></BotFileNavigation.Provider>;
 }

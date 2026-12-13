@@ -4,6 +4,17 @@ import {mkdtemp,readFile,stat,writeFile} from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import {ExecutionSettings} from "../src/main/execution-settings.ts";
+import {EngineCatalog} from "../src/main/agent/engines.ts";
+
+test("设置模型入口使用桌面新建会话的目录",async t=>{
+ const profile=await mkdtemp(path.join(os.tmpdir(),"hetu-settings-models-"));
+ const catalog=new EngineCatalog({directory:profile});
+ const models=[{id:"test",name:"test",efforts:[]}];
+ t.mock.method(catalog,"models",async(client:string)=>{assert.equal(client,"codex");return models;});
+ const settings=new ExecutionSettings({catalog,profile,runtimeDirectory:profile,desktopDist:profile,cliBinary:process.execPath,works:()=>[],open:async()=>{},confirm:async()=>false,inspectConnection:async()=>({}),request:async()=>({})});
+ t.after(()=>settings.close());
+ assert.equal(await settings.request("runtime_models",{client:"codex"}),models);
+});
 
 test("中文组合项目标签遵循Core字节预算，完整字符和固定来源身份保持",async()=>{
  for(const label of ["江岚在灯塔下寻找归途".repeat(10),"a".repeat(198)+"🌿", "🌿".repeat(60)]){

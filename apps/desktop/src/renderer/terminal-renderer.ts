@@ -9,8 +9,9 @@ const OMITTED_CONTEXT = "［已省略较早的终端输出］\n\n";
 export type ContinuationOption = { label: string; draft: string };
 export type NativeTerminalContinuation = { text: string; complete: boolean; thread_id: string; generation: number };
 export type TerminalContinuation = {
+  title?: string;
   options: ContinuationOption[];
-  source: { session_id: string; generation: number; thread_id?: string };
+  source: { session_id: string; generation: number; thread_id?: string; reply?:import("../shared/chat-continuation.ts").ReplyBoundary };
   assertCurrent(): void;
 };
 

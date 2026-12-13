@@ -8,11 +8,12 @@ export type BotRequest=(input:Record<string,unknown>,binding?:BotViewBinding,act
 /** 窗格只绑定原Bot机器会话，所有业务仍走Core固定角色与范围核验。 */
 export function useBotSessionView(id:string,work:WorkRef|undefined,request:BotRequest){
   const instance=useRef(crypto.randomUUID());
+  const binding=useRef(0);
   const live=useRef(true),current=useRef<BotViewBinding>(),latest=useRef(request);latest.current=request;
   const scope=work?{work_ref:work}:{scope:"library"};
   const release=async()=>{const fixed=current.current;current.current=undefined;if(fixed)await desktop.agentSession("runtime_view_release",{...scope,...fixed});};
   useEffect(()=>{live.current=true;return()=>{live.current=false;void release().catch(()=>{});};},[id]);
-  const bind=async(session_id:string)=>{
+  const bindSession=async(session_id:string)=>{
     if(!live.current)throw Error("Bot窗格已关闭，原聊天保留。");
     const previous=current.current;
     let result;
@@ -31,5 +32,10 @@ export function useBotSessionView(id:string,work:WorkRef|undefined,request:BotRe
     if(!live.current||!fixed||input.session_id!==fixed.session_id)throw Error("Bot窗格已切换或关闭，旧请求未发送。");
     return latest.current(input,fixed,()=>live.current&&current.current===fixed);
   };
-  return {bind,release,request:invoke};
+  const bind=async(session_id:string)=>{
+    binding.current++;
+    try{return await bindSession(session_id);}finally{binding.current--;}
+  };
+  const canObserve=(sessionId:string)=>live.current&&!binding.current&&current.current?.session_id===sessionId;
+  return {bind,release,request:invoke,canObserve};
 }

@@ -301,6 +301,29 @@ fn identity_overrides_relative_roots_and_missing_task_do_not_create_state() {
 }
 
 #[test]
+fn utf16_input_requires_a_bom_and_valid_bounded_text() {
+    let root = tempfile::tempdir().unwrap();
+    let file = root.path().join("input.json");
+    let inspect = |path: &str, bytes: &[u8], code| {
+        value(run(&["--client", "codex", "--collaboration-dir", root.path().to_str().unwrap(),
+            "call", "hetu.collaboration.inspect", "--input", path], bytes, None), code)
+    };
+    let expected = inspect("-", b"{}", 0);
+    for encode in [u16::to_le_bytes, u16::to_be_bytes] {
+        let bytes: Vec<_> = "\u{feff}{}".encode_utf16().flat_map(encode).collect();
+        std::fs::write(&file, &bytes).unwrap();
+        assert_eq!(inspect(file.to_str().unwrap(), b"", 0), expected);
+        assert_eq!(inspect("-", &bytes, 0), expected);
+        for bad in [&bytes[2..], &bytes[..5], &[0xff, 0xfe, 0, 0], &[0, 0, 0xfe, 0xff]] {
+            assert_eq!(inspect("-", bad, 2)["error"]["code"], "invalid_input");
+        }
+    }
+    let oversized = format!("\u{feff}{{\"text\":\"{}\"}}", "中".repeat(6 * 1024 * 1024));
+    let bytes: Vec<_> = oversized.encode_utf16().flat_map(u16::to_le_bytes).collect();
+    assert_eq!(inspect("-", &bytes, 2)["error"]["code"], "invalid_input");
+}
+
+#[test]
 fn stable_discovery_is_read_only_and_file_input_matches_stdin() {
     let root = tempfile::tempdir().unwrap();
     let directory = root.path().join("中文 空格接入");
@@ -557,7 +580,7 @@ fn local_settings_share_core_without_a_window_or_recursive_cli() {
             .unwrap();
         value(child.wait_with_output().unwrap(), code)
     };
-    let plan=run_local(&["--client","codex"],"hetu.local_settings.prepare",json!({"kind":"preferences","patch":{"font_size":21},"summary":"设置字号","operation_key":"prepare"}),0)["data"].clone();
+    let plan=run_local(&["--client","codex"],"hetu.local_settings.prepare",json!({"kind":"preferences","patch":{"font_size":21,"agent_session":{"composer_markdown":false}},"summary":"设置字号和输入样式","operation_key":"prepare"}),0)["data"].clone();
     let applied = run_local(
         &["--local", "--client", "codex"],
         "hetu.local_settings.execute",
@@ -565,15 +588,9 @@ fn local_settings_share_core_without_a_window_or_recursive_cli() {
         0,
     );
     assert_eq!(applied["data"]["result"]["font_size"], 21);
-    assert_eq!(
-        run_local(
-            &["--local", "--client", "codex"],
-            "hetu.local_settings.get",
-            json!({}),
-            0
-        )["data"]["preferences"]["font_size"],
-        21
-    );
+    let stored = run_local(&["--local", "--client", "codex"], "hetu.local_settings.get", json!({}), 0);
+    assert_eq!(stored["data"]["preferences"]["font_size"], 21);
+    assert_eq!(stored["data"]["preferences"]["agent_session"]["composer_markdown"], false);
     assert!(started.elapsed().as_secs() < 10);
 }
 

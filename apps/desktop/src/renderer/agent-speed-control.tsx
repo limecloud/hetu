@@ -30,7 +30,7 @@ export function AgentEffortSlider({model,value,disabled,onChange}:{
   const stops=orderEffortLevels(model.efforts);
   const levels=JSON.stringify(stops);
   const [drag,setDrag]=useState<Drag>(),[picked,setPicked]=useState<{from?:string;value:string}>();
-  const selected=disabled&&picked?.from===value?picked?.value:value;
+  const selected=disabled&&picked&&picked.from===value?picked.value:value;
   const preview=drag?.levels===levels&&!disabled?drag:undefined;
   const active=preview?.value??selected;
   const index=active===undefined?-1:stops.indexOf(active);
@@ -48,7 +48,7 @@ export function AgentEffortSlider({model,value,disabled,onChange}:{
     const at=Math.round(position*(stops.length-1));
     return {position,at};
   };
-  const label=active===undefined?"—":effortLabel[active.toLowerCase()]??active;
+  const label=!stops.length?"—":active===undefined?"默认":effortLabel[active.toLowerCase()]??active;
   const position=(at:number)=>`calc(${thumbWidth/2}px + ${at} * (100% - ${thumbWidth}px))`;
   return <div className="agent-effort-slider">
     <span className="agent-effort-label" aria-hidden>{Object.values(effortLabel).map(text=><span key={text}>{text}</span>)}<strong>{label}</strong></span>
@@ -84,9 +84,9 @@ export function AgentEffortSlider({model,value,disabled,onChange}:{
         event.stopPropagation();
         commit(stops[next]);
       }}>
-      <span className="agent-effort-rail" aria-hidden><span style={{width:position(fraction)}}/></span>
-      {stops.map((stop,at)=><span className="agent-effort-stop" key={stop} aria-hidden data-on={fractionOf(at)<=fraction+.001} style={{left:position(fractionOf(at))}}/>)}
-      <span className="agent-effort-thumb" aria-hidden style={{left:position(fraction)}}/>
+      <span className="agent-effort-rail" aria-hidden>{index>=0&&<span style={{width:position(fraction)}}/>}</span>
+      {stops.map((stop,at)=><span className="agent-effort-stop" key={stop} aria-hidden data-on={index>=0&&fractionOf(at)<=fraction+.001} style={{left:position(fractionOf(at))}}/>)}
+      {index>=0&&<span className="agent-effort-thumb" aria-hidden style={{left:position(fraction)}}/>}
     </div>
   </div>;
 }

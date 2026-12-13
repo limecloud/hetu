@@ -3,7 +3,7 @@ import { setTimeout as delay } from "node:timers/promises";
 import {TerminalStatus} from "./terminal-status.ts";
 import {terminalInitialSize,terminalInputModeReset,terminalReplaySizeLimit,type TerminalReplaySize} from "../../shared/terminal-replay.ts";
 import {TerminalScreen} from "./terminal-checkpoint.ts";
-import {ptyReplayLimit} from "./pty-host-protocol.ts";
+import {ptyReplayLimit,terminalReplayTail} from "../../shared/terminal-replay.ts";
 
 // xterm 的焦点报告和设备应答不会改写 Codex 输入框。
 const terminalReport = /^(?:\u001b\[(?:[IO]|[?>][\d;]*c|\??\d+;\d+R|\??\d+;[0-4]\$y))+$/;
@@ -68,6 +68,7 @@ export class CodexTerminal {
   }
   archiveTail() { return this.#screen?.tail(); }
   claudePrompt() { return this.connected ? this.#screen?.claudePrompt() : undefined; }
+  claudeInterruptReady() { return this.connected && this.observation?.program?.state!=="blocked" && this.#screen?.claudePrompt(true)==="running"; }
   get inputRevision() { return this.#inputRevision; }
   get claudeQuoteReady() {
     const program = this.observation?.program?.state;
@@ -79,8 +80,8 @@ export class CodexTerminal {
     return this.connected && this.#sequence > this.#lastInputSequence &&
       program !== "working" && program !== "blocked" && this.#screen?.openCodePromptEmpty() === true;
   }
-  geminiPrompt() {
-    return this.connected && this.#sequence > this.#lastInputSequence ? this.#screen?.geminiPrompt() : undefined;
+  geminiPrompt(expected?: string) {
+    return this.connected && this.#sequence > this.#lastInputSequence ? this.#screen?.geminiPrompt(expected) : undefined;
   }
   async pasteGeminiQuote(text: string, check: () => boolean | Promise<boolean>) {
     const terminal = this.#pty, screen = this.#screen, epoch = this.#geminiEditorEpoch;
@@ -187,7 +188,7 @@ export class CodexTerminal {
   #appendOutput(data: string) {
     const combined = this.#replay + data;
     if (combined.length > ptyReplayLimit) this.#replaySizes = undefined;
-    this.#replay = combined.slice(-ptyReplayLimit);
+    this.#replay = terminalReplayTail(combined);
     this.#outputEnd += data.length;
     const bell = this.#screen?.write(data, this.#outputEnd);
     this.#sequence++;

@@ -79,7 +79,7 @@ export class ExecutionSettings {
   #skillReception:SkillShareReception;
   #skillInstall:SkillShareInstall;
   #botMachineRequest:(input:Record<string,any>)=>Promise<any>;
-  constructor(private options:{profile:string;runtimeDirectory:string;desktopDist:string;cliBinary:string;request(method:string,input:Record<string,unknown>):Promise<any>;inspectConnection():Promise<any>;open(url:string):Promise<unknown>;openSkillFolder?(directory:string):Promise<void>;confirm(message:string,detail:string):Promise<boolean>;works():{work_ref:WorkRef;title:string}[];projects?():{id:string;label:string;root:string}[];chooseSkillFolders?():Promise<string[]>;changed?(botRef:any):void;activity?(botId:string,kind:"look-around"|"memory-upkeep"|"items"):void;openBotFile?(request:BotHomeOpen):Promise<void>;botRunFailure?(notice:BotRunNotice):Promise<void>}){
+  constructor(private options:{catalog?:EngineCatalog;profile:string;runtimeDirectory:string;desktopDist:string;cliBinary:string;request(method:string,input:Record<string,unknown>):Promise<any>;inspectConnection():Promise<any>;open(url:string):Promise<unknown>;openSkillFolder?(directory:string):Promise<void>;confirm(message:string,detail:string):Promise<boolean>;works():{work_ref:WorkRef;title:string}[];projects?():{id:string;label:string;root:string}[];chooseSkillFolders?():Promise<string[]>;changed?(botRef:any):void;activity?(botId:string,kind:"look-around"|"memory-upkeep"|"items"):void;openBotFile?(request:BotHomeOpen):Promise<void>;botRunFailure?(notice:BotRunNotice):Promise<void>}){
     this.#skillShares = new SkillShareCandidates(options.chooseSkillFolders ?? (async () => { throw Error("当前宿主无法选择技能目录。"); }));
     this.#skillPublication = new SkillSharePublication(path.join(options.profile, "skill-share-recovery"), this.#recovery,
       this.#skillShares, input => options.request("local_settings/host", { method: "skill_share", input }));
@@ -147,7 +147,7 @@ export class ExecutionSettings {
     }};
     this.#upkeep=new BotUpkeepService({...upkeepOptions,changed:botId=>options.activity?.(botId,"memory-upkeep")});
     this.#look=new BotUpkeepService({...upkeepOptions,kind:"look-around",changed:botId=>options.activity?.(botId,"look-around")});
-    this.#catalog=new EngineCatalog({directory:path.join(options.profile,"agent-sessions","catalog"),runtimeDirectory:options.runtimeDirectory});
+    this.#catalog=options.catalog??new EngineCatalog({directory:path.join(options.profile,"agent-sessions","catalog"),runtimeDirectory:options.runtimeDirectory});
     this.#computer=new ComputerSettings({
       read:async method=>{const location=await options.request("collaboration/directory",{});const value=await externalExecution(options.cliBinary,location.directory,"hetu.computer.request",{method});if(value.status!=="succeeded")throw Error(value.error?.message??"无法读取电脑权限。");return value.data;},
       helper:()=>computerHelperPath(options.runtimeDirectory,options.desktopDist),open:options.open,confirm:options.confirm,

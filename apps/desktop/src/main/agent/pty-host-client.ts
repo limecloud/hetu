@@ -4,6 +4,7 @@ import { setTimeout as delay } from "node:timers/promises";
 import WebSocket from "ws";
 import type { ClaudeCrewContinuation } from "./claude-crew-receipts.ts";
 import type { TerminalOutput } from "./codex-terminal.ts";
+import {terminalReplayTail} from "../../shared/terminal-replay.ts";
 import {
   matchesPtyProof, ptyEndpointActive, ptyFrameLimit, ptyProof, ptyReplayLimit, readPtyEndpoint,
   type PtyEndpoint, type PtyHostFrame, type PtyHostIdentity, type PtyLaunch, type PtyReply, type PtyRequest, type PtyView,
@@ -44,7 +45,7 @@ export class PtyHostClient {
 
   async attach(events: TerminalEvents) {
     const endpoint = await readPtyEndpoint(this.identity);
-    if (!endpoint || !ptyEndpointActive(endpoint)) return false;
+    if (!endpoint || !await ptyEndpointActive(endpoint)) return false;
     if (!endpoint.enginePid || endpoint.resume_id && !endpoint.resume_ready)
       throw Object.assign(Error("原终端仍在启动，请核对原操作。"), { unknown: true });
     await this.#connect(endpoint, events);
@@ -273,7 +274,7 @@ export class PtyHostClient {
     }
     const replay = frame.cleared ? "" : this.replay + frame.data;
     this.#view = {
-      replay: replay.slice(-ptyReplayLimit), sequence: frame.sequence, outputEnd: frame.outputEnd,
+      replay: terminalReplayTail(replay), sequence: frame.sequence, outputEnd: frame.outputEnd,
       clearSequence: frame.cleared ? frame.sequence : this.#view.clearSequence,
       replaySizes: !frame.cleared && replay.length <= ptyReplayLimit ? this.replaySizes : undefined,
       geminiActivity: frame.geminiActivity,

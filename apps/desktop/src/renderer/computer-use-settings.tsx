@@ -34,18 +34,46 @@ export function ComputerUseSettings({notify}:{notify(message:string):void}){
   const sequence=useRef(0),skillSequence=useRef(0),changing=useRef(false);
   const mounted=useRef(true);
   const refresh=async(clearError=true)=>{if(changing.current||!mounted.current)return;const ticket=++sequence.current;setLoading(true);try{const value=await desktop.settings("computer",{method:"status"});if(ticket===sequence.current){setStatus(value);if(clearError)setError("");}}catch(error){if(ticket===sequence.current)setError((error as Error).message);}finally{if(ticket===sequence.current)setLoading(false);}};
-  const inspect=async()=>{const ticket=++skillSequence.current;setSkillLoading(true);try{const value=await desktop.settings("computer_skill");if(ticket===skillSequence.current){setSkill(value);setSkillError("");}}catch(error){if(ticket===skillSequence.current)setSkillError((error as Error).message);}finally{if(ticket===skillSequence.current)setSkillLoading(false);}};
+  const inspect=async()=>{
+    const ticket=++skillSequence.current;setSkillLoading(true);
+    try{
+      const value=await desktop.settings("computer_skill");
+      if(ticket!==skillSequence.current)return false;
+      setSkill(value);setSkillError("");
+      return value.computer_use_skill?.installed===true&&!value.version_differs;
+    }catch(error){if(ticket===skillSequence.current)setSkillError((error as Error).message);return false;}
+    finally{if(ticket===skillSequence.current)setSkillLoading(false);}
+  };
   useEffect(()=>{mounted.current=true;void refresh();void inspect();const focus=()=>{void refresh();};window.addEventListener("focus",focus);return()=>{mounted.current=false;++sequence.current;++skillSequence.current;window.removeEventListener("focus",focus);};},[]);
   const change=async(method:string,permission?:string)=>{
     if(changing.current)return;changing.current=true;++sequence.current;setBusy(true);setLoading(false);setError("");
     try{const value=await desktop.settings("computer",{method,...(permission?{permission}:{})});if(value.capabilities)setStatus(value);if(value.opened)notify("已打开系统隐私设置，返回后会重新检查。");if(value.reset)notify("已重置电脑适配器访问权限。");}
     catch(error){if(mounted.current)setError((error as Error).message);}finally{changing.current=false;if(mounted.current){setBusy(false);await refresh(false);}}
   };
-  const install=async()=>{if(installing)return;setInstalling(true);setSkillError("");try{await desktop.installConnection("codex");await inspect();notify("电脑技能已安装，请在 Codex 中刷新技能。");}catch(error){setSkillError((error as Error).message);}finally{setInstalling(false);}};
-  const installed=skill?.computer_use_skill?.installed===true,update=skill?.version_differs===true;
+  const install=async()=>{
+    if(installing||!skill?.installable||skill.client!=="codex")return;
+    setInstalling(true);setSkillError("");
+    try{
+      await desktop.installConnection(skill.client);
+      if(mounted.current&&await inspect())notify("电脑技能已安装，请在 Codex 中刷新技能。");
+    }catch(error){if(mounted.current)setSkillError((error as Error).message);}
+    finally{if(mounted.current)setInstalling(false);}
+  };
+  const associated=({claudeCode:"Claude Code",workbuddy:"WorkBuddy",other:"其他外部 Agent"} as Record<string,string>)[skill?.associated_client];
+  const installed=!skillError&&!skillLoading&&skill?.computer_use_skill?.installed===true,update=!skillError&&skill?.version_differs===true;
   return <div className="computer-use-settings">
     <ExecutionSettingsHeading title="计算机控制" description="让代理控制本机应用"/>
     <ComputerPermissionGroup status={status} loading={loading} busy={busy} error={error} onRefresh={()=>void refresh()} onOpen={permission=>void change("open_permission",permission)} onReset={()=>void change("reset_permissions")}/>
-    <section className="computer-skill-group" aria-label="Computer Use 技能" aria-busy={skillLoading||installing}><header><span className="computer-skill-icon"><Icon name="monitor-cog" size={20}/></span><h3>河图 Computer Use 技能</h3><span className="execution-settings-badge" data-status={installed&&!update?"granted":skillError?"neutral":"attention"}>{skillLoading&&!skill?"检查中":skillError?"未核验":update?"需要更新":installed?"已安装":"未安装"}</span></header><p>使代理能够检查和操作本地桌面应用程序</p><div className="computer-skill-actions"><button type="button" disabled={installing||skillLoading||!!skillError} onClick={()=>void install()}><Icon name="download" size={14}/>{installing?"正在安装…":update?"更新":installed?"重新安装":"安装"}</button><button type="button" disabled={installing||skillLoading} onClick={()=>void inspect()}><Icon name="refresh" size={14}/>重新检查</button></div>{skillError&&<p className="execution-settings-error" role="alert">{skillError}</p>}{installed&&!update&&<p role="status">文件已核验，请在 Codex 中确认当前会话已加载。</p>}</section>
+    <section className="computer-skill-group" aria-label="Computer Use 技能" aria-busy={skillLoading||installing}>
+      <header><span className="computer-skill-icon"><Icon name="monitor-cog" size={20}/></span><h3>河图 Computer Use 技能</h3><span className="execution-settings-badge" data-status={installed&&!update?"granted":skillError?"neutral":"attention"}>{skillLoading?"检查中":skillError?"未核验":update?"需要更新":installed?"已安装":"未安装"}</span></header>
+      <p>{associated?`当前关联 ${associated}，电脑技能仅随 Codex 连接包安装。`:"在 Codex 中检查和操作本机应用"}</p>
+      {!skillError&&!skillLoading&&skill?.installable===false&&<p>未找到可安装连接包的 Codex CLI。</p>}
+      <div className="computer-skill-actions">
+        <button type="button" disabled={installing||skillLoading||!!skillError||!skill?.installable||skill.client!=="codex"} onClick={()=>void install()}><Icon name="download" size={14}/>{installing?"正在安装…":update?"更新":installed?"重新安装":"安装"}{associated?" Codex 连接包":""}</button>
+        <button type="button" disabled={installing||skillLoading} onClick={()=>void inspect()}><Icon name="refresh" size={14}/>重新检查</button>
+      </div>
+      {skillError&&<p className="execution-settings-error" role="alert">{skillError}</p>}
+      {installed&&!update&&!installing&&<p role="status">文件已核验，请在 Codex 中确认当前会话已加载。</p>}
+    </section>
   </div>;
 }

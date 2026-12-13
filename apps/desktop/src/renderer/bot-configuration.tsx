@@ -14,7 +14,7 @@ export type {BotConfig} from "./bot-execution-picker.tsx";
 export const botSessionStatus: Record<string, string> = {ready: "已连接", running: "处理中", starting: "正在连接", stopping: "正在停止", switching:"正在切换", stopped: "已停止", idle: "尚未启动", uncertain: "结果待核对", failed: "连接失败", disconnected: "连接中断"};
 
 /** 活动只来自原聊天回读；没有执行端时不显示已连接或正常空闲。 */
-function botActivity(status:string,state:string|undefined,pending:number,name:string){
+export function botActivity(status:string,state:string|undefined,pending:number,name:string){
   const label=status==="paused"?"已停用":status==="archived"?"已归档":pending?"需要你答复":state==="ready"?"空闲":state?botSessionStatus[state]??"状态待核对":"尚未开始";
   const mark=status!=="active"?undefined:pending?"waiting":!state||state==="idle"?undefined:state==="running"?"working":state==="ready"?"idle":["failed","disconnected"].includes(state)?"failed":["starting","stopping","switching","stopped"].includes(state)?"stopped":"unconfirmed";
   const content=pending?{title:"需要你答复",description:"查看当前会话的原请求并继续。"}

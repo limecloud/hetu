@@ -3,6 +3,7 @@ import {lstat,stat,open,readdir,realpath,mkdir,symlink,readlink,rename,unlink} f
 import path from "node:path";
 import {createHash,randomUUID} from "node:crypto";
 import {parseDocument} from "yaml";
+import {clipSessionText} from "../../shared/external-message.ts";
 import type {AgentBotContext} from "../../agent-session-contract.ts";
 import type {WorkRef} from "@hetu/plugin-sdk";
 import {validSkillName,type AgentSkill} from "../../shared/agent-skills.ts";
@@ -27,7 +28,7 @@ export function declaredBotSkill(text:string):{name:string;description:string}|u
  let value:any;try{value=parsed.toJS({maxAliasCount:0});}catch{return;}
  const line=(value:string)=>value.replace(/\s+/g," ").trim();
  if(!value||typeof value!=="object"||!validSkillName(value.name)||typeof value.description!=="string"||!line(value.description))return;
- return {name:line(value.name),description:line(value.description).slice(0,600)};
+ return {name:line(value.name),description:clipSessionText(line(value.description),600)};
 }
 export async function scanBotSkills(folder:string,followLinks=true,links?:string[]):Promise<AgentSkill[]>{
  const files:AgentSkill[]=[];let visited=0;const seen=new Set<string>();

@@ -276,7 +276,7 @@ export class ProcessSession {
     if (await attempt?.read("end")) return { ...ref, state: started ? "closed" as const : "failed" as const };
     const record = recordPath(this.options.profile, this.options.work, this.options.id);
     const endpoint = await readPtyEndpoint({ profile: this.options.profile, record });
-    const ready = started && endpoint?.resume_id === resumeId && endpoint?.resume_ready && ptyEndpointActive(endpoint);
+    const ready = started && endpoint?.resume_id === resumeId && endpoint?.resume_ready && await ptyEndpointActive(endpoint);
     return { ...ref, state: ready ? "ready" as const : "unknown" as const };
   }
   async reopenCrew(resume: ClaudeCrewResume, check: () => void) {
@@ -396,7 +396,13 @@ export class ProcessSession {
     ...(this.#crew&&this.#terminal instanceof PtyHostClient&&this.#terminal.connected&&!this.#terminal.resumeId?{crew_runtime:this.#crew.spec.runtime}:{}),...(includeReplay?{terminal_replay:this.#terminal.replay,terminal_replay_sizes:this.#terminal.replaySizes}:{})};}
   async load(){if(this.#loaded)return this.snapshot();const saved=await loadRecord(recordPath(this.options.profile,this.options.work,this.options.id),this.options.work,this.options.cwd);if(saved){if(saved.client!==this.options.launch.client)throw Error("终端引擎与原记录不一致。");const {input_generation,request_generation,claude_crew,claude_terminal,gemini_terminal,opencode_terminal_id,opencode_terminal_nonce,pi_terminal,...projection}=saved;this.#generation=input_generation??Date.now();this.#snapshot={...this.#snapshot,...projection,client:saved.client,state:"idle"};this.#gemini=gemini_terminal;this.#claudeTerminal=claude_terminal;this.#openCodeId=opencode_terminal_id;this.#openCodeNonce=opencode_terminal_nonce;this.#piTerminal=pi_terminal;if(claude_crew)this.#bindCrew(claude_crew);}this.#loaded=true;return this.snapshot();}
   async start(resume?: ClaudeCrewResume, check = () => {}){if(this.#stopping)await this.#stopping;if(this.#starting)return this.#starting;this.#starting=this.#start(resume, check);try{return await this.#starting;}finally{this.#starting=undefined;}}
-  async #start(resume?: ClaudeCrewResume, check = () => {}){
+  async restoreShell(generation:number){
+    if(this.options.launch.client!=="shell"||!this.terminalIsRemote)throw Error("没有可接回的原生线程身份或独立终端。");
+    if(this.#stopping||this.#starting||generation!==this.#generation)throw Error("终端状态或输入代次已变化，请重新读取。");
+    this.#starting=this.#start(undefined,undefined,generation);
+    try{return await this.#starting;}finally{this.#starting=undefined;}
+  }
+  async #start(resume?: ClaudeCrewResume, check = () => {},shellGeneration?:number){
     if(this.#terminal.connected){
       if (resume && (!(this.#terminal instanceof PtyHostClient) || this.#terminal.resumeId !== resume.id))
         throw Error("Claude 会话已打开，请读取原恢复标识。");
@@ -406,6 +412,12 @@ export class ProcessSession {
     await this.#acquire();
     let pendingRuntime: string | undefined;
     try{
+      if(shellGeneration!==undefined){
+        if(shellGeneration!==this.#generation)throw Error("终端输入代次已变化，请重新读取。");
+        const {profile,work,id}=this.options;
+        const endpoint=await readPtyEndpoint({profile,record:recordPath(profile,work,id)});
+        if(!endpoint?.enginePid||!await ptyEndpointActive(endpoint))throw Error("原 Shell 已退出或尚未启动，没有新建终端。");
+      }
       await this.#syncNativeTerminal();
       await this.#advance();
       this.#set({state:"starting",error:undefined});
@@ -426,6 +438,7 @@ export class ProcessSession {
         await this.#save();
         return this.snapshot();
       }
+      if(shellGeneration!==undefined)throw Error("原 Shell 连接已中断，没有新建终端。");
       const crew = this.#crew;
       if (!resume && await crew?.read("launch")) throw Error("原 Claude 执行端已退出或失联，请核对原派发。");
       if (resume) {

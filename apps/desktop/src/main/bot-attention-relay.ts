@@ -1,10 +1,11 @@
 import type { AgentSessionEvent } from "../agent-session-contract.ts";
+import type {BotActivity} from "../shared/bot-activity.ts";
 
 type BotAttention = Extract<AgentSessionEvent, { type: "agent_attention" }>;
-type Feed = { events: { at: number; event: BotAttention }[] } | null;
+type Feed = { events: { at: number; event: BotAttention }[];activity?:BotActivity[] } | null;
 
 /** The machine host retains live events while the desktop has no open Bot view. */
-export function watchBotAttention(read: () => Promise<Feed>, deliver: (event: BotAttention) => Promise<void>, now = Date.now) {
+export function watchBotAttention(read: () => Promise<Feed>, deliver: (event: BotAttention) => Promise<void>, now = Date.now,activity?:(rows:BotActivity[])=>void) {
   const opened = now();
   const seen = new Set<string>();
   let closed = false;
@@ -13,7 +14,9 @@ export function watchBotAttention(read: () => Promise<Feed>, deliver: (event: Bo
     if (closed || pending) return;
     pending = true;
     try {
-      const feed = await read();
+      const feed = await read().catch(()=>null);
+      if(closed)return;
+      activity?.(feed?.activity??[]);
       for (const { at, event } of feed?.events ?? []) {
         if (closed || !event.bot_id || at < Math.max(opened, now() - 30_000)) continue;
         const key = JSON.stringify([event.session_id, event.thread_id, event.generation, event.kind, event.id]);

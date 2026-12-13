@@ -1,17 +1,35 @@
 import path from "node:path";
-import {randomUUID} from "node:crypto";
+import {createHash,randomUUID} from "node:crypto";
+import {snapshotHistory} from "./external-history.ts";
+import type {ExternalMessage} from "../../shared/external-session.ts";
 import {JsonLineProcess} from "./json-line-process.ts";
+import {clipSessionText} from "../../shared/external-message.ts";
 import type {ConversationEvent,ExternalConversationDriver} from "./external-conversation-driver.ts";
 import {boundedExternalQuestions,type ExternalAnswers,type ExternalModel} from "../../shared/external-session.ts";
 import type {ExternalImageAttachment} from "../../shared/external-attachment.ts";
 import type {ReportedSkill,ReportedSkillCatalog} from "../../shared/bot-resources.ts";
 import {validSkillName} from "../../shared/agent-skills.ts";
 
+function piText(content:unknown):string{
+  if(typeof content==="string")return content;
+  if(!Array.isArray(content))return "";
+  return content.flatMap(block=>block?.type==="text"&&typeof block.text==="string"?[block.text]:[]).join("\n");
+}
+
+function* piHistoryMessages(rows:any[]):Generator<ExternalMessage>{
+  for(const [index,row] of rows.entries()){
+    const id=`history-${index+1}`,text=piText(row?.content);
+    if(row?.role==="user"||row?.role==="assistant")yield {id,role:row.role,text};
+    else if(row?.role==="toolResult"&&typeof row.toolName==="string"&&row.toolName)
+      yield {id,role:"tool",text,tool:{kind:"dynamic",name:row.toolName,status:row.isError?"failed":"completed"}};
+  }
+}
+
 export class PiConversationDriver implements ExternalConversationDriver {
   #connection?:JsonLineProcess;#sessionId?:string;#models:ExternalModel[]=[];#modelKeys=new Map<string,{provider:string;modelId:string}>();#selectedModel?:string;#selectedEffort?:string;#message=0;#messageId="";#idleCheck=0;
   #questions=new Map<string,{id:string|number;method:string}>();#interrupted=false;
   #skills: ReportedSkillCatalog = {revision:0};
-  readonly capabilities={questions:true,context:false,compact:true,images:true};
+  readonly capabilities={questions:true,context:false,compact:true,images:true,history:true};
   private options:{binary:string;args:string[];cwd:string;env:NodeJS.ProcessEnv;reportPiSkills?:true;event(value:ConversationEvent):void};
   constructor(options:PiConversationDriver["options"]){this.options=options;}
   get connected(){return this.#connection?.connected??false;}
@@ -38,9 +56,20 @@ export class PiConversationDriver implements ExternalConversationDriver {
         return {id,label:String(row.name??id).slice(0,128),...(efforts.length?{efforts}:{})};
       });
       this.#selectedModel=state.model?.provider&&state.model?.id?state.model.provider+"/"+state.model.id:undefined;this.#selectedEffort=state.thinkingLevel;
-      if(resumeId){const history=await this.#connection.request("get_messages",{},30000,"pi");for(const message of history.messages??[])this.#wholeMessage(message);}
+      if(resumeId)this.options.event({type:"history",page:await this.#readHistory(undefined,true)});
       if (this.options.reportPiSkills) await this.#readSkills();
     }catch(error){await this.close();throw error;}
+  }
+  history(cursor?:string){return this.#readHistory(cursor,false);}
+  async #readHistory(cursor:string|undefined,recent:boolean){
+    const connection=this.#connection;
+    if(!connection?.connected||!this.#sessionId)throw Error("Pi 会话未连接。");
+    const state=this.#verifyState(await connection.request("get_state",{},10000,"pi"));
+    const {messages}=await connection.request("get_messages",{},30000,"pi");
+    this.#verifyState(await connection.request("get_state",{},10000,"pi"));
+    if(connection!==this.#connection||!connection.connected||!Array.isArray(messages))throw Error("Pi 历史响应无效。");
+    const digest=createHash("sha256").update(JSON.stringify([state.sessionFile,state.sessionId,messages])).digest("hex");
+    return snapshotHistory(piHistoryMessages(messages),digest,cursor,recent);
   }
   async #readSkills() {
     this.#skills = {revision:this.#skills.revision+1};
@@ -53,13 +82,13 @@ export class PiConversationDriver implements ExternalConversationDriver {
       const name = command.name.slice(6);
       if (!validSkillName(name)) continue;
       const location = command.sourceInfo?.path;
-      const description = typeof command.description === "string" ? command.description.replace(/[\u0000-\u0020\u007f]+/g," ").trim().slice(0,600) : "";
+      const description = typeof command.description === "string" ? clipSessionText(command.description.replace(/[\u0000-\u0020\u007f]+/g," ").trim(),600) : "";
       skills.set(name,{name,...(description ? {description} : {}),
         ...(typeof location==="string" && location.length<=4096 && path.isAbsolute(location) && !/[\u0000-\u001f\u007f]/.test(location) ? {path:location} : {})});
     }
     this.#skills = {revision:this.#skills.revision+1,skills:[...skills.values()]};
   }
-  #wholeMessage(message:any){const text=typeof message?.content==="string"?message.content:(message?.content??[]).filter((row:any)=>row.type==="text").map((row:any)=>row.text).join("\n");if(text&&["user","assistant"].includes(message.role))this.options.event({type:"message",message:{id:this.#messageId||"history-"+(++this.#message),role:message.role,text}});}
+  #wholeMessage(message:any){const text=piText(message?.content);if(text&&["user","assistant"].includes(message.role))this.options.event({type:"message",message:{id:this.#messageId||"message-"+(++this.#message),role:message.role,text}});}
   #messageEvent(value:any){
     if(value.type==="message_start")this.#messageId="message-"+(++this.#message);
     if(value.type==="message_update"&&value.assistantMessageEvent?.type==="text_delta")this.options.event({type:"delta",id:this.#messageId||(this.#messageId="message-"+(++this.#message)),text:value.assistantMessageEvent.delta??""});

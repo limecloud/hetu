@@ -77,6 +77,7 @@ export function sessionAttachmentRefs(record:unknown):Map<string,SessionAttachme
   if(typeof row.session_id!=="string"||!/^(codex|terminal)-[a-zA-Z0-9-]{16,64}$/.test(row.session_id)
     ||row.schema_version!==undefined&&row.schema_version!==1)throw Error("无法核对原会话身份。");
   projection(row);
+  if(row.prior_chats!==undefined)for(const chat of list(row.prior_chats))projection(chat);
   for (const draft of validateQueuedChatDrafts(row.queued_drafts)) collect(draft.attachments);
   if(row.delivery_records!==undefined)
     for(const delivery of list(row.delivery_records))collect(object(delivery).attachments);
@@ -150,7 +151,8 @@ export async function loadRecord(file: string, work: WorkRef | undefined, cwd: s
       for(const [id,projection] of Object.entries(archive.threads) as [string,ThreadProjection][])if(projection.thread_goal!==undefined)readCodexGoal(projection.thread_goal,id);
     }
     if(value.conversation_cleared&&value.thread_id!==undefined)throw Error("已清除的上下文仍指向旧线程。");
-    for(const projection of [value,...Object.values(value.threads??{}),...(value.context_archives??[]).flatMap((archive:CodexContextArchive)=>[archive.projection,...Object.values(archive.threads)])] as any[]){
+    if(value.prior_chats!==undefined&&!Array.isArray(value.prior_chats))throw Error("回退记录无效。");
+    for(const projection of [value,...(value.prior_chats??[]),...Object.values(value.threads??{}),...(value.context_archives??[]).flatMap((archive:CodexContextArchive)=>[archive.projection,...Object.values(archive.threads)])] as any[]){
       if(!Array.isArray(projection.messages)||projection.messages.some((message:any)=>!message||!["user","assistant","system"].includes(message.role)||typeof message.text!=="string"||message.presentation!==undefined&&(message.role!=="system"||!["context_clear","compaction"].includes(message.presentation))))throw Error("上下文消息投影无效。");
       if(projection.service_tier!==undefined&&projection.service_tier!==null&&(typeof projection.service_tier!=="string"||!projection.service_tier||projection.service_tier.length>100||/[\u0000-\u001f\u007f]/.test(projection.service_tier)))throw Error("速度档位记录无效。");
       if(projection.context_refs!==undefined)validateContextRefs(projection.context_refs);

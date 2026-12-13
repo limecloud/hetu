@@ -3,10 +3,20 @@ export const acp=`#!NODE
 if(process.argv.includes('--version')){console.log('FIXTURE_VERSION');process.exit(0);}
 const fs=require('node:fs'),readline=require('node:readline');const send=v=>process.stdout.write(JSON.stringify(v)+'\\n');let prompt;
 readline.createInterface({input:process.stdin}).on('line',line=>{
- const v=JSON.parse(line);fs.appendFileSync(process.env.TEST_PROTOCOL_LOG,JSON.stringify(v)+'\\n');
+ const v=JSON.parse(line),restart=process.env.TEST_RESTART_DIR;
+ fs.appendFileSync(process.env.TEST_PROTOCOL_LOG,JSON.stringify(restart?{...v,fixturePid:process.pid}:v)+'\\n');
+ if(restart&&v.id==='permission-fixed'&&v.result){
+   const deadline=Date.now()+10000;
+   while(!fs.existsSync(restart+'/release')){
+     if(Date.now()>deadline)process.exit(2);
+     Atomics.wait(new Int32Array(new SharedArrayBuffer(4)),0,0,20);
+   }
+   setImmediate(()=>fs.writeFileSync(restart+'/sent',''));
+ }
  if(v.method==='initialize')return send({id:v.id,result:{protocolVersion:1,agentCapabilities:{loadSession:true,_meta:{antigravity:{systemPrompt:{append:true}}}}}});
  if(v.method==='session/new'||v.method==='session/load')return send({id:v.id,result:{sessionId:'session-fixed',models:{availableModels:[{modelId:'test-model',name:'测试模型'}]}}});
  if(v.method==='session/set_model')return send({id:v.id,result:{}});
+ if(restart&&v.id==='permission-fixed'&&v.result)send({method:'session/update',params:{sessionId:'session-fixed',update:{sessionUpdate:'tool_call',toolCallId:'edit-fixed',title:'edit_file',kind:'edit',status:'completed',content:[{type:'diff',path:'稿.md',oldText:'清晨',newText:'傍晚出发'}]}}});
  if(v.method==='session/prompt'){prompt=v.id;return send({id:'permission-fixed',method:'session/request_permission',params:{sessionId:'session-fixed',toolCall:{title:'固定工具'},options:[{optionId:'allow-once',name:'允许一次',kind:'allow_once'},{optionId:'reject-once',name:'拒绝',kind:'reject_once'}]}});}
  if(v.id==='permission-fixed'&&v.result){send({method:'session/update',params:{sessionId:'wrong',update:{sessionUpdate:'agent_message_chunk',content:{type:'text',text:'CROSS_SESSION'}}}});send({method:'session/update',params:{sessionId:'session-fixed',update:{sessionUpdate:'agent_message_chunk',content:{type:'text',text:'ACP运行完成🌿'}}}});send({id:prompt,result:{stopReason:'end_turn'}});}
  if(v.method==='session/cancel')send({id:prompt,result:{stopReason:'cancelled'}});

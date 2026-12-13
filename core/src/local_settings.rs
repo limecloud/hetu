@@ -23,7 +23,7 @@ pub struct LocalSettings {
     store: Store,
     directory: PathBuf,
 }
-const SETTINGS_VERSION: u64 = 8;
+const SETTINGS_VERSION: u64 = 9;
 const CREW_APPROVALS: &str = "crew_coordinator_approvals";
 const CREW_AUTO_CLOSE: &str = "crew_auto_close";
 const NOTIFICATION_SOUND: &str = "notification_sound";
@@ -324,7 +324,7 @@ impl LocalSettings {
             ensure(!service.store.exists(backup)? || service.store.read(backup)? == original, "revision_conflict", "旧设置迁移记录已存在不同内容。")?;
             service.store.transaction(&BTreeMap::from([(backup.into(), original), ("settings.json".into(), serde_json::to_vec(&next)?)]))?;
         }
-        if matches!(next["schema_version"].as_u64(), Some(4..=7)) {
+        if matches!(next["schema_version"].as_u64(), Some(4..=8)) {
             let version = next["schema_version"].as_u64().unwrap();
             let original = service.store.read("settings.json")?;
             let mut expected_session = agent_session_defaults();
@@ -339,7 +339,10 @@ impl LocalSettings {
             if version < 7 {
                 expected_session.as_object_mut().unwrap().remove("ctrl_tab_order");
             }
-            expected_session.as_object_mut().unwrap().remove("chat_line_height");
+            if version < 8 {
+                expected_session.as_object_mut().unwrap().remove("chat_line_height");
+            }
+            expected_session.as_object_mut().unwrap().remove("composer_markdown");
             validate_state(&next, version, &expected_session)?;
             for (key, value) in agent_session_defaults().as_object().unwrap() {
                 if next["preferences"]["agent_session"].get(key).is_none() {

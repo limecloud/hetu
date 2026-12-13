@@ -7,10 +7,15 @@ import "./activity-inbox.css";
 
 type Row = ActivityRow | BotActivity | BotAccessActivity;
 type Inbox = {
+  query: string;
+  status: string;
+  setQuery(value: string): void;
+  setStatus(value: string): void;
   open: boolean;
   show(trigger: HTMLButtonElement): void;
   close(restoreFocus?: boolean): void;
   rows?: Row[];
+  retained: string[];
   unread: number;
   selected?: string;
   error: string;
@@ -23,6 +28,7 @@ type Inbox = {
 const ActivityContext = createContext<Inbox | undefined>(undefined);
 export const useActivityInbox = () => useContext(ActivityContext);
 const outcome = (row: Row): row is ActivityRow => row.kind === "complete" || row.kind === "failed";
+const needsReview = (row: Row) => row.kind === "input" || row.unread;
 
 export function ActivityInboxProvider({ enabled = true, open, setOpen, onOpen, onItem, onAccess, children }: {
   enabled?: boolean;
@@ -34,6 +40,8 @@ export function ActivityInboxProvider({ enabled = true, open, setOpen, onOpen, o
   children: React.ReactNode;
 }) {
   const [rows, setRows] = useState<Row[]>();
+  const [query, setQuery] = useState("");
+  const [status, setStatus] = useState("all");
   const [selected, setSelected] = useState<string>();
   const [readOutcomes, setReadOutcomes] = useState<string[]>([]);
   const [openedItem, setOpenedItem] = useState<string>();
@@ -53,7 +61,7 @@ export function ActivityInboxProvider({ enabled = true, open, setOpen, onOpen, o
     const epoch = ++request.current;
     try {
       const retained = visible.current ? reading.current : [];
-      const result: Row[] = await desktop.agentSession("activity_list", { retained });
+      const result: Row[] = await desktop.agentSession("activity_list", { retained,include_read:visible.current });
       if (epoch === request.current) { setRows(result); setError(""); }
     } catch (cause) {
       if (epoch === request.current) setError((cause as Error).message);
@@ -70,6 +78,8 @@ export function ActivityInboxProvider({ enabled = true, open, setOpen, onOpen, o
   useEffect(() => { void refresh(); }, [open, readOutcomes, openedItem]);
   useEffect(() => {
     if (open) return;
+    setQuery("");
+    setStatus("all");
     setSelected(undefined);
     setReadOutcomes(current => current.length ? [] : current);
     setOpenedItem(undefined);
@@ -135,8 +145,8 @@ export function ActivityInboxProvider({ enabled = true, open, setOpen, onOpen, o
       await refresh();
     }
   });
-  const unread = rows?.filter(row => row.kind === "input" || row.unread).length ?? 0;
-  return <ActivityContext.Provider value={{ open, show, close, rows, unread, selected, error, busy, refresh, openRow, mark, scroll }}>
+  const unread = rows?.filter(needsReview).length ?? 0;
+  return <ActivityContext.Provider value={{ open, show, close, query, status, setQuery, setStatus, rows, retained:readOutcomes, unread, selected, error, busy, refresh, openRow, mark, scroll }}>
     {children}
   </ActivityContext.Provider>;
 }
@@ -155,32 +165,70 @@ export function ActivityInboxSidebar() {
   const inbox = useActivityInbox();
   const menu = useContextMenu();
   const list = useRef<HTMLUListElement>(null);
+  const search = useRef<HTMLInputElement>(null);
+  const query = inbox?.query ?? "";
+  const status = inbox?.status ?? "all";
+  function clearFilters() {
+    inbox?.setQuery("");
+    inbox?.setStatus("all");
+  }
+  const term = query.trim().toLowerCase();
+  const filtered = status !== "all" || !!term;
+  const shown = inbox?.rows?.filter(row => {
+    if(status==="read")return outcome(row)&&!row.unread&&row.title.toLowerCase().includes(term);
+    if(outcome(row)&&!row.unread&&!inbox.retained.includes(row.id))return false;
+    const category = row.kind === "failed" || row.kind === "complete" ? row.kind : "attention";
+    return (status === "all" || status === category) &&
+      (row.title.toLowerCase().includes(term) || "bot" in row && row.bot.toLowerCase().includes(term));
+  });
+  const count = (status === "read" ? shown?.length : shown?.filter(needsReview).length) ?? 0;
   useEffect(() => {
     if (list.current && inbox) list.current.scrollTop = inbox.scroll.current;
-  }, [!!inbox?.rows]);
+  }, [!!shown?.length]);
+  const previousFilter = useRef({ term, status });
+  useEffect(() => {
+    if (previousFilter.current.term === term && previousFilter.current.status === status) return;
+    previousFilter.current = { term, status };
+    if (inbox) inbox.scroll.current = 0;
+    if (list.current) list.current.scrollTop = 0;
+  }, [term, status]);
   if (!inbox?.open) return null;
-  const pending = inbox.rows?.filter(row => outcome(row) && row.unread) ?? [];
-  const items = inbox.rows?.filter(row => row.kind === "item" && row.unread) ?? [];
+  const pending = shown?.filter(row => outcome(row) && row.unread) ?? [];
+  const items = shown?.filter(row => row.kind === "item" && row.unread) ?? [];
   function outcomeMenu(event: React.MouseEvent | React.KeyboardEvent, row: ActivityRow) {
     menu(event, "轮次阅读状态", [{ id: "read", label: row.unread ? "标记已读" : "标记未读",
       disabled: inbox!.busy, action: () => inbox!.mark([row.id], !row.unread) }]);
   }
   return <section className="activity-inbox" aria-labelledby="activity-inbox-heading" onKeyDown={event => {
     if (event.key === "Escape" && !event.defaultPrevented && !event.nativeEvent.isComposing) {
-      event.preventDefault(); event.stopPropagation(); inbox.close();
+      event.preventDefault(); event.stopPropagation();
+      if (event.target === search.current && query) inbox.setQuery("");
+      else inbox.close();
     }
   }}>
     <header>
       <h2 id="activity-inbox-heading" tabIndex={-1}>活动收件箱</h2>
-      <IconButton icon="check" label="全部标为已读" disabled={inbox.busy || pending.length + items.length === 0}
+      <span className="activity-inbox-count" role="status">
+        {shown && <><span aria-hidden="true">{count > 99 ? "99+" : count || null}</span>
+          <span className="activity-inbox-spoken">{count} 条{status === "read" ? "已读结果" : "待查看"}</span></>}
+      </span>
+      <IconButton icon="check" label={filtered ? "将筛选结果标为已读" : "全部标为已读"} disabled={inbox.busy || !!inbox.error || pending.length + items.length === 0}
         onClick={() => inbox.mark(pending.map(row => row.id), false, items.map(row => row.id))}/>
       <IconButton icon="back" label="返回导航" onClick={() => inbox.close()}/>
     </header>
+    <div className="activity-inbox-filters">
+      <input ref={search} type="search" aria-label="搜索活动" placeholder="搜索活动" value={query} onChange={event => inbox.setQuery(event.target.value)}/>
+      <select aria-label="活动状态" value={status} onChange={event => inbox.setStatus(event.target.value)}>
+        <option value="all">全部</option><option value="attention">需处理</option>
+        <option value="complete">已完成</option><option value="failed">运行失败</option>
+        <option value="read">已读结果</option>
+      </select>
+    </div>
     {inbox.error && <p role="alert">{inbox.error} <button type="button" disabled={inbox.busy} onClick={() => void inbox.refresh()}>重试</button></p>}
     {!inbox.rows && !inbox.error && <p role="status">正在读取活动…</p>}
-    {inbox.rows?.length === 0 && !inbox.error && <p>没有待查看的活动</p>}
-    {!!inbox.rows?.length && <ul ref={list} onScroll={event => { inbox.scroll.current = event.currentTarget.scrollTop; }}>
-      {inbox.rows.map(row => <li key={row.id}>
+    {shown?.length === 0 && !inbox.error && <p>{filtered ? <>没有匹配的活动 <button type="button" onClick={() => { clearFilters(); search.current?.focus(); }}>清除筛选</button></> : "没有待查看的活动"}</p>}
+    {!!shown?.length && <ul ref={list} onScroll={event => { inbox.scroll.current = event.currentTarget.scrollTop; }}>
+      {shown.map(row => <li key={row.id}>
         <button type="button" aria-current={inbox.selected === row.id ? "true" : undefined} disabled={inbox.busy}
           onClick={() => inbox.openRow(row)}
           onContextMenu={outcome(row) ? event => outcomeMenu(event, row) : undefined}

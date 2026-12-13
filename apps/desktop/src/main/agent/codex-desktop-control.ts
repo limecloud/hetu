@@ -1,5 +1,6 @@
 import type { AgentSessionEvent } from "../../agent-session-contract.ts";
 import type { CodexSession } from "./codex-session.ts";
+type ControlledSession = Pick<CodexSession,"snapshot" | "renewDesktopControl"> & {load(): Promise<unknown>};
 
 // 桌面连接的排他权独立于 Codex 的线程与会话租约。连接关闭时原引擎继续投影事件。
 export class CodexDesktopControl<Owner extends object> {
@@ -7,16 +8,16 @@ export class CodexDesktopControl<Owner extends object> {
   #reserving?: Owner;
   #inFlight = new Set<Promise<unknown>>();
   #opened = false;
-  #session: CodexSession;
+  #session: ControlledSession;
   #publish: (owner: Owner, event: AgentSessionEvent) => void;
 
-  constructor(session: CodexSession, publish: (owner: Owner, event: AgentSessionEvent) => void) {
+  constructor(session: ControlledSession, publish: (owner: Owner, event: AgentSessionEvent) => void) {
     this.#session = session;
     this.#publish = publish;
   }
 
   async acquire(owner: Owner, connected: () => boolean, accept: (snapshot: ReturnType<CodexSession["snapshot"]>) => void) {
-    if (this.#owner || this.#reserving) throw Error("原 Codex 会话仍有桌面控制端。");
+    if (this.#owner || this.#reserving) throw Error("原会话仍有桌面控制端。");
     this.#reserving = owner;
     try {
       await Promise.allSettled([...this.#inFlight]);
@@ -54,4 +55,5 @@ export class CodexDesktopControl<Owner extends object> {
   }
 
   currentOwner() { return this.#owner; }
+  get unused() { return !this.#owner && !this.#reserving && !this.#inFlight.size; }
 }

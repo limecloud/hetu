@@ -318,8 +318,89 @@ process.stdin.on("data",data=>{
   });
 });
 
+test.describe("聊天分叉",()=>{
+  test.use({launch:{client:"codex",surface:"gui",title:"原聊天"}});
+  test("等待期间显示分叉进度，丢失回执后只查询原操作",async({page})=>{
+    const original=await host.sessions.get(host.work);
+    await atomicJson(path.join(host.folder,"control.json"),{history_turns:[{id:"source-turn",status:"completed",items:[
+      {id:"source-input",type:"userMessage",content:[{type:"text",text:"原问题"}]},
+      {id:"source-answer",type:"agentMessage",text:"原回复"},
+    ]}]});
+    await original.recover?.();
+    let release!:()=>void,creates=0;
+    const hold=new Promise<void>(resolve=>{release=resolve;});
+    await page.route("**/rpc",async route=>{
+      if(route.request().postDataJSON().args?.[0]!=="fork")return route.continue();
+      creates++;await route.fetch();await hold;await route.abort();
+    });
+    const fork=page.getByRole("button",{name:"从此回复分叉"});
+    try{
+      await fork.click();
+      await expect(fork).toBeDisabled();
+      await expect(page.locator(".agent-fork-notice")).toContainText("正在打开分叉会话");
+    }finally{release();}
+    await page.getByRole("button",{name:"查询原分叉"}).click();
+    await expect(page.getByRole("tab",{name:"原聊天 分叉",exact:true})).toHaveAttribute("aria-selected","true");
+    expect(creates).toBe(1);
+  });
+});
+
 test.describe("新版模型选项",()=>{
   test.use({launch:{client:"codex",surface:"gui",title:"模型选项聊天",model:"gpt-6.1-sol",reasoning_effort:"low"}});
+  test("Codex 建议等待倒计时到期后保留原轮次",async({page})=>{
+    await atomicJson(path.join(host.folder,"control.json"),{http_pending:true});
+    await page.clock.install();
+    const input=page.getByRole("textbox",{name:"发送给 Agent",exact:true});
+    await input.fill("等待原始回执");
+    await input.press("Enter");
+    const notice=page.locator(".agent-chat-turn-error");
+    await expect(notice).toContainText(/服务端建议再等待 \d+ 秒/);
+    await page.clock.fastForward(61000);
+    await expect(notice).toContainText("正在等待引擎回执");
+    expect((await host.wire()).filter(row=>row.method==="turn/start")).toHaveLength(1);
+    await atomicJson(path.join(host.folder,"control.json"),{action:"complete"});
+    await expect(notice).toHaveCount(0);
+  });
+  test("新建会话可将推理强度交还引擎",async({page})=>{
+    await page.getByRole("button",{name:"新建会话",exact:true}).click();
+    const dialog=page.getByRole("dialog",{name:"创建会话",exact:true});
+    await dialog.locator(".agent-engine-trigger").click();
+    await dialog.getByRole("option",{name:"GPT-6.1 Sol",exact:true}).click();
+    const slider=dialog.getByRole("slider",{name:"推理强度"});
+    await slider.press("Home");
+    await expect(slider).toHaveAttribute("aria-valuetext","High");
+    await slider.press("End");
+    await expect(slider).toHaveAttribute("aria-valuetext","默认");
+    const starts=async()=>(await host.wire()).filter(row=>row.method==="thread/start");
+    const before=(await starts()).length;
+    await dialog.getByRole("button",{name:/打开聊天/}).click();
+    await expect.poll(async()=>(await starts()).length).toBe(before+1);
+    const launch=host.calls.findLast(row=>row.method==="agentSession"&&row.args[0]==="new")!.args[1].launch;
+    expect(launch.model).toBe("gpt-6.1-sol");
+    expect(launch).not.toHaveProperty("reasoning_effort");
+    const start=(await starts()).at(-1)!;
+    expect(start.model).toBe(launch.model);
+    expect(start).not.toHaveProperty("reasoning_effort");
+  });
+  test("已有会话未指定强度时不套用目录推荐档",async({page})=>{
+    const session=await host.sessions.get(host.work);
+    if(!("selectModel" in session))throw Error("需要 Codex 会话");
+    await session.selectModel("gpt-6.1-sol");
+    await page.getByRole("button",{name:/^模型 /}).click();
+    const slider=page.getByRole("slider",{name:"推理强度"});
+    const writes=()=>host.calls.filter(row=>row.method==="agentSession"&&["model","send"].includes(row.args[0]));
+    await expect(slider).toHaveAttribute("aria-valuetext","默认");
+    await expect(slider.locator('.agent-effort-thumb,.agent-effort-rail > span,[data-on=true]')).toHaveCount(0);
+    await slider.dispatchEvent("pointerdown",{pointerId:72,button:0,clientX:0});
+    await expect(slider).toHaveAttribute("aria-valuetext","Low");
+    await slider.dispatchEvent("pointercancel",{pointerId:72});
+    await expect(slider).toHaveAttribute("aria-valuetext","默认");
+    expect(writes()).toHaveLength(0);
+    await slider.press("ArrowRight");
+    await expect.poll(()=>session.snapshot().reasoning_effort).toBe("low");
+    await expect(slider.locator(".agent-effort-thumb")).toBeVisible();
+    expect(writes()).toHaveLength(1);
+  });
   test("强度滑块松手提交，Fast 同行，原会话不发消息",async({page})=>{
     const session=await host.sessions.get(host.work),original=session.snapshot();
     const trigger=page.getByRole("button",{name:/^模型 /});
@@ -375,6 +456,45 @@ test.describe("新版模型选项",()=>{
 
 test.describe("系统通知",()=>{
   test.use({launch:{client:"codex",surface:"gui",title:"当前聊天"}});
+  test("活动收件箱组合筛选只标记可见结果，返回后重置",async({page})=>{
+    for(const [id,kind,title] of [["a","complete","Alpha 初稿"],["b","failed","Alpha 校验"],["c","failed","Beta 校验"]] as const){
+      await host.activity.settle({type:"agent_attention",kind,id,session_id:`session-${id}`,thread_id:`thread-${id}`,generation:1,work_ref:host.work},title);
+    }
+    const trigger=page.getByRole("button",{name:/活动收件箱，3 条/});
+    await trigger.click();
+    const inbox=page.getByRole("region",{name:"活动收件箱"});
+    const status=inbox.getByRole("combobox",{name:"活动状态"}),search=inbox.getByRole("searchbox");
+    await status.selectOption("failed");
+    await expect(inbox.getByRole("status")).toContainText("2 条待查看");
+    await search.fill(" alpha ");
+    await expect(inbox.getByRole("listitem")).toHaveCount(1);
+    await expect(inbox.getByRole("status")).toContainText("1 条待查看");
+    await expect(trigger).toHaveCount(1);
+    await inbox.getByRole("button",{name:"将筛选结果标为已读"}).click();
+    await expect.poll(async()=>(await host.activity.list()).map(row=>row.title).sort()).toEqual(["Alpha 初稿","Beta 校验"]);
+    await inbox.getByRole("button",{name:"清除筛选"}).click();
+    await expect(search).toBeFocused();
+    await expect(inbox.getByRole("listitem")).toHaveCount(2);
+    await status.selectOption("complete");
+    await search.fill("初稿");
+    await search.press("Escape");
+    await expect(search).toHaveValue("");
+    await expect(inbox.getByRole("listitem")).toHaveText([/Alpha 初稿/]);
+    await search.press("Escape");
+    await page.getByRole("button",{name:/活动收件箱，2 条/}).click();
+    await expect(status).toHaveValue("all");
+    await expect(inbox.getByRole("listitem")).toHaveCount(2);
+    await status.selectOption("read");await search.fill("校验");
+    await expect(inbox.getByRole("status")).toContainText("1 条已读结果");
+    await expect(inbox.getByRole("listitem")).toHaveText([/Alpha 校验/]);
+    await inbox.getByRole("button",{name:/Alpha 校验/}).press("Shift+F10");
+    await page.getByText("标记未读",{exact:true}).click();
+    await expect(inbox.getByRole("listitem")).toHaveCount(0);
+    await expect(inbox.getByRole("status")).toContainText("0 条已读结果");
+    await expect(trigger).toHaveCount(1);
+    await inbox.getByRole("button",{name:"清除筛选"}).click();
+    await expect(inbox.getByRole("listitem")).toHaveCount(3);
+  });
   test("活动收件箱打开原会话成功后才标记已读",async({page})=>{
     const target=await host.sessions.create(host.work,"gui",{client:"codex",surface:"gui",title:"活动来源聊天"});
     const original=await target.start();
@@ -386,27 +506,71 @@ test.describe("系统通知",()=>{
     const inbox=page.getByRole("region",{name:"活动收件箱"});
     await expect(inbox).toBeVisible();
     const row=inbox.getByRole("button",{name:/活动来源聊天.*已完成/});
+    const count=inbox.locator(".activity-inbox-count [aria-hidden]");
+    await expect(count).toHaveText("1");
     host.failSelect(true);
     await row.click();
     await expect(row).toBeEnabled();
     await expect(row).toBeVisible();
     expect(await host.activity.list()).toHaveLength(1);
+    await expect(count).toHaveText("1");
     host.failSelect(false);
     await row.click();
     await expect(inbox).toBeVisible();
     await expect(row).toHaveAttribute("aria-current","true");
     await expect(page.getByRole("tab",{name:/活动来源聊天/})).toHaveAttribute("aria-selected","true");
     await expect.poll(async()=>(await host.activity.list()).length).toBe(0);
+    await expect(count).toBeEmpty();
+    await expect(inbox.getByRole("status")).toContainText("0 条待查看");
     await row.press("Shift+F10");
     await page.getByRole("menuitem",{name:"标记未读"}).click();
     await expect.poll(async()=>(await host.activity.list()).length).toBe(1);
+    await expect(count).toHaveText("1");
     await inbox.getByRole("button",{name:"全部标为已读"}).click();
+    await expect(count).toBeEmpty();
     await expect(row).toBeVisible();
     await inbox.getByRole("button",{name:"返回导航"}).click();
     await expect(inbox).not.toBeVisible();
     await expect(open).toHaveCount(0);
     await page.getByRole("button",{name:"活动收件箱",exact:true}).click();
     await expect(inbox).toContainText("没有待查看的活动");
+  });
+  test("会话导航中部手柄在栏内，调宽和相邻窗格独立",async({page})=>{
+    await page.setViewportSize({width:1200,height:800});
+    const nav=page.locator(".execution-navigation");
+    await nav.hover();
+    const handle=nav.locator(".execution-nav-handle");
+    await expect(handle).toBeVisible();
+    const bounds=(await nav.boundingBox())!,hit=(await handle.boundingBox())!;
+    expect(hit.width).toBe(14);expect(hit.height).toBe(96);
+    const list=(await nav.locator(".execution-navigation-scroll").boundingBox())!;
+    expect(list.x+list.width).toBeLessThanOrEqual(hit.x);
+    expect(hit.x+hit.width).toBeLessThanOrEqual((await nav.locator(".navigation-resize").boundingBox())!.x);
+    expect(await page.evaluate(({x,y,width,height})=>document.elementFromPoint(x+width+4,y+height/2)?.closest(".execution-navigation")===null,bounds)).toBe(true);
+    await handle.click({position:{x:6,y:8}});
+    await expect(nav).toBeHidden();
+    await page.getByRole("button",{name:"预览会话导航"}).hover();
+    await expect(handle).toHaveAttribute("title","固定会话导航");
+    await handle.click({position:{x:6,y:88}});
+    await expect(page.getByRole("button",{name:"折叠左侧栏",exact:true})).toBeVisible();
+    await page.setViewportSize({width:480,height:650});
+    await expect(handle).toBeHidden();
+  });
+  test("折叠导航从边缘浮出，保持窗格尺寸和键盘焦点",async({page})=>{
+    await page.setViewportSize({width:1200,height:800});
+    await page.getByRole("button",{name:"折叠左侧栏",exact:true}).click();
+    const edge=page.getByRole("button",{name:"预览会话导航"});
+    const expand=page.getByRole("button",{name:"展开左侧栏",exact:true}).first();
+    const pin=page.getByRole("button",{name:"固定左侧栏",exact:true});
+    const before=await expand.boundingBox();
+    await edge.hover();await expect(pin).toBeVisible();
+    expect(await expand.boundingBox()).toEqual(before);
+    await page.mouse.move(900,400);await expect(pin).toBeHidden();
+    await edge.focus();await expect(pin).toBeVisible();
+    await pin.focus();await pin.press("Escape");await expect(expand).toBeFocused();
+    await edge.hover();await pin.click();
+    await expect(page.getByRole("button",{name:"折叠左侧栏",exact:true})).toBeVisible();
+    await expect(edge).toHaveCount(0);
   });
   test("活动收件箱窄窗保持左侧位置并用 Escape 退出",async({page})=>{
     await page.setViewportSize({width:480,height:650});
@@ -549,6 +713,117 @@ test.describe("Codex 子代理列表", () => {
     await expect(group).toHaveCount(0);
     expect((await host.sessions.get(host.work)).snapshot(false).thread_id).toBe(parent);
   });
+  test("短窗消息刻度限制高度并保留所有问题",async({page})=>{
+    await page.setViewportSize({width:1250,height:800});
+    await page.addStyleTag({content:".agent-chat-transcript{flex:0 0 140px!important}"});
+    const events=Array.from({length:15},(_,i)=>({method:"item/completed",params:{turnId:"rail-"+i,item:{id:"question-"+i,type:"userMessage",content:[{type:"text",text:"问题"+i}]}}}));
+    await atomicJson(path.join(host.folder,"control.json"),{action:"worker-events",events});
+    const rail=page.getByRole("toolbar",{name:"你的消息"});
+    const ticks=rail.getByRole("button");
+    await expect(ticks).toHaveCount(8);
+    expect((await rail.boundingBox())!.height).toBeLessThanOrEqual(98);
+    await ticks.first().press("End");await expect(ticks.last()).toBeFocused();
+    await page.keyboard.press("Alt+ArrowDown");
+    const list=page.getByRole("dialog",{name:"你的消息列表"});
+    await expect(list.getByRole("button")).toHaveCount(15);
+    expect((await list.boundingBox())!.height).toBeLessThanOrEqual(140);
+    await page.keyboard.press("Escape");await expect(ticks.last()).toBeFocused();
+  });
+  test("底部按住正文时保留阅读位置，回到最新后继续跟随",async({page})=>{
+    const transcript=page.getByRole("region",{name:"会话记录"});
+    const append=(id:string)=>atomicJson(path.join(host.folder,"control.json"),{action:"worker-events",events:[{method:"item/completed",params:{item:{id,type:"agentMessage",text:"长回复。\n\n".repeat(45)+id}}}]});
+    const gap=()=>transcript.evaluate(node=>node.scrollHeight-node.scrollTop-node.clientHeight);
+    await append("第一段末尾");
+    const last=transcript.getByText("第一段末尾",{exact:true});
+    await expect(last).toBeInViewport();
+    await last.hover();
+    const top=await transcript.evaluate(node=>node.scrollTop);
+    expect(top).toBeGreaterThan(0);
+    await page.mouse.down();
+    await append("第二段末尾");
+    const latest=page.getByRole("button",{name:/回到最新/});
+    await expect(latest).toBeVisible();
+    expect(await transcript.evaluate(node=>node.scrollTop)).toBe(top);
+    await page.mouse.up();
+    await transcript.evaluate(async node=>{
+      node.scrollTop=0;
+      await new Promise(resolve=>requestAnimationFrame(resolve));
+      node.scrollTop=node.scrollHeight;
+      await new Promise(resolve=>requestAnimationFrame(resolve));
+    });
+    await expect(latest).toBeVisible();await latest.click();
+    await expect(transcript.getByText("第二段末尾",{exact:true})).toBeInViewport();
+    await append("第三段末尾");
+    await expect(transcript.getByText("第三段末尾",{exact:true})).toBeInViewport();
+    await expect.poll(gap).toBeLessThan(2);
+  });
+  test("计划和任务展示目标，失败的多段修改保留原输入和拟议差异",async({page})=>{
+    const changes={TargetFile:"章节.md",ReplacementChunks:[{TargetContent:"清晨",ReplacementContent:"傍晚"},{TargetContent:"北",ReplacementContent:"南"}]};
+    const items=[{tool:"manage_task",arguments:{TaskId:"稿/校对"}},{tool:"schedule",arguments:{Prompt:"整理全稿"}},
+      {tool:"update_steps",arguments:{steps:JSON.stringify([{title:"待办"},{title:"分场",status:"in_progress"}])}},
+      {tool:"multi_replace_file_content",arguments:changes,status:"failed",error:{message:"修改失败"}}];
+    const events=items.map(item=>({method:"item/completed",params:{turnId:"plan",item:{type:"dynamicToolCall",id:item.tool,status:"completed",...item}}}));
+    await atomicJson(path.join(host.folder,"control.json"),{action:"worker-events",events});
+    await page.locator(".agent-chat-tool-run-toggle").last().click();
+    await expect(page.locator(".agent-chat-tool-title")).toHaveText(["任务 校对","已预约 整理全稿","已更新计划 分场","修改 章节.md"]);
+    const edit=page.locator('[data-tool="multi_replace_file_content"]');
+    await expect(edit.getByRole("alert")).toHaveText("修改失败");
+    await edit.locator("summary").click();
+    await expect(edit.locator(".tool-diff strong")).toHaveText("拟议修改 章节.md");
+    await expect(edit.locator('.tool-diff [data-sign="+"]')).toHaveText(["+傍晚","+南"]);
+    await expect(edit.locator("details > div pre").first()).toHaveText(JSON.stringify(changes));
+  });
+  test("跨轮同号工具独立展开，读取与混合调用分组保留失败",async({page})=>{
+    const events=["one","two"].flatMap(turnId=>["read_file",turnId==="one"?"view_file":"read_file_extra"].map((tool,index)=>({
+      method:"item/completed",params:{turnId,item:{type:"dynamicToolCall",tool,id:String(index),status:index?"failed":"completed",arguments:{path:turnId+".md"}}}
+    })));
+    await atomicJson(path.join(host.folder,"control.json"),{action:"worker-events",events});
+    const groups=page.locator(".agent-chat-tool-run-toggle");
+    await expect(groups).toHaveCount(2);
+    await expect(groups.first()).toContainText("文件读取 2 次");
+    await expect(groups.first()).toContainText("1 次失败");
+    await expect(groups.last()).toContainText("2 个工具");
+    await groups.last().click();
+    await expect(page.locator(".agent-chat-tool-run-members")).toHaveCount(1);
+    await expect(page.locator(".agent-chat-tool-run-members")).toContainText("two.md");
+    const expanded=groups.nth(1);
+    await expanded.focus();
+    const panel=await expanded.getAttribute("aria-controls");
+    const update=(turnId:string,id:string,path:string)=>({method:"item/completed",params:{turnId,item:{type:"dynamicToolCall",tool:"read_file",id,status:"completed",arguments:{path}}}});
+    const publish=(...events:ReturnType<typeof update>[])=>atomicJson(path.join(host.folder,"control.json"),{action:"worker-events",events});
+    await publish(update("two","2","追加.md"));
+    await expect(page.locator(".agent-chat-tool-run-members")).toContainText("追加.md");
+    await publish(update("three","0","第三轮.md"),update("two","2","原调用回执.md"));
+    await expect(page.locator(".agent-chat-tool-run-members")).toContainText("原调用回执.md");
+    await expect(groups).toHaveCount(2);
+    await expect(expanded).toHaveAttribute("aria-controls",panel!);
+    await expect(expanded).toBeFocused();
+    await expect(expanded).toContainText("3 个工具");
+    await page.getByRole("button",{name:/回到最新/}).click();
+    await expect(groups).toHaveCount(3);
+    await expect(expanded).toHaveAttribute("aria-expanded","true");
+    await expect(groups.last()).toHaveAttribute("aria-expanded","false");
+    await expect(page.locator(".agent-chat-tool-run-members")).toContainText("原调用回执.md");
+    const keys=await page.locator("[data-entry]").evaluateAll(nodes=>nodes.map(node=>node.getAttribute("data-entry")));
+    expect(new Set(keys).size).toBe(keys.length);
+  });
+  test("文件修改展开后标记中文变化并保留原始输入",async({page})=>{
+    const diff="@@ -1 +1 @@\n-清晨出发\n\\ No newline at end of file\n+傍晚出发\n\\ No newline at end of file\n";
+    const code="@@ -1,2 +1,2 @@\n-const a = 1\n-const b = 2\n+const a = 3\n+const b = 4\n";
+    const item={id:"file-preview",type:"fileChange",status:"completed",changes:[{path:"章节.md",diff},{path:"values.ts",diff:code}]};
+    await atomicJson(path.join(host.folder,"control.json"),{action:"worker-events",worker_threads:{},events:[{method:"item/completed",params:{item}}]});
+    await page.locator(".agent-chat-tool-run-toggle").last().click();
+    const tool=page.locator('[data-tool="file-preview"]');
+    await tool.locator("summary").click();
+    await expect(tool.locator(".tool-diff mark")).toHaveText(["清晨","傍晚","1","2","3","4"]);
+    const keywords=tool.locator(".tool-diff .tok-keyword");
+    await expect(keywords).toHaveCount(4);
+    expect(await keywords.first().evaluate(node=>getComputedStyle(node).color!==getComputedStyle(node.parentElement!).color)).toBe(true);
+    await expect(tool.getByText("文件末尾无换行",{exact:true})).toHaveCount(2);
+    await expect(tool.locator("details > div pre").first()).toContainText(JSON.stringify(item.changes));
+    const colors=await tool.locator(".tool-diff mark").evaluateAll(nodes=>nodes.map(node=>getComputedStyle(node).backgroundColor));
+    expect(colors[0]).not.toBe(colors[1]);
+  });
   test("原协议状态驱动摘要，窄窗可悬停展开及键盘恢复焦点", async ({page}) => {
     await page.setViewportSize({width:440,height:720});
     const collapse = page.getByRole("button", { name: "折叠左侧栏", exact: true });
@@ -631,7 +906,13 @@ test.describe("Codex 子代理列表", () => {
       {id:701,method:"item/tool/requestUserInput",params:{threadId:"child-novel",turnId:"newest",itemId:"original-prompt",questions:[{id:"chapter",header:"请补充分章依据",question:"写下所在章节。",options:[]}]}},
     ]});
     const field=sheet.getByRole("textbox",{name:"请补充分章依据"});
-    await field.fill("第一章原稿");
+    await field.fill("第几章原稿");
+    await field.evaluate((input:HTMLInputElement)=>{
+      input.setSelectionRange(1,2);
+      const clipboardData=new DataTransfer();clipboardData.setData("text/plain","一\u200b");
+      input.dispatchEvent(new ClipboardEvent("paste",{clipboardData,bubbles:true,cancelable:true}));
+    });
+    await expect(sheet.getByText(/粘贴内容中有隐藏字符/)).toBeVisible();
     await field.press("Escape");
     const waiting=page.getByRole("button",{name:"1 个待答复，1 个子代理",exact:true});
     await expect(waiting).toBeFocused();
@@ -920,6 +1201,57 @@ test("关闭其他标签跨会话和预览，固定会话保护且选择失败�
   expect(pinned.snapshot().terminal_connected).toBe(true);
 });
 
+test("终端文件定位只读所选文件并恢复焦点",async({page})=>{
+  const source=await host.sessions.get(host.work);
+  const screen=page.locator(".codex-terminal");
+  await expect(screen).toHaveAttribute("data-terminal-input-ready","true");
+  await source.terminalInput("printf '\\033[2J\\033[Hdemo.md#L2C2\\nfile:///tmp/my%%20draft.md#L3C4\\n(file:///tmp/draft(2).md:2:3)\\n'; read line\r",source.snapshot(false).generation!);
+  await expect(screen.locator(".xterm-accessibility-tree > div").first()).toContainText("demo.md#L2C2");
+  const location=screen.locator(".xterm-screen");
+  await location.hover({position:{x:24,y:8}});
+  await expect(location).toHaveClass(/xterm-cursor-pointer/);
+  await location.click({position:{x:24,y:8}});
+  const dialog=page.getByRole("dialog",{name:"终端文件定位"});
+  const select=dialog.locator('input[type="file"]');
+  await select.evaluate((input:HTMLInputElement)=>{
+    const old=new File(["旧稿\n旧稿"],"demo.md");
+    const data=new DataTransfer();data.items.add(old);input.files=data.files;
+    const pending=new Promise<ArrayBuffer>(resolve=>{
+      (window as any).finishOldPreview=()=>resolve(new TextEncoder().encode("旧稿\n旧稿").buffer);
+    });
+    input.files![0].arrayBuffer=()=>pending;
+    input.dispatchEvent(new Event("change",{bubbles:true}));
+  });
+  await select.setInputFiles({name:"other.md",mimeType:"text/plain",buffer:Buffer.from("wrong")});
+  await expect(dialog.getByRole("alert")).toContainText("demo.md");
+  await page.evaluate(async()=>{(window as any).finishOldPreview();await new Promise(requestAnimationFrame);});
+  await expect(dialog.getByRole("alert")).toContainText("demo.md");
+  await expect(dialog.getByRole("textbox")).toHaveCount(0);
+  await select.setInputFiles({name:"demo.md",mimeType:"text/plain",buffer:Buffer.from("第一行\r\n𠀀章")});
+  const body=dialog.getByRole("textbox");
+  await expect(body).toBeFocused();
+  await expect(body).not.toBeEditable();
+  expect(await body.evaluate((el:HTMLTextAreaElement)=>el.value.slice(el.selectionStart,el.selectionEnd))).toBe("章");
+  await body.press("Escape");
+  await expect(dialog).not.toBeVisible();
+  await expect(screen.locator(".xterm-helper-textarea")).toBeFocused();
+  const rowHeight=await screen.locator(".xterm-accessibility-tree > div").first().evaluate(node=>node.getBoundingClientRect().height);
+  const position={x:24,y:rowHeight+8};
+  await location.hover({position});await expect(location).toHaveClass(/xterm-cursor-pointer/);
+  await location.click({position});
+  await expect(dialog).toContainText("my draft.md");await expect(dialog).toContainText("第 3 行，第 4 列");
+  await expect(select).toBeVisible();await page.keyboard.press("Escape");
+  const suffix={x:32,y:2*rowHeight+8};
+  await location.hover({position:suffix});await expect(location).toHaveClass(/xterm-cursor-pointer/);
+  await location.click({position:suffix});
+  await expect(dialog).toContainText("draft(2).md");
+  await select.setInputFiles({name:"draft(2).md",mimeType:"text/plain",buffer:Buffer.from("序章\n第一幕")});
+  await expect(body).toBeFocused();
+  expect(await body.evaluate((el:HTMLTextAreaElement)=>el.value.slice(el.selectionStart,el.selectionEnd))).toBe("幕");
+  await body.press("Escape");
+  await expect(screen.locator(".xterm-helper-textarea")).toBeFocused();
+});
+
 test("终端右键清屏后重开原会话只恢复保留行和新输出", async ({page}) => {
   const source = await host.sessions.get(host.work);
   if (!("terminalClear" in source) || !("terminalRecovery" in source)) throw Error("原 Shell 不可用。");
@@ -989,6 +1321,14 @@ test("终端菜单与键盘复制原选区，切换工作面后拒绝迟到的�
   await expect(screen).toHaveAttribute("data-terminal-input-ready", "true");
   await source.terminalInput!("printf '\\nSELECTED-%s\\n' original\r", original.generation!);
   await expect(rows).toContainText("SELECTED-original");
+  await screen.click({button:"right"});
+  await page.getByRole("menuitem",{name:"全选",exact:true}).click();
+  await screen.click({button:"right"});
+  await page.getByRole("menuitem",{name:"在作品中查找",exact:true}).click();
+  const results=page.getByRole("dialog",{name:"在作品中查找"});
+  await expect(results).toContainText("SELECTED-original");
+  await results.getByRole("button",{name:"关闭作品查找"}).click();
+  await expect(results).toHaveCount(0);
   await screen.click({button:"right"});
   await page.getByRole("menuitem",{name:"全选",exact:true}).click();
   await expect(input).toBeFocused();
@@ -1078,6 +1418,13 @@ test("终端查找在正则未输完时清除匹配，补全后继续查找",asy
   await expect(status).toHaveText("未找到");
   await query.fill("^(ShellFind[0-9]+)$");
   await expect(status).toHaveText("1/1");
+  await query.fill("河".repeat(683));
+  await expect(status).toHaveText("超过 2 KiB");
+  await expect(search.getByRole("button",{name:"下一个"})).toBeDisabled();
+  await query.fill("ShellFind42");
+  await query.press("Control+g");
+  await query.press("Control+Shift+g");
+  await expect(status).toHaveText("1/1");
   await query.press("Escape");
   await expect(search).toHaveCount(0);
   await expect(terminal(page)).toBeFocused();
@@ -1128,8 +1475,31 @@ test("TUI的中键和关闭快捷键可恢复原标签，隐藏工作区不停�
 test("分屏关闭原标签后重开原会话聚焦所属窗格，另一个PTY保持",async({page})=>{
   await page.getByRole("button",{name:"向右分屏",exact:true}).click();await expect(page.locator('.execution-pane')).toHaveCount(2);
   const panes=page.locator('.execution-pane'),right=panes.nth(1);await expect(right.locator('.xterm-helper-textarea')).toBeVisible();
+  const activePane=page.locator('.execution-pane[data-active=true]');
+  await expect.poll(()=>activePane.evaluate(node=>getComputedStyle(node,"::before").borderTopWidth)).toBe("0px");
+  await expect(page.locator('.execution-pane-divider')).toBeVisible();
+  const selectedColors=[];
+  for(const appearance of ["light","dark"]){
+    await page.evaluate(mode=>(window as any).sessionFixture.theme(mode),appearance);
+    const colors=await panes.locator('.execution-tab[data-active=true]').evaluateAll(rows=>rows.map(row=>getComputedStyle(row).backgroundColor));
+    expect(new Set(colors).size).toBe(2);
+    selectedColors.push(colors);
+  }
+  expect(selectedColors[0]).not.toEqual(selectedColors[1]);
+  await page.emulateMedia({forcedColors:"active"});
+  const focusOutline = () => activePane.evaluate(node=>{
+    const style=getComputedStyle(node,"::after");
+    return style.content==="none" ? "none" : style.outlineWidth;
+  });
+  await expect.poll(focusOutline).toBe("2px");
+  await expect.poll(()=>page.locator('.execution-pane[data-active=false]').evaluate(node=>getComputedStyle(node,"::after").content)).toBe("none");
   const ids=await page.locator('.execution-tab').evaluateAll(nodes=>nodes.map(node=>(node as HTMLElement).dataset.sessionId));expect(new Set(ids).size).toBe(2);
   await panes.first().getByRole("button",{name:"关闭标签 原终端",exact:true}).click();await expect(panes.first().getByText("打开会话继续",{exact:true})).toBeVisible();
+  await panes.first().getByText("打开会话继续",{exact:true}).click();
+  await expect(panes.first()).toHaveAttribute("data-active","true");
+  await expect.poll(focusOutline).toBe("2px");
+  await page.emulateMedia({forcedColors:"none"});
+  await expect.poll(focusOutline).toBe("none");
   await page.locator('.execution-nav-session[data-session-id="'+host.original.session_id+'"]').click();await expect(panes.first().locator('.xterm-helper-textarea')).toBeFocused();
   expect((await host.sessions.get(host.work,"tui",ids[1])).snapshot().terminal_connected).toBe(true);expect((await host.sessions.list(host.work))).toHaveLength(2);
 });
@@ -1615,6 +1985,7 @@ test.describe("Codex原线程恢复",()=>{
     await openContinuation();
     const preview=dialog.locator("pre");
     await expect(preview).toContainText("TERMINAL-CONTINUATION-CONTEXT");
+    await expect(dialog.getByRole("textbox",{name:"会话名称",exact:true})).toHaveValue(fixed.title!);
     await page.keyboard.press("Escape");
     await expect(dialog).toHaveCount(0);
     await expect(terminal(page)).toBeFocused();
@@ -1757,7 +2128,7 @@ test.describe("Codex原线程恢复",()=>{
     await showMenu();
     await expect(add).toBeDisabled();
     await page.keyboard.press("Escape");
-    await source.terminalInput!("固定选区 ``` 测试",fixed.generation!);
+    await source.terminalInput!("固定选区 `\u200b`` 测试",fixed.generation!);
     await expect(screen.locator(".xterm-accessibility-tree")).toContainText("固定选区");
     await showMenu();
     await page.getByRole("menuitem",{name:"全选",exact:true}).click();
@@ -1770,6 +2141,8 @@ test.describe("Codex原线程恢复",()=>{
     const saved = target.snapshot(false);
     expect(saved.gui_draft).toContain("保留目标草稿\n\n原终端\n````\n");
     expect(saved.gui_draft).toContain("固定选区 ``` 测试");
+    const feedback=page.getByRole("status",{name:"操作反馈"});
+    await expect(feedback).toContainText("终端引用中的隐藏字符已移除");
     expect(source.snapshot(false)).toMatchObject({generation:fixed.generation,thread_id:fixed.thread_id,terminal_connected:true});
     expect((await host.wire()).filter(row=>row.method==="turn/start")).toHaveLength(0);
 
@@ -1784,7 +2157,7 @@ test.describe("Codex原线程恢复",()=>{
     await target.switchSurface("tui");
     await expect(right.locator(".codex-terminal")).toBeVisible();
     await staleTarget.press("Enter");
-    await expect(page.getByText("目标聊天已变化，请重新选择。",{exact:true})).toBeVisible();
+    await expect(feedback).toContainText("目标聊天已变化，请重新选择。");
     expect(target.snapshot(false).gui_draft).toBe(saved.gui_draft);
   });
   test("终端右键分叉沿原键核对后打开新线程，原终端和草稿保持",async({page})=>{
@@ -1824,6 +2197,7 @@ test.describe("Codex原线程恢复",()=>{
     const recovery=page.getByRole("button",{name:"查询原分叉",exact:true});
     await expect(recovery).toBeVisible();
     const unknown=original.snapshot(false).fork_operation!;
+    expect((await host.wire()).filter(row=>row.method==="thread/fork")).toHaveLength(1);
     expect(unknown.state).toBe("unknown");
     await expect(page.getByRole("tab")).toHaveCount(1);
     await atomicJson(control,{history_turns:history,crew_prompt_frame:true});
@@ -2207,6 +2581,84 @@ for (const report of ["缺少", "目录已失效", "来自远端"] as const) {
 
 test.describe("聊天排版", () => {
   test.use({launch:{client:"codex",surface:"gui",title:"排版聊天"}});
+  test("离线图表可回到中文源码，错误与超限时保留代码",async({page})=>{
+    const chat=page.locator(".agent-chat:visible"),editor=chat.getByRole("textbox",{name:"发送给 Agent",exact:true});
+    await editor.fill("核对图表");await editor.press("Enter");
+    await expect.poll(async()=>(await host.sessions.get(host.work)).snapshot().state).toBe("running");
+    const source="flowchart LR\n A[开场] --> B[结尾]";
+    const answer=[source,"未知语法","A".repeat(16385)].map(text=>"```mermaid\n"+text+"\n```").join("\n\n");
+    await atomicJson(path.join(host.folder,"control.json"),{action:"answer-delta",answer_text:answer});
+    const blocks=chat.locator(".agent-chat-code");await expect(blocks).toHaveCount(3);
+    await blocks.first().getByText("查看图表").click();
+    const image=blocks.first().getByRole("img",{name:"Mermaid 图表"});
+    await expect(image).toBeVisible();expect(await image.evaluate(el=>(el as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
+    await expect(blocks.locator("svg")).toHaveCount(0);
+    const url=await image.getAttribute("src");
+    await atomicJson(path.join(host.folder,"control.json"),{action:"complete",answer_text:answer+"\n\n图表说明"});
+    await expect(chat.getByText("图表说明",{exact:true})).toBeVisible();
+    await expect(image).toHaveAttribute("src",url!);
+    await blocks.first().getByText("查看源码").click();await expect(blocks.first().locator("pre")).toHaveText(source);
+    await blocks.nth(1).getByText("查看图表").click();await expect(blocks.nth(1).locator("pre")).toHaveText("未知语法");
+    await expect(blocks.last().getByText("查看图表")).toHaveCount(0);
+    await page.evaluate(()=>{
+      const WorkerBase=window.Worker;
+      window.Worker=class extends WorkerBase { override postMessage(){} };
+    });
+    await blocks.first().getByText("查看图表").click();
+    await expect(blocks.first().getByRole("status")).toHaveText("正在绘制图表");
+    await editor.fill("保留这段草稿");
+    await expect(blocks.first().getByRole("status")).toContainText("已保留源码");
+    await expect(blocks.first().locator("pre")).toHaveText(source);
+    await expect(editor).toHaveText("保留这段草稿");
+  });
+  test("聊天公式保留金额、代码、失败原文和复制内容",async({page})=>{
+    const chat=page.locator(".agent-chat:visible"),editor=chat.getByRole("textbox",{name:"发送给 Agent",exact:true});
+    await editor.fill("核对公式");await editor.press("Enter");
+    await expect.poll(async () => (await host.sessions.get(host.work)).snapshot().state).toBe("running");
+    const answer_text="金额 $5 and $10，误差 $4.3 \\times 10^{-8}$，`$x$`\n\n$$\n\\frac{1}{2}\n$$\n\n$\\unknown{a}$ $\\href{https://example.invalid}{x}$\n\n$$"+"x+".repeat(100)+"y$$";
+    await atomicJson(path.join(host.folder,"control.json"),{action:"complete",answer_text});
+    const prose=chat.locator(".agent-chat-prose").filter({hasText:"金额"});
+    await expect(prose.locator("math msup")).toBeVisible();
+    await expect(prose.locator('math[display="block"] mfrac')).toBeVisible();
+    await expect(prose).toContainText("$5 and $10");
+    await expect(prose.locator("code")).toHaveText("$x$");
+    await expect(prose).toContainText("$\\unknown{a}$");
+    await expect(prose.locator("a,[href]")).toHaveCount(0);
+    await chat.locator("[data-entry]").filter({hasText:"金额"}).getByRole("button",{name:"复制消息"}).click();
+    await expect.poll(()=>host.calls.filter(row=>row.method==="copy").at(-1)?.args[0]).toBe(answer_text);
+    await page.setViewportSize({width:560,height:680});
+    const wide=prose.locator('.chat-formula[data-display="true"]').last();
+    await expect.poll(()=>wide.evaluate(node=>node.scrollWidth-node.clientWidth)).toBeGreaterThan(100);
+    await expect.poll(()=>prose.evaluate(node=>node.scrollWidth-node.clientWidth)).toBeLessThanOrEqual(1);
+  });
+
+  test("聊天文件链接只读定位并保持原链接焦点和草稿",async({page})=>{
+    const chat=page.locator(".agent-chat:visible"),editor=chat.getByRole("textbox",{name:"发送给 Agent",exact:true});
+    await editor.fill("核对引用");await editor.press("Enter");
+    await expect.poll(async () => (await host.sessions.get(host.work)).snapshot().state).toBe("running");
+    await atomicJson(path.join(host.folder,"control.json"),{action:"complete",answer_text:"[相对稿](my%20file.md:1#L2C2) [本机稿](file:///tmp/100%25.md:3:4) [远端稿](file://remote/test.md) [其他](custom:other.md)"});
+    const prose=chat.locator(".agent-chat-prose").filter({hasText:"相对稿"});
+    await expect(prose.getByRole("button")).toHaveCount(2);
+    await expect(prose.getByRole("link")).toHaveCount(0);
+    await editor.fill("原草稿");
+    const link=prose.getByRole("button",{name:"相对稿"});
+    await link.press("Enter");
+    const dialog=page.getByRole("dialog",{name:"聊天文件定位"});
+    await expect(dialog).toContainText("my file.md");
+    await dialog.locator('input[type="file"]').setInputFiles({name:"my file.md",mimeType:"text/plain",buffer:Buffer.from("开头\n原稿")});
+    const body=dialog.getByRole("textbox");
+    await expect(body).toBeFocused();await expect(body).not.toBeEditable();
+    expect(await body.evaluate((node:HTMLTextAreaElement)=>node.value.slice(node.selectionStart,node.selectionEnd))).toBe("稿");
+    await body.press("Escape");await expect(link).toBeFocused();
+    await prose.getByRole("button",{name:"本机稿"}).click();
+    await expect(dialog).toContainText("100%.md");await expect(dialog).toContainText("第 3 行，第 4 列");
+    await dialog.getByRole("button",{name:"关闭预览"}).click();
+    await expect(editor).toHaveText("原草稿");
+    const session=await host.sessions.get(host.work);
+    await expect.poll(()=>session.snapshot(false).gui_draft).toBe("原草稿");
+    expect(session.snapshot(false).gui_attachments??[]).toHaveLength(0);
+    expect(host.calls.filter(call=>call.method==="agentSession"&&call.args[0]==="attachment")).toHaveLength(0);
+  });
   test("字号菜单、消息行高和终端跟随使用同一份偏好", async ({page}) => {
     const chat = page.locator(".agent-chat:visible");
     const editor = chat.getByRole("textbox",{name:"发送给 Agent",exact:true});
@@ -2214,10 +2666,16 @@ test.describe("聊天排版", () => {
     await editor.press("Enter");
     await expect.poll(async () => (await host.sessions.get(host.work)).snapshot().state).toBe("running");
     await atomicJson(path.join(host.folder,"control.json"), {
-      action:"complete", answer_text:"正文段落\n\n- 列表行\n\n> 引用文字\n\n```text\n示例代码\n```",
+      action:"complete", answer_text:"正文段落\n\n- 列表行\n- `API` Version مرحبا بكم في [النص](https://example.org)\n  - 中文子项\n- שלום עולם\n\n> 引用文字\n\n```text\n示例代码\n```",
     });
     const prose = chat.locator(".agent-chat-prose").filter({hasText:"正文段落"});
     await expect(prose.locator("p").first()).toHaveCSS("line-height","20px");
+    const runs=prose.locator("li > bdi");
+    await expect(runs).toHaveText(["API Version مرحبا بكم في النص","שלום עולם"]);
+    await expect(runs.first()).toHaveCSS("direction","rtl");
+    await expect(runs.locator("code")).toHaveCSS("direction","ltr");
+    await expect(runs.locator("a")).toHaveAttribute("href","https://example.org");
+    await expect(prose.locator("li li")).toHaveCSS("direction","ltr");
     const settings = chat.getByLabel("聊天设置",{exact:true});
     await settings.click();
     const menu = chat.locator(".agent-chat-settings");
@@ -2253,15 +2711,36 @@ test.describe("聊天排版", () => {
     }
     await expect(prose.locator("pre")).toHaveCSS("font-size","24px");
     await expect(prose.locator("pre")).toHaveCSS("line-height","38.4px");
+    await editor.focus();
+    await editor.evaluate(node=>{
+      const data=new DataTransfer();data.setData("text/plain","#\n\n>\n\n`示例`\n\n```verylonglanguage title=demo\n示例代码\n```\n");
+      node.dispatchEvent(new ClipboardEvent("paste",{clipboardData:data,bubbles:true,cancelable:true}));
+    });
+    const blanks=editor.locator(".prompt-md-blank");
+    await expect(blanks).toHaveCount(2);
+    for(const blank of await blanks.all()){
+      expect((await blank.boundingBox())!.height).toBeGreaterThan(10);
+      await blank.click();await expect(blank).not.toHaveCSS("color","rgba(0, 0, 0, 0)");
+    }
+    const code=editor.locator(".prompt-md-code"),first=editor.locator(".prompt-md-line.first");
+    await expect(code.first()).toHaveCSS("font-size","24px");
+    await expect(code.last()).toHaveCSS("font-size","24px");
+    await first.click({position:{x:14,y:10}});
+    await expect(first).toHaveClass(/prompt-md-reveal/);
+    expect(await first.evaluate(node=>{
+      const button=node.querySelector("button")!.getBoundingClientRect();
+      return button.right<=node.getBoundingClientRect().right&&[...node.querySelectorAll(".prompt-md-marker")].every(mark=>[...mark.getClientRects()].every(r=>r.top>=button.bottom||r.right<=button.left));
+    })).toBe(true);
     await settings.click();
     await expect(larger).toBeDisabled();
     await menu.getByRole("button",{name:"恢复默认字号",exact:true}).click();
     await expect(menu.locator("output")).toHaveText("13 px");
-    await expect(prose.locator("li")).toHaveCSS("line-height","29px");
+    for(const item of await prose.locator("li").all())await expect(item).toHaveCSS("line-height","29px");
     await set({match_terminal:true,terminal_font_size:17});
     await expect(menu.locator("output")).toHaveText("17 px");
     await expect(larger).toBeDisabled();
     await expect(prose.locator("pre")).toHaveCSS("font-size","17px");
-    await expect(prose.locator("li")).toHaveCSS("line-height","37px");
+    await expect(code.last()).toHaveCSS("font-size","17px");
+    for(const item of await prose.locator("li").all())await expect(item).toHaveCSS("line-height","37px");
   });
 });

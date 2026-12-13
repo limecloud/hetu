@@ -5,6 +5,7 @@ import type {ExternalImageAttachment} from "../../shared/external-attachment.ts"
 import type {ExternalModel,ExternalConfigurationOption,ExternalRunOutcome} from "../../shared/external-session.ts";
 import {acpModelConfiguration,acpConfiguredModels,acpAdditionalConfiguration,type AcpModelConfiguration} from "./acp-model-configuration.ts";
 import {AcpSessionProjection} from "./acp-session-projection.ts";
+import {readDshHistory} from "./dsh-transcript-history.ts";
 import {boundedExternalMessage} from "../../shared/external-message.ts";
 import {AcpElicitationRequests,validAcpRequestId} from "./acp-elicitation-requests.ts";
 import desktopPackage from "../../../package.json" with {type:"json"};
@@ -20,10 +21,13 @@ import {captureGeminiAcpTurn,geminiRuntimeDirectory,readGeminiAcpTurn} from "./g
 type Options={binary:string;args:string[];cwd:string;env:NodeJS.ProcessEnv;mcpServer:{command:string;args:string[]};instructions?:string;acp?:AcpLaunchPreparation;event(value:ConversationEvent):void};
 /** ACP适配只开放已实现的宿主能力；文件和终端由外部提供方自己的工具执行。 */
 export class AcpConversationDriver implements ExternalConversationDriver {
-  readonly capabilities={questions:false,context:false,compact:false,images:false,elicitations:true,commands:true};
+  readonly capabilities={questions:false,context:false,compact:false,images:false,elicitations:true,commands:true,history:false};
+  #replayedMessages=false;
+  history?:ExternalConversationDriver["history"];
   #connection?:JsonLineProcess;#sessionId?:string;#models:ExternalModel[]=[];#selectedModel?:string;#approvals=new Map<string,{id:string|number;options:string[]}>();#opening:any[]=[];#openingBytes=0;
   #projection=new AcpSessionProjection();#running?:string;#loading=false;#disposed=false;#failed=false;
   #turnOutput=false;
+  #networkNotice=false;
   #geminiRuntime?:string;
   #deliveredSkillListing?:string;
   #preparedSkillListing?:{listing:string;wireText:string};
@@ -89,12 +93,15 @@ export class AcpConversationDriver implements ExternalConversationDriver {
       if(initialized.agentInfo?.name==="gemini-cli")
         this.#geminiRuntime=geminiRuntimeDirectory(this.options.env,this.options.cwd);
       const source=initialized.agentInfo?.title??initialized.agentInfo?.name;if(typeof source==="string"&&source.length>0&&source.length<=255&&!/[\x00-\x1f\x7f]/.test(source))this.#source=source;
-      if(resumeId&&!initialized.agentCapabilities?.loadSession)throw Error("提供方未声明加载会话能力，没有启动新会话。");
+      const resume=initialized.agentCapabilities?.sessionCapabilities?.resume;
+      const useResume=this.options.acp?.preferResume&&resume&&typeof resume==="object"&&!Array.isArray(resume);
+      if(resumeId&&!useResume&&!initialized.agentCapabilities?.loadSession)throw Error("提供方未声明加载会话能力，没有启动新会话。");
       const metadata=this.options.acp?.sessionMetadata?this.options.acp.sessionMetadata(initialized,!!resumeId):!resumeId&&this.options.instructions?this.#dialect.sessionMetadata?.(this.options.instructions):undefined;
       const scope={cwd:this.options.cwd,mcpServers:[{name:"hetu",command:this.options.mcpServer.command,args:this.options.mcpServer.args,env:[]}],...(metadata?{_meta:metadata}:{})};
       this.#loading=true;this.#projection.begin("acp-load-"+randomUUID(),true);
       if(resumeId)this.#sessionId=resumeId;
-      await this.#connection.request(resumeId?"session/load":"session/new",{...scope,...(resumeId?{sessionId:resumeId}:{})},30000,"rpc",value=>{
+      const method=resumeId?(useResume?"session/resume":"session/load"):"session/new";
+      await this.#connection.request(method,{...scope,...(resumeId?{sessionId:resumeId}:{})},30000,"rpc",value=>{
         if(!resumeId&&typeof value.sessionId!=="string"||resumeId&&value.sessionId!==undefined&&value.sessionId!==resumeId)throw Error("提供方未返回固定ACP会话身份。");
         this.#sessionId=resumeId??value.sessionId;this.options.event({type:"identity",id:this.#sessionId!});
         for(const message of this.#opening)this.#message(message);this.#opening=[];this.#openingBytes=0;
@@ -109,10 +116,27 @@ export class AcpConversationDriver implements ExternalConversationDriver {
         this.#loading=false;this.#finish("unknown");
       });
       if(this.#failed)throw Error("ACP在加载期间报告了无效事件。");
+      const home=this.options.acp?.dshHome,id=this.#sessionId;
+      if(home&&id){
+        const read=async(cursor?:string,recent=false)=>{
+          const page=await readDshHistory(home,this.options.cwd,id,cursor,recent);
+          if(!this.connected||this.#disposed||this.#failed||this.#sessionId!==id)throw Error("DSH 会话已变化，请重新连接。");
+          return page;
+        };
+        this.history=cursor=>read(cursor);
+        this.capabilities.history=true;
+        if(resumeId&&!this.#replayedMessages){
+          const page=await read(undefined,true).catch(error=>{
+            if(!this.connected||this.#disposed||this.#failed||this.#sessionId!==id)throw error;
+            return {messages:[{id:"dsh-history-unavailable",role:"system" as const,text:"已接回原会话，近期历史读取失败。请打开历史记录核对。"}],truncated:true};
+          });
+          this.options.event({type:"history",page});
+        }
+      }
     }catch(error){await this.close();throw error;}
   }
   #configuration(value:unknown){
-    this.#config=acpModelConfiguration(value);this.#models=acpConfiguredModels(this.#config,this.#legacyModels);
+    this.#config=acpModelConfiguration(value,this.options.acp?.emptyDefaultEffort);this.#models=acpConfiguredModels(this.#config,this.#legacyModels);
     this.#configurationOptions=acpAdditionalConfiguration(value);
     this.#configuredMode=Array.isArray(value)&&value.some(row=>row?.category==="mode"&&row.type==="select");
     if(this.#config.model)this.#selectedModel=this.#config.model.current;
@@ -134,7 +158,8 @@ export class AcpConversationDriver implements ExternalConversationDriver {
     this.options.event({type:"catalog"});
   }
   async #writeOption(id:string,value:string){
-    await this.#connection!.request("session/set_config_option",{sessionId:this.#sessionId,configId:id,value},30000,"rpc",response=>{
+    const wireValue=this.options.acp?.emptyDefaultEffort&&id===this.#config.effort?.id&&value==="default"?"":value;
+    await this.#connection!.request("session/set_config_option",{sessionId:this.#sessionId,configId:id,value:wireValue},30000,"rpc",response=>{
       if(!Array.isArray(response?.configOptions))throw Error("ACP没有回读配置变更结果，请核对原会话。");this.#configuration(response.configOptions);
     });
     const option=[this.#config.model,this.#config.effort].find(option=>option?.id===id);
@@ -207,6 +232,9 @@ export class AcpConversationDriver implements ExternalConversationDriver {
       }
       const message=this.#projection.update(update,!!report?.id&&report.id===this.#running);
       if(message){
+        if(this.#loading)this.#replayedMessages=true;
+        if(this.options.acp?.networkFailureNotice&&update.sessionUpdate==="agent_message_chunk")
+          this.#networkNotice=!message.truncated&&message.text.trim()===this.options.acp.networkFailureNotice;
         if(message.text||message.tool||message.plan)this.#turnOutput=true;
         this.#observePrompt();
         this.options.event({type:"message",message});
@@ -265,6 +293,7 @@ export class AcpConversationDriver implements ExternalConversationDriver {
     const promptText=prepared?.wireText??text;
     const verifyGemini=!!this.#geminiRuntime&&!command;
     const geminiCursor=verifyGemini?captureGeminiAcpTurn(this.#geminiRuntime!,this.options.cwd,this.#sessionId):undefined;
+    this.#networkNotice=false;
     const turn=inputId??"acp-turn-"+randomUUID();this.#running=turn;this.#turnOutput=false;this.#turnFacts.set(turn,{ended:false});while(this.#turnFacts.size>16)this.#turnFacts.delete(this.#turnFacts.keys().next().value!);this.#projection.begin(turn);this.options.event({type:"turn",id:turn});
     const metadata=this.#dialect.promptMetadata?.(turn);
     // ACP响应在整轮结束时返回；发送回执与运行完成分开，不阻塞宿主机器入口。
@@ -282,6 +311,9 @@ export class AcpConversationDriver implements ExternalConversationDriver {
       else if(reason!=="end_turn"){
         outcome="failed";
         error="ACP本轮因提供方限制或拒绝而结束，请核对原会话。";
+      }else if(this.#networkNotice){
+        outcome="failed";
+        error="Antigravity 网络连接中断，本轮未完成。";
       }else if(verifyGemini){
         outcome=(geminiCursor&&readGeminiAcpTurn(geminiCursor,promptText))??null;
         if(outcome==="failed")error="Gemini 已结束本轮，未返回最终答复。";

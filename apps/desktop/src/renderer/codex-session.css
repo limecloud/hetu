@@ -66,7 +66,8 @@ dialog.agent-launch-dialog { box-sizing:border-box; width:min(480px,calc(100vw -
 .agent-effort-stop[data-on=true] { background:color-mix(in srgb,white 70%,transparent); }
 .agent-effort-thumb { position:absolute; top:3px; width:22px; height:22px; border-radius:50%; transform:translateX(-50%); background:var(--action-ink); box-shadow:0 0 0 1px color-mix(in srgb,var(--action) 40%,transparent); }
 .agent-effort-track:focus-visible { outline:none; }
-.agent-effort-track:focus-visible .agent-effort-thumb { outline:2px solid var(--focus); outline-offset:2px; }
+.agent-effort-track:focus-visible .agent-effort-thumb,
+.agent-effort-track:focus-visible .agent-effort-rail:empty { outline:2px solid var(--focus); outline-offset:2px; }
 .agent-custom-model { display:grid; gap:6px; padding:8px 10px; border-top:.5px solid var(--line); font-size:12px; }
 .agent-custom-model input { width:100%; min-width:0; height:32px; padding:4px 8px; color:var(--ink); font:inherit; background:var(--surface); border:.5px solid var(--line); border-radius:6px; }
 .agent-speed { display:flex; flex-shrink:0; align-items:center; font-size:12px; color:var(--muted); }
@@ -99,6 +100,8 @@ dialog.agent-launch-dialog { box-sizing:border-box; width:min(480px,calc(100vw -
 .codex-header-tabs,.codex-header-tabs .agent-content-tabs,.agent-content-tabs[data-in-tab-strip] { display:contents; }
 .codex-terminal-shell { position:relative; display:flex; flex:1; min-height:0; flex-direction:column; overflow:hidden; border:0; border-radius:0; background:var(--codex-terminal-background,var(--surface)); }
 .codex-terminal-shell[hidden] { display:none; }
+.codex-terminal-shell > .agent-fork-notice { position:absolute; z-index:4; top:8px; right:8px; max-width:calc(100% - 16px); margin:0; padding:4px 8px; background:var(--floating-surface); border:.5px solid var(--line); border-radius:6px; }
+.codex-terminal-shell:has(> .codex-terminal-toolbar) > .agent-fork-notice { top:44px; }
 .codex-terminal-toolbar { position:relative; display:flex; align-items:center; gap:8px; flex-shrink:0; padding:4px 8px; border-bottom:.5px solid var(--line); }
 .codex-terminal-toolbar button { font-size:12px; padding:4px 8px; min-height:28px; }
 .codex-terminal { flex:1; min-height:150px; overflow:hidden; padding:0; margin:0; }
@@ -151,7 +154,7 @@ html[data-window-chrome] .agent-workspace-full .codex-session-header :is(button,
 .agent-content-main { display:flex; flex:1; flex-direction:column; min-width:0; min-height:0; }
 .agent-content-tabs { display:flex; align-items:center; flex-shrink:0; min-height:36px; overflow:auto; border-bottom:.5px solid var(--line); }
 .agent-content-tabs > div { display:flex; align-items:center; flex:0 1 auto; width:max-content; min-width:144px; max-width:300px; box-sizing:border-box; border-right:.5px solid var(--line); border-bottom:2px solid transparent; background:var(--hover); }
-.agent-content-tabs > div:has([aria-selected=true]) { border-bottom-color:var(--blue-9); background:var(--page); }
+.agent-content-tabs > div:has([aria-selected=true]) { border-bottom-color:var(--blue-9); background:var(--tab-fill,var(--page)); }
 .execution-pane[data-active=false] .agent-content-tabs > div:has([aria-selected=true]) { border-bottom-color:transparent; }
 .agent-content-tabs [role=tab] { display:flex; align-items:center; justify-content:flex-start; flex:1; gap:6px; min-width:0; height:33px; min-height:33px; padding:4px 8px; border:0; border-radius:0; color:var(--muted); background:transparent; font-size:12px; font-weight:400; text-align:left; }
 .agent-content-tabs [role=tab] > svg { flex:none; }

@@ -9,6 +9,23 @@ import {StringDecoder} from "node:string_decoder";
 import {codexHttpStatus,type CodexHttpStatus} from "./codex-http-status.ts";
 import type { ReserveRuntimeProcess } from "./desktop-runtime-recovery.ts";
 
+export async function readCodexModels(rpc:Pick<CodexRpc,"request">){
+  const data:Record<string,any>[]=[],seen=new Set<string>();
+  let cursor:string|undefined;
+  for(let page=0;page<64;page++){
+    const result=await rpc.request("model/list",{includeHidden:false,...(cursor?{cursor}:{})});
+    if(!Array.isArray(result?.data))throw Error("模型目录格式无效。");
+    if(data.length+result.data.length>500)throw Error("模型目录超过核对预算，原配置保持。");
+    if(result.data.some((row:unknown)=>!row||typeof row!=="object"||Array.isArray(row)))throw Error("模型条目格式无效。");
+    data.push(...result.data);
+    const next=result.nextCursor;
+    if(next==null||next==="")return {data,nextCursor:null};
+    if(typeof next!=="string"||seen.has(next))throw Error("模型目录分页游标异常。");
+    seen.add(next);cursor=next;
+  }
+  throw Error("模型目录分页超过核对预算，原配置保持。");
+}
+
 export class CodexRpcError extends Error {
   delivery: "not_sent" | "rejected" | "unknown";
   code?:number;
@@ -25,14 +42,20 @@ export type CodexRpcOptions = {
   outgoing?:(value:CodexWireMessage)=>CodexWireMessage;
 };
 const MAX_MESSAGE_BYTES = 8 * 1024 * 1024;
+const reconnectDelays = [1000, 3000];
+class HandshakeTimeout extends Error {}
 
 /** 仅负责Codex传输与受管进程，不推断轮次或作品执行结果。 */
 export class CodexRpc {
   #child?: ChildProcessWithoutNullStreams;
   #socket?: WebSocket;
+  #connecting?: WebSocket;
+  #recovery?: Promise<void>;
   #pending = new Map<number, { resolve: (value: any) => void; reject: (error: Error) => void; timer: NodeJS.Timeout }>();
   #next = 0;
-  #buffer = Buffer.alloc(0);
+  #parts: Buffer[] = [];
+  #size = 0;
+  #discardLine = false;
   #closed = false;
   #lastError?: string;
   #directory?: string;
@@ -99,14 +122,25 @@ export class CodexRpc {
     child.stdin.on("error", error => this.#disconnect(error.message));
     child.stdout.on("data", (chunk: Buffer) => {
       if (this.options.transport !== "stdio" || this.#closed) return;
-      this.#buffer = Buffer.concat([this.#buffer, chunk]);
-      let end: number;
-      while ((end = this.#buffer.indexOf(10)) >= 0) {
-        if (end > MAX_MESSAGE_BYTES) { this.#disconnect("Codex消息超过传输预算。"); return; }
-        const line = this.#buffer.subarray(0, end); this.#buffer = this.#buffer.subarray(end + 1);
-        if (line.length) this.#receive(line.toString("utf8"));
+      let start = 0;
+      while (start < chunk.length && !this.#closed) {
+        const end = chunk.indexOf(10, start);
+        const part = chunk.subarray(start, end < 0 ? chunk.length : end);
+        if (!this.#discardLine) {
+          this.#parts.push(part);
+          this.#size += part.length;
+          if (this.#size > MAX_MESSAGE_BYTES) {
+            this.#discardLine = true;
+            this.#rejectOversizedReply(Buffer.concat(this.#parts, 512).toString("utf8"));
+          } else if (end < 0) return;
+          else if (this.#size) this.#receive((this.#parts.length === 1 ? part : Buffer.concat(this.#parts)).toString("utf8"));
+          this.#parts = [];
+          this.#size = 0;
+        }
+        if (end < 0) return;
+        this.#discardLine = false;
+        start = end + 1;
       }
-      if (this.#buffer.length > MAX_MESSAGE_BYTES) this.#disconnect("Codex消息超过传输预算。");
     });
     await recordGroup?.(child.pid);
     if(!child.pid)throw new CodexRpcError("无法启动受管Codex执行端。","not_sent");
@@ -121,22 +155,48 @@ export class CodexRpc {
     throw new CodexRpcError(this.#lastError ?? "无法连接受管Codex服务，请核对安装版是否支持App Server与remote模式。", "not_sent");
   }
 
-  async reconnect() {
+  reconnect() {
+    return this.#recovery ??= this.#restoreSocket().finally(() => { this.#recovery = undefined; });
+  }
+
+  async #restoreSocket() {
     if (!this.running || this.options.transport === "stdio") throw new Error("原服务已退出，无法仅恢复观察连接。");
-    this.#socket?.removeAllListeners(); this.#socket?.on("error",()=>{}); this.#socket?.terminate();
+    if (this.connected) return;
+    const original = this.#child;
+    const previous = this.#socket;
+    this.#socket = undefined;
+    previous?.terminate();
     this.#closed = false;
-    try { await this.#connect(); } catch(error) { this.#closed = true; throw new Error("原Codex服务仍保留，但观察连接尚未恢复："+(error as Error).message); }
+    for (let attempt = 0; ; attempt++) {
+      if (this.#closed || !this.running || this.#child !== original) throw Error("原Codex观察连接已停止恢复。");
+      try { await this.#connect(); return; }
+      catch (error) {
+        if (!(error instanceof HandshakeTimeout) || attempt >= reconnectDelays.length || this.#closed) {
+          this.#closed = true;
+          throw new Error("Codex观察连接尚未恢复："+(error as Error).message);
+        }
+        await Promise.race([this.#exit, new Promise(resolve => setTimeout(resolve, reconnectDelays[attempt]))]);
+      }
+    }
   }
 
   async #connect() {
     const endpoint = this.#endpoint!;
     const url = endpoint.startsWith("unix://") ? "ws+unix://" + endpoint.slice(7) + ":/" : endpoint;
-    const socket = new WebSocket(url, { maxPayload: MAX_MESSAGE_BYTES, handshakeTimeout: 1000, perMessageDeflate: false, ...(this.#token ? { headers: { Authorization: "Bearer " + this.#token } } : {}) });
-    await new Promise<void>((resolve, reject) => { socket.once("open", resolve); socket.once("error", reject); });
+    const socket = new WebSocket(url, { maxPayload: MAX_MESSAGE_BYTES, perMessageDeflate: false, ...(this.#token ? { headers: { Authorization: "Bearer " + this.#token } } : {}) });
+    this.#connecting = socket;
+    try {
+      await new Promise<void>((resolve, reject) => {
+        const timer = setTimeout(() => { reject(new HandshakeTimeout("握手超时。")); socket.terminate(); }, 1000);
+        socket.once("open", () => { clearTimeout(timer); resolve(); });
+        socket.once("error", error => { clearTimeout(timer); reject(error); });
+      });
+    } finally { this.#connecting = undefined; }
+    if (this.#closed || !this.running) { socket.terminate(); throw Error("原Codex服务已关闭。"); }
     this.#socket = socket;
-    socket.on("message", value => this.#receive(value.toString()));
-    socket.on("close", () => this.#disconnect("Codex连接中断，待核对原线程和原操作。"));
-    socket.on("error", error => this.#disconnect(error.message));
+    socket.on("message", value => { if (socket === this.#socket) this.#receive(value.toString()); });
+    socket.on("close", () => { if (socket === this.#socket) this.#disconnect("Codex连接中断，待核对原线程和原操作。"); });
+    socket.on("error", error => { if (socket === this.#socket) this.#disconnect(error.message); });
   }
 
   request(method: string, params: unknown, onWritten?: () => void): Promise<any> {
@@ -155,9 +215,28 @@ export class CodexRpc {
     const outgoing=this.options.outgoing&&value&&typeof value==="object"&&!Array.isArray(value)?this.options.outgoing(value as CodexWireMessage):value;
     const bytes = JSON.stringify(outgoing);
     if (Buffer.byteLength(bytes) > MAX_MESSAGE_BYTES) throw new CodexRpcError("消息超过传输预算。", "not_sent");
-    const written = (error?: Error | null) => { if (error) this.#disconnect(error.message); else onWritten?.(); };
+    const socket = this.#socket;
+    const written = (error?: Error | null) => {
+      if (socket !== this.#socket || this.#closed) return;
+      if (error) this.#disconnect(error.message); else onWritten?.();
+    };
     if (this.options.transport === "stdio") this.#child!.stdin.write(bytes + "\n", written);
     else this.#socket!.send(bytes, written);
+  }
+
+  #rejectOversizedReply(prefix: string) {
+    // 仅识别顶层回执头，不能用通知正文中的 id 匹配等待请求。
+    const header = /^\s*\{\s*(?:"jsonrpc"\s*:\s*"2\.0"\s*,\s*)?"id"\s*:\s*([1-9]\d*)\s*,\s*"(?:result|error)"\s*:/.exec(prefix);
+    const id = Number(header?.[1]);
+    if (!Number.isSafeInteger(id) || id > this.#next) {
+      this.#disconnect("Codex消息超过传输预算。");
+      return;
+    }
+    const pending = this.#pending.get(id);
+    if (!pending) return;
+    clearTimeout(pending.timer);
+    this.#pending.delete(id);
+    pending.reject(new CodexRpcError("Codex回执超过传输预算，请核对原操作。", "unknown"));
   }
 
   #receive(text: string) {
@@ -176,6 +255,7 @@ export class CodexRpc {
   #disconnect(reason: string) {
     if (this.#closed) return;
     this.#closed = true; this.#lastError=reason;
+    this.#connecting?.terminate();
     for (const request of this.#pending.values()) { clearTimeout(request.timer); request.reject(new CodexRpcError(reason, "unknown")); }
     this.#pending.clear(); this.options.disconnected(reason);
   }

@@ -6,6 +6,7 @@ import base64
 import hashlib
 import plistlib
 import select
+import signal
 import subprocess
 import sys
 import tempfile
@@ -221,6 +222,155 @@ def computer_journey(mcp, permissions):
         fixture.wait(timeout=5)
 
 
+def pending_or_accepted(receipt):
+    if receipt['status'] != 'succeeded':
+        assert receipt['error']['code'] == 'hetu.outcome_unknown', receipt.get('error')
+
+
+def verify_delivery(send):
+    deadline = time.monotonic() + 5
+    while True:
+        reply = call('bots', dict(method='operation', operation_key=send['operation_key']))
+        if reply['status'] == 'succeeded':
+            original = ok(reply)
+            assert original['state'] == 'succeeded' and original['result']['session_id'] == send['session_id']
+            break
+        pending_or_accepted(reply)
+        assert time.monotonic() < deadline, '原发送回执未结清'
+        time.sleep(.05)
+    accepted = ok(call('bots', send))
+    assert ok(call('bots', send)) == accepted
+
+
+def restart_journey(work):
+    lease = COLLAB / 'sessions/generic/lease.json'
+    log = SCRATCH / 'wire.jsonl'
+    def frames():
+        return [json.loads(line) for line in log.read_text().splitlines()]
+
+    def request(value):
+        return ok(mcp.action('bots', value)['structuredContent'])
+
+    mcp = Mcp()
+    try:
+        config = {'name': '接续助手', 'purpose': '核对隔离样本', 'execution': {
+            'provider_id': 'opencode', 'surface': 'gui', 'model_id': 'test-model'}}
+        bot = request(dict(method='create', config=config, work_ref=work, operation_key='create'))
+        chat = request(dict(method='session_create', expected_ref=bot['bot_ref'], work_ref=work,
+                            operation_key='chat'))['result']
+        scope = dict(work_ref=work, session_id=chat['session_id'])
+        started = request(dict(scope, method='session_start', generation=chat['generation'],
+                               operation_key='start'))['result']
+        target = dict(scope, generation=started['generation'])
+        send = dict(target, method='session_send', data='核对隔离样本', operation_key='send')
+        pending_or_accepted(mcp.action('bots', send)['structuredContent'])
+        read = dict(scope, method='session_read')
+        for _ in range(100):
+            pending = request(read)
+            if pending['external']['approvals']:
+                break
+            time.sleep(.05)
+        approval = pending['external']['approvals'][0]['id']
+        owner = lease.read_bytes()
+        pid = next(row['fixturePid'] for row in frames() if row.get('method') == 'session/prompt')
+        for abrupt in (False, True):
+            previous = mcp.process.pid
+            if abrupt:
+                mcp.process.kill()
+            mcp.close()
+            mcp = Mcp()
+            assert mcp.process.pid != previous and lease.read_bytes() == owner
+            os.kill(pid, 0)
+            current = request(read)
+            assert current['thread_id'] == pending['thread_id'] == 'session-fixed'
+            assert current['generation'] == target['generation']
+            assert current['external']['approvals'][0]['id'] == approval
+            original = mcp.action('bots', dict(method='operation', operation_key='send'))['structuredContent']
+            if original['status'] == 'succeeded':
+                assert original['data']['state'] == 'succeeded'
+            else:
+                assert original['error']['code'] == 'hetu.outcome_unknown'
+        check('MCP normal exit and abrupt exit preserve pending ACP approval and thread')
+        if sys.platform in ('darwin', 'linux'):
+            host = json.loads(owner)
+            command = subprocess.run(['ps', '-p', str(host['pid']), '-o', 'command='],
+                                     capture_output=True, text=True, check=True).stdout
+            assert 'agent-machine-service.mjs' in command and lease.read_bytes() == owner
+            os.kill(host['pid'], signal.SIGKILL)
+            for _ in range(100):
+                try:
+                    os.kill(host['pid'], 0)
+                except ProcessLookupError:
+                    break
+                time.sleep(.05)
+            current = request(read)
+            assert lease.read_bytes() != owner and current['generation'] > target['generation']
+            assert current['thread_id'] == pending['thread_id']
+            assert current['external']['approvals'][0]['id'] == approval
+            os.kill(pid, 0)
+            stale = mcp.action('bots', dict(target, method='session_approve', approval_id=approval,
+                                           option_id='allow-once', operation_key='stale'))['structuredContent']
+            assert stale['status'] != 'succeeded' and '代次' in json.dumps(stale, ensure_ascii=False)
+            target = dict(scope, generation=current['generation'])
+            check('machine service restart renews control and keeps ACP approval')
+        answer = dict(target, method='session_approve', approval_id=approval,
+                      option_id='allow-once', operation_key='answer')
+        request(answer)
+        mcp.close()
+        (SCRATCH / 'release').touch()
+        for _ in range(100):
+            if (SCRATCH / 'sent').exists():
+                break
+            time.sleep(.05)
+        assert (SCRATCH / 'sent').exists()
+        mcp = Mcp()
+        request(answer)
+        for _ in range(100):
+            conversation = request(dict(read, format='conversation'))['conversation']
+            messages = conversation['messages']
+            if any('ACP运行完成' in row['text'] for row in messages):
+                break
+            time.sleep(.05)
+        assert sum('ACP运行完成' in row['text'] for row in messages) == 1
+        edit = next(row for row in conversation['tools'] if row['title'] == 'edit_file')
+        assert edit['diffLengths'] == [4, 2, 4] and edit['output'].endswith('傍晚出发')
+        original = request(dict(method='operation', operation_key='send'))
+        assert original['state'] == 'succeeded', original['state']
+        request(send)
+        request(dict(target, method='session_stop', operation_key='stop'))
+        wire = frames()
+        assert [row['fixturePid'] for row in wire if row.get('method') == 'session/prompt'] == [pid]
+        assert [row['fixturePid'] for row in wire if row.get('id') == 'permission-fixed'] == [pid]
+        assert not any(row.get('method') == 'session/load' for row in wire)
+        for _ in range(100):
+            try:
+                os.kill(pid, 0)
+            except ProcessLookupError:
+                break
+            time.sleep(.05)
+        else:
+            raise AssertionError('ACP still running after stop')
+        check('same ACP process answers once while MCP offline and exits on stop')
+    finally:
+        mcp.close()
+
+
+def close_fixture_host():
+    lease = COLLAB / 'sessions/generic/lease.json'
+    if not lease.exists():
+        return
+    host = json.loads(lease.read_text())
+    command = subprocess.run(['ps', '-p', str(host['pid']), '-o', 'command='],
+                             capture_output=True, text=True).stdout
+    assert 'agent-machine-service.mjs' in command and json.loads(lease.read_text()) == host
+    os.kill(host['pid'], signal.SIGTERM)
+    for _ in range(150):
+        if not lease.exists():
+            break
+        time.sleep(.1)
+    assert not lease.exists(), 'isolated host did not release lease'
+
+
 def main():
     fixture = subprocess.run([str(FIXTURE),
                               str(SCRATCH / "work"), str(COLLAB)], capture_output=True,
@@ -229,6 +379,9 @@ def main():
     materialize = "import {acp} from './apps/desktop/tests/fixtures/external-protocol-fixture.ts';import {writeFileSync} from 'node:fs';writeFileSync(process.argv[1],acp.replace('NODE',process.argv[2]).replace('FIXTURE_VERSION','2.0.14'),{mode:0o700});"
     subprocess.run([str(NODE), "--input-type=module", "-e", materialize, str(SCRATCH / "opencode"), str(FIXTURE_NODE)], cwd=ROOT, check=True)
     (SCRATCH / "wire.jsonl").write_text("")
+    if sys.argv[1:] == ['--restart-only']:
+        restart_journey(work)
+        return
     for domain in ("sessions", "bots", "computer"):
         assert ok(call(domain, {"method": "capabilities"}))["input_schema"]["oneOf"]
     check("CLI schemas discovered")
@@ -266,19 +419,25 @@ def main():
         identity = session["result"]
         started = ok(call("bots", {"method": "session_start", "session_id": identity["session_id"], "generation": identity["generation"], "work_ref": work, "operation_key": "bot-start"}))["result"]
         send = {"method": "session_send", "session_id": started["session_id"], "generation": started["generation"], "work_ref": work, "data": "核对隔离样本", "operation_key": "bot-send"}
-        ok(call("bots", send))
-        original = ok(call("bots", {"method": "operation", "operation_key": "bot-send"}))
-        assert original["state"] == "succeeded" and original["result"]["session_id"] == started["session_id"]
+        pending_or_accepted(call("bots", send))
         read = ok(call("bots", {"method": "session_read", "session_id": started["session_id"], "work_ref": work}))
         approval = read["external"]["approvals"][0]
         request = ok(call("bots", {"method": "session_interaction", "session_id": started["session_id"], "request_id": approval["id"], "work_ref": work}))["request"]
         assert any(option["id"] == "allow-once" for option in request["options"])
         ok(call("bots", {"method": "session_approve", "session_id": started["session_id"], "generation": started["generation"], "approval_id": approval["id"], "option_id": "allow-once", "work_ref": work, "operation_key": "bot-approve"}))
-        ok(call("bots", send))
+        verify_delivery(send)
         wire = [json.loads(line) for line in (SCRATCH / "wire.jsonl").read_text().splitlines()]
         assert sum(value.get("method") == "session/prompt" for value in wire) == 1
         conversation = ok(call("bots", {"method": "session_read", "session_id": started["session_id"], "work_ref": work, "format": "conversation"}))
         assert any(message["role"] == "user" and message["text"] == "核对隔离样本" for message in conversation["conversation"]["messages"])
+        answer = next(message for message in conversation["conversation"]["messages"] if message.get("phase") == "final_answer" and message.get("turn_completed"))
+        turn = {"method": "session_read", "session_id": started["session_id"], "work_ref": work, "format": "conversation",
+                "thread_id": conversation["thread_id"], "turn_id": answer["turn_id"]}
+        selected = ok(call("bots", turn))["conversation"]
+        assert selected["messages"] == [answer]
+        text_page = ok(mcp.action("bots", selected["text_read"])["structuredContent"])
+        assert text_page["output"] == answer["text"] and text_page["next_offset"] is None
+        check("CLI Bot turn range and MCP text page agree")
         profile = COLLAB / "sessions/generic/profile"
         session_record = json.loads((profile / "agent-sessions" / (started["session_id"] + ".json")).read_text())
         scope_digest = hashlib.sha256(json.dumps([session_record["cwd"], str(COLLAB), session_record["work_ref"], False], ensure_ascii=False, separators=(",", ":")).encode()).hexdigest()
@@ -355,8 +514,7 @@ def main():
             assert same.get(key) == current_chat.get(key), key
         assert same["client"] == "opencode" and same["model"] == config["execution"]["model_id"]
         continued_send = {**send, "generation": continued["generation"], "data": "使用原身份继续", "operation_key": "bot-continue-fixed-send"}
-        accepted = ok(call("bots", continued_send))
-        assert ok(call("bots", continued_send)) == accepted
+        pending_or_accepted(call("bots", continued_send))
         pending = ok(call("bots", {"method": "session_read", "session_id": started["session_id"], "work_ref": work}))
         approval = pending["external"]["approvals"][0]
         ok(call("bots", {"method": "session_approve", "session_id": started["session_id"], "generation": continued["generation"],
@@ -368,6 +526,7 @@ def main():
                 break
             assert time.monotonic() < deadline, "原协议未在预算内返回"
             time.sleep(.05)
+        verify_delivery(continued_send)
         again_paused = ok(call("bots", {"method": "pause", "expected_ref": future["bot_ref"], "work_ref": work, "operation_key": "bot-pause-new-defaults"}))
         assert call("bots", {**continued_send, "operation_key": "paused-original-send"})["status"] != "succeeded"
         ok(call("bots", {"method": "resume", "expected_ref": again_paused["bot_ref"], "work_ref": work, "operation_key": "bot-resume-new-defaults"}))
@@ -388,6 +547,8 @@ def main():
             descriptor.write_bytes(original_bytes)
         assert ok(call("bots", {"method": "session_read", "session_id": started["session_id"], "work_ref": work}))["bot_ref"] == reference
         check("changed Bot defaults preserve original client, model, role and thread; pause, stale new-chat CAS and snapshot tampering still reject")
+        if sys.argv[1:] == ['--machine-only']:
+            return
         permissions = ok(call("computer", {"method": "permissions"}))
         assert permissions["prompt_requested"] is False
         assert ok(call("computer", {"method": "apps", "limit": 128}))["items"]
@@ -396,9 +557,19 @@ def main():
     finally:
         mcp.close()
 if __name__ == "__main__":
+    if sys.argv[1:] not in ([], ['--restart-only'], ['--machine-only']):
+        raise SystemExit('usage: accept-external-execution.py [--restart-only | --machine-only]')
+    if sys.argv[1:] == ['--restart-only']:
+        ENV['TEST_RESTART_DIR'] = str(SCRATCH)
+    if sys.argv[1:]:
+        OUTPUT = SCRATCH
     failure = None
     try:
-        main()
+        try:
+            main()
+        finally:
+            if sys.argv[1:]:
+                close_fixture_host()
     except BaseException as error:
         failure = type(error).__name__ + ": " + str(error)
         raise

@@ -24,6 +24,26 @@ for(const surface of ["settings","inspector"] as const)test.describe(surface,()=
   await page.close();await host.close();expect(errors.get(page)).toEqual([]);
  });
 
+ test("Bot 文件头仅在阅读时折叠，编辑和保存保留原文",async({page})=>{
+  const marker=surface==="settings"?"+++":"---";
+  const source=[marker,marker==="+++"?'title = "内部标题"':"title: 内部标题",marker,"# 正文"].join("\n");
+  await save("SOUL.md",source);
+  await open(page,"soul");
+  const preview=page.locator(".bot-home-preview");
+  await expect(preview.getByRole("heading",{name:"正文"})).toBeVisible();
+  await expect(preview.locator("pre")).toBeHidden();
+  await preview.locator("summary").click();
+  await expect(preview.locator("pre")).toContainText("内部标题");
+  await preview.getByRole("heading").dblclick();
+  const input=page.getByRole("textbox",{name:"Bot 灵魂文稿"});
+  await expect(input).toHaveValue(source);
+  await input.fill(source+"续写");await input.press("Escape");
+  await expect(preview.getByRole("heading",{name:"正文续写"})).toBeVisible();
+  expect((await read()).content).toBe(source+"续写");
+  await preview.dblclick();await input.fill(marker+"\n未闭合");await input.press("Escape");
+  await expect(preview).toContainText("未闭合");await expect(preview.locator("details")).toHaveCount(0);
+ });
+
  test("Soul阅读与双击编辑共用原稿，失焦、返回和关闭保存，输入法不误退出",async({page},info)=>{
   await open(page,"soul");expect((await read()).exists).toBe(false);await expect(page.locator(".bot-home-preview")).toContainText("核对资料");await page.getByRole("tab",{name:"阅读",exact:true}).focus();await page.keyboard.press("ArrowRight");await expect(page.getByRole("tab",{name:"编辑",exact:true})).toHaveAttribute("aria-selected","true");await expect(page.getByRole("tab",{name:"编辑",exact:true})).toBeFocused();await page.keyboard.press("ArrowLeft");await expect(page.getByRole("tab",{name:"阅读",exact:true})).toBeFocused();await expect(page.locator(".bot-home-preview")).toBeVisible();
   await page.locator(".bot-home-preview").dblclick();const input=page.getByRole("textbox",{name:"Bot 灵魂文稿",exact:true});await expect(input).toBeFocused();

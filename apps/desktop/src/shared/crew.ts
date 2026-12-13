@@ -62,6 +62,8 @@ export type CrewLaunch = CrewLaunchInput & {
 };
 export type CrewWorker = CrewSession & { title: string; model?: string };
 export type CrewView = { assignments: CrewAssignment[]; workers: CrewWorker[]; launches?: CrewLaunch[];
+  questions?: { dispatch_id: string; id: string; summary: string }[];
+  question_unavailable?: string[];
   claude_available?: true; acp_workers?: { client: CrewAcpClient; label: string }[] };
 export type CrewApprovalScope = { worker: CrewSession; dispatch_id: string; turn_id: string };
 export type CrewApprovalDecision = "allow" | "deny";
@@ -95,7 +97,8 @@ export type CrewMessage = {
   acknowledged_at?: string;
 } & ({ kind: "report"; outcome: CrewReport["outcome"] } |
   { kind: "approval_reason"; decision: CrewApprovalDecision } |
-  { kind: "note" });
+  { kind: "note"; question?: true; for_question?: string; question_summary?: string;
+    interrupt?: true; interrupt_turn_id?: string });
 
 export type CrewNote = Extract<CrewMessage, { kind: "note" }>;
 

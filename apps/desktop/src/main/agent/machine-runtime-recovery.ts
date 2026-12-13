@@ -9,7 +9,8 @@ const maxTerminals = 64;
 
 export async function terminalReleases(profile: string, runtime: string, records: string[]) {
   if (records.length > maxTerminals) return;
-  const leases = new Set(records.flatMap(record => [sessionLeaseName(record), sessionLeaseName(record + ":pty")]));
+  const suffix=":structured-desktop";
+  const leases = new Set(records.flatMap(record => [sessionLeaseName(record), sessionLeaseName(record.endsWith(suffix)?record.slice(0,-suffix.length):record+":pty")]));
   const locks = await readdir(path.join(profile, "agent-sessions", "locks")).catch((error): string[] => {
     if (error.code === "ENOENT") return [];
     throw error;
@@ -18,8 +19,9 @@ export async function terminalReleases(profile: string, runtime: string, records
   const releases: string[] = [];
   for (const record of records) {
     const endpoint = await readPtyEndpoint({profile, record});
-    if (!endpoint?.enginePid || !endpoint.runtimeRelease ||
-        !locks.includes(sessionLeaseName(record + ":pty"))) return;
+    const structured=record.endsWith(suffix);
+    if (!endpoint?.runtimeRelease || (structured?!pidAlive(endpoint.hostPid):!endpoint.enginePid) ||
+        !locks.includes(sessionLeaseName(structured?record:record+":pty"))) return;
     if (endpoint.runtimeRelease.name === runtime) releases.push(endpoint.runtimeRelease.id);
   }
   return releases;
