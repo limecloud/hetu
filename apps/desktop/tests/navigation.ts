@@ -86,9 +86,9 @@ export async function closeApplication(application: ElectronApplication, via: "w
   const child = application.process();
   const confirmExit = async () => {
     await expect.poll(() => child.exitCode, { timeout: 30000 }).toBe(0);
-    if (process.platform !== "win32") return;
-    // Playwright 还打开了第 3、4 号管道。Windows 启动包装进程退出后，
-    // 关闭测试端所有管道，让 ChildProcess 的 close 事件完成回收。
+    if (process.platform === "darwin") return;
+    // Playwright 还打开了第 3、4 号管道。确认 Electron 正常退出后，
+    // 关闭测试端管道，避免继承的描述符阻塞 ChildProcess 的 close 事件。
     for (const stream of child.stdio) stream?.destroy();
   };
   if (child.exitCode !== null) {await confirmExit(); return;}
