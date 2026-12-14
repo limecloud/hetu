@@ -534,8 +534,15 @@ test("普通聊天分块文件与原图在草稿重开后一次交接，浅暗�
   await chat.getByRole("button",{name:"查看附件 人物.png",exact:true}).click();await expect(page.getByRole("dialog",{name:"人物.png",exact:true})).toBeVisible();await page.getByRole("button",{name:"关闭附件预览",exact:true}).click();
   await page.setViewportSize({width:720,height:700});await page.getByRole("button",{name:"关闭会话导航",exact:true}).click();
   for(const appearance of ["light","dark"]){await page.evaluate(theme=>(window as any).sessionFixture.theme(theme),appearance);expect(await chat.evaluate(element=>element.scrollWidth-element.clientWidth)).toBeLessThanOrEqual(1);await expect(chat.getByRole("button",{name:"查看附件 人物.png",exact:true})).toBeInViewport();await chat.screenshot({path:info.outputPath("attachments-"+appearance+".png")});}
-  await chat.getByRole("button",{name:"发送",exact:true}).click();await expect.poll(async()=>(await host.sessions.get(host.work)).snapshot(false).messages.filter(message=>message.role==="user").length).toBe(1);
-  const result=(await host.sessions.get(host.work)).snapshot(false),message=result.messages.find(message=>message.role==="user")!;expect(message.attachments).toEqual(source.gui_attachments);expect(result.gui_attachments).toEqual([]);expect(result.thread_id).toBe(source.thread_id);
+  await chat.getByRole("button",{name:"发送",exact:true}).click();
+  const session=await host.sessions.get(host.work);
+  await expect.poll(()=>{
+   const snapshot=session.snapshot(false);
+   return {deliveries:snapshot.messages.filter(message=>message.role==="user").map(message=>message.delivery),draftAttachments:snapshot.gui_attachments};
+  }).toEqual({deliveries:["accepted"],draftAttachments:[]});
+  const result=session.snapshot(false),message=result.messages.find(message=>message.role==="user")!;
+  expect(message.attachments).toEqual(source.gui_attachments);
+  expect(result.thread_id).toBe(source.thread_id);
   const turns=(await host.wire()).filter(row=>row.method==="turn/start");expect(turns).toHaveLength(1);expect(turns[0].input.some((part:any)=>part.type==="localImage")).toBe(true);expect(turns[0].input[0].text).toContain("长资料.txt");
  }finally{await page.close();await host.close();}
 });
