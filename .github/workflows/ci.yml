@@ -111,7 +111,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
-          node-version: "24.21.0"
+          node-version: "25.0.0"
           cache: npm
       - name: Install locked Rust toolchain
         run: rustup toolchain install 1.93.1 --profile minimal
@@ -137,7 +137,7 @@ jobs:
         run: npm run test:e2e:headless --workspace @hetu/desktop -- --shard=${{ matrix.shard }}/3
       - name: Test task view
         if: "!cancelled() && steps.host.outcome == 'success'"
-        run: xvfb-run -a npm run test:task-view -- --shard=${{ matrix.shard }}/3
+        run: xvfb-run -a npm run test --workspace @hetu/task-view -- --shard=${{ matrix.shard }}/3
       - name: Retain failure evidence
         if: failure()
         uses: actions/upload-artifact@v4
