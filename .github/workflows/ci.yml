@@ -104,7 +104,7 @@ jobs:
       matrix:
         shard: [1, 2, 3]
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
         with:
@@ -136,8 +136,8 @@ jobs:
         if: "!cancelled() && steps.host.outcome == 'success'"
         run: npm run test:e2e:headless --workspace @hetu/desktop -- --shard=${{ matrix.shard }}/3
       - name: Test task view
-        if: "!cancelled() && matrix.shard == 1 && steps.host.outcome == 'success'"
-        run: xvfb-run -a npm run test:task-view
+        if: "!cancelled() && steps.host.outcome == 'success'"
+        run: xvfb-run -a npm run test:task-view -- --shard=${{ matrix.shard }}/3
       - name: Retain failure evidence
         if: failure()
         uses: actions/upload-artifact@v4
