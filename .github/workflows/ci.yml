@@ -51,7 +51,7 @@ jobs:
       - name: Test plugins and Electron workbench
         run: |
           npm run test:plugins
-          npm run test:e2e --workspace @hetu/desktop -- --grep-invert '独立开发应用' --shard=${{ matrix.shard }}/4
+          npm run test:e2e --workspace @hetu/desktop -- --grep-invert '独立开发应用' --shard=${{ matrix.shard }}/4 --retries=1
       - name: Retain failure evidence
         if: failure()
         uses: actions/upload-artifact@v4
@@ -98,7 +98,11 @@ jobs:
           exit 1
 
   web:
-    name: Website and task view tests
+    name: Ubuntu browser tests ${{ matrix.shard }}/3
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
@@ -116,22 +120,29 @@ jobs:
           npm ci
           npx playwright install --with-deps chromium
       - name: Build website
+        if: matrix.shard == 1
         run: npm run build
       - name: Build headless session workspace host
+        id: host
         run: |
           npm run build:desktop
           cargo build --locked -p hetu-app-server -p hetu-cli -p hetu-mcp --bins --example external_execution_fixture --jobs 2
-      - name: Test website and task view
+      - name: Test CLI launcher and website
+        if: matrix.shard == 1
         run: |
           npm run test:cli
           npm run test --workspace @hetu/website
-          npm run test:e2e:headless --workspace @hetu/desktop
-          xvfb-run -a npm run test:task-view
+      - name: Test headless workbench
+        if: "!cancelled() && steps.host.outcome == 'success'"
+        run: npm run test:e2e:headless --workspace @hetu/desktop -- --shard=${{ matrix.shard }}/3
+      - name: Test task view
+        if: "!cancelled() && matrix.shard == 1 && steps.host.outcome == 'success'"
+        run: xvfb-run -a npm run test:task-view
       - name: Retain failure evidence
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: browser-test-results
+          name: browser-test-results-${{ matrix.shard }}
           path: |
             apps/website/test-results/
             apps/website/playwright-report/

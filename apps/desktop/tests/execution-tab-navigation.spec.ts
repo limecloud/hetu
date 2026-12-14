@@ -105,7 +105,9 @@ test("真实PTY切换与重开不透传控制键，不创建第二执行端",asy
     await preview(r.page);await r.page.keyboard.up("Control");await active(pane,chat.session_id);await expect(pane.locator(".agent-prompt-editor")).toHavePromptText("GUI独立草稿");await expect(pane.locator(".agent-prompt-editor")).toBeFocused();
     await r.page.keyboard.press("Control+PageDown");await active(pane,original.session_id);await expect(terminal).toBeFocused();
     await terminal.press(mod+"+Alt+BracketLeft");await active(pane,original.session_id);await terminal.press(mod+"+w");await expect(tab(pane,original.session_id)).toHaveCount(0);await r.page.keyboard.press(mod+"+Shift+KeyT");await active(pane,original.session_id);await expect(terminal).toBeFocused();
+    await expect(pane.locator(".codex-terminal")).toHaveAttribute("data-terminal-input-ready","true");
     const before=(await readFile(r.wire,"utf8")).trim().split("\n").filter(Boolean).map(line=>JSON.parse(line));expect(before.filter(row=>row.kind==="tui-start")).toHaveLength(1);expect(before.filter(row=>row.kind==="tui-input")).toEqual([]);
+    await expect(terminal).toBeFocused();
     await r.page.keyboard.type("ORIGINAL-PTY-INPUT");await expect.poll(async()=>{const rows=(await readFile(r.wire,"utf8")).trim().split("\n").filter(Boolean).map(line=>JSON.parse(line));return rows.filter(row=>row.kind==="tui-input").map(row=>row.data).join("");}).toBe("ORIGINAL-PTY-INPUT");expect(identity(await get(r.page))).toEqual(identity(original));await r.page.screenshot({path:info.outputPath("original-pty-reopened.png")});
   }finally{await writeFile(info.outputPath("final-aria.txt"),await r.page.locator("body").ariaSnapshot().catch(String));await closeApplication(r.application);}
 });
